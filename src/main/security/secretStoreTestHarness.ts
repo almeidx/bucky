@@ -28,10 +28,6 @@ export function makeSafeStorage(overrides: Partial<SafeStorage> = {}): SafeStora
 	} as unknown as SafeStorage;
 }
 
-export function storedCiphertext(value = "encrypted-secret"): ConnectionMetadata["safeStorageSecret"] {
-	return { version: 1, ciphertext: Buffer.from(value).toString("base64") };
-}
-
 export function makeSecret(): SecretPayload {
 	return {
 		accessKeyId: "minioadmin",

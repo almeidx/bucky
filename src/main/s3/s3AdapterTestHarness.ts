@@ -17,10 +17,6 @@ type AwsMock = {
 	signedUrl: MockFn<(...args: any[]) => any>;
 };
 
-type ConfigCollectorMock = {
-	configs: unknown[];
-};
-
 type PreviewCodecMock = {
 	decode: MockFn<(bytes: Buffer, encoding: string) => string>;
 	detect: MockFn<(bytes: Buffer) => unknown>;
@@ -31,14 +27,6 @@ export const awsMock: AwsMock = {
 	sendClientConfigs: [] as unknown[],
 	send: vi.fn(),
 	signedUrl: vi.fn(),
-};
-
-export const httpHandlerMock: ConfigCollectorMock = {
-	configs: [] as unknown[],
-};
-
-export const proxyAgentMock: ConfigCollectorMock = {
-	configs: [] as unknown[],
 };
 
 export const previewCodecMock: PreviewCodecMock = {
@@ -121,28 +109,6 @@ vi.doMock("@aws-sdk/client-s3", () => {
 	};
 });
 
-vi.doMock("@smithy/node-http-handler", () => {
-	class NodeHttpHandler {
-		readonly config: unknown;
-		constructor(config: unknown) {
-			this.config = config;
-			httpHandlerMock.configs.push(config);
-		}
-	}
-	return { NodeHttpHandler };
-});
-
-vi.doMock("proxy-agent", () => {
-	class ProxyAgent {
-		readonly options: unknown;
-		constructor(options: unknown) {
-			this.options = options;
-			proxyAgentMock.configs.push(options);
-		}
-	}
-	return { ProxyAgent };
-});
-
 vi.doMock("@aws-sdk/s3-request-presigner", () => ({
 	getSignedUrl: awsMock.signedUrl,
 }));
@@ -160,8 +126,6 @@ export function resetS3AdapterTestHarnessMocks(): void {
 	awsMock.sendClientConfigs.length = 0;
 	awsMock.send.mockReset();
 	awsMock.signedUrl.mockReset();
-	httpHandlerMock.configs.length = 0;
-	proxyAgentMock.configs.length = 0;
 	previewCodecMock.detect.mockReset();
 	previewCodecMock.decode.mockReset();
 	previewCodecMock.detect.mockImplementation(() => undefined);

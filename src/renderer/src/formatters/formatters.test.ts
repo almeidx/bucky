@@ -8,12 +8,7 @@ import {
 	formatTimestamp,
 	isMultipartEtag,
 } from "./objectDetailFormatters.js";
-import {
-	formatObjectKindLabel,
-	formatRowStatus,
-	formatRowType,
-	formatRowTypeForDisplay,
-} from "./objectRowFormatters.js";
+import { formatObjectKindLabel, formatRowStatus, formatRowTypeForDisplay } from "./objectRowFormatters.js";
 
 function row(patch: Partial<ObjectRow> = {}): ObjectRow {
 	return {
@@ -39,15 +34,9 @@ describe("count formatters", () => {
 		{ count: 1, expected: "1 bucket", plural: undefined, singular: "bucket" },
 		{ count: 2, expected: "2 buckets", plural: undefined, singular: "bucket" },
 		{ count: 3, expected: "3 prefixes", plural: "prefixes", singular: "prefix" },
+		{ count: 12_345, expected: "12,345 items", plural: undefined, singular: "item" },
 	])("pluralizes $count $singular as $expected", ({ count, expected, plural, singular }) => {
 		expect(plural ? pluralize(count, singular, plural) : pluralize(count, singular)).toBe(expected);
-	});
-
-	it.each([
-		{ count: 1, expected: "1 item" },
-		{ count: 12_345, expected: "12,345 items" },
-	])("formats an item count of $count as $expected", ({ count, expected }) => {
-		expect(pluralize(count, "item")).toBe(expected);
 	});
 
 	it.each([
@@ -108,15 +97,8 @@ describe("object detail formatters", () => {
 
 describe("object row formatters", () => {
 	it.each([
-		{ expected: "Prefix", type: "prefix" as const },
-		{ expected: "Object", type: "object" as const },
-		{ expected: "Folder marker", type: "folder-marker" as const },
-	])("labels row type $type as $expected", ({ expected, type }) => {
-		expect(formatRowType(type)).toBe(expected);
-	});
-
-	it.each([
 		{ expected: "Prefix", patch: { type: "prefix" as const } },
+		{ expected: "Folder marker", patch: { type: "folder-marker" as const } },
 		{ expected: "JSON file", patch: { key: "manifest.json" } },
 	])("labels the display type of a row as $expected", ({ expected, patch }) => {
 		expect(formatRowTypeForDisplay(row(patch))).toBe(expected);

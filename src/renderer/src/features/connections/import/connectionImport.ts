@@ -59,7 +59,7 @@ export async function importCandidate(
 	}
 }
 
-export function connectionImportScanStartedDialogState(current: DialogState): DialogState {
+function connectionImportScanStartedDialogState(current: DialogState): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,
@@ -75,10 +75,7 @@ export function connectionImportScanStartedDialogState(current: DialogState): Di
 		: { kind: "connection", importMode: true, importLoading: true };
 }
 
-export function connectionImportScanSucceededDialogState(
-	current: DialogState,
-	candidates: ImportCandidate[],
-): DialogState {
+function connectionImportScanSucceededDialogState(current: DialogState, candidates: ImportCandidate[]): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,
@@ -92,7 +89,7 @@ export function connectionImportScanSucceededDialogState(
 		: current;
 }
 
-export function connectionImportScanFailedDialogState(current: DialogState, message: string): DialogState {
+function connectionImportScanFailedDialogState(current: DialogState, message: string): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,
@@ -104,7 +101,7 @@ export function connectionImportScanFailedDialogState(current: DialogState, mess
 		: current;
 }
 
-export function connectionImportSubmittingDialogState(current: DialogState, candidateId: string): DialogState {
+function connectionImportSubmittingDialogState(current: DialogState, candidateId: string): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,
@@ -117,7 +114,7 @@ export function connectionImportSubmittingDialogState(current: DialogState, cand
 		: current;
 }
 
-export function connectionImportSubmitFailedDialogState(current: DialogState, message: string): DialogState {
+function connectionImportSubmitFailedDialogState(current: DialogState, message: string): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,
@@ -127,7 +124,7 @@ export function connectionImportSubmitFailedDialogState(current: DialogState, me
 		: current;
 }
 
-export function connectionImportWarningDialogState(current: DialogState, candidate: ImportCandidate): DialogState {
+function connectionImportWarningDialogState(current: DialogState, candidate: ImportCandidate): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,
@@ -139,10 +136,7 @@ export function connectionImportWarningDialogState(current: DialogState, candida
 		: { kind: "connection", importHttpWarningCandidate: candidate, importMode: true };
 }
 
-export function connectionImportPlaintextWarningDialogState(
-	current: DialogState,
-	candidate: ImportCandidate,
-): DialogState {
+function connectionImportPlaintextWarningDialogState(current: DialogState, candidate: ImportCandidate): DialogState {
 	return current.kind === "connection"
 		? {
 				...current,

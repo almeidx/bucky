@@ -6,7 +6,6 @@ import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
-import { pathToFileURL } from "node:url";
 import { electronTestEnvironment, electronUserDataSwitch, X11_OZONE_SWITCH } from "./electron-test-launch.mjs";
 import { resolvePackagedPaths } from "./verify-appimage.mjs";
 
@@ -53,7 +52,7 @@ function exitFailure(result) {
 	return undefined;
 }
 
-export function waitForReadyMarker(path, child, timeoutMs) {
+function waitForReadyMarker(path, child, timeoutMs) {
 	const lifecycle = trackChild(child);
 	let output = "";
 	const captureOutput = (chunk) => {
@@ -125,7 +124,7 @@ export function waitForReadyMarker(path, child, timeoutMs) {
 	});
 }
 
-export function waitForExit(child, timeoutMs) {
+function waitForExit(child, timeoutMs) {
 	const lifecycle = trackChild(child);
 	return new Promise((resolve, reject) => {
 		const timeout = setTimeout(() => {
@@ -143,56 +142,44 @@ export function waitForExit(child, timeoutMs) {
 	});
 }
 
-export function appImageSmokeCommand(appImagePath, hasXvfbRun, platform = process.platform, extraArgs = []) {
-	const appArgs = platform === "linux" ? [X11_OZONE_SWITCH, "--no-sandbox", ...extraArgs] : extraArgs;
-	if (platform === "linux" && hasXvfbRun) {
+function appImageSmokeCommand(appImagePath, extraArgs) {
+	const linux = process.platform === "linux";
+	const appArgs = linux ? [X11_OZONE_SWITCH, "--no-sandbox", ...extraArgs] : extraArgs;
+	if (linux && hasCommand("xvfb-run")) {
 		return { args: ["-a", appImagePath, ...appArgs], command: "xvfb-run" };
 	}
 	return { args: appArgs, command: appImagePath };
 }
 
-export function appImageSmokeEnvironment(tempDir, readyFile, baseEnv = process.env) {
+function appImageSmokeEnvironment(tempDir, readyFile) {
 	return {
-		...electronTestEnvironment(tempDir, baseEnv),
+		...electronTestEnvironment(tempDir, process.env),
 		BUCKY_E2E_QUIT_AFTER_READY: "1",
 		BUCKY_E2E_READY_FILE: readyFile,
 	};
 }
 
-export async function smokeTestAppImage(root = process.cwd(), options = {}) {
-	const readPackageJson = options.readPackageJson ?? ((path) => JSON.parse(readFileSync(path, "utf8")));
-	const resolvePackagePaths = options.resolvePackagedPaths ?? resolvePackagedPaths;
-	const accessFile = options.access ?? access;
-	const makeTempDir = options.mkdtemp ?? mkdtemp;
-	const removeTempDir = options.rm ?? rm;
-	const spawnProcess = options.spawn ?? spawn;
-	const commandExists = options.hasCommand ?? hasCommand;
-	const waitForRendererReady = options.waitForReadyMarker ?? waitForReadyMarker;
-	const waitForProcessExit = options.waitForExit ?? waitForExit;
-	const log = options.log ?? console.log;
-	const platform = options.platform ?? process.platform;
+async function smokeTestAppImage() {
+	const root = process.cwd();
+	const packageMetadata = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+	const { appImagePath } = resolvePackagedPaths(root, packageMetadata);
+	await access(appImagePath, constants.X_OK);
 
-	const packageMetadata = readPackageJson(resolve(root, "package.json"));
-	const { appImagePath } = resolvePackagePaths(root, packageMetadata);
-	await accessFile(appImagePath, constants.X_OK);
-
-	const tempDir = await makeTempDir(join(tmpdir(), "bucky-appimage-smoke-"));
+	const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-"));
 	const readyFile = join(tempDir, "ready.json");
 	let child;
 	let lifecycle;
 	let cleanupError;
 	try {
-		const { command, args } = appImageSmokeCommand(appImagePath, commandExists("xvfb-run"), platform, [
-			electronUserDataSwitch(tempDir),
-		]);
-		child = spawnProcess(command, args, {
+		const { command, args } = appImageSmokeCommand(appImagePath, [electronUserDataSwitch(tempDir)]);
+		child = spawn(command, args, {
 			env: appImageSmokeEnvironment(tempDir, readyFile),
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		lifecycle = trackChild(child);
 
 		const marker = JSON.parse(
-			await waitForRendererReady(
+			await waitForReadyMarker(
 				readyFile,
 				child,
 				appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", defaultReadyTimeoutMs),
@@ -203,7 +190,7 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 			throw new Error(`AppImage renderer reported unexpected title: ${String(marker.title)}`);
 		}
 		if (!lifecycle.result) {
-			await waitForProcessExit(child, exitTimeoutMs);
+			await waitForExit(child, exitTimeoutMs);
 		}
 		const failure = exitFailure(lifecycle.result);
 		if (failure) {
@@ -216,7 +203,7 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 		try {
 			if (child && !lifecycle.result) {
 				child.kill("SIGTERM");
-				await waitForProcessExit(child, 2_000).catch(() => {
+				await waitForExit(child, 2_000).catch(() => {
 					if (!lifecycle.result) {
 						child.kill("SIGKILL");
 					}
@@ -226,7 +213,7 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 			cleanupError = error;
 		}
 		try {
-			await removeTempDir(tempDir, { force: true, recursive: true });
+			await rm(tempDir, { force: true, recursive: true });
 		} catch (error) {
 			cleanupError ??= error;
 		}
@@ -234,15 +221,15 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 	if (cleanupError) {
 		throw cleanupError;
 	}
-	log(`Verified AppImage launches renderer and exits: ${appImagePath}`);
+	console.log(`Verified AppImage launches renderer and exits: ${appImagePath}`);
 }
 
 function hasCommand(command) {
 	return spawnSync("sh", ["-c", `command -v ${shellQuote(command)} >/dev/null 2>&1`]).status === 0;
 }
 
-export function appImageSmokeTimeout(name, fallback, env = process.env) {
-	const raw = env[name];
+function appImageSmokeTimeout(name, fallback) {
+	const raw = process.env[name];
 	if (raw === undefined || raw === "") {
 		return fallback;
 	}
@@ -257,8 +244,4 @@ function shellQuote(value) {
 	return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-/* v8 ignore start */
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-	await smokeTestAppImage();
-}
-/* v8 ignore stop */
+await smokeTestAppImage();

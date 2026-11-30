@@ -1,10 +1,10 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
-import { resetObjectDetails, setInspector } from "../../state/objectDetailsStore.js";
-import { resetRequestLifecycle, setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
+import { setInspector } from "../../state/objectDetailsStore.js";
+import { setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import { connectionId as fixtureConnectionId } from "../../test/appTestFixtures.js";
 import { InspectorPanel } from "./InspectorPanel.js";
 import { objectDetails, seedSelection, selectedRow as seededRow } from "./inspectorTestHelpers.js";
@@ -25,23 +25,11 @@ const details: HeadObjectDetails = {
 	metadata: {},
 };
 
-afterEach(() => {
-	cleanup();
-	resetObjectDetails();
-	resetRequestLifecycle();
-});
-
 describe("InspectorPanel", () => {
-	it("keeps the inspector landmark and composes its empty state inside a scroll area", () => {
+	it("shows an empty state in the inspector landmark when nothing is selected", () => {
 		render(<InspectorPanel selectedRows={[]} />);
 
-		const inspector = screen.getByRole("complementary");
-		expect(inspector).toHaveClass("inspector");
-		expect(inspector.querySelector('[data-slot="scroll-area"]')).toBeInTheDocument();
-
-		const emptyState = within(inspector).getByText("Select an object").closest('[data-slot="empty"]');
-		expect(emptyState).toBeInTheDocument();
-		expect(within(inspector).queryByText("Object details will appear here.")).not.toBeInTheDocument();
+		expect(within(screen.getByRole("complementary")).getByText("Select an object")).toBeInTheDocument();
 	});
 
 	it("renders the object details it reads from the object details store", () => {

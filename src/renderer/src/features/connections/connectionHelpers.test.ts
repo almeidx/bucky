@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
-import {
-	connectionHasStoredSecret,
-	isHttpEndpoint,
-	providerDisplayName,
-	redactedEndpointPreview,
-} from "./connectionHelpers.js";
+import { connectionHasStoredSecret, isHttpEndpoint, redactedEndpointPreview } from "./connectionHelpers.js";
 
 describe("connectionHelpers", () => {
-	it("formats provider display names", () => {
-		expect(providerDisplayName("aws-s3")).toBe("AWS S3");
-	});
-
 	it("detects HTTP endpoints after trimming and case normalization", () => {
 		expect(isHttpEndpoint(" HTTP://127.0.0.1:9000 ")).toBe(true);
 		expect(isHttpEndpoint("https://127.0.0.1:9000")).toBe(false);

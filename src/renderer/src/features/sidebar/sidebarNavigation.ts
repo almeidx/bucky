@@ -246,21 +246,21 @@ export function bucketSelectionRetryStatus(status: string): string | undefined {
 		: undefined;
 }
 
-export function bucketNewTabFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
+function bucketNewTabFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
 	return {
 		...current,
 		status: `Open bucket in new tab failed: ${userActionErrorMessage(error)}`,
 	};
 }
 
-export function openingBucketNewTabObjectPage(current: ObjectPageState, bucket: string): ObjectPageState {
+function openingBucketNewTabObjectPage(current: ObjectPageState, bucket: string): ObjectPageState {
 	return {
 		...current,
 		status: `Opening s3://${bucket}/ in a new tab.`,
 	};
 }
 
-export function connectionShellTabForSelection(
+function connectionShellTabForSelection(
 	currentTab: BrowseTabState | undefined,
 	connectionId: ConnectionId,
 ): BrowseTabState {
@@ -272,11 +272,11 @@ export function connectionShellTabForSelection(
 	};
 }
 
-export function bucketRootTabForSelection(tab: BrowseTabState, bucket: string): BrowseTabState {
+function bucketRootTabForSelection(tab: BrowseTabState, bucket: string): BrowseTabState {
 	return { ...tab, bucket, ...clearedTabBrowseState() };
 }
 
-export function newBucketRootTab(connectionId: ConnectionId, bucket: string): BrowseTabState {
+function newBucketRootTab(connectionId: ConnectionId, bucket: string): BrowseTabState {
 	return {
 		...createDefaultTab(),
 		connectionId,

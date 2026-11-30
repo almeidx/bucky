@@ -58,7 +58,7 @@ export function normalizedRemoteUploadPrefix(prefix: string): string {
 	return prefix.endsWith("/") ? prefix : `${prefix}/`;
 }
 
-export function localUploadPathBasename(path: string): string | undefined {
+function localUploadPathBasename(path: string): string | undefined {
 	const normalized = path.replace(/[\\/]+$/u, "");
 	if (!normalized) {
 		return undefined;

@@ -25,20 +25,13 @@ export function emptyObjectPage(status: string, loading = false): ObjectPageStat
 	return { rows: [], isTruncated: false, loading, status, fullyLoaded: false };
 }
 
-export const INITIAL_OBJECT_PAGE_STATE = emptyObjectPage("No prefix loaded.");
+const INITIAL_OBJECT_PAGE_STATE = emptyObjectPage("No prefix loaded.");
 
 export const objectPageStore = sessionStore(INITIAL_OBJECT_PAGE_STATE, (store) => ({
-	resetObjectPage(): void {
-		store.setState(() => INITIAL_OBJECT_PAGE_STATE);
-	},
 	setObjectPage(update: Update<ObjectPageState>): void {
 		store.setState((state) => (typeof update === "function" ? update(state) : update));
 	},
 }));
-
-export function resetObjectPage(): void {
-	objectPageStore.actions.resetObjectPage();
-}
 
 export function setObjectPage(update: Update<ObjectPageState>): void {
 	objectPageStore.actions.setObjectPage(update);

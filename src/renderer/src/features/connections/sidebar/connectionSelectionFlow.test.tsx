@@ -2,29 +2,95 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
+import { describe, expect, it, type Mock, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState, RendererSnapshot } from "../../../../../shared/types.js";
+import type { AppState, ConnectionId, RendererSnapshot } from "../../../../../shared/types.js";
 import {
 	installAppTestHooks,
 	makeActiveTabSwitchSnapshot,
+	makeSnapshot,
 	makeState,
 	nextTick,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 import { chooseSidebarBucketAction } from "../../buckets/sidebar/sidebarBucketActionsTestHelpers.js";
-import {
-	archiveBuckets,
-	archiveConnectionId,
-	clickArchiveConnection,
-	primaryBuckets,
-	routedListBuckets,
-	selectedArchiveConnectionState,
-	stubSidebarOverlayMatchMedia,
-	twoConnectionConfig,
-	type BucketListResult,
-} from "./connectionSelectionFlowTestHelpers.js";
+import { APP_SIDEBAR_OVERLAY_QUERY } from "../../workspace/AppShell.js";
+
+const archiveConnectionId = "conn_archive" as ConnectionId;
+
+type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+
+function twoConnectionConfig(): RendererSnapshot["config"]["connections"] {
+	const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+	return [
+		baseConnection,
+		{
+			...baseConnection,
+			id: archiveConnectionId,
+			displayName: "Archive Account",
+			provider: "custom",
+			endpoint: "https://objects.example.test",
+			region: "us-west-2",
+			maskedAccessKeyId: "ARCH...TEST",
+		},
+	];
+}
+
+function primaryBuckets(): BucketListResult {
+	return [{ name: "example-backups", status: "verified", manuallyPinned: false }];
+}
+
+function archiveBuckets(): BucketListResult {
+	return [{ name: "archive", status: "verified", manuallyPinned: false }];
+}
+
+function selectedArchiveConnectionState(initialState: AppState): AppState {
+	return {
+		...initialState,
+		tabs: [
+			{
+				...initialState.tabs[0]!,
+				connectionId: archiveConnectionId,
+				bucket: undefined,
+				prefix: "",
+				filterText: "",
+				sort: undefined,
+				selectedKeys: [],
+				selectedRowIds: [],
+				loaded: false,
+				historyBack: [],
+				historyForward: [],
+			},
+		],
+	};
+}
+
+async function clickArchiveConnection(user: UserEvent): Promise<void> {
+	await user.click(screen.getByRole("button", { name: "Select connection Archive Account" }));
+}
+
+function routedListBuckets(): Mock<BuckyApi["listBuckets"]> {
+	return vi.fn<BuckyApi["listBuckets"]>(async (id) =>
+		id === archiveConnectionId ? archiveBuckets() : primaryBuckets(),
+	);
+}
+
+function stubSidebarOverlayMatchMedia(): void {
+	Object.defineProperty(window, "matchMedia", {
+		configurable: true,
+		value: vi.fn<(media: string) => MediaQueryList>((media) => ({
+			addEventListener: vi.fn<() => void>(),
+			addListener: vi.fn<() => void>(),
+			dispatchEvent: vi.fn<() => boolean>(() => true),
+			matches: media === APP_SIDEBAR_OVERLAY_QUERY,
+			media,
+			onchange: null,
+			removeEventListener: vi.fn<() => void>(),
+			removeListener: vi.fn<() => void>(),
+		})),
+	});
+}
 
 describe("connection selection flow", () => {
 	installAppTestHooks();

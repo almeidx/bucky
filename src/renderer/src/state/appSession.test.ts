@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { beginAppSession, endAppSession, onAppSessionReset, resetAppSession, sessionStore } from "./appSession.js";
+import {
+	beginAppSession,
+	endAppSession,
+	onAppSessionReset,
+	resetAppSession,
+	sessionStore,
+	withField,
+} from "./appSession.js";
 
 const counterStore = sessionStore({ count: 0 }, (store) => ({
 	increment(): void {
@@ -46,5 +53,13 @@ describe("appSession", () => {
 		endAppSession();
 
 		expect(pending).toBeUndefined();
+	});
+
+	it("keeps the state object when a field update changes nothing, so subscribers are not notified", () => {
+		const state = { count: 1, items: ["a"] };
+
+		expect(withField(state, "count", 1)).toBe(state);
+		expect(withField(state, "items", (current) => current)).toBe(state);
+		expect(withField(state, "count", (current) => current + 1)).toEqual({ count: 2, items: state.items });
 	});
 });

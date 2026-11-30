@@ -22,7 +22,7 @@ interface RegionAdoptionRetryTarget {
 	source: DialogSource;
 }
 
-export const STALE_REGION_ADOPTION_STATUS = "The original location changed, so the request was not retried.";
+const STALE_REGION_ADOPTION_STATUS = "The original location changed, so the request was not retried.";
 
 export async function confirmRegionAdoption(): Promise<void> {
 	const regionDialog = getDialogState();
@@ -75,12 +75,12 @@ function closeStaleRegionMismatchDialog(regionDialog: RegionMismatchDialog): boo
 	return true;
 }
 
-export function isStaleRegionAdoptionDialog(regionDialog: RegionMismatchDialog, activeTab?: BrowseTabState): boolean {
+function isStaleRegionAdoptionDialog(regionDialog: RegionMismatchDialog, activeTab?: BrowseTabState): boolean {
 	const retrySource = dialogSourceFromTab(regionDialog.retryTab);
 	return Boolean(retrySource && !isActiveDialogSource(activeTab, retrySource));
 }
 
-export function regionAdoptionRetryTarget(
+function regionAdoptionRetryTarget(
 	regionDialog: RegionMismatchDialog,
 	activeTab: BrowseTabState | undefined,
 	state: AppState,
@@ -93,7 +93,7 @@ export function regionAdoptionRetryTarget(
 	return { retryPath: regionDialog.retryPath, retryTab, source };
 }
 
-export function regionAdoptionSaveFailureObjectPage(current: ObjectPageState, message: string): ObjectPageState {
+function regionAdoptionSaveFailureObjectPage(current: ObjectPageState, message: string): ObjectPageState {
 	return {
 		...current,
 		status: `Bucket region save failed: ${message}`,

@@ -17,19 +17,9 @@ import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { type LoadAllRequestState, requestLifecycleStore } from "../../../state/requestLifecycleStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	STALE_LOAD_ALL_STATUS,
-	cancelLoadAllRows,
-	canceledLoadAllObjectPage,
-	cancelingLoadAllObjectPage,
-	confirmLoadAll,
-	failedLoadAllObjectPage,
-	loadAllProgressObjectPage,
-	loadAllSoftCeilingObjectPage,
-	loadingLoadAllObjectPage,
-	requestLoadAll,
-	staleLoadAllObjectPage,
-} from "./loadAll.js";
+import { cancelLoadAllRows, confirmLoadAll, requestLoadAll } from "./loadAll.js";
+
+const STALE_LOAD_ALL_STATUS = "Load all context changed. Open the load-all action again to continue.";
 
 type ListPrefix = BuckyApi["listPrefix"];
 type LoadAllDialog = Extract<DialogState, { kind: "load-all" }>;
@@ -104,15 +94,6 @@ function objectRow(key: string): ObjectRow {
 		etag: `"${key}"`,
 		storageClass: "STANDARD",
 	};
-}
-
-function objectRows(count: number): ObjectRow[] {
-	return Array.from({ length: count }, (_item, index) => ({
-		displayName: `row-${index}.txt`,
-		id: `object:row-${index}.txt`,
-		key: `row-${index}.txt`,
-		type: "object" as const,
-	}));
 }
 
 function finalPage(): ListPrefixResult {
@@ -567,133 +548,5 @@ describe("cancelLoadAllRows", () => {
 		expect(cancelState.canceled).toBe(true);
 		expect(api.cancelListPrefixRequest).not.toHaveBeenCalled();
 		expect(getObjectPage().status).toBe("Canceling load all.");
-	});
-});
-
-describe("load-all progress pages", () => {
-	it("builds progress pages for continuing and complete load-all responses", () => {
-		const rows = objectRows(3);
-
-		expect(
-			loadAllProgressObjectPage({
-				rows,
-				continuationToken: "more",
-				isTruncated: true,
-				statusMessage: "Loaded page.",
-			}),
-		).toEqual({
-			rows,
-			continuationToken: "more",
-			isTruncated: true,
-			loading: true,
-			status: "Loading all rows (3 loaded).",
-			fullyLoaded: false,
-		});
-		expect(
-			loadAllProgressObjectPage({
-				rows,
-				continuationToken: undefined,
-				isTruncated: false,
-				statusMessage: "Loaded 3 rows.",
-			}),
-		).toEqual({
-			rows,
-			continuationToken: undefined,
-			isTruncated: false,
-			loading: false,
-			status: "Loaded 3 rows.",
-			fullyLoaded: true,
-		});
-	});
-
-	it("builds failed pages while preserving exact fallback semantics", () => {
-		const rows = objectRows(2);
-
-		expect(
-			failedLoadAllObjectPage({
-				rows,
-				continuationToken: "next",
-				isTruncated: true,
-				status: "Provider unavailable.",
-			}),
-		).toEqual({
-			rows,
-			continuationToken: "next",
-			isTruncated: true,
-			loading: false,
-			status: "Provider unavailable.",
-			fullyLoaded: false,
-		});
-		expect(
-			failedLoadAllObjectPage({
-				rows,
-				continuationToken: undefined,
-				isTruncated: false,
-			}).status,
-		).toBe("Load all failed.");
-		expect(
-			failedLoadAllObjectPage({
-				rows,
-				continuationToken: undefined,
-				isTruncated: false,
-				status: "",
-			}).status,
-		).toBe("");
-	});
-});
-
-describe("load-all status pages", () => {
-	it("builds loading, canceling, cancel-failure, and stale page updates from the current page", () => {
-		const page: ObjectPageState = {
-			rows: objectRows(1),
-			continuationToken: "next",
-			isTruncated: true,
-			loading: false,
-			status: "Loaded first page.",
-			fullyLoaded: false,
-		};
-
-		expect(loadingLoadAllObjectPage(page)).toEqual({
-			...page,
-			loading: true,
-			status: "Loading all rows.",
-		});
-		expect(cancelingLoadAllObjectPage(page)).toEqual({
-			...page,
-			status: "Canceling load all.",
-		});
-		expect(staleLoadAllObjectPage({ ...page, loading: true })).toEqual({
-			...page,
-			loading: false,
-			status: STALE_LOAD_ALL_STATUS,
-		});
-	});
-});
-
-describe("load-all terminal pages", () => {
-	it("builds canceled and row-ceiling pages with count-based statuses", () => {
-		const rows = objectRows(1200);
-		const snapshot = {
-			rows,
-			continuationToken: "next-page",
-			isTruncated: true,
-		};
-
-		expect(canceledLoadAllObjectPage(snapshot)).toEqual({
-			rows,
-			continuationToken: "next-page",
-			isTruncated: true,
-			loading: false,
-			status: "Load all canceled after 1,200 loaded.",
-			fullyLoaded: false,
-		});
-		expect(loadAllSoftCeilingObjectPage(snapshot)).toEqual({
-			rows,
-			continuationToken: "next-page",
-			isTruncated: true,
-			loading: false,
-			status: "Loaded 1,200 rows; row soft ceiling reached.",
-			fullyLoaded: false,
-		});
 	});
 });

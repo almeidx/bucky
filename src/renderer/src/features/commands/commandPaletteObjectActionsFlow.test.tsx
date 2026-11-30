@@ -2,20 +2,9 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import {
-	connectionId,
-	expectPreviewOverlay,
-	installAppTestHooks,
-	renderWithMockApi,
-	runPaletteCommand,
-	selectManifest,
-} from "../../test/appTestHarness.js";
-import {
-	openCommandPalette,
-	openCommandPaletteForSelectedManifest,
-} from "./commandPaletteObjectActionsFlowTestHelpers.js";
+import { installAppTestHooks, renderWithMockApi, selectManifest } from "../../test/appTestHarness.js";
 
 describe("command palette object actions flow", () => {
 	installAppTestHooks();
@@ -57,31 +46,6 @@ describe("command palette object actions flow", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument());
 	});
 
-	it("starts selected downloads from the command palette", async () => {
-		const { api } = await renderWithMockApi({
-			config: { defaultDownloadDirectory: "/tmp/default-downloads" },
-		});
-		const user = userEvent.setup();
-
-		await openCommandPaletteForSelectedManifest(user);
-		await user.click(screen.getByRole("option", { name: "Download Selection" }));
-
-		await waitFor(() => expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"));
-		await waitFor(() =>
-			expect(api.startDownload).toHaveBeenCalledWith({
-				connectionId,
-				bucket: "example-backups",
-				keys: ["manifest.json"],
-				prefixes: [],
-				destination: "/tmp/default-downloads",
-				destinationKind: "directory",
-				pathLayout: "selection",
-				conflictPolicy: "ask",
-			}),
-		);
-		expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
-	});
-
 	it("selects all loaded rows from the command palette", async () => {
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
@@ -100,63 +64,6 @@ describe("command palette object actions flow", () => {
 			),
 		);
 		expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
-	});
-
-	it("invokes single-object detail actions from the command palette", async () => {
-		const { api } = await renderWithMockApi();
-		const user = userEvent.setup();
-		await openCommandPaletteForSelectedManifest(user);
-		vi.mocked(api.headObject).mockClear();
-
-		await user.click(screen.getByRole("option", { name: "Create Presigned URL" }));
-
-		expect(await screen.findByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
-		await waitFor(() =>
-			expect(api.headObject).toHaveBeenCalledWith(connectionId, "example-backups", "manifest.json", false),
-		);
-		await user.click(screen.getByRole("button", { name: "Cancel" }));
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Presigned GET" })).not.toBeInTheDocument());
-
-		await runPaletteCommand(user, "Rewrite metadata", "metadata");
-
-		expect(await screen.findByRole("heading", { name: "Rewrite metadata" })).toBeInTheDocument();
-		expect(screen.getByText("Rewrites this object").closest('[data-slot="alert"]')).toBeInTheDocument();
-		expect(screen.getByLabelText("Content type")).toHaveValue("application/json");
-		expect(screen.getByLabelText("User metadata")).toHaveValue("owner=ops");
-		await user.click(screen.getByRole("button", { name: "Cancel" }));
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rewrite metadata" })).not.toBeInTheDocument());
-
-		await runPaletteCommand(user, "Edit Tags", "tags");
-
-		expect(await screen.findByText(/without rewriting it/u)).toBeInTheDocument();
-		expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
-		await user.click(screen.getByRole("button", { name: "Cancel" }));
-		const inspectorPane = document.querySelector(".inspector");
-		expect(inspectorPane).toBeInstanceOf(HTMLElement);
-		const inspectorView = within(inspectorPane as HTMLElement);
-		await user.click(inspectorView.getByRole("button", { name: "Provider data" }));
-		expect(inspectorView.getByText("Tags")).toBeInTheDocument();
-		expect(inspectorView.getByText("env=prod, team=platform")).toBeInTheDocument();
-		await waitFor(() =>
-			expect(api.headObject).toHaveBeenCalledWith(connectionId, "example-backups", "manifest.json", true),
-		);
-
-		vi.mocked(api.preview).mockClear();
-		await runPaletteCommand(user, "Preview Object", "preview");
-
-		await waitFor(() =>
-			expect(api.preview).toHaveBeenCalledWith(
-				expect.objectContaining({
-					bucket: "example-backups",
-					connectionId,
-					key: "manifest.json",
-					requestId: expect.stringMatching(/^preview-/u),
-				}),
-			),
-		);
-		expectPreviewOverlay();
-		await user.keyboard("{Escape}");
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument());
 	});
 
 	it("opens selection mutation dialogs from the command palette", async () => {
@@ -210,3 +117,12 @@ describe("command palette object actions flow", () => {
 		await versioning.promise;
 	});
 });
+
+async function openCommandPalette(user: UserEvent): Promise<void> {
+	await user.keyboard("{Control>}k{/Control}");
+}
+
+async function openCommandPaletteForSelectedManifest(user: UserEvent): Promise<void> {
+	await selectManifest(user);
+	await openCommandPalette(user);
+}

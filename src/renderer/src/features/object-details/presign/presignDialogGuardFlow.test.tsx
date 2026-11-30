@@ -1,22 +1,97 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { NormalizedError } from "../../../../../shared/types.js";
+import type { NormalizedError, AppState, RendererSnapshot } from "../../../../../shared/types.js";
 import {
 	chooseInspectorAction,
 	connectionId,
 	installAppTestHooks,
 	makeManifestDetails,
+	makeActiveTabSwitchSnapshot,
+	makeState,
+	renderWithMockApi,
+	selectManifest,
 } from "../../../test/appTestHarness.js";
-import {
-	expectPresignDialogClosed,
-	expectStalePresignDialogClosed,
-	openPresignDialog,
-	renderPresignStaleHarness,
-	renderSelectedManifest,
-} from "./presignDialogGuardFlowTestHelpers.js";
+
+const stalePresignSelectionMessage = "Presign selection changed. Select the object again to create a presigned URL.";
+const presignDialogName = "Presigned GET";
+
+type SnapshotChanged = BuckyApi["onSnapshotChanged"];
+type SnapshotCallback = Parameters<SnapshotChanged>[0];
+type PresignGuardApiOverrides = Partial<Pick<BuckyApi, "headObject" | "presign">>;
+
+async function renderSelectedManifest(
+	options: {
+		api?: Partial<BuckyApi>;
+		appState?: AppState;
+	} = {},
+) {
+	const { api } = await renderWithMockApi({
+		appState: options.appState,
+		api: options.api,
+	});
+	const user = userEvent.setup();
+
+	await selectManifest(user);
+
+	return { api, user };
+}
+
+async function renderPresignStaleHarness(
+	options: {
+		api?: PresignGuardApiOverrides;
+		appState?: AppState;
+		switchedSnapshot?: RendererSnapshot;
+	} = {},
+) {
+	let pushSnapshot: SnapshotCallback | undefined;
+	const initialState = options.appState ?? makeState();
+	const switchedSnapshot = options.switchedSnapshot ?? makeActiveTabSwitchSnapshot(initialState);
+	const { api, user } = await renderSelectedManifest({
+		appState: initialState,
+		api: {
+			...options.api,
+			onSnapshotChanged: vi.fn<SnapshotChanged>((callback) => {
+				pushSnapshot = callback;
+				return () => undefined;
+			}),
+		},
+	});
+
+	async function waitForSnapshotListener(): Promise<void> {
+		await waitFor(() => expect(pushSnapshot).toBeDefined());
+	}
+
+	function pushSwitchedSnapshot(): void {
+		act(() => {
+			pushSnapshot?.(switchedSnapshot);
+		});
+	}
+
+	return {
+		api,
+		pushSwitchedSnapshot,
+		user,
+		waitForSnapshotListener,
+	};
+}
+
+async function openPresignDialog(user: UserEvent): Promise<HTMLElement> {
+	await chooseInspectorAction(user, "Create presigned URL");
+	return screen.findByRole("dialog", { name: presignDialogName });
+}
+
+function expectPresignDialogClosed(): void {
+	expect(screen.queryByRole("dialog", { name: presignDialogName })).toBeNull();
+}
+
+async function expectStalePresignDialogClosed(): Promise<void> {
+	expect(await screen.findByText(stalePresignSelectionMessage)).toBeInTheDocument();
+	expectPresignDialogClosed();
+}
 
 type Presign = Pick<BuckyApi, "presign">["presign"];
 

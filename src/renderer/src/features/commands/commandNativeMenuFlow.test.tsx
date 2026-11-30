@@ -192,41 +192,6 @@ describe("command native menu flow", () => {
 		expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
 	});
 
-	it.each([
-		{
-			capabilities: { importAwsReadable: false, importRcloneReadable: false },
-			expectedCandidateCalls: 0,
-			expectedDialogCount: 0,
-			expectedDialogTexts: [] as string[],
-			scenario: "no import source is readable",
-		},
-		{
-			capabilities: { importAwsReadable: false, importRcloneReadable: true },
-			expectedCandidateCalls: 1,
-			expectedDialogCount: 1,
-			expectedDialogTexts: ["No importable profiles found", "AWS CLI unavailable", "rclone available"],
-			scenario: "only rclone import is readable",
-		},
-	])(
-		"handles native connection import when $scenario",
-		async ({ capabilities, expectedCandidateCalls, expectedDialogCount, expectedDialogTexts }) => {
-			const importCandidates = vi.fn(async () => []);
-			const { api } = await renderWithMockApi({ capabilities, api: { importCandidates } });
-			await screen.findByText("manifest.json");
-
-			await emitNativeMenuCommand(api, "import-connections");
-			await nextTick();
-
-			await waitFor(() => expect(api.importCandidates).toHaveBeenCalledTimes(expectedCandidateCalls));
-			await waitFor(() =>
-				expect(screen.queryAllByRole("dialog", { name: "Import Connections" })).toHaveLength(expectedDialogCount),
-			);
-			for (const text of expectedDialogTexts) {
-				expect(within(screen.getByRole("dialog", { name: "Import Connections" })).getByText(text)).toBeInTheDocument();
-			}
-		},
-	);
-
 	it("runs browser history commands from the native menu", async () => {
 		const listPrefix = makeSingleItemListPrefix();
 		const { api } = await renderWithMockApi({

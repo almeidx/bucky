@@ -1,47 +1,17 @@
 import { describe, expect, it } from "vitest";
-import {
-	objectListFocusStore,
-	resetObjectListFocus,
-	setFocusedRowId,
-	setSelectionAnchorRowId,
-} from "./objectListFocusStore.js";
-
-function seedObjectListFocus(): void {
-	setFocusedRowId("object:alpha");
-	setSelectionAnchorRowId("object:alpha");
-}
+import { getFocusedRowId, getNavigationRowId, setFocusedRowId } from "./objectListFocusStore.js";
 
 describe("objectListFocusStore", () => {
-	it("preserves the current state object for no-op functional updates", () => {
-		seedObjectListFocus();
-		const previous = objectListFocusStore.state;
-
-		setFocusedRowId((current) => current);
-		setSelectionAnchorRowId((current) => current);
-
-		expect(objectListFocusStore.state).toBe(previous);
-	});
-
-	it("updates and resets object-list focus state", () => {
-		seedObjectListFocus();
-
-		expect(objectListFocusStore.state).toEqual({
-			focusedRowId: "object:alpha",
-			navigationRowId: "object:alpha",
-			selectionAnchorRowId: "object:alpha",
-		});
-
+	it("moves the navigation row with the focused row and remembers it once focus leaves the list", () => {
+		setFocusedRowId("object:alpha");
 		setFocusedRowId((current) => (current === "object:alpha" ? "object:beta" : current));
-		setSelectionAnchorRowId((current) => (current === "object:alpha" ? "object:beta" : current));
 
-		expect(objectListFocusStore.state).toEqual({
-			focusedRowId: "object:beta",
-			navigationRowId: "object:beta",
-			selectionAnchorRowId: "object:beta",
-		});
+		expect(getFocusedRowId()).toBe("object:beta");
+		expect(getNavigationRowId()).toBe("object:beta");
 
-		resetObjectListFocus();
+		setFocusedRowId(undefined);
 
-		expect(objectListFocusStore.state).toEqual({});
+		expect(getFocusedRowId()).toBeUndefined();
+		expect(getNavigationRowId()).toBe("object:beta");
 	});
 });

@@ -28,7 +28,7 @@ interface ErrorSignals {
 	common: Pick<NormalizedError, "redactedDetail" | "httpStatus" | "providerRequestId" | "retryCount">;
 }
 
-export function normalizeError(error: unknown, operation = "operation"): NormalizedError {
+export function normalizeError(error: unknown, operation: string): NormalizedError {
 	if (isNormalizedError(error)) {
 		return error;
 	}

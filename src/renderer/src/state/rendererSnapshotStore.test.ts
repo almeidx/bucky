@@ -15,9 +15,6 @@ import {
 	applyVerboseLoggingSnapshot,
 	getRendererActiveTab,
 	getRendererSnapshot,
-	INITIAL_RENDERER_SNAPSHOT_STATE,
-	rendererSnapshotStore,
-	resetRendererSnapshot,
 	setRendererSnapshot,
 	useRendererActiveConnection,
 	useRendererActiveTab,
@@ -181,35 +178,6 @@ describe("rendererSnapshotStore", () => {
 const snapshotConnection = makeConnection();
 const snapshotTab = makeTab(snapshotConnection.id);
 const snapshot = makeConnectionSnapshot(snapshotConnection, snapshotTab);
-
-describe("rendererSnapshotStore state", () => {
-	it("preserves the current state object for no-op functional updates", () => {
-		setRendererSnapshot(snapshot);
-		const previous = rendererSnapshotStore.state;
-
-		setRendererSnapshot((current) => current);
-
-		expect(rendererSnapshotStore.state).toBe(previous);
-	});
-
-	it("updates and resets the renderer snapshot", () => {
-		setRendererSnapshot(snapshot);
-
-		expect(rendererSnapshotStore.state).toEqual({ snapshot });
-
-		resetRendererSnapshot();
-
-		expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
-	});
-
-	it("returns to the initial state when a functional update clears the snapshot", () => {
-		setRendererSnapshot(snapshot);
-
-		setRendererSnapshot(() => undefined);
-
-		expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
-	});
-});
 
 describe("rendererSnapshotStore selectors", () => {
 	it("returns stable chrome-action defaults before the renderer snapshot is ready", () => {

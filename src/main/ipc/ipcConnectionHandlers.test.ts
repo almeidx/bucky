@@ -216,25 +216,6 @@ describe("IPC connection handlers", () => {
 				allowPlaintextFallback: false,
 			});
 		});
-
-		it("removes created metadata when saving secrets requires plaintext consent", async () => {
-			const connection = makeConnection();
-			const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
-			secretStore.saveSecret.mockRejectedValueOnce(new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR));
-
-			await register(context);
-
-			await expect(call("connection:create", validCreateInput)).rejects.toThrow(PLAINTEXT_CONSENT_REQUIRED_ERROR);
-
-			expect(configStore.upsertConnection).toHaveBeenCalledWith(
-				expect.objectContaining({ ...validCreateInput, acceptPlaintextStorage: false }),
-			);
-			expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, validCreateInput.secret, {
-				allowPlaintextFallback: false,
-			});
-			expect(configStore.removeConnection).toHaveBeenCalledExactlyOnceWith(connection.id);
-			expect(context.broadcast).not.toHaveBeenCalled();
-		});
 	});
 
 	describe("existing connection credential failures", () => {

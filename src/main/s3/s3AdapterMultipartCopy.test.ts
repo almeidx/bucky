@@ -205,6 +205,36 @@ describe("S3Adapter multipart copy", () => {
 		expect(awsMock.send.mock.calls[3]?.[0]?.input.CopySourceRange).toBe("bytes=0-1");
 	});
 
+	it.each([
+		{ label: "a zero threshold", threshold: 0, size: 13, multipart: false },
+		{ label: "a non-finite threshold", threshold: Number.NaN, size: 13, multipart: false },
+		{
+			label: "a threshold above the single-copy limit",
+			threshold: Number.MAX_SAFE_INTEGER,
+			size: MULTIPART_SIZE,
+			multipart: true,
+		},
+	])("keeps the provider single-copy limit for $label", async ({ threshold, size, multipart }) => {
+		const adapter = await createAdapter({}, {}, undefined, { multipartCopyThresholdBytes: threshold });
+		awsMock.send.mockImplementation(async (command: { constructor: { name: string } }) => {
+			switch (command.constructor.name) {
+				case "HeadObjectCommand":
+					return { ContentLength: size, ETag: '"source-etag"', Metadata: {} };
+				case "CreateMultipartUploadCommand":
+					return { UploadId: "upload-1" };
+				case "UploadPartCopyCommand":
+					return { CopyPartResult: { ETag: '"part"' } };
+				default:
+					return {};
+			}
+		});
+
+		await copyLargeObject(adapter, { size });
+
+		expect(sentCommandNames().includes("CompleteMultipartUploadCommand")).toBe(multipart);
+		expect(sentCommandNames().includes("CopyObjectCommand")).toBe(!multipart);
+	});
+
 	it("continues multipart copy without tags when source tag reading fails", async () => {
 		const adapter = await createAdapter();
 		awsMock.send

@@ -1,23 +1,99 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { NormalizedError } from "../../../../../shared/types.js";
+import type { NormalizedError, DirectJumpResult, HeadObjectDetails } from "../../../../../shared/types.js";
 import { makeManifestDetails } from "../../../test/appTestFixtures.js";
-import { connectionId, installAppTestHooks } from "../../../test/appTestHarness.js";
-import {
-	exactObjectBucket,
-	exactObjectDirectJump,
-	exactObjectKey,
-	exactObjectPath,
-	exactObjectPrefix,
-	expectReportsBucketActiveAndVerified,
-	renderExactObjectJump,
-	submitExactObjectJump,
-} from "./directJumpExactObjectFlowTestHelpers.js";
+import { connectionId, installAppTestHooks, renderWithMockApi } from "../../../test/appTestHarness.js";
 
+const exactObjectBucket = "reports";
+const exactObjectKey = "archive/report.csv";
+const exactObjectPath = "s3://reports/archive/report.csv";
+const exactObjectPrefix = "archive/";
+
+type DirectJump = Pick<BuckyApi, "directJump">["directJump"];
 type HeadObject = Pick<BuckyApi, "headObject">["headObject"];
+type ExactObjectJumpApiOverrides = Partial<Pick<BuckyApi, "directJump" | "headObject" | "listBuckets">>;
+
+async function renderExactObjectJump(options: { api?: ExactObjectJumpApiOverrides } = {}) {
+	const { api } = await renderWithMockApi({
+		api: {
+			directJump: exactObjectDirectJump(),
+			headObject: exactObjectHeadObject(),
+			...options.api,
+		},
+	});
+	const user = userEvent.setup();
+
+	await screen.findByText("manifest.json");
+
+	return { api, user };
+}
+
+async function submitExactObjectJump(user: UserEvent): Promise<void> {
+	await user.type(screen.getByLabelText("Path or S3 URI"), `${exactObjectPath}{Enter}`);
+}
+
+async function expectReportsBucketActiveAndVerified(): Promise<void> {
+	const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
+
+	expect(reportsBucket).toHaveAttribute("aria-current", "page");
+	expect(within(reportsBucket).getByText("pinned")).toBeInTheDocument();
+	expect(
+		within(reportsBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+			"Bucket status: verified",
+		),
+	).toHaveTextContent("verified");
+}
+
+function exactObjectDirectJump() {
+	return vi.fn<DirectJump>(async () => exactObjectDirectJumpResult());
+}
+
+function exactObjectHeadObject() {
+	return vi.fn<HeadObject>(async () => exactObjectDetails());
+}
+
+function exactObjectDirectJumpResult(): DirectJumpResult {
+	return {
+		bucket: exactObjectBucket,
+		prefix: exactObjectPrefix,
+		selectedKey: exactObjectKey,
+		treatedAs: "object",
+		rows: {
+			bucket: exactObjectBucket,
+			prefix: exactObjectPrefix,
+			rows: [
+				{
+					id: `object:${exactObjectKey}`,
+					type: "object",
+					key: exactObjectKey,
+					displayName: "report.csv",
+					size: 256,
+				},
+			],
+			isTruncated: false,
+			loadedCount: 1,
+			statusMessage: "End of prefix.",
+		},
+	};
+}
+
+function exactObjectDetails(patch: Partial<HeadObjectDetails> = {}): HeadObjectDetails {
+	return {
+		bucket: exactObjectBucket,
+		key: exactObjectKey,
+		escapedKey: exactObjectKey,
+		s3Uri: exactObjectPath,
+		size: 256,
+		contentType: "text/csv",
+		metadata: {},
+		...patch,
+	};
+}
+
 type ListBuckets = Pick<BuckyApi, "listBuckets">["listBuckets"];
 
 const resolvedTab = expect.objectContaining({

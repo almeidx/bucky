@@ -30,7 +30,7 @@ export function createMainWindowOptions(
 	};
 }
 
-export interface PermissionSessionLike {
+interface PermissionSessionLike {
 	setPermissionRequestHandler: (
 		handler: ((webContents: unknown, permission: string, callback: (granted: boolean) => void) => void) | null,
 	) => void;
@@ -46,15 +46,15 @@ export function installPermissionPolicy(session: PermissionSessionLike): void {
 	session.setPermissionCheckHandler((_webContents, permission) => ALLOWED_PERMISSIONS.has(String(permission)));
 }
 
-export interface NavigationEventLike {
+interface NavigationEventLike {
 	preventDefault: () => void;
 }
 
-export interface WindowOpenDetailsLike {
+interface WindowOpenDetailsLike {
 	url: string;
 }
 
-export interface WebContentsSecurityLike {
+interface WebContentsSecurityLike {
 	on: (event: "will-navigate", listener: (event: NavigationEventLike, url: string) => void) => void;
 	setWindowOpenHandler: (handler: (details: WindowOpenDetailsLike) => { action: "allow" | "deny" }) => void;
 }

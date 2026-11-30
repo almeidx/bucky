@@ -23,21 +23,10 @@ import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendere
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import {
-	type ConnectionEditorValidationStartState,
-	connectionEditorValidationStartState,
-	connectionInputFromValues,
-	connectionSaveRequest,
-	connectionSecretFromValues,
-	connectionTestFailureState,
-	createConnectionInputFromValues,
 	isPlaintextConsentRequiredError,
 	openConnectionEditor,
-	parsePinnedBuckets,
-	refreshedConnectionForValidation,
 	saveConnection,
-	stringOrUndefined,
 	testConnectionFromEditor,
-	updateConnectionInputFromValues,
 } from "./connectionEditor.js";
 import type { ConnectionFormValues } from "./connectionFormState.js";
 
@@ -53,21 +42,6 @@ const validation: ValidationResult = {
 	ok: true,
 	checkedAt: "2026-06-22T00:00:00.000Z",
 	message: "Connected.",
-};
-const checkedAt = "2026-06-21T12:30:00.000Z";
-
-const tlsError: NormalizedError = {
-	category: "tls",
-	title: "TLS error",
-	message: " Certificate rejected. ",
-	hint: "Check the certificate.",
-};
-
-const blankError: NormalizedError = {
-	category: "network",
-	title: "Network error",
-	message: " ",
-	hint: "Check the endpoint.",
 };
 
 function connectionMetadata(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
@@ -191,19 +165,78 @@ describe("saving a connection", () => {
 
 		await saveConnection(formValues({ displayName: "Created" }));
 
-		expect(api.createConnection).toHaveBeenCalledWith(
-			expect.objectContaining({
-				displayName: "Created",
-				secret: expect.objectContaining({
-					accessKeyId: "MINIO_ACCESS",
-					secretAccessKey: "MINIO_SECRET",
-				}),
-			}),
-		);
+		expect(api.createConnection).toHaveBeenCalledExactlyOnceWith({
+			displayName: "Created",
+			provider: "minio",
+			endpoint: "https://minio.example.test",
+			region: "us-east-1",
+			addressing: "path",
+			customCaBundlePath: "/etc/ssl/minio-ca.pem",
+			skipTlsVerify: false,
+			acceptedHttpWarning: true,
+			acceptedTlsWarning: true,
+			acceptPlaintextStorage: false,
+			pinnedBuckets: ["backups", "logs", "reports"],
+			secret: {
+				accessKeyId: "MINIO_ACCESS",
+				secretAccessKey: "MINIO_SECRET",
+				sessionToken: "session-token",
+				sessionExpiresAt: "2026-06-22T12:00:00.000Z",
+			},
+		});
 		expect(api.updateConnection).not.toHaveBeenCalled();
 		expect(getRendererSnapshot()?.config).toBe(snapshot.config);
 		expect(getDialogState()).toEqual({ kind: "none" });
 	});
+
+	it("sends blank optional fields as absent, keeps credentials verbatim, and keeps repeated pinned names", async () => {
+		const { api } = setup({ dialog: { kind: "connection" } });
+
+		await saveConnection(
+			formValues({
+				accessKeyId: "  MINIO_ACCESS  ",
+				secretAccessKey: "  MINIO_SECRET  ",
+				sessionToken: "  ",
+				sessionExpiresAt: "\n",
+				customCaBundlePath: "  ",
+				pinnedBuckets: " backups, logs\n\nbackups\n reports/ ",
+			}),
+		);
+
+		expect(api.createConnection).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				customCaBundlePath: undefined,
+				pinnedBuckets: ["backups", "logs", "backups", "reports/"],
+				secret: {
+					accessKeyId: "  MINIO_ACCESS  ",
+					secretAccessKey: "  MINIO_SECRET  ",
+					sessionToken: undefined,
+					sessionExpiresAt: undefined,
+				},
+			}),
+		);
+	});
+
+	it.each([
+		{ label: "only the access key is entered", accessKeyId: "MINIO_ACCESS", secretAccessKey: "", replaces: false },
+		{
+			label: "both key fields are entered",
+			accessKeyId: "MINIO_ACCESS",
+			secretAccessKey: "MINIO_SECRET",
+			replaces: true,
+		},
+	])(
+		"replaces stored credentials on edit: $replaces when $label",
+		async ({ accessKeyId, secretAccessKey, replaces }) => {
+			const { api } = setup({ dialog: { kind: "connection", connection: connectionMetadata() } });
+
+			await saveConnection(formValues({ accessKeyId, secretAccessKey }));
+
+			const input = vi.mocked(api.updateConnection).mock.calls[0]![0];
+			expect(input.id).toBe(connectionId);
+			expect("secret" in input).toBe(replaces);
+		},
+	);
 
 	it("updates edited connections without replacement secrets unless both key fields are present", async () => {
 		const snapshot = rendererSnapshot([connectionMetadata({ displayName: "Updated" })]);
@@ -294,6 +327,20 @@ describe("saving a connection", () => {
 });
 
 describe("testing a connection from the editor", () => {
+	it("opens the editor on a connection tested from outside it, showing its last result while the test runs", async () => {
+		const pending = Promise.withResolvers<ValidationResult>();
+		const lastValidation = { ok: false, checkedAt: "2026-06-20T00:00:00.000Z", message: "Last check failed." };
+		const connection = connectionMetadata({ lastValidation });
+		setup({ api: { testConnection: vi.fn<TestConnection>(() => pending.promise) } });
+
+		const testing = testConnectionFromEditor(connection);
+
+		expect(getDialogState()).toEqual({ kind: "connection", connection, validation: lastValidation, testing: true });
+
+		pending.resolve(validation);
+		await testing;
+	});
+
 	it("ignores connection tests without an explicit or edited connection", async () => {
 		const { api } = setup({ dialog: { kind: "none" } });
 
@@ -484,143 +531,7 @@ describe("testing a connection from the editor", () => {
 	});
 });
 
-describe("connection editor input state", () => {
-	it("parses pinned buckets without deduping or normalizing names", () => {
-		expect(parsePinnedBuckets(" backups, logs\nbackups\n reports/ ")).toEqual([
-			"backups",
-			"logs",
-			"backups",
-			"reports/",
-		]);
-	});
-
-	it("trims optional strings to undefined when empty", () => {
-		expect(stringOrUndefined(" value ")).toBe("value");
-		expect(stringOrUndefined(" \n ")).toBeUndefined();
-		expect(stringOrUndefined(undefined)).toBeUndefined();
-	});
-
-	it("builds create inputs from form values", () => {
-		expect(createConnectionInputFromValues(formValues())).toEqual({
-			displayName: "Local MinIO",
-			provider: "minio",
-			endpoint: "https://minio.example.test",
-			region: "us-east-1",
-			addressing: "path",
-			customCaBundlePath: "/etc/ssl/minio-ca.pem",
-			skipTlsVerify: false,
-			acceptedHttpWarning: true,
-			acceptedTlsWarning: true,
-			acceptPlaintextStorage: false,
-			pinnedBuckets: ["backups", "logs", "reports"],
-			secret: {
-				accessKeyId: "MINIO_ACCESS",
-				secretAccessKey: "MINIO_SECRET",
-				sessionToken: "session-token",
-				sessionExpiresAt: "2026-06-22T12:00:00.000Z",
-			},
-		});
-	});
-
-	it("trims optional fields while preserving required credential values", () => {
-		const values = formValues({
-			accessKeyId: "  MINIO_ACCESS  ",
-			secretAccessKey: "  MINIO_SECRET  ",
-			sessionToken: "  ",
-			sessionExpiresAt: "\n",
-			customCaBundlePath: "  ",
-			pinnedBuckets: " backups, \n logs \n\n reports ",
-		});
-
-		expect(connectionInputFromValues(values)).toMatchObject({
-			customCaBundlePath: undefined,
-			pinnedBuckets: ["backups", "logs", "reports"],
-		});
-		expect(connectionSecretFromValues(values)).toEqual({
-			accessKeyId: "  MINIO_ACCESS  ",
-			secretAccessKey: "  MINIO_SECRET  ",
-			sessionToken: undefined,
-			sessionExpiresAt: undefined,
-		});
-	});
-
-	it("omits replacement secrets for edits unless both key fields are present", () => {
-		expect(
-			updateConnectionInputFromValues(connectionId, formValues({ accessKeyId: "", secretAccessKey: "" })),
-		).not.toHaveProperty("secret");
-		expect(
-			updateConnectionInputFromValues(connectionId, formValues({ accessKeyId: "MINIO_ACCESS", secretAccessKey: "" })),
-		).not.toHaveProperty("secret");
-		expect(
-			updateConnectionInputFromValues(
-				connectionId,
-				formValues({ accessKeyId: "MINIO_ACCESS", secretAccessKey: "MINIO_SECRET" }),
-			),
-		).toMatchObject({
-			id: connectionId,
-			secret: {
-				accessKeyId: "MINIO_ACCESS",
-				secretAccessKey: "MINIO_SECRET",
-			},
-		});
-	});
-
-	it("builds discriminated create and update save requests", () => {
-		expect(connectionSaveRequest(formValues()).kind).toBe("create");
-		expect(connectionSaveRequest(formValues(), connectionId)).toMatchObject({
-			kind: "update",
-			input: { id: connectionId },
-		});
-	});
-});
-
-describe("connection editor failure state", () => {
-	it.each([
-		{
-			name: "trims normalized error messages",
-			error: tlsError,
-			expected: {
-				message: "Certificate rejected.",
-				status: "Connection test failed: Certificate rejected.",
-				validation: {
-					ok: false,
-					checkedAt,
-					message: "Certificate rejected.",
-					error: tlsError,
-				},
-			},
-		},
-		{
-			name: "carries plain error messages through",
-			error: new Error("Network down."),
-			expected: {
-				message: "Network down.",
-				status: "Connection test failed: Network down.",
-				validation: {
-					ok: false,
-					checkedAt,
-					message: "Network down.",
-				},
-			},
-		},
-		{
-			name: "falls back when the normalized message is blank",
-			error: blankError,
-			expected: {
-				message: "Action failed.",
-				status: "Connection test failed: Action failed.",
-				validation: {
-					ok: false,
-					checkedAt,
-					message: "Action failed.",
-					error: blankError,
-				},
-			},
-		},
-	])("builds connection test failure state that $name", ({ error, expected }) => {
-		expect(connectionTestFailureState(error, checkedAt)).toEqual(expected);
-	});
-
+describe("plaintext consent rejections", () => {
 	it.each([
 		{
 			name: "unwraps remote-method plaintext consent rejections",
@@ -641,77 +552,5 @@ describe("connection editor failure state", () => {
 		},
 	])("$name", ({ error, expected }) => {
 		expect(isPlaintextConsentRequiredError(error)).toBe(expected);
-	});
-});
-
-describe("connection editor dialog state", () => {
-	it("falls back to the edited connection when the snapshot no longer lists it", () => {
-		const fallback = connectionMetadata({ displayName: "Fallback" });
-
-		expect(refreshedConnectionForValidation(rendererSnapshot([]), fallback)).toBe(fallback);
-	});
-});
-
-describe("connectionEditorValidationStartState", () => {
-	const editedConnection = connectionMetadata();
-	const editedValidation = {
-		checkedAt: "2026-07-02T00:00:00.000Z",
-		message: "Last check failed.",
-		ok: false,
-	};
-	const explicitConnection = connectionMetadata({
-		lastValidation: {
-			checkedAt: "2026-07-02T00:00:00.000Z",
-			message: "Connection verified.",
-			ok: true,
-		},
-	});
-
-	it.each<{
-		name: string;
-		dialog: DialogState;
-		connection?: ConnectionMetadata;
-		expected: ConnectionEditorValidationStartState | undefined;
-	}>([
-		{
-			name: "returns undefined when no explicit or edited connection is available",
-			dialog: { kind: "none" },
-			connection: undefined,
-			expected: undefined,
-		},
-		{
-			name: "uses the edited connection and preserves the current dialog validation",
-			dialog: {
-				kind: "connection",
-				connection: editedConnection,
-				validation: editedValidation,
-			},
-			connection: undefined,
-			expected: {
-				connection: editedConnection,
-				dialog: {
-					kind: "connection",
-					connection: editedConnection,
-					validation: editedValidation,
-					testing: true,
-				},
-			},
-		},
-		{
-			name: "uses explicit connections and falls back to their last validation",
-			dialog: { kind: "none" },
-			connection: explicitConnection,
-			expected: {
-				connection: explicitConnection,
-				dialog: {
-					kind: "connection",
-					connection: explicitConnection,
-					validation: explicitConnection.lastValidation,
-					testing: true,
-				},
-			},
-		},
-	])("$name", ({ dialog, connection, expected }) => {
-		expect(connectionEditorValidationStartState(dialog, connection)).toEqual(expected);
 	});
 });

@@ -1,12 +1,10 @@
 /* @vitest-environment happy-dom */
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { BrowseTabState, ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../state/dialogSources.js";
 import {
 	type AppTransientSurfaceState,
-	hasOpenAppTransientSurfaceElement,
 	isAppTransientSurfaceOpen,
-	isTableKeyboardFocus,
 	type KeyPress,
 	resolvePreviewShortcut,
 	resolveWindowShortcut,
@@ -110,14 +108,6 @@ function resolveShortcutPlan(patch: Partial<ShortcutOptions> = {}): ShortcutPlan
 
 const activeTab = makeTab();
 const selectedTab = makeTab({ selectedKeys: [objectRow.key] });
-const NO_TRANSIENT_SURFACES: AppTransientSurfaceState = {
-	bucketContextMenuOpen: false,
-	contextMenuOpen: false,
-	diagnosticsOpen: false,
-	dialogOpen: false,
-	paletteOpen: false,
-	previewOverlayOpen: false,
-};
 
 const ignored: ShortcutPlan = { commands: [], preventDefault: false };
 
@@ -513,45 +503,5 @@ describe("preview shortcut resolution", () => {
 		],
 	])("%s", (_name, options, expected) => {
 		expect(resolvePreviewShortcut(options)).toEqual(expected);
-	});
-});
-
-describe("app keyboard shortcut focus scopes", () => {
-	it("detects when keyboard focus is inside the object table", () => {
-		const table = document.createElement("div");
-		const child = document.createElement("button");
-		const outside = document.createElement("button");
-		table.append(child);
-
-		expect(isTableKeyboardFocus(child, table)).toBe(true);
-		expect(isTableKeyboardFocus(outside, table)).toBe(false);
-		expect(isTableKeyboardFocus(null, table)).toBe(false);
-		expect(isTableKeyboardFocus(child, null)).toBe(false);
-	});
-});
-
-describe("app transient surface elements", () => {
-	afterEach(() => document.body.replaceChildren());
-
-	it.each(["alert-dialog-content", "context-menu-content", "dialog-content", "dropdown-menu-content", "sheet-content"])(
-		"recognizes an open %s element",
-		(slot) => {
-			const surface = document.createElement("div");
-			surface.dataset.slot = slot;
-			surface.dataset.open = "";
-			document.body.append(surface);
-
-			expect(hasOpenAppTransientSurfaceElement(document)).toBe(true);
-		},
-	);
-
-	it("treats a closed surface element and an all-false state as inactive", () => {
-		const closedDialog = document.createElement("div");
-		closedDialog.dataset.slot = "dialog-content";
-		closedDialog.dataset.closed = "";
-		document.body.append(closedDialog);
-
-		expect(hasOpenAppTransientSurfaceElement(document)).toBe(false);
-		expect(isAppTransientSurfaceOpen(NO_TRANSIENT_SURFACES)).toBe(false);
 	});
 });

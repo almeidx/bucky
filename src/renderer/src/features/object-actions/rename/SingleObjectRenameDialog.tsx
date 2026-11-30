@@ -205,11 +205,7 @@ interface SingleObjectRenameNameFieldProps {
 	form: RenameDialogFormApi;
 }
 
-export function SingleObjectRenameNameField({
-	disabled,
-	dialog,
-	form,
-}: SingleObjectRenameNameFieldProps): ReactElement {
+function SingleObjectRenameNameField({ disabled, dialog, form }: SingleObjectRenameNameFieldProps): ReactElement {
 	return (
 		<form.Field name="singleObjectName">
 			{(field) => {

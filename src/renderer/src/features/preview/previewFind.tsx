@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 
 // Only this many matches become DOM elements. All remaining preview text stays selectable.
-export const PREVIEW_FIND_HIGHLIGHT_LIMIT = 256;
+const PREVIEW_FIND_HIGHLIGHT_LIMIT = 256;
 
 export interface PreviewFindMatches {
 	// UTF-16 start/end pairs preserve the original text, including Unicode case-insensitive matches.

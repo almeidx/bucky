@@ -32,7 +32,7 @@ import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnap
 import { promptForRegionAdoption } from "../region-adoption/regionAdoptionPromptState.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../row-ceiling/rowSoftCeiling.js";
 
-export interface RegionRetryOptions {
+interface RegionRetryOptions {
 	regionAdoptionAttempted?: boolean;
 	restoreSelection?: boolean;
 	source?: DialogSource;
@@ -227,14 +227,11 @@ function stopForSettledPageListRequest(cancelState: PageListCancelState, options
 	return false;
 }
 
-export function cancelPageListRequestStatusLabel(cancelState: PageListCancelState): string {
+function cancelPageListRequestStatusLabel(cancelState: PageListCancelState): string {
 	return cancelState.kind === "prefetch" ? "Cancel next page load" : "Cancel prefix load";
 }
 
-export function cancelingPageListObjectPage(
-	current: ObjectPageState,
-	cancelState: PageListCancelState,
-): ObjectPageState {
+function cancelingPageListObjectPage(current: ObjectPageState, cancelState: PageListCancelState): ObjectPageState {
 	const refreshingExistingRows = cancelState.kind === "refresh" && current.rows.length > 0;
 	return {
 		...current,
@@ -247,10 +244,7 @@ export function cancelingPageListObjectPage(
 	};
 }
 
-export function canceledPageListObjectPage(
-	current: ObjectPageState,
-	cancelState: PageListCancelState,
-): ObjectPageState {
+function canceledPageListObjectPage(current: ObjectPageState, cancelState: PageListCancelState): ObjectPageState {
 	const refreshingExistingRows = cancelState.kind === "refresh" && current.rows.length > 0;
 	return {
 		...current,
@@ -264,7 +258,7 @@ export function canceledPageListObjectPage(
 	};
 }
 
-export function stalePrefixRefreshObjectPage(current: ObjectPageState, staleStatus?: string): ObjectPageState {
+function stalePrefixRefreshObjectPage(current: ObjectPageState, staleStatus?: string): ObjectPageState {
 	return {
 		...current,
 		loading: false,
@@ -272,11 +266,11 @@ export function stalePrefixRefreshObjectPage(current: ObjectPageState, staleStat
 	};
 }
 
-export function prefixPrefetchOptions(tab: BrowseTabState): RegionRetryOptions {
+function prefixPrefetchOptions(tab: BrowseTabState): RegionRetryOptions {
 	return { source: dialogSourceFromTab(tab) };
 }
 
-export function loadingNextPageObjectPage(current: ObjectPageState): ObjectPageState {
+function loadingNextPageObjectPage(current: ObjectPageState): ObjectPageState {
 	return {
 		...current,
 		continuationMessage: undefined,
@@ -297,7 +291,7 @@ function prefetchRowSoftCeilingObjectPage(current: ObjectPageState): ObjectPageS
 	};
 }
 
-export function prefetchedNextPageObjectPage(
+function prefetchedNextPageObjectPage(
 	rows: ObjectRow[],
 	result: ListPrefixResult,
 	reachedCeiling: boolean,
@@ -317,7 +311,7 @@ export function prefetchedNextPageObjectPage(
 	};
 }
 
-export function prefixPrefetchFailureState(error: unknown): PrefixListFailureState {
+function prefixPrefetchFailureState(error: unknown): PrefixListFailureState {
 	const normalized = normalizedProviderError(error);
 	return {
 		normalized,
@@ -331,14 +325,14 @@ export function rowSoftCeilingReachedStatus(rowCount: number): string {
 	return `Loaded ${formatCount(rowCount)} rows; row soft ceiling reached.`;
 }
 
-export function prefixRefreshOptions(tab: BrowseTabState, options: RegionRetryOptions): RegionRetryOptions {
+function prefixRefreshOptions(tab: BrowseTabState, options: RegionRetryOptions): RegionRetryOptions {
 	return {
 		...options,
 		source: options.source ?? dialogSourceFromTab(tab),
 	};
 }
 
-export function loadingPrefixObjectPage(current: ObjectPageState): ObjectPageState {
+function loadingPrefixObjectPage(current: ObjectPageState): ObjectPageState {
 	return {
 		...current,
 		continuationMessage: undefined,
@@ -362,7 +356,7 @@ export function refreshedPrefixObjectPage(result: ListPrefixResult, reachedCeili
 	};
 }
 
-export function refreshedPrefixTab(tab: BrowseTabState): BrowseTabState {
+function refreshedPrefixTab(tab: BrowseTabState): BrowseTabState {
 	return {
 		...tab,
 		loaded: true,
@@ -393,7 +387,7 @@ export function prefixStateUpdateFailedObjectPage(
 	};
 }
 
-export function prefixRefreshFailureState(error: unknown): PrefixListFailureState {
+function prefixRefreshFailureState(error: unknown): PrefixListFailureState {
 	const normalized = normalizedProviderError(error);
 	return {
 		normalized,

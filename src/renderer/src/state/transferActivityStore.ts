@@ -26,9 +26,6 @@ export const transferActivityStore = sessionStore(INITIAL_TRANSFER_ACTIVITY_STAT
 			};
 		});
 	},
-	reset(): void {
-		store.setState(() => INITIAL_TRANSFER_ACTIVITY_STATE);
-	},
 	setField<K extends keyof TransferActivityState>(key: K, update: Update<TransferActivityState[K]>): void {
 		store.setState((state) => withField(state, key, update));
 	},
@@ -36,14 +33,6 @@ export const transferActivityStore = sessionStore(INITIAL_TRANSFER_ACTIVITY_STAT
 
 export function dismissWarning(key: string): void {
 	transferActivityStore.actions.dismissWarning(key);
-}
-
-export function resetTransferActivity(): void {
-	transferActivityStore.actions.reset();
-}
-
-export function setDismissedWarningKeys(update: Update<ReadonlySet<string>>): void {
-	transferActivityStore.actions.setField("dismissedWarningKeys", update);
 }
 
 export function setReports(update: Update<OperationReport[]>): void {

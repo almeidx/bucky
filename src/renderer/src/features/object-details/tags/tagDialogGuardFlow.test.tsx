@@ -1,10 +1,11 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { act, screen, within, waitFor } from "@testing-library/react";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { NormalizedError } from "../../../../../shared/types.js";
+import type { BuckyApi } from "../../../../../preload/api.js";
+import type { NormalizedError, AppState, RendererSnapshot } from "../../../../../shared/types.js";
 import {
 	chooseInspectorAction,
 	installAppTestHooks,
@@ -13,20 +14,97 @@ import {
 	nextTick,
 	renderWithMockApi,
 	selectManifest,
+	connectionId,
+	makeActiveTabSwitchSnapshot,
 } from "../../../test/appTestHarness.js";
-import {
-	editTags,
-	expectStageTagEditStarted,
-	expectStaleTagSelectionStatus,
-	expectTagsDialogClosed,
-	openTagsDialog,
-	renderTagSwitchHarness,
-	startPendingTagPreflight,
-	submitTags,
-	tagsDialogName,
-	type HeadObjectResult,
-	type StartTagEditResult,
-} from "./tagDialogGuardFlowTestHelpers.js";
+
+const tagsDialogName = "Edit tags";
+const staleTagSelectionStatus = "Tag edit selection changed. Select the object again to edit tags.";
+
+type HeadObjectResult = Awaited<ReturnType<BuckyApi["headObject"]>>;
+type StartTagEditResult = Awaited<ReturnType<BuckyApi["startTagEdit"]>>;
+
+type TestUser = ReturnType<typeof userEvent.setup>;
+
+async function renderTagSwitchHarness(options: { api?: Partial<BuckyApi>; appState: AppState }): Promise<{
+	api: BuckyApi;
+	switchActiveTab: () => Promise<void>;
+	user: TestUser;
+}> {
+	let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+	const switchedSnapshot = makeActiveTabSwitchSnapshot(options.appState);
+	const { api } = await renderWithMockApi({
+		appState: options.appState,
+		api: {
+			...options.api,
+			onSnapshotChanged: vi.fn((callback) => {
+				pushSnapshot = callback;
+				return () => undefined;
+			}),
+		},
+	});
+
+	return {
+		api,
+		async switchActiveTab() {
+			await waitFor(() => expect(pushSnapshot).toBeDefined());
+			act(() => {
+				pushSnapshot?.(switchedSnapshot);
+			});
+		},
+		user: userEvent.setup(),
+	};
+}
+
+async function openTagsDialog(user: UserEvent): Promise<HTMLElement> {
+	await chooseInspectorAction(user, "Edit tags");
+	return screen.findByRole("dialog", { name: tagsDialogName });
+}
+
+async function editTags(user: UserEvent, dialog: HTMLElement, value = "env=stage"): Promise<void> {
+	await user.clear(within(dialog).getByRole("textbox", { name: "Tags" }));
+	await user.type(within(dialog).getByRole("textbox", { name: "Tags" }), value);
+}
+
+async function submitTags(user: UserEvent, dialog: HTMLElement): Promise<void> {
+	await user.click(within(dialog).getByLabelText("Save Tags"));
+}
+
+async function startPendingTagPreflight(options: {
+	api: BuckyApi;
+	detailsResult: { promise: Promise<HeadObjectResult> };
+	user: UserEvent;
+}): Promise<void> {
+	await selectManifest(options.user);
+	vi.mocked(options.api.headObject).mockClear();
+	vi.mocked(options.api.startTagEdit).mockClear();
+	vi.mocked(options.api.headObject).mockImplementationOnce(() => options.detailsResult.promise);
+
+	await chooseInspectorAction(options.user, "Edit tags");
+	await waitFor(() =>
+		expect(options.api.headObject).toHaveBeenCalledWith(connectionId, "example-backups", "manifest.json", true),
+	);
+}
+
+async function expectStageTagEditStarted(api: BuckyApi): Promise<void> {
+	await waitFor(() =>
+		expect(api.startTagEdit).toHaveBeenCalledWith({
+			connectionId,
+			bucket: "example-backups",
+			key: "manifest.json",
+			tags: { env: "stage" },
+		}),
+	);
+	expect(api.startTagEdit).toHaveBeenCalledOnce();
+}
+
+async function expectStaleTagSelectionStatus(): Promise<void> {
+	expect(await screen.findByText(staleTagSelectionStatus)).toBeInTheDocument();
+}
+
+function expectTagsDialogClosed(): void {
+	expect(screen.queryByRole("dialog", { name: tagsDialogName })).toBeNull();
+}
 
 const unhandled: unknown[] = [];
 

@@ -26,7 +26,7 @@ import { emptyObjectPage, type ObjectPageState, setObjectPage } from "../../stat
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { LOADING_PREFIX_STATUS, refreshPrefix } from "../listing/prefixes/prefixListing.js";
 
-export const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
+const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
 export const STALE_TAB_LIFECYCLE_STATUS = "Tab context changed. Repeat the tab action to continue.";
 
 // What the tab strip shows as in progress: the tab a click is activating and
@@ -61,7 +61,7 @@ export function useCreatingNewTab(): boolean {
 	return useSelector(tabStripProgressStore, (state) => state.creatingNewTab);
 }
 
-export async function activateTab(tab: BrowseTabState): Promise<void> {
+async function activateTab(tab: BrowseTabState): Promise<void> {
 	const source = connectionSelectionSourceFromTab(getRendererActiveTab());
 	const requestId = beginTabActivationRequest();
 	setOpeningBucket(undefined);
@@ -221,11 +221,11 @@ function loadTabBuckets(tab: BrowseTabState | undefined): void {
 	}
 }
 
-export function activateTabFailureStatus(error: unknown): string {
+function activateTabFailureStatus(error: unknown): string {
 	return `Activate tab failed: ${userActionErrorMessage(error)}`;
 }
 
-export function closeTabFailureStatus(error: unknown): string {
+function closeTabFailureStatus(error: unknown): string {
 	return `Close tab failed: ${userActionErrorMessage(error)}`;
 }
 
@@ -260,7 +260,7 @@ interface TabLifecycleCloseContext {
 	source?: ConnectionSelectionSource;
 }
 
-export function tabLifecycleCloseContext(
+function tabLifecycleCloseContext(
 	tabToClose: BrowseTabState,
 	activeBeforeClose?: BrowseTabState,
 ): TabLifecycleCloseContext {
@@ -297,7 +297,7 @@ export function staleTabActivationObjectPageState(current: ObjectPageState): Obj
 	return { ...current, loading: false, status: STALE_TAB_ACTIVATION_STATUS };
 }
 
-export function staleTabLifecycleObjectPageState(current: ObjectPageState): ObjectPageState {
+function staleTabLifecycleObjectPageState(current: ObjectPageState): ObjectPageState {
 	return { ...current, loading: false, status: STALE_TAB_LIFECYCLE_STATUS };
 }
 

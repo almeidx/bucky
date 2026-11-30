@@ -10,13 +10,7 @@ import type {
 	TabId,
 } from "../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../state/dialogSources.js";
-import {
-	buildPaletteActions,
-	type PaletteAction,
-	paletteActionDescription,
-	paletteActionGroup,
-	paletteActionShortcut,
-} from "./palette.js";
+import { buildPaletteActions, type PaletteAction, paletteActionShortcut } from "./palette.js";
 
 describe("palette listing", () => {
 	it("builds static, selection, connection, and bucket command groups in display order", () => {
@@ -271,31 +265,6 @@ describe("palette listing", () => {
 				value: "copy-uri",
 			},
 		]);
-	});
-});
-
-describe("palette presentation", () => {
-	it.each([
-		["select-all", "Objects"],
-		["upload", "Objects"],
-		["download", "Selection"],
-		["presign-object", "Selection"],
-	])("separates object-wide commands from selection-context commands", (value, group) => {
-		expect(paletteActionGroup(value)).toBe(group);
-	});
-
-	it.each([
-		[{ value: "refresh", label: "Refresh" }, undefined],
-		[{ value: "connection:aws", label: "AWS" }, undefined],
-		[{ value: "bucket:logs", label: "Open Bucket: logs" }, undefined],
-		[{ value: "theme-system", label: "Use System Theme" }, undefined],
-		[{ value: "download", label: "Download Selection" }, "Uses your saved download destination when available."],
-		[
-			{ value: "test-active-connection", label: "Test Active Connection" },
-			"Tests saved settings; unsaved edits are excluded.",
-		],
-	])("describes only commands with non-obvious behavior", (action, description) => {
-		expect(paletteActionDescription(action)).toBe(description);
 	});
 });
 

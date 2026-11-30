@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState } from "../../../../../shared/types.js";
+import { emptyObjectPage, getObjectPage } from "../../../state/objectPageStore.js";
 import { installAppTestHooks, makeState, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
 import { prefixResult, startupRow, type ListPrefixResult } from "./objectListPrefixListingFlowTestHelpers.js";
 import {
@@ -173,12 +174,12 @@ describe("object list startup prefix unmount guard", () => {
 	it("does not update the object page store after unmounting during startup prefix listing", async () => {
 		const updateTab = vi.fn<BuckyApi["updateTab"]>(async () => makeState({ loaded: true }));
 		const { startupPage } = await startCancelableStartupPrefix({ updateTab });
-		const { INITIAL_OBJECT_PAGE_STATE, objectPageStore } = await import("../../../state/objectPageStore.js");
+		const initialPage = emptyObjectPage("No prefix loaded.");
 
-		await waitFor(() => expect(objectPageStore.state.loading).toBe(true));
+		await waitFor(() => expect(getObjectPage().loading).toBe(true));
 
 		cleanup();
-		expect(objectPageStore.state).toEqual(INITIAL_OBJECT_PAGE_STATE);
+		expect(getObjectPage()).toEqual(initialPage);
 
 		await act(async () => {
 			startupPage.resolve(lateStartupPrefixResult("late-after-unmount.txt"));
@@ -186,7 +187,7 @@ describe("object list startup prefix unmount guard", () => {
 			await nextTick();
 		});
 
-		expect(objectPageStore.state).toEqual(INITIAL_OBJECT_PAGE_STATE);
+		expect(getObjectPage()).toEqual(initialPage);
 		expect(updateTab).not.toHaveBeenCalled();
 	});
 });

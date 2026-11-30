@@ -1,12 +1,12 @@
 /* @vitest-environment happy-dom */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TabId } from "../../../../../shared/types.js";
+import type { BrowseTabState, ConnectionMetadata, TabId } from "../../../../../shared/types.js";
 import { clearFilterDraft, setFilterDraft } from "../../../state/filterDraftStore.js";
-import { resetObjectListFocus, setNavigationRowId } from "../../../state/objectListFocusStore.js";
-import { resetObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
-import { resetRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { setNavigationRowId } from "../../../state/objectListFocusStore.js";
+import { type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
+import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { makeConnectionSnapshot } from "../../../test/connectionSnapshotTestFixtures.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import {
@@ -15,15 +15,12 @@ import {
 	browserTab,
 	browserViewObjectRows,
 } from "./browserViewModelTestHelpers.js";
-import { getVisibleObjectRows, useBrowserViewModel, type BrowserViewModel } from "./useBrowserViewModel.js";
+import { getVisibleObjectRows, useBrowserViewModel } from "./useBrowserViewModel.js";
+
+type BrowserViewModel = ReturnType<typeof useBrowserViewModel>;
 
 describe("useBrowserViewModel", () => {
 	afterEach(() => {
-		cleanup();
-		clearFilterDraft();
-		resetObjectListFocus();
-		resetObjectPage();
-		resetRendererSnapshot();
 		vi.restoreAllMocks();
 	});
 
@@ -48,6 +45,96 @@ describe("useBrowserViewModel", () => {
 			selectedRows: [focusedRowId],
 			tableSort: { column: "name", direction: "asc" },
 			visibleRows: ["object:alpha.txt", "object:beta.txt"],
+		});
+	});
+
+	it("falls back to the connection region and the first visible navigation row", () => {
+		setNavigationRowId("object:beta.txt");
+		const model = modelFor({
+			tab: browserTab({ bucket: "logs", filterText: "gamma", selectedKeys: ["beta.txt"] }),
+			page: browserObjectPage(browserViewObjectRows()),
+		});
+
+		expect(model.browserStatusLocation).toBe("AWS · us-east-1");
+		expect(model.selectedRows.map((row) => row.id)).toEqual(["object:beta.txt"]);
+		expect(model.visibleRows.map((row) => row.id)).toEqual(["object:gamma.json"]);
+		expect(model.activeRowElementId).toBe(objectRowElementId("object:gamma.json"));
+		expect(model.navigationRowId).toBe("object:gamma.json");
+	});
+
+	it("omits connection-derived values when the active tab has no matching connection", () => {
+		setNavigationRowId("object:beta.txt");
+		const model = modelFor({ connections: [], page: browserObjectPage(browserViewObjectRows()) });
+
+		expect(model.activeConnection).toBeUndefined();
+		expect(model.browserStatusLocation).toBeUndefined();
+		expect(model.navigationRowId).toBe("object:beta.txt");
+	});
+
+	describe("empty state", () => {
+		it("presents an unbound tab with its existing status and sidebar guidance", () => {
+			expect(
+				modelFor({
+					tab: browserTab({ bucket: undefined, connectionId: undefined }),
+					page: browserObjectPage([], { status: "Choose a connection." }),
+				}).emptyState,
+			).toEqual({
+				description: "Select a connection in the sidebar to browse its buckets and objects.",
+				kind: "unbound",
+				title: "Choose a connection.",
+			});
+		});
+
+		it("keeps connection-shell guidance distinct from its operational status", () => {
+			const model = modelFor({
+				tab: browserTab({ bucket: undefined }),
+				page: browserObjectPage([], { status: "List failed." }),
+			});
+
+			expect(model.emptyState).toEqual({
+				description: "Choose a bucket from Navigation to browse its objects.",
+				kind: "prefix",
+			});
+			expect(model.canRefreshEmptyState).toBe(false);
+		});
+
+		it.each<{ name: string; page: Partial<ObjectPageState>; canRefresh: boolean }>([
+			{ name: "a listing that was never loaded", page: { status: "Refresh to load." }, canRefresh: true },
+			{ name: "a failed listing", page: { status: "List failed." }, canRefresh: true },
+			{ name: "a refresh in flight", page: { loading: true, status: "Refreshing objects." }, canRefresh: true },
+			{ name: "an empty prefix", page: { status: "End of prefix." }, canRefresh: false },
+			{ name: "another load in flight", page: { loading: true, status: "Loading..." }, canRefresh: false },
+		])("offers the empty-state refresh for $name: $canRefresh", ({ page, canRefresh }) => {
+			expect(modelFor({ page: browserObjectPage([], page) }).canRefreshEmptyState).toBe(canRefresh);
+		});
+
+		it("labels the empty-state refresh as a first load or a retry", () => {
+			expect(modelFor({ page: browserObjectPage([], { status: "Refresh to load." }) }).emptyRefreshLabel).toBe(
+				"Refresh to load",
+			);
+			expect(modelFor({ page: browserObjectPage([], { status: "List failed." }) }).emptyRefreshLabel).toBe(
+				"Retry refresh",
+			);
+		});
+
+		it("distinguishes no loaded-row filter matches from a genuinely empty prefix", () => {
+			expect(
+				modelFor({ tab: browserTab({ filterText: "missing" }), page: browserObjectPage(browserViewObjectRows()) })
+					.emptyState,
+			).toEqual({
+				description: "Try another filter or clear it.",
+				kind: "filtered",
+				title: "No matches in loaded rows",
+			});
+		});
+
+		it("describes an empty prefix by its status even while a filter is set", () => {
+			expect(
+				modelFor({
+					tab: browserTab({ filterText: "missing" }),
+					page: browserObjectPage([], { status: "End of prefix." }),
+				}).emptyState,
+			).toEqual({ description: "End of prefix.", kind: "prefix" });
 		});
 	});
 
@@ -171,7 +258,7 @@ describe("useBrowserViewModel", () => {
 		});
 		expect(getVisibleObjectRows()).toBe(models.at(-1)?.visibleRows);
 
-		act(() => resetRendererSnapshot());
+		act(() => setRendererSnapshot(undefined));
 		expect(getVisibleObjectRows()).toBe(models.at(-1)?.visibleRows);
 		expect(models.at(-1)?.navigationRowId).toBeUndefined();
 		expect(models.at(-1)?.emptyState.kind).toBe("unbound");
@@ -222,6 +309,21 @@ describe("useBrowserViewModel", () => {
 		expect(sortCalls).toHaveBeenCalledTimes(1);
 	});
 });
+
+function modelFor({
+	connections = [browserConnection()],
+	page,
+	tab = browserTab(),
+}: {
+	connections?: ConnectionMetadata[];
+	page: ObjectPageState;
+	tab?: BrowseTabState;
+}): BrowserViewModel {
+	const snapshot = makeConnectionSnapshot(browserConnection(), tab);
+	setRendererSnapshot({ ...snapshot, config: { ...snapshot.config, connections } });
+	setObjectPage(page);
+	return renderHook(() => useBrowserViewModel()).result.current;
+}
 
 function BrowserViewModelMemoProbe({ onModel }: { onModel: (model: BrowserViewModel) => void }): React.JSX.Element {
 	const [, setRenderCount] = useState(0);

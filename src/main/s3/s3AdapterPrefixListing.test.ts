@@ -17,25 +17,38 @@ describe("S3Adapter prefix listing", () => {
 	it("lists prefixes and objects as Bucky rows", async () => {
 		const adapter = await createAdapter();
 		awsMock.send.mockResolvedValueOnce({
-			CommonPrefixes: [{ Prefix: "configs/" }],
+			CommonPrefixes: [{ Prefix: "configs/" }, { Prefix: "" }, {}],
 			Contents: [
 				{
 					Key: "manifest.json",
 					Size: 12,
 					LastModified: new Date("2026-06-05T03:15:00.000Z"),
-					ETag: '"d41d8cd98f00b204e9800998ecf8427e"',
-					StorageClass: "STANDARD",
+					ETag: ' "d41d8cd98f00b204e9800998ecf8427e" ',
+					StorageClass: " STANDARD ",
 				},
+				{ Key: "odd.bin", Size: -1, LastModified: "2026-06-05T03:15:00.000Z", ETag: 7 },
+				{ Size: 3 },
 			],
 			IsTruncated: false,
 		});
 
 		const result = await adapter.listPrefix(listRequest());
 
-		expect(result.rows.map((row) => [row.type, row.key])).toEqual([
-			["prefix", "configs/"],
-			["object", "manifest.json"],
+		expect(result.rows).toEqual([
+			expect.objectContaining({ id: "prefix:configs/", type: "prefix", key: "configs/", displayName: "configs" }),
+			expect.objectContaining({
+				id: "object:manifest.json",
+				type: "object",
+				key: "manifest.json",
+				displayName: "manifest.json",
+				size: 12,
+				lastModified: "2026-06-05T03:15:00.000Z",
+				etag: '"d41d8cd98f00b204e9800998ecf8427e"',
+				storageClass: "STANDARD",
+			}),
+			expect.objectContaining({ id: "object:odd.bin", type: "object", key: "odd.bin" }),
 		]);
+		expect(result.rows[2]).toMatchObject({ size: undefined, lastModified: undefined, etag: undefined });
 	});
 
 	it("lists provider prefixes when object rows are omitted", async () => {
@@ -264,6 +277,16 @@ describe("S3Adapter prefix listing", () => {
 				prefix: 123,
 			} as unknown as ListPrefixInput,
 			message: "Prefix must be a string.",
+		},
+		{
+			label: "blank continuation tokens",
+			input: {
+				connectionId: "conn" as ConnectionId,
+				bucket: "bucket",
+				prefix: "logs/",
+				continuationToken: " ",
+			},
+			message: "Continuation token must be a non-empty string.",
 		},
 	])("rejects $label before provider reads", async ({ input, message }) => {
 		const adapter = await createAdapter();

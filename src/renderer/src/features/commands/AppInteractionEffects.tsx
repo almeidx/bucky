@@ -84,7 +84,7 @@ export function isAppTransientSurfaceOpen({
 	return bucketContextMenuOpen || contextMenuOpen || diagnosticsOpen || dialogOpen || paletteOpen || previewOverlayOpen;
 }
 
-export function hasOpenAppTransientSurfaceElement(root: ParentNode | null): boolean {
+function hasOpenAppTransientSurfaceElement(root: ParentNode | null): boolean {
 	return Boolean(root?.querySelector(OPEN_TRANSIENT_SURFACE_SELECTOR));
 }
 
@@ -267,7 +267,7 @@ export function resolvePreviewShortcut({
 	};
 }
 
-export function isTableKeyboardFocus(activeElement: Element | null, tableElement: HTMLElement | null): boolean {
+function isTableKeyboardFocus(activeElement: Element | null, tableElement: HTMLElement | null): boolean {
 	return Boolean(activeElement && tableElement?.contains(activeElement));
 }
 

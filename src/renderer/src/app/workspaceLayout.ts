@@ -13,21 +13,15 @@ onAppSessionReset(() => {
 	diagnosticsPending = false;
 });
 
-export async function setInspectorOpen(inspectorOpen: boolean): Promise<void> {
+export async function toggleInspector(): Promise<void> {
 	const layout = getRendererLayout();
-	if (!layout || layout.inspectorOpen === inspectorOpen) {
+	if (!layout) {
 		return;
 	}
+	const inspectorOpen = !layout.inspectorOpen;
 	const restoreFocus = inspectorOpen ? undefined : captureInspectorFocusHandoff();
 	if (await persistLayout({ ...layout, inspectorOpen }, "Inspector layout update failed")) {
 		restoreFocus?.();
-	}
-}
-
-export async function toggleInspector(): Promise<void> {
-	const layout = getRendererLayout();
-	if (layout) {
-		await setInspectorOpen(!layout.inspectorOpen);
 	}
 }
 

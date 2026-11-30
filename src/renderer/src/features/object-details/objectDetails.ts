@@ -140,7 +140,7 @@ function objectDetailDialogState(
 	}
 }
 
-export function objectDetailsErrorMarksBucketError(error: NormalizedError): boolean {
+function objectDetailsErrorMarksBucketError(error: NormalizedError): boolean {
 	return [
 		"clock-skew",
 		"credentials-unavailable",

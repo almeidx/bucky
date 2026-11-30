@@ -7,17 +7,7 @@ import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../sta
 import { getRendererRowSoftCeiling, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	confirmRowSoftCeiling,
-	isRowSoftCeilingReached,
-	openRowSoftCeilingDialog,
-	rowCeilingDialogFormValues,
-	rowCeilingDialogWithFormValues,
-	rowSoftCeilingConfirmValue,
-	rowSoftCeilingDialogState,
-	rowSoftCeilingSaveFailureStatus,
-	rowSoftCeilingSavedStatus,
-} from "./rowSoftCeiling.js";
+import { confirmRowSoftCeiling, isRowSoftCeilingReached, openRowSoftCeilingDialog } from "./rowSoftCeiling.js";
 
 const truncatedPage: ObjectPageState = {
 	rows: [],
@@ -84,6 +74,22 @@ describe("row soft ceiling", () => {
 		});
 	});
 
+	it.each([
+		{ name: "doubles a ceiling above the loaded count", loadedCount: 2_000, ceiling: 3_000, nextCeiling: 6_000 },
+		{
+			name: "leaves room above a loaded count past the ceiling",
+			loadedCount: 10_000,
+			ceiling: 2_000,
+			nextCeiling: 11_000,
+		},
+	])("suggests a next limit that $name", ({ loadedCount, ceiling, nextCeiling }) => {
+		openDialog({ kind: "none" }, ceiling);
+
+		openRowSoftCeilingDialog(loadedCount);
+
+		expect(getDialogState()).toEqual({ kind: "row-ceiling", loadedCount, ceiling, nextCeiling });
+	});
+
 	it("treats the row limit as unreached and starts from the loaded count before a snapshot is known", () => {
 		expect(isRowSoftCeilingReached(5_000, true)).toBe(false);
 
@@ -99,7 +105,10 @@ describe("row soft ceiling", () => {
 
 	it.each([
 		{ name: "non-row-ceiling", dialog: { kind: "none" } satisfies DialogState },
-		{ name: "invalid", dialog: rowCeilingDialog({ nextCeiling: 10_000 }) },
+		{ name: "unchanged-limit", dialog: rowCeilingDialog({ nextCeiling: 10_000 }) },
+		{ name: "lowered-limit", dialog: rowCeilingDialog({ nextCeiling: 9_999 }) },
+		{ name: "below-loaded-count", dialog: rowCeilingDialog({ ceiling: 5_000, nextCeiling: 9_999 }) },
+		{ name: "non-numeric", dialog: rowCeilingDialog({ nextCeiling: Number.NaN }) },
 	])("ignores $name confirmations", async ({ dialog }) => {
 		const api = openDialog(dialog, 10_000);
 
@@ -156,61 +165,5 @@ describe("row soft ceiling", () => {
 			error: "Couldn’t save the row limit: Config store unavailable.",
 		});
 		expect(getObjectPage()).toBe(truncatedPage);
-	});
-});
-
-describe("row soft ceiling state", () => {
-	it("detects reached soft ceilings only for truncated pages at the boundary", () => {
-		expect(isRowSoftCeilingReached(10, true, 10)).toBe(true);
-		expect(isRowSoftCeilingReached(11, true, 10)).toBe(true);
-		expect(isRowSoftCeilingReached(9, true, 10)).toBe(false);
-		expect(isRowSoftCeilingReached(10, false, 10)).toBe(false);
-		expect(isRowSoftCeilingReached(10, true, Number.POSITIVE_INFINITY)).toBe(false);
-	});
-
-	it("builds suggested row soft-ceiling dialogs", () => {
-		expect(rowSoftCeilingDialogState(2_000, 3_000)).toEqual({
-			kind: "row-ceiling",
-			loadedCount: 2_000,
-			ceiling: 3_000,
-			nextCeiling: 6_000,
-		});
-		expect(rowSoftCeilingDialogState(10_000, 2_000)).toEqual({
-			kind: "row-ceiling",
-			loadedCount: 10_000,
-			ceiling: 2_000,
-			nextCeiling: 11_000,
-		});
-	});
-
-	it("normalizes confirm values only for valid row-ceiling dialogs", () => {
-		expect(
-			rowSoftCeilingConfirmValue({
-				kind: "row-ceiling",
-				loadedCount: 10_000,
-				ceiling: 10_000,
-				nextCeiling: 20_000.8,
-			}),
-		).toBe(20_000);
-		expect(rowSoftCeilingConfirmValue({ kind: "none" })).toBeUndefined();
-		expect(rowSoftCeilingConfirmValue(rowCeilingDialog({ nextCeiling: 9_999 }))).toBeUndefined();
-		expect(rowSoftCeilingConfirmValue(rowCeilingDialog({ nextCeiling: 10_000 }))).toBeUndefined();
-		expect(rowSoftCeilingConfirmValue(rowCeilingDialog({ nextCeiling: Number.NaN }))).toBeUndefined();
-	});
-
-	it("builds persistence status copy", () => {
-		expect(rowSoftCeilingSaveFailureStatus(new Error("Config store unavailable."))).toBe(
-			"Couldn’t save the row limit: Config store unavailable.",
-		);
-		expect(rowSoftCeilingSavedStatus(20_000)).toBe("Row limit set to 20,000 rows.");
-	});
-
-	it("projects row-ceiling dialog fields to and from form values", () => {
-		expect(rowCeilingDialogFormValues(rowCeilingDialog({ nextCeiling: 20_000 }))).toEqual({
-			nextCeiling: 20_000,
-		});
-		expect(rowCeilingDialogWithFormValues(rowCeilingDialog(), { nextCeiling: 25_000 })).toMatchObject({
-			nextCeiling: 25_000,
-		});
 	});
 });

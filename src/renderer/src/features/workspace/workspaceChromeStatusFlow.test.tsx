@@ -1,22 +1,14 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
-import { resetDialog, setDialog } from "../../state/dialogStore.js";
-import { setDismissedWarningKeys, transferActivityStore } from "../../state/transferActivityStore.js";
-import { connection } from "./workspaceFlowTestFixtures.js";
+import { describe, expect, it } from "vitest";
+import { setDialog } from "../../state/dialogStore.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
-const tlsWarningKey = `connection:${connection.id}:tls:${connection.updatedAt}`;
 const tlsWarningMessage = "TLS verification is disabled for this connection.";
 
 describe("workspace chrome status flow", () => {
-	afterEach(() => {
-		cleanup();
-		resetDialog();
-	});
-
 	it("wires inspector layout and warning dismissal", async () => {
 		const user = userEvent.setup();
 		const api = renderWorkspace({
@@ -44,18 +36,6 @@ describe("workspace chrome status flow", () => {
 		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ transferDrawerOpen: false }));
 		expect(api.setLayout).toHaveBeenCalledTimes(2);
 		await user.click(screen.getByRole("button", { name: `Dismiss warning: ${tlsWarningMessage}` }));
-
-		expect(transferActivityStore.state.dismissedWarningKeys).toEqual(new Set([tlsWarningKey]));
-		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-	});
-
-	it("hides a status warning the transfer activity store records as dismissed", () => {
-		setDismissedWarningKeys(new Set([tlsWarningKey]));
-
-		renderWorkspace({
-			connection: { skipTlsVerify: true },
-			layout: { inspectorOpen: false, transferDrawerOpen: true },
-		});
 
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});

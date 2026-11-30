@@ -16,7 +16,12 @@ import {
 	makeState,
 	renderWithMockApi,
 } from "../../test/appTestHarness.js";
-import { getInspectorView } from "./objectDetailsFlowTestHelpers.js";
+
+function getInspectorView(): ReturnType<typeof within> {
+	const inspectorPane = document.querySelector(".inspector");
+	expect(inspectorPane).toBeInstanceOf(HTMLElement);
+	return within(inspectorPane as HTMLElement);
+}
 
 type HeadObjectDetails = Awaited<ReturnType<BuckyApi["headObject"]>>;
 

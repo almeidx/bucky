@@ -21,17 +21,10 @@ const INITIAL_APP_UI_STATE: AppUiState = {
 };
 
 export const appUiStore = sessionStore(INITIAL_APP_UI_STATE, (store) => ({
-	reset(): void {
-		store.setState(() => INITIAL_APP_UI_STATE);
-	},
 	setField<K extends keyof AppUiState>(key: K, update: Update<AppUiState[K]>): void {
 		store.setState((state) => withField(state, key, update));
 	},
 }));
-
-export function resetAppUi(): void {
-	appUiStore.actions.reset();
-}
 
 export function setDraggingUpload(update: Update<boolean>): void {
 	appUiStore.actions.setField("draggingUpload", update);

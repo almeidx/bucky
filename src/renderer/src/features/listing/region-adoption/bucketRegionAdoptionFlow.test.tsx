@@ -5,7 +5,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type Mock, describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState, ConnectionId, RendererSnapshot } from "../../../../../shared/types.js";
+import type { AppState, ConnectionId, RendererSnapshot, NormalizedError } from "../../../../../shared/types.js";
 import {
 	connectionId,
 	installAppTestHooks,
@@ -15,12 +15,28 @@ import {
 	nextTick,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
-import {
-	USE_DETECTED_BUCKET_REGION_LABEL,
-	expectNoRegionAdoptionPrompt,
-	findRegionAdoptionPrompt,
-	makeRegionMismatchError,
-} from "./bucketRegionAdoptionFlowTestHelpers.js";
+
+const USE_DETECTED_BUCKET_REGION_LABEL = "Save and Retry";
+
+function makeRegionMismatchError(overrides: Partial<NormalizedError> = {}): NormalizedError {
+	return {
+		category: "region-mismatch",
+		title: "Bucket region mismatch",
+		message: "The bucket appears to live in a different region.",
+		hint: "Adopt the detected bucket region when prompted, then retry.",
+		correctRegion: "eu-west-1",
+		...overrides,
+	};
+}
+
+async function findRegionAdoptionPrompt(region = "eu-west-1"): Promise<HTMLElement> {
+	return screen.findByText(region);
+}
+
+function expectNoRegionAdoptionPrompt(region = "eu-west-1"): void {
+	expect(screen.queryByText(region)).toBeNull();
+	expect(screen.queryByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL })).toBeNull();
+}
 
 type Connection = RendererSnapshot["config"]["connections"][number];
 

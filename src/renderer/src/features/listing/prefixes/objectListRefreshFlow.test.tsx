@@ -5,11 +5,13 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
 import {
-	captureUnhandledRejections,
-	manifestTableRow,
-} from "../row-selection/objectListSelectionPersistenceFlowTestHelpers.js";
+	installAppTestHooks,
+	nextTick,
+	renderWithMockApi,
+	trackUnhandledRejections,
+} from "../../../test/appTestHarness.js";
+import { manifestTableRow } from "../row-selection/objectListSelectionFlowTestHelpers.js";
 import { prefixResult, startupRow, type ListPrefixResult } from "./objectListPrefixListingFlowTestHelpers.js";
 import { expectRefreshButtonState } from "./objectListRefreshFlowTestHelpers.js";
 import { renderWithSnapshotSwitch } from "./objectListSnapshotSwitchTestHelpers.js";
@@ -170,7 +172,7 @@ describe("object list refresh persistence flow", () => {
 		expect(await screen.findByText("manifest.json")).toBeInTheDocument();
 		vi.mocked(api.updateTab).mockClear();
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		const rejections = captureUnhandledRejections();
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 

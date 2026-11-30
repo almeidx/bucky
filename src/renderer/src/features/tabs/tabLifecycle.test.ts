@@ -9,25 +9,12 @@ import {
 } from "../../app/tabDetailStateTestFixtures.js";
 import { appUiStore, setOpeningBucket } from "../../state/appUiStore.js";
 import { bucketListStore, setBuckets } from "../../state/bucketListStore.js";
-import { getObjectPage, INITIAL_OBJECT_PAGE_STATE, setObjectPage } from "../../state/objectPageStore.js";
+import { emptyObjectPage, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { nextTick } from "../../test/appTestAsync.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import {
-	activateTab,
-	activateTabFailureStatus,
-	activatingTabObjectPageState,
-	closeTab,
-	closeTabFailureStatus,
-	isStaleActivationResponse,
-	isStaleCloseResponse,
-	STALE_TAB_ACTIVATION_STATUS,
-	STALE_TAB_LIFECYCLE_STATUS,
-	staleTabActivationObjectPageState,
-	staleTabLifecycleObjectPageState,
-	tabLifecycleCloseContext,
-	tabShellObjectPageState,
-} from "./tabLifecycle.js";
+import { activateTabFromStrip, closeTab, isStaleActivationResponse, isStaleCloseResponse } from "./tabLifecycle.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
 type ListPrefixResult = Awaited<ReturnType<ListPrefix>>;
@@ -42,28 +29,11 @@ const row: ObjectRow = {
 const listedBuckets: BucketSummary[] = [{ name: "previously-listed", status: "verified", manuallyPinned: false }];
 
 const loadedPage = {
-	...INITIAL_OBJECT_PAGE_STATE,
+	...emptyObjectPage("No prefix loaded."),
 	fullyLoaded: true,
 	rows: [row],
 	status: "End of prefix.",
 };
-
-describe("tab lifecycle failure statuses", () => {
-	it.each([
-		{
-			expected: "Activate tab failed: State store unavailable.",
-			format: activateTabFailureStatus,
-			name: "activation",
-		},
-		{
-			expected: "Close tab failed: State store unavailable.",
-			format: closeTabFailureStatus,
-			name: "close",
-		},
-	])("formats $name failures for object-page status", ({ expected, format }) => {
-		expect(format(new Error("State store unavailable."))).toBe(expected);
-	});
-});
 
 describe("stale tab activation responses", () => {
 	it("detects stale activation responses from source and returned state", () => {
@@ -212,93 +182,6 @@ describe("stale tab close responses", () => {
 	});
 });
 
-describe("tab lifecycle object-page states", () => {
-	it("keeps the listed rows while reporting a stale activation or close", () => {
-		const current = {
-			...INITIAL_OBJECT_PAGE_STATE,
-			loading: true,
-			rows: [row],
-			status: "Activating tab.",
-		};
-
-		expect(staleTabActivationObjectPageState(current)).toEqual({
-			...current,
-			loading: false,
-			status: STALE_TAB_ACTIVATION_STATUS,
-		});
-		expect(staleTabLifecycleObjectPageState(current)).toEqual({
-			...current,
-			loading: false,
-			status: STALE_TAB_LIFECYCLE_STATUS,
-		});
-	});
-
-	it("builds the loading and shell pages of a tab", () => {
-		expect(activatingTabObjectPageState()).toEqual({
-			fullyLoaded: false,
-			isTruncated: false,
-			loading: true,
-			rows: [],
-			status: "Loading prefix.",
-		});
-		expect(tabShellObjectPageState(undefined)).toEqual({
-			fullyLoaded: false,
-			isTruncated: false,
-			loading: false,
-			rows: [],
-			status: "Choose a connection.",
-		});
-		expect(tabShellObjectPageState(tab({ connectionId: undefined })).status).toBe("Choose a connection.");
-		expect(tabShellObjectPageState(tab({ bucket: undefined })).status).toBe("Choose a bucket.");
-		expect(tabShellObjectPageState(tab({ bucket: "example-backups" })).status).toBe("Refresh to load.");
-	});
-});
-
-describe("tabLifecycleCloseContext", () => {
-	const activeTabToClose = tab({ id: "tab-active" as TabId, bucket: "example-backups" });
-	const inactiveTabToClose = tab({ id: "tab-inactive" as TabId });
-
-	it.each([
-		{
-			activeBeforeClose: activeTabToClose,
-			expected: {
-				activeBeforeClose: activeTabToClose,
-				closingActiveTab: true,
-				source: {
-					tabId: activeTabToClose.id,
-					connectionId,
-					bucket: "example-backups",
-					prefix: "",
-				},
-			},
-			name: "captures the active tab source when closing the active tab",
-			tabToClose: activeTabToClose,
-		},
-		{
-			activeBeforeClose: activeTabToClose,
-			expected: {
-				activeBeforeClose: activeTabToClose,
-				closingActiveTab: false,
-				source: undefined,
-			},
-			name: "does not capture a source when closing an inactive tab",
-			tabToClose: inactiveTabToClose,
-		},
-		{
-			activeBeforeClose: undefined,
-			expected: {
-				activeBeforeClose: undefined,
-				closingActiveTab: false,
-				source: undefined,
-			},
-			name: "treats missing active state as an inactive close",
-			tabToClose: inactiveTabToClose,
-		},
-	])("$name", ({ activeBeforeClose, expected, tabToClose }) => {
-		expect(tabLifecycleCloseContext(tabToClose, activeBeforeClose)).toEqual(expected);
-	});
-});
-
 // Each case leaves the fixture tab for `next`: by activating `next`, or by
 // closing the fixture tab with `next` as the tab the main process activates in
 // its place.
@@ -306,7 +189,8 @@ const leavingActiveTab = [
 	{
 		leaveFor: async (next: BrowseTabState | undefined, api: Partial<BuckyApi> = {}) => {
 			const mockApi = setup(next ? [next] : [], api);
-			await activateTab(next ?? secondTab({ bucket: undefined, connectionId: undefined }));
+			activateTabFromStrip(next ?? secondTab({ bucket: undefined, connectionId: undefined }));
+			await nextTick();
 			return mockApi;
 		},
 		name: "tab activation",
@@ -380,7 +264,7 @@ describe("activating a tab", () => {
 		const target = secondTab({ prefix: "logs/", selectedKeys: ["manifest.json"] });
 		const api = setup([target], { listPrefix: vi.fn<ListPrefix>(() => listing.promise) });
 
-		const activation = activateTab(target);
+		activateTabFromStrip(target);
 		await vi.waitFor(() => expect(api.listPrefix).toHaveBeenCalled());
 
 		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(connectionId);
@@ -396,7 +280,7 @@ describe("activating a tab", () => {
 		});
 
 		listing.resolve(prefixResult("logs/"));
-		await activation;
+		await nextTick();
 
 		expect(api.updateTab).toHaveBeenLastCalledWith({
 			...target,
@@ -410,7 +294,8 @@ describe("activating a tab", () => {
 		const target = secondTab({ loaded: true, selectedKeys: ["manifest.json"] });
 		const api = setup([target], { listPrefix: vi.fn<ListPrefix>(async () => prefixResult("")) });
 
-		await activateTab(target);
+		activateTabFromStrip(target);
+		await nextTick();
 
 		expect(api.updateTab).toHaveBeenLastCalledWith({ ...target, selectedKeys: [], selectedRowIds: [] });
 	});
@@ -420,16 +305,16 @@ describe("activating a tab", () => {
 		const target = secondTab({ prefix: "logs/" });
 		const api = setup([target], { listPrefix: vi.fn<ListPrefix>(() => listing.promise) });
 
-		const activation = activateTab(target);
+		activateTabFromStrip(target);
 		await vi.waitFor(() => expect(api.listPrefix).toHaveBeenCalled());
 		const moved = makeState();
 		moved.tabs = [activeTab(), { ...target, prefix: "elsewhere/" }];
 		moved.activeTabId = target.id;
 		setRendererSnapshot(makeSnapshot(moved));
 		listing.resolve(prefixResult("logs/"));
-		await activation;
+		await nextTick();
 
-		expect(getObjectPage().status).toBe(STALE_TAB_ACTIVATION_STATUS);
+		expect(getObjectPage().status).toBe("Tab activation changed. Select the tab again to load it.");
 	});
 
 	it("clears a bucket pending marker before awaiting superseding tab persistence", async () => {
@@ -438,12 +323,12 @@ describe("activating a tab", () => {
 		setup([target], { updateTab: vi.fn<BuckyApi["updateTab"]>(() => persistence.promise) });
 		setOpeningBucket({ bucket: "reports", connectionId, tabId });
 
-		const activation = activateTab(target);
+		activateTabFromStrip(target);
 
 		expect(appUiStore.state.openingBucket).toBeUndefined();
 
 		persistence.reject(new Error("Stopped after supersession assertion."));
-		await activation;
+		await nextTick();
 	});
 });
 

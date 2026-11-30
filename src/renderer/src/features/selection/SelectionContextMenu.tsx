@@ -86,7 +86,7 @@ interface SelectionMenuItem extends SelectionMenuEntry {
 	pending: boolean;
 }
 
-export function selectionMenuSections(facts: CommandFacts): SelectionMenuItem[][] {
+function selectionMenuSections(facts: CommandFacts): SelectionMenuItem[][] {
 	return SELECTION_MENU_SECTIONS.map((section) =>
 		section
 			.filter((entry) => !entry.conditional || commandApplies(entry.command, facts))
@@ -103,7 +103,7 @@ export function selectionMenuSections(facts: CommandFacts): SelectionMenuItem[][
 	).filter((section) => section.length > 0);
 }
 
-export function selectionContextMenuAction(command: CommandId, menu: ContextMenuState | undefined): () => void {
+function selectionContextMenuAction(command: CommandId, menu: ContextMenuState | undefined): () => void {
 	return () =>
 		runContextMenuAction(
 			menu,

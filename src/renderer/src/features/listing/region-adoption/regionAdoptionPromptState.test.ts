@@ -5,11 +5,7 @@ import { getDialogState } from "../../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
-import {
-	promptForRegionAdoption,
-	regionAdoptionPromptState,
-	shouldOfferRegionAdoption,
-} from "./regionAdoptionPromptState.js";
+import { promptForRegionAdoption } from "./regionAdoptionPromptState.js";
 
 const loadingPage: ObjectPageState = {
 	rows: [],
@@ -51,88 +47,19 @@ function regionError(overrides: Partial<NormalizedError> = {}): NormalizedError 
 	};
 }
 
-describe("regionAdoptionPromptState", () => {
-	it("builds prompt dialog state for adoptable region mismatch errors", () => {
-		const tab = retryTab();
-
-		expect(
-			regionAdoptionPromptState({
-				connections: [connection()],
-				error: regionError(),
-				retryTab: tab,
-				options: { bucket: "archive-bucket", retryPath: "s3://archive-bucket/logs/" },
-			}),
-		).toEqual({
-			dialog: {
-				kind: "region-mismatch",
-				connectionId,
-				bucket: "archive-bucket",
-				currentRegion: "us-west-1",
-				correctRegion: "eu-west-1",
-				retryTab: tab,
-				retryPath: "s3://archive-bucket/logs/",
-			},
-			objectPageStatus: "The bucket appears to live in a different region.",
-		});
+function setConnection(overrides: Partial<ConnectionMetadata> | undefined, tab: BrowseTabState): void {
+	const snapshot = makeSnapshot(makeState(tab));
+	setRendererSnapshot({
+		...snapshot,
+		config: { ...snapshot.config, connections: overrides ? [connection(overrides)] : [] },
 	});
-
-	it.each([
-		{
-			name: "retried adoption attempts",
-			connections: () => [connection()],
-			error: () => regionError(),
-			options: { regionAdoptionAttempted: true },
-		},
-		{
-			name: "non-region errors",
-			connections: () => [connection()],
-			error: () => regionError({ category: "network" }),
-			options: undefined,
-		},
-		{
-			name: "provider-inert regions",
-			connections: () => [connection({ provider: "cloudflare-r2", region: "auto" })],
-			error: () => regionError(),
-			options: undefined,
-		},
-		{
-			name: "already remembered bucket regions",
-			connections: () => [connection({ bucketRegions: { "example-backups": "eu-west-1" } })],
-			error: () => regionError(),
-			options: undefined,
-		},
-		{
-			name: "blank detected regions",
-			connections: () => [connection()],
-			error: () => regionError({ correctRegion: "   " }),
-			options: undefined,
-		},
-	])("suppresses prompts for $name", ({ connections, error, options }) => {
-		expect(
-			regionAdoptionPromptState({
-				connections: connections(),
-				error: error(),
-				retryTab: retryTab(),
-				options,
-			}),
-		).toBeUndefined();
-	});
-});
-
-describe("shouldOfferRegionAdoption", () => {
-	it("suppresses adoption for missing inputs, regions that differ only in case, and MinIO", () => {
-		expect(shouldOfferRegionAdoption(undefined, "reports", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection(), "", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection({ region: "EU-WEST-1" }), "reports", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection({ provider: "minio" }), "reports", "eu-west-1")).toBe(false);
-	});
-});
+	setObjectPage(loadingPage);
+}
 
 describe("promptForRegionAdoption", () => {
 	it("opens the region mismatch dialog and reports the mismatch in the page status", () => {
 		const tab = retryTab();
-		setRendererSnapshot(makeSnapshot(makeState(tab)));
-		setObjectPage(loadingPage);
+		setConnection({}, tab);
 
 		const prompted = promptForRegionAdoption(regionError(), tab, {
 			feedbackTarget: "field",
@@ -157,12 +84,43 @@ describe("promptForRegionAdoption", () => {
 		});
 	});
 
-	it("leaves the dialog and page alone when the error cannot be adopted", () => {
+	it("prompts for the bucket named by a path jump, against that bucket's remembered region", () => {
 		const tab = retryTab();
-		setRendererSnapshot(makeSnapshot(makeState(tab)));
-		setObjectPage(loadingPage);
+		setConnection({}, tab);
 
-		const prompted = promptForRegionAdoption(regionError(), tab, { regionAdoptionAttempted: true });
+		promptForRegionAdoption(regionError(), tab, { bucket: "archive-bucket", retryPath: "s3://archive-bucket/logs/" });
+
+		expect(getDialogState()).toMatchObject({
+			kind: "region-mismatch",
+			bucket: "archive-bucket",
+			currentRegion: "us-west-1",
+			correctRegion: "eu-west-1",
+			retryPath: "s3://archive-bucket/logs/",
+		});
+	});
+
+	it.each<{
+		name: string;
+		connection?: Partial<ConnectionMetadata>;
+		error?: Partial<NormalizedError>;
+		options?: Parameters<typeof promptForRegionAdoption>[2];
+		tab?: Partial<BrowseTabState>;
+	}>([
+		{ name: "retried adoption attempts", connection: {}, options: { regionAdoptionAttempted: true } },
+		{ name: "non-region errors", connection: {}, error: { category: "network" } },
+		{ name: "Cloudflare R2", connection: { provider: "cloudflare-r2", region: "auto" } },
+		{ name: "MinIO", connection: { provider: "minio" } },
+		{ name: "already remembered bucket regions", connection: { bucketRegions: { "example-backups": "eu-west-1" } } },
+		{ name: "regions that differ only in case", connection: { region: "EU-WEST-1" } },
+		{ name: "blank detected regions", connection: {}, error: { correctRegion: "   " } },
+		{ name: "missing detected regions", connection: {}, error: { correctRegion: undefined } },
+		{ name: "unknown connections", connection: undefined },
+		{ name: "tabs without a bucket", connection: {}, tab: { bucket: undefined } },
+	])("leaves the dialog and page alone for $name", ({ connection: overrides, error, options, tab: tabOverrides }) => {
+		const tab = retryTab(tabOverrides);
+		setConnection(overrides, tab);
+
+		const prompted = promptForRegionAdoption(regionError(error), tab, options);
 
 		expect(prompted).toBe(false);
 		expect(getDialogState()).toEqual({ kind: "none" });

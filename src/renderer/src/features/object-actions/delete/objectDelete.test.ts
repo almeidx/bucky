@@ -9,11 +9,10 @@ import type {
 	ObjectRow,
 	TabId,
 } from "../../../../../shared/types.js";
-import { objectRowKeysAndPrefixes } from "../../../app/state/appCollectionState.js";
 import { resetAppSession } from "../../../state/appSession.js";
 import { contextMenuStore, showBucketContextMenu } from "../../../state/contextMenuStore.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
-import type { DialogState } from "../../../state/dialogState.js";
+import type { ConfirmDeleteDialogState, DialogState } from "../../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../../state/dialogStore.js";
 import {
 	getInspectorDetails,
@@ -28,20 +27,14 @@ import {
 	setSelectionAnchorRowId,
 } from "../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
-import { getRendererActiveTab, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import {
+	getRendererActiveTab,
+	getRendererSnapshot,
+	setRendererSnapshot,
+} from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeOperationReport, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	buildOptimisticDeletePlan,
-	confirmDelete,
-	confirmDeleteDialogState,
-	isRowDeletedByRequest,
-	optimisticDeleteInspectorDetails,
-	optimisticDeleteLoadedRowsStatus,
-	optimisticDeleteObjectPage,
-	patchTabSelectionInState,
-	requestDelete,
-} from "./objectDelete.js";
+import { confirmDelete, requestDelete } from "./objectDelete.js";
 
 type BucketVersioning = BuckyApi["bucketVersioning"];
 type StartDelete = BuckyApi["startDelete"];
@@ -107,12 +100,19 @@ const deletedPrefixChildRow: ObjectRow = {
 	size: 512,
 };
 
-function objectDialog() {
-	return confirmDeleteDialogState(source, { keys: [objectRow.key], prefixes: [] }, [objectRow], 1, "unversioned");
-}
-
-function prefixDialog() {
-	return confirmDeleteDialogState(source, { keys: [], prefixes: [prefixRow.key] }, [prefixRow], 2, "unversioned");
+/** Opens the delete confirmation for `rows` the way the app does, with `typed` in its confirmation field. */
+async function openDelete(
+	rows: ObjectRow[],
+	typed = "",
+	dialogSource: DialogSource = source,
+): Promise<ConfirmDeleteDialogState> {
+	await requestDelete(rows, dialogSource);
+	setDialog((current) => (current.kind === "confirm-delete" ? { ...current, typed } : current));
+	const dialog = getDialogState();
+	if (dialog.kind !== "confirm-delete") {
+		throw new Error("The delete confirmation did not open.");
+	}
+	return dialog;
 }
 
 function rejectingStartDelete(beforeFailure?: () => void) {
@@ -286,6 +286,35 @@ describe("requestDelete", () => {
 		expect(getDialogState()).toBe(newerDialog);
 		expect(getObjectPage().status).toBe("Ready.");
 	});
+
+	it("preserves ordered row types in a bounded confirmation preview", async () => {
+		seed();
+		const rows = [
+			objectRow,
+			prefixRow,
+			folderMarkerRow,
+			{ ...objectRow, id: "object:docs/2", key: "docs/2" },
+			{ ...objectRow, id: "object:docs/3", key: "docs/3" },
+			{ ...objectRow, id: "object:docs/4", key: "docs/4" },
+		] satisfies ObjectRow[];
+
+		await requestDelete(rows, source);
+
+		expect(getDialogState()).toMatchObject({
+			plan: {
+				objectCount: 5,
+				prefixCount: 1,
+				remainingCount: 1,
+				preview: [
+					{ key: objectRow.key, type: "Object" },
+					{ key: prefixRow.key, type: "Prefix" },
+					{ key: folderMarkerRow.key, type: "Folder marker" },
+					{ key: "docs/2", type: "Object" },
+					{ key: "docs/3", type: "Object" },
+				],
+			},
+		});
+	});
 });
 
 describe("requestDelete across app sessions", () => {
@@ -311,7 +340,7 @@ describe("requestDelete across app sessions", () => {
 
 describe("confirmDelete", () => {
 	it("ignores non-confirm-delete dialogs", async () => {
-		const api = seed({ dialog: { kind: "none" } });
+		const api = seed();
 		const dialog = getDialogState();
 		const page = getObjectPage();
 
@@ -323,14 +352,8 @@ describe("confirmDelete", () => {
 	});
 
 	it("starts delete, removes the deleted rows, and closes the matching dialog", async () => {
-		const dialog = confirmDeleteDialogState(
-			source,
-			{ keys: [objectRow.key], prefixes: [prefixRow.key] },
-			[objectRow, prefixRow],
-			3,
-			"unversioned",
-		);
-		const api = seed({ dialog: { ...dialog, typed: prefixRow.key } });
+		const api = seed();
+		await openDelete([objectRow, prefixRow], prefixRow.key);
 
 		await confirmDelete();
 
@@ -342,12 +365,13 @@ describe("confirmDelete", () => {
 			prefixes: [prefixRow.key],
 		});
 		expect(getObjectPage().rows).toEqual([]);
-		expect(getObjectPage().status).toBe(optimisticDeleteLoadedRowsStatus(2));
+		expect(getObjectPage().status).toBe("Delete queued; removed 2 loaded rows.");
 		expect(getDialogState()).toEqual({ kind: "none" });
 	});
 
 	it("does not start delete for stale confirmation dialogs", async () => {
-		const api = seed({ dialog: objectDialog() });
+		const api = seed();
+		await openDelete([objectRow]);
 		leaveDeleteLocation();
 
 		await confirmDelete();
@@ -359,8 +383,8 @@ describe("confirmDelete", () => {
 	});
 
 	it("preserves a typed confirmation until it is submittable", async () => {
-		const dialog = prefixDialog();
-		const api = seed({ dialog });
+		const api = seed();
+		const dialog = await openDelete([prefixRow], "docs/photo");
 
 		await confirmDelete();
 
@@ -369,14 +393,8 @@ describe("confirmDelete", () => {
 	});
 
 	it("starts a typed confirmation once the bucket name of a multi-prefix delete is typed", async () => {
-		const dialog = confirmDeleteDialogState(
-			source,
-			{ keys: [], prefixes: [prefixRow.key, "docs/configs/"] },
-			[prefixRow, { ...prefixRow, key: "docs/configs/" }],
-			9,
-			"unversioned",
-		);
-		const api = seed({ dialog: { ...dialog, typed: source.bucket } });
+		const api = seed();
+		await openDelete([prefixRow, { ...prefixRow, id: "prefix:docs/configs/", key: "docs/configs/" }], source.bucket);
 
 		await confirmDelete();
 
@@ -385,7 +403,6 @@ describe("confirmDelete", () => {
 
 	it("leaves a dialog dismissed while the delete was starting closed", async () => {
 		seed({
-			dialog: objectDialog(),
 			api: {
 				startDelete: vi.fn<StartDelete>(async () => {
 					setDialog({ kind: "none" });
@@ -393,6 +410,7 @@ describe("confirmDelete", () => {
 				}),
 			},
 		});
+		await openDelete([objectRow]);
 
 		await confirmDelete();
 
@@ -401,8 +419,8 @@ describe("confirmDelete", () => {
 	});
 
 	it("records active delete start failures", async () => {
-		const dialog = objectDialog();
-		seed({ api: { startDelete: rejectingStartDelete() }, dialog });
+		seed({ api: { startDelete: rejectingStartDelete() } });
+		const dialog = await openDelete([objectRow]);
 
 		await confirmDelete();
 
@@ -416,10 +434,9 @@ describe("confirmDelete", () => {
 
 	it("clears the previous start failure while the next attempt is pending", async () => {
 		const pending = Promise.withResolvers<Awaited<ReturnType<StartDelete>>>();
-		seed({
-			api: { startDelete: vi.fn<StartDelete>(() => pending.promise) },
-			dialog: { ...objectDialog(), error: "Delete start failed: Queue unavailable." },
-		});
+		seed({ api: { startDelete: vi.fn<StartDelete>(() => pending.promise) } });
+		const dialog = await openDelete([objectRow]);
+		setDialog({ ...dialog, error: "Delete start failed: Queue unavailable." });
 
 		const confirmation = confirmDelete();
 
@@ -429,7 +446,8 @@ describe("confirmDelete", () => {
 	});
 
 	it("closes stale dialogs instead of surfacing failures after start requests reject", async () => {
-		seed({ api: { startDelete: rejectingStartDelete(leaveDeleteLocation) }, dialog: objectDialog() });
+		seed({ api: { startDelete: rejectingStartDelete(leaveDeleteLocation) } });
+		await openDelete([objectRow]);
 
 		await confirmDelete();
 
@@ -446,8 +464,8 @@ describe("confirmDelete", () => {
 					return makeOperationReport("operation-1", "delete");
 				}),
 			},
-			dialog: objectDialog(),
 		});
+		await openDelete([objectRow]);
 		const inspector = headDetails(objectRow.key);
 		setInspector(inspector);
 		openBucketContextMenu();
@@ -468,16 +486,17 @@ describe("confirmDelete", () => {
 	});
 
 	it("preserves newer delete dialogs when closing the completed request", async () => {
-		const newerDialog = prefixDialog();
+		let newerDialog: DialogState | undefined;
 		const api = seed({
-			dialog: objectDialog(),
 			api: {
 				startDelete: vi.fn<StartDelete>(async () => {
-					setDialog(newerDialog);
+					setDialog(newerDialog!);
 					return makeOperationReport("operation-1", "delete");
 				}),
 			},
 		});
+		newerDialog = await openDelete([prefixRow]);
+		await openDelete([objectRow]);
 
 		await confirmDelete();
 
@@ -486,16 +505,17 @@ describe("confirmDelete", () => {
 	});
 
 	it("does not attach a queue failure to a newer delete attempt", async () => {
-		const newerDialog = prefixDialog();
+		let newerDialog: DialogState | undefined;
 		seed({
-			dialog: objectDialog(),
 			api: {
 				startDelete: vi.fn<StartDelete>(async () => {
-					setDialog(newerDialog);
+					setDialog(newerDialog!);
 					throw new Error("Older queue unavailable.");
 				}),
 			},
 		});
+		newerDialog = await openDelete([prefixRow]);
+		await openDelete([objectRow]);
 
 		await confirmDelete();
 
@@ -508,25 +528,22 @@ describe("confirmDelete optimistic removal", () => {
 	const optimisticSource: DialogSource = { ...source, prefix: "api/" };
 	const loadedRows = [deletedRow, keptRow, deletedPrefixRow, deletedPrefixChildRow];
 
-	/** Opens a confirmed delete of `keys` and `prefixes` over the loaded API listing, with related UI state showing. */
-	function seedOptimisticDelete(
+	/** Opens a confirmed delete of `deletedRows` over the loaded API listing, with related UI state showing. */
+	async function seedOptimisticDelete(
 		options: {
 			api?: Partial<BuckyApi>;
-			keys?: string[];
-			prefixes?: string[];
+			deletedRows?: ObjectRow[];
 			selectedRows?: ObjectRow[];
 		} = {},
-	): BuckyApi {
-		const keys = options.keys ?? [deletedRow.key];
-		const prefixes = options.prefixes ?? [deletedPrefixRow.key];
-		const dialog = confirmDeleteDialogState(optimisticSource, { keys, prefixes }, [], 4, "unversioned");
+	): Promise<BuckyApi> {
+		const deletedRows = options.deletedRows ?? [deletedRow, deletedPrefixRow];
 		const api = seed({
 			api: options.api,
-			dialog: { ...dialog, typed: dialog.plan.typedValue ?? "" },
 			rows: loadedRows,
 			selectedRows: options.selectedRows ?? [deletedRow, keptRow, deletedPrefixChildRow],
 			tab: { prefix: optimisticSource.prefix },
 		});
+		await openDelete(deletedRows, deletedRows.includes(deletedPrefixRow) ? deletedPrefixRow.key : "", optimisticSource);
 		setInspector(headDetails(deletedRow.key));
 		setPreview({ kind: "error", title: deletedPrefixChildRow.key, bytesFetched: 0 });
 		setFocusedRowId(deletedRow.id);
@@ -536,12 +553,12 @@ describe("confirmDelete optimistic removal", () => {
 	}
 
 	it("removes loaded rows and clears related UI state", async () => {
-		seedOptimisticDelete();
+		await seedOptimisticDelete();
 
 		await confirmDelete();
 
 		expect(getObjectPage().rows).toEqual([keptRow]);
-		expect(getObjectPage().status).toBe(optimisticDeleteLoadedRowsStatus(3));
+		expect(getObjectPage().status).toBe("Delete queued; removed 3 loaded rows.");
 		expect(getFocusedRowId()).toBeUndefined();
 		expect(getSelectionAnchorRowId()).toBeUndefined();
 		expect(contextMenuStore.state).toEqual({});
@@ -549,18 +566,34 @@ describe("confirmDelete optimistic removal", () => {
 		expect(objectDetailsStore.state.preview).toBeUndefined();
 	});
 
-	it("keeps focus on a row the delete did not remove", async () => {
-		seedOptimisticDelete();
+	it("clears inspector details of an object under a deleted prefix", async () => {
+		await seedOptimisticDelete();
+		setInspector(headDetails(deletedPrefixChildRow.key));
+
+		await confirmDelete();
+
+		expect(getInspectorDetails()).toBeUndefined();
+	});
+
+	it("keeps focus and inspector details on a row the delete did not remove", async () => {
+		await seedOptimisticDelete();
 		setFocusedRowId(keptRow.id);
+		const inspector = headDetails(keptRow.key);
+		setInspector(inspector);
 
 		await confirmDelete();
 
 		expect(getFocusedRowId()).toBe(keptRow.id);
+		expect(getInspectorDetails()).toBe(inspector);
 	});
 
 	it("persists selection cleanup after local optimistic deletion", async () => {
 		const persisted = Promise.withResolvers<AppState>();
-		const api = seedOptimisticDelete({ api: { updateTab: vi.fn<UpdateTab>(() => persisted.promise) } });
+		const api = await seedOptimisticDelete({ api: { updateTab: vi.fn<UpdateTab>(() => persisted.promise) } });
+		const otherTab = { ...getRendererActiveTab()!, id: "tab-2" as TabId, selectedKeys: [deletedRow.key] };
+		setRendererSnapshot((snapshot) =>
+			snapshot ? { ...snapshot, state: { ...snapshot.state, tabs: [...snapshot.state.tabs, otherTab] } } : snapshot,
+		);
 
 		const confirmation = confirmDelete();
 		await vi.waitFor(() => expect(api.updateTab).toHaveBeenCalledOnce());
@@ -575,6 +608,7 @@ describe("confirmDelete optimistic removal", () => {
 			selectedKeys: [keptRow.key],
 			selectedRowIds: [keptRow.id],
 		});
+		expect(getRendererSnapshot()?.state.tabs[1]).toBe(otherTab);
 
 		const persistedState = makeState({
 			prefix: optimisticSource.prefix,
@@ -590,7 +624,7 @@ describe("confirmDelete optimistic removal", () => {
 	});
 
 	it("skips selection persistence when selected rows are unchanged", async () => {
-		const api = seedOptimisticDelete({ prefixes: [], selectedRows: [keptRow] });
+		const api = await seedOptimisticDelete({ deletedRows: [deletedRow], selectedRows: [keptRow] });
 		const tab = getRendererActiveTab();
 
 		await confirmDelete();
@@ -607,7 +641,7 @@ describe("confirmDelete optimistic removal", () => {
 			selectedKeys: [keptRow.key],
 			selectedRowIds: [keptRow.id],
 		});
-		seedOptimisticDelete({ api: { updateTab: vi.fn<UpdateTab>(async () => staleState) } });
+		await seedOptimisticDelete({ api: { updateTab: vi.fn<UpdateTab>(async () => staleState) } });
 
 		await confirmDelete();
 
@@ -619,7 +653,7 @@ describe("confirmDelete optimistic removal", () => {
 	});
 
 	it("records selection cleanup failures on the optimistic object page", async () => {
-		seedOptimisticDelete({
+		await seedOptimisticDelete({
 			api: {
 				updateTab: vi.fn<UpdateTab>(async () => {
 					throw new Error("State store offline.");
@@ -636,166 +670,10 @@ describe("confirmDelete optimistic removal", () => {
 	});
 });
 
-describe("delete confirmation state", () => {
-	it("matches rows against a delete request", () => {
-		const deletedKeys = new Set([objectRow.key]);
-		const deletedPrefixes = [prefixRow.key];
-
-		expect(isRowDeletedByRequest(prefixRow, deletedKeys, deletedPrefixes)).toBe(true);
-		expect(isRowDeletedByRequest({ ...folderMarkerRow, key: prefixRow.key }, deletedKeys, deletedPrefixes)).toBe(true);
-		expect(isRowDeletedByRequest(objectRow, deletedKeys, deletedPrefixes)).toBe(true);
-		expect(isRowDeletedByRequest(folderMarkerRow, deletedKeys, [])).toBe(false);
-	});
-
-	it("builds confirmation dialog state with delete-plan warnings", () => {
-		const dialog = confirmDeleteDialogState(
-			source,
-			{ keys: [objectRow.key], prefixes: [prefixRow.key] },
-			[objectRow, prefixRow],
-			7,
-			"versioned",
-		);
-
-		expect(dialog).toMatchObject({
-			kind: "confirm-delete",
-			attemptId: 7,
-			keys: [objectRow.key],
-			prefixes: [prefixRow.key],
-			source,
-			typed: "",
-			versioningStatus: "versioned",
-			plan: {
-				level: "typed",
-				typedValue: prefixRow.key,
-				versioningWarning,
-			},
-		});
-	});
-
-	it("asks to type the bucket name when several prefixes are deleted", () => {
-		const dialog = confirmDeleteDialogState(
-			source,
-			{ keys: [], prefixes: [prefixRow.key, "docs/configs/"] },
-			[prefixRow, { ...prefixRow, key: "docs/configs/" }],
-			9,
-			"unversioned",
-		);
-
-		expect(dialog.plan).toMatchObject({ level: "typed", typedValue: source.bucket });
-	});
-
-	it("preserves ordered row types in a bounded confirmation preview", () => {
-		const rows = [
-			objectRow,
-			prefixRow,
-			folderMarkerRow,
-			{ ...objectRow, id: "object:docs/2", key: "docs/2" },
-			{ ...objectRow, id: "object:docs/3", key: "docs/3" },
-			{ ...objectRow, id: "object:docs/4", key: "docs/4" },
-		] satisfies ObjectRow[];
-		const request = objectRowKeysAndPrefixes(rows)!;
-
-		const dialog = confirmDeleteDialogState(source, request, rows, 12, "unversioned");
-
-		expect(dialog.plan).toMatchObject({
-			objectCount: 5,
-			prefixCount: 1,
-			remainingCount: 1,
-			preview: [
-				{ key: objectRow.key, type: "Object" },
-				{ key: prefixRow.key, type: "Prefix" },
-				{ key: folderMarkerRow.key, type: "Folder marker" },
-				{ key: "docs/2", type: "Object" },
-				{ key: "docs/3", type: "Object" },
-			],
-		});
-	});
-});
-
-describe("optimistic delete cleanup state", () => {
-	it("clears inspector details for deleted keys and prefixes only", () => {
-		expect(
-			optimisticDeleteInspectorDetails(headDetails(deletedRow.key), new Set([deletedRow.key]), []),
-		).toBeUndefined();
-		expect(optimisticDeleteInspectorDetails(headDetails("logs/audit.json"), new Set(), ["logs/"])).toBeUndefined();
-
-		const details = headDetails(keptRow.key);
-		expect(optimisticDeleteInspectorDetails(details, new Set([deletedRow.key]), ["logs/"])).toBe(details);
-	});
-
-	it("patches only the matching tab selection in app state", () => {
-		const tab = browseTab({ selectedKeys: [deletedRow.key], selectedRowIds: [deletedRow.id] });
-		const otherTab = browseTab({ id: "tab-2" as TabId, selectedKeys: [keptRow.key] });
-		const patch = { selectedKeys: [keptRow.key], selectedRowIds: [keptRow.id] };
-		const state: AppState = { ...makeState(), tabs: [tab, otherTab] };
-
-		expect(patchTabSelectionInState(state, tabId, patch)).toEqual({
-			...state,
-			tabs: [{ ...tab, ...patch }, otherTab],
-		});
-	});
-});
-
-describe("optimistic delete loaded-row state", () => {
-	it("removes deleted object rows and prefix-contained rows from loaded pages", () => {
-		expect(
-			optimisticDeleteObjectPage(
-				objectPage([deletedRow, keptRow, deletedPrefixRow, deletedPrefixChildRow]),
-				new Set([deletedRow.key]),
-				["logs/"],
-			),
-		).toEqual({
-			...objectPage([deletedRow, keptRow, deletedPrefixRow, deletedPrefixChildRow]),
-			rows: [keptRow],
-			status: optimisticDeleteLoadedRowsStatus(3),
-		});
-	});
-
-	it("returns the existing page when no loaded rows are removed", () => {
-		const page = objectPage([keptRow]);
-
-		expect(optimisticDeleteObjectPage(page, new Set([deletedRow.key]), ["logs/"])).toBe(page);
-	});
-});
-
-describe("optimistic delete selection state", () => {
-	it("builds selection cleanup from legacy selected-key state", () => {
-		const plan = buildOptimisticDeletePlan(
-			browseTab({
-				selectedKeys: [deletedRow.key, keptRow.key, deletedPrefixChildRow.key],
-			}),
-			[deletedRow, keptRow, deletedPrefixChildRow],
-			[deletedRow.key],
-			["logs/"],
-		);
-
-		expect([...plan.removedRowIds]).toEqual([deletedRow.id, deletedPrefixChildRow.id]);
-		expect(plan.selectionPatch).toEqual({
-			selectedKeys: [keptRow.key],
-			selectedRowIds: [keptRow.id],
-		});
-	});
-
-	it("does not emit selection patches when selection is unchanged", () => {
-		expect(
-			buildOptimisticDeletePlan(
-				browseTab({ selectedKeys: [keptRow.key], selectedRowIds: [keptRow.id] }),
-				[deletedRow, keptRow],
-				[deletedRow.key],
-				[],
-			).selectionPatch,
-		).toBeUndefined();
-	});
-});
-
-/**
- * Shows the listing the delete fixtures are opened from, with `selectedRows`
- * selected in it and `dialog` open over it.
- */
+/** Shows the listing the delete fixtures are opened from, with `selectedRows` selected in it and no dialog open. */
 function seed(
 	options: {
 		api?: Partial<BuckyApi>;
-		dialog?: DialogState;
 		rows?: ObjectRow[];
 		selectedRows?: ObjectRow[];
 		tab?: Partial<BrowseTabState>;
@@ -813,7 +691,7 @@ function seed(
 	);
 	setRendererSnapshot(snapshot);
 	setObjectPage(objectPage(options.rows ?? [objectRow, prefixRow]));
-	setDialog(options.dialog ?? { kind: "none" });
+	setDialog({ kind: "none" });
 	return installMockApi(snapshot, options.api);
 }
 
@@ -842,22 +720,6 @@ function objectPage(rows: ObjectRow[]): ObjectPageState {
 		loading: false,
 		status: "Ready.",
 		fullyLoaded: true,
-	};
-}
-
-function browseTab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
-	return {
-		id: tabId,
-		connectionId,
-		bucket: source.bucket,
-		prefix: "api/",
-		filterText: "",
-		selectedKeys: [],
-		selectedRowIds: [],
-		loaded: true,
-		historyBack: [],
-		historyForward: [],
-		...overrides,
 	};
 }
 

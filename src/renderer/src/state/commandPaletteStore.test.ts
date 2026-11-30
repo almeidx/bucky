@@ -1,66 +1,63 @@
+/* @vitest-environment happy-dom */
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
 	closeCommandPalette,
-	commandPaletteStore,
 	completeCommandPaletteAction,
 	openCommandPalette,
 	setCommandPaletteQuery,
+	useCommandPaletteOpen,
+	useCommandPaletteQuery,
+	useCommandPaletteQuerySeeded,
 } from "./commandPaletteStore.js";
+
+function renderPalette() {
+	return renderHook(() => ({
+		open: useCommandPaletteOpen(),
+		query: useCommandPaletteQuery(),
+		querySeeded: useCommandPaletteQuerySeeded(),
+	})).result;
+}
 
 describe("commandPaletteStore", () => {
 	it("opens with optional seeded query state", () => {
-		openCommandPalette();
+		const palette = renderPalette();
 
-		expect(commandPaletteStore.state).toEqual({
-			open: true,
-			query: "",
-			querySeeded: false,
-		});
+		act(() => openCommandPalette());
 
-		openCommandPalette("bucket:logs");
+		expect(palette.current).toEqual({ open: true, query: "", querySeeded: false });
 
-		expect(commandPaletteStore.state).toEqual({
-			open: true,
-			query: "bucket:logs",
-			querySeeded: true,
-		});
+		act(() => openCommandPalette("bucket:logs"));
+
+		expect(palette.current).toEqual({ open: true, query: "bucket:logs", querySeeded: true });
 	});
 
 	it("marks typed queries as unseeded", () => {
-		openCommandPalette("bucket:logs");
+		const palette = renderPalette();
 
-		setCommandPaletteQuery("manifest");
-
-		expect(commandPaletteStore.state).toEqual({
-			open: true,
-			query: "manifest",
-			querySeeded: false,
+		act(() => {
+			openCommandPalette("bucket:logs");
+			setCommandPaletteQuery("manifest");
 		});
+
+		expect(palette.current).toEqual({ open: true, query: "manifest", querySeeded: false });
 	});
 
-	it("closes without clearing the query", () => {
-		openCommandPalette("bucket:logs");
-		setCommandPaletteQuery("manifest");
+	it("closes without clearing the query, and clears it once a command completes", () => {
+		const palette = renderPalette();
 
-		closeCommandPalette();
-
-		expect(commandPaletteStore.state).toEqual({
-			open: false,
-			query: "manifest",
-			querySeeded: false,
+		act(() => {
+			openCommandPalette("bucket:logs");
+			closeCommandPalette();
 		});
-	});
 
-	it("resets after command completion", () => {
-		openCommandPalette("bucket:logs");
-		setCommandPaletteQuery("manifest");
+		expect(palette.current).toEqual({ open: false, query: "bucket:logs", querySeeded: false });
 
-		completeCommandPaletteAction();
-
-		expect(commandPaletteStore.state).toEqual({
-			open: false,
-			query: "",
-			querySeeded: false,
+		act(() => {
+			openCommandPalette("bucket:logs");
+			completeCommandPaletteAction();
 		});
+
+		expect(palette.current).toEqual({ open: false, query: "", querySeeded: false });
 	});
 });

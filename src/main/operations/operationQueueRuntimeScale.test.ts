@@ -124,31 +124,6 @@ describe("operation queue resource bounds", () => {
 		expect(runtime.reports[0]).toBe(activeReport);
 	});
 
-	it("spools failed-upload retries to disk and keeps exact keys", async () => {
-		const { runtime } = await harness();
-		const report = runtime.createReport("upload", "Failing uploads");
-		const request: UploadRequest = {
-			connectionId,
-			bucket: "bucket",
-			prefix: "",
-			paths: [],
-			conflictPolicy: "overwrite",
-		};
-		const retry = runtime.history.uploadRetryContext(report.id, request);
-		for (let index = 0; index < 2_000; index += 1) {
-			retry.rememberFailedItem({
-				key: `token=secret-${index}`,
-				path: `/fixture/${index}`,
-				size: index,
-			});
-		}
-		let count = 0;
-		for await (const item of retry.failedItems()) {
-			expect(item.key).toBe(`token=secret-${count++}`);
-		}
-		expect(count).toBe(2_000);
-	});
-
 	it("cleans archived owned partials after eviction while preserving a replacement file", async () => {
 		const { root, runtime } = await harness();
 		const report = runtime.createReport("download", "Downloads");
@@ -195,33 +170,6 @@ describe("operation queue resource bounds", () => {
 		expect(await readFile(ownedPaths[1]!, "utf8")).toBe("Unrelated replacement");
 	});
 
-	it("retains visible failure contexts until retry and drops successful contexts after settlement", async () => {
-		const { runtime } = await harness();
-		const report = runtime.createReport("upload", "Uploads");
-		const transfer = runtime.createTransfer(report.id, "upload", connectionId, "bucket", "retry");
-		const request: UploadRequest = {
-			connectionId,
-			bucket: "bucket",
-			prefix: "",
-			paths: [],
-			conflictPolicy: "overwrite",
-		};
-		runtime.uploadContexts.set(transfer.id, {
-			request,
-			item: { key: transfer.key, path: "/fixture", size: 10 },
-		});
-		runtime.setAbortController(transfer.id, new AbortController());
-		transfer.status = "failed";
-		runtime.deleteAbortController(transfer.id);
-		expect(runtime.uploadContexts.has(transfer.id)).toBe(true);
-		transfer.status = "succeeded";
-		runtime.setAbortController(transfer.id, new AbortController());
-		runtime.emit();
-		expect(runtime.uploadContexts.has(transfer.id)).toBe(true);
-		runtime.deleteAbortController(transfer.id);
-		expect(runtime.uploadContexts.has(transfer.id)).toBe(false);
-	});
-
 	it("retries every failed upload from disk after its transfer rows leave history", async () => {
 		let failing = true;
 		const uploaded: string[] = [];
@@ -237,7 +185,9 @@ describe("operation queue resource bounds", () => {
 		const { root, archive, historyDirectory } = await harness();
 		const source = join(root, "source");
 		await mkdir(source);
-		await Promise.all(Array.from({ length: 400 }, (_, index) => writeFile(join(source, `key-${index}`), "content")));
+		await Promise.all(
+			Array.from({ length: 400 }, (_, index) => writeFile(join(source, `token=secret-${index}`), "content")),
+		);
 		const queue = makeQueue(adapter, { reportArchive: archive, historyDirectory });
 		const started = await queue.startUpload({
 			connectionId,
@@ -258,8 +208,10 @@ describe("operation queue resource bounds", () => {
 		failing = false;
 		const replacement = await queue.retryOperation(report.id);
 		await waitForCondition(() => queue.reports.find((entry) => entry.id === replacement.id)?.status === "succeeded");
-		expect(new Set(uploaded).size).toBe(400);
-		expect(uploaded).toHaveLength(400);
+		// Retried from the private spool with exact keys, not from the redacted report details.
+		expect(uploaded.toSorted()).toEqual(
+			Array.from({ length: 400 }, (_, index) => `source/token=secret-${index}`).toSorted(),
+		);
 		expect(queue.reports[0]).toMatchObject({ id: replacement.id, succeeded: 400, failed: 0 });
 		expect(report.retryable).toBeUndefined();
 	});

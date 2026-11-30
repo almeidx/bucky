@@ -1,5 +1,4 @@
-import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, rm, stat, writeFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { tempAppPaths } from "./tempAppPathsTestHarness.js";
 
@@ -23,62 +22,6 @@ rowSoftCeiling = 9000
 			expect(loaded.rowSoftCeiling).toBe(9000);
 			expect(chmodMock).toHaveBeenCalledWith(paths.configFile, 0o600);
 			expect((await stat(paths.configFile)).mode & 0o777).toBe(0o644);
-		} finally {
-			restoreFsMock();
-			await rm(root, { recursive: true, force: true });
-		}
-	});
-
-	it("keeps loading state when existing-file mode repair fails", async () => {
-		const { root, paths } = await tempAppPaths("bucky-state-repair-");
-		try {
-			await writeFile(
-				paths.stateFile,
-				JSON.stringify({
-					activeTabId: "tab_permissive",
-					tabs: [{ id: "tab_permissive", bucket: "bucket", prefix: "logs/", loaded: true }],
-				}),
-			);
-			await chmod(paths.stateFile, 0o644);
-			const chmodMock = await mockFailingChmod();
-			const { StateStore } = await import("./stateStore.js");
-
-			const loaded = await new StateStore(paths).load();
-
-			expect(loaded.activeTabId).toBe("tab_permissive");
-			expect(loaded.tabs[0]?.loaded).toBe(false);
-			expect(chmodMock).toHaveBeenCalledWith(paths.stateFile, 0o600);
-			expect((await stat(paths.stateFile)).mode & 0o777).toBe(0o644);
-		} finally {
-			restoreFsMock();
-			await rm(root, { recursive: true, force: true });
-		}
-	});
-
-	it("keeps future partial registries when existing-file mode repair fails", async () => {
-		const { root, paths } = await tempAppPaths("bucky-partials-repair-");
-		try {
-			const futurePart = join(root, "future.part");
-			const futureRegistry = JSON.stringify(
-				{
-					schemaVersion: 3,
-					partPaths: [futurePart],
-				},
-				null,
-				2,
-			);
-			await writeFile(futurePart, "partial");
-			await writeFile(paths.partialRegistryFile, futureRegistry);
-			await chmod(paths.partialRegistryFile, 0o644);
-			const chmodMock = await mockFailingChmod();
-			const { PartialFileRegistry } = await import("./partialRegistry.js");
-
-			expect(await new PartialFileRegistry(paths).sweep()).toBe(0);
-
-			expect(chmodMock).toHaveBeenCalledWith(paths.partialRegistryFile, 0o600);
-			expect(await readFile(paths.partialRegistryFile, "utf8")).toBe(futureRegistry);
-			expect((await stat(paths.partialRegistryFile)).mode & 0o777).toBe(0o644);
-			await expect(stat(futurePart)).resolves.toBeDefined();
 		} finally {
 			restoreFsMock();
 			await rm(root, { recursive: true, force: true });

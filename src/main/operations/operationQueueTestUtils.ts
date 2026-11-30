@@ -4,13 +4,13 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { vi } from "vitest";
 import { isTerminalOperationStatus } from "../../shared/guards.js";
-import type { ConnectionId, OperationId, TransferId, TransferItem } from "../../shared/types.js";
+import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import { OperationReportArchive } from "../reports/operationReportArchive.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
 import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
-import { type OperationQueueOptions, OperationQueueRuntime } from "./operationQueueRuntime.js";
+import type { OperationQueueOptions } from "./operationQueueRuntime.js";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 5000;
 
@@ -91,6 +91,16 @@ export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
 }
 /* oxlint-enable vitest/require-mock-type-parameters */
 
+/** Adapter overrides whose S3 client answers every command through `send`, as the transfer runners use it. */
+export function bundling(send: unknown): Partial<S3Adapter> {
+	return {
+		bundle: vi.fn<S3Adapter["bundle"]>(
+			async () =>
+				({ client: { send }, connection: {}, secret: {} }) as unknown as Awaited<ReturnType<S3Adapter["bundle"]>>,
+		),
+	};
+}
+
 export function makeLogger(): Logger {
 	return {
 		warn: vi.fn<Logger["warn"]>(),
@@ -125,35 +135,4 @@ export function makeQueue(
 	overrides?: Partial<Omit<OperationQueueOptions, "adapter">>,
 ): OperationQueue {
 	return new OperationQueue(makeQueueOptions(adapter, overrides));
-}
-
-/** A real runtime whose transfer-controller registration can be observed. */
-export function makeObservedRuntime(
-	adapter?: S3Adapter,
-	overrides?: Partial<Omit<OperationQueueOptions, "adapter">>,
-): OperationQueueRuntime {
-	const runtime = new OperationQueueRuntime(makeQueueOptions(adapter, overrides));
-	vi.spyOn(runtime, "setAbortController");
-	vi.spyOn(runtime, "deleteAbortController");
-	return runtime;
-}
-
-export function makeTransfer(
-	kind: "download" | "upload",
-	key: string,
-	overrides: Partial<TransferItem> = {},
-): TransferItem {
-	return {
-		id: `transfer_${kind}` as TransferId,
-		operationId: `op_${kind}` as OperationId,
-		kind,
-		status: "queued",
-		connectionId,
-		bucket: "bucket",
-		key,
-		bytesDone: 0,
-		attempts: 0,
-		message: "Queued.",
-		...overrides,
-	};
 }

@@ -80,9 +80,6 @@ interface RequestLifecycleState {
 const INITIAL_REQUEST_LIFECYCLE_STATE: RequestLifecycleState = {};
 
 export const requestLifecycleStore = sessionStore(INITIAL_REQUEST_LIFECYCLE_STATE, (store) => ({
-	reset(): void {
-		store.setState(() => INITIAL_REQUEST_LIFECYCLE_STATE);
-	},
 	setField<K extends keyof RequestLifecycleState>(key: K, update: Update<RequestLifecycleState[K]>): void {
 		store.setState((state) => withField(state, key, update));
 	},
@@ -116,10 +113,6 @@ export function setPreviewRequest(update: Update<PreviewRequestState | undefined
 	requestLifecycleStore.actions.setField("previewRequest", update);
 }
 
-export function resetRequestLifecycle(): void {
-	requestLifecycleStore.actions.reset();
-}
-
 export function getDownloadAttempt(): DownloadAttemptState | undefined {
 	return requestLifecycleStore.state.downloadAttempt;
 }
@@ -134,16 +127,6 @@ export function getFolderSizeBatchRequest(): FolderSizeBatchRequestState | undef
 
 export function getFolderSizePrefixRequests(): readonly FolderSizePrefixRequestState[] {
 	return requestLifecycleStore.state.folderSizePrefixRequests ?? [];
-}
-
-export function useFolderSizeRequestLifecycle(): Pick<
-	RequestLifecycleState,
-	"folderSizeBatchRequest" | "folderSizePrefixRequests"
-> {
-	return useSelector(requestLifecycleStore, (state) => ({
-		folderSizeBatchRequest: state.folderSizeBatchRequest,
-		folderSizePrefixRequests: state.folderSizePrefixRequests,
-	}));
 }
 
 export function useLoadAllRequest(): LoadAllRequestState | undefined {

@@ -1,6 +1,6 @@
 import type { ObjectRow } from "../../../shared/types.js";
 
-export function formatRowType(type: ObjectRow["type"]): string {
+function formatRowType(type: ObjectRow["type"]): string {
 	if (type === "folder-marker") {
 		return "Folder marker";
 	}

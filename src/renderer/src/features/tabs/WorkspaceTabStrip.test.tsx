@@ -1,15 +1,15 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, BrowseTabState, TabId } from "../../../../shared/types.js";
 import { Tabs, TabsContent } from "../../components/ui/tabs.js";
 import { TooltipProvider } from "../../components/ui/tooltip.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { activateTabFromStrip, openNewTab } from "./tabLifecycle.js";
-import { buildWorkspaceTabStripModel, WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
+import { WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
 
 /** Installs an api whose tab writes stay pending, so a started tab action remains in flight. */
 function installPendingTabApi(): BuckyApi {
@@ -18,10 +18,6 @@ function installPendingTabApi(): BuckyApi {
 		updateTab: vi.fn<BuckyApi["updateTab"]>(() => new Promise<AppState>(() => undefined)),
 	});
 }
-
-afterEach(() => {
-	cleanup();
-});
 
 describe("WorkspaceTabStrip", () => {
 	it("composes controlled tabs with independent close and new-tab actions", async () => {
@@ -120,16 +116,18 @@ describe("WorkspaceTabStrip", () => {
 		expect(api.closeTab).toHaveBeenLastCalledWith(activeTab.id);
 	});
 
-	it("distinguishes colliding visible labels and otherwise identical blank tabs", () => {
+	it("distinguishes colliding labels and identities, keeping the full S3 location in the tooltip", async () => {
 		const firstNewTab = tab("new-one");
 		const secondNewTab = tab("new-two");
 		const hotArchive = tab("hot-archive", "logs", "hot/archive/");
 		const coldArchive = tab("cold-archive", "logs", "cold/archive/");
+		const duplicateHotArchive = tab("duplicate-hot-archive", "logs", "hot/archive/");
+		const user = userEvent.setup();
 
 		render(
-			<TooltipProvider>
+			<TooltipProvider delay={0}>
 				<Tabs defaultValue={firstNewTab.id}>
-					<WorkspaceTabStrip tabs={[firstNewTab, secondNewTab, hotArchive, coldArchive]} />
+					<WorkspaceTabStrip tabs={[firstNewTab, secondNewTab, hotArchive, coldArchive, duplicateHotArchive]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -142,65 +140,28 @@ describe("WorkspaceTabStrip", () => {
 		expect(screen.getByRole("tab", { name: "Activate tab s3://logs/cold/archive/" })).toHaveTextContent(
 			"logs / archive (2)",
 		);
+		const duplicate = screen.getByRole("tab", { name: "Activate tab s3://logs/hot/archive/ (2)" });
+		expect(duplicate).toHaveTextContent("logs / archive (3)");
 		expect(screen.getByRole("button", { name: "Close tab s3://logs/cold/archive/" })).toHaveAttribute("tabindex", "-1");
-	});
 
-	it("disambiguates model labels while preserving full S3 identities and tooltips", () => {
-		const firstNewTab = tab("new-one");
-		const secondNewTab = tab("new-two");
-		const hotArchive = tab("hot-archive", "logs", "hot/archive/");
-		const coldArchive = tab("cold-archive", "logs", "cold/archive/");
-		const duplicateHotArchive = tab("duplicate-hot-archive", "logs", "hot/archive/");
-
-		expect(
-			buildWorkspaceTabStripModel([firstNewTab, secondNewTab, hotArchive, coldArchive, duplicateHotArchive]),
-		).toEqual([
-			{
-				accessibleIdentity: "New tab",
-				label: "New tab",
-				location: "New tab",
-				tab: firstNewTab,
-				tooltip: "New tab",
-			},
-			{
-				accessibleIdentity: "New tab (2)",
-				label: "New tab (2)",
-				location: "New tab",
-				tab: secondNewTab,
-				tooltip: "New tab (2)",
-			},
-			{
-				accessibleIdentity: "s3://logs/hot/archive/",
-				label: "logs / archive",
-				location: "s3://logs/hot/archive/",
-				tab: hotArchive,
-				tooltip: "s3://logs/hot/archive/",
-			},
-			{
-				accessibleIdentity: "s3://logs/cold/archive/",
-				label: "logs / archive (2)",
-				location: "s3://logs/cold/archive/",
-				tab: coldArchive,
-				tooltip: "s3://logs/cold/archive/",
-			},
-			{
-				accessibleIdentity: "s3://logs/hot/archive/ (2)",
-				label: "logs / archive (3)",
-				location: "s3://logs/hot/archive/",
-				tab: duplicateHotArchive,
-				tooltip: "s3://logs/hot/archive/",
-			},
-		]);
+		await user.hover(duplicate);
+		expect(await screen.findByText("s3://logs/hot/archive/")).toBeInTheDocument();
+		await user.hover(screen.getByRole("tab", { name: "Activate tab New tab (2)" }));
+		await waitFor(() => expect(screen.getAllByText("New tab (2)")).toHaveLength(2));
 	});
 
 	it("keeps generated suffixes unique when a natural label already contains one", () => {
-		expect(
-			buildWorkspaceTabStripModel([
-				tab("logs-one", "logs"),
-				tab("logs-two", "logs"),
-				tab("logs-suffix", "logs (2)"),
-			]).map((item) => item.label),
-		).toEqual(["logs", "logs (2)", "logs (2) (2)"]);
+		render(
+			<TooltipProvider>
+				<Tabs defaultValue="logs-one">
+					<WorkspaceTabStrip
+						tabs={[tab("logs-one", "logs"), tab("logs-two", "logs"), tab("logs-suffix", "logs (2)")]}
+					/>
+				</Tabs>
+			</TooltipProvider>,
+		);
+
+		expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["logs", "logs (2)", "logs (2) (2)"]);
 	});
 
 	it("announces pending creation and prevents duplicate button actions", async () => {

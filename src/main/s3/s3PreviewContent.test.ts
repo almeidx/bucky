@@ -15,7 +15,7 @@ import {
 	webpLosslessHeader,
 	webpLossyHeader,
 } from "./s3AdapterPreviewImageFixtures.js";
-import { genericBinaryImagePreviewInfo, imagePreviewInfo, previewResultFromBytes } from "./s3PreviewContent.js";
+import { previewResultFromBytes } from "./s3PreviewContent.js";
 
 function unknownWebpChunkHeader(): Buffer {
 	const header = webpHeader(48, 32);
@@ -31,111 +31,121 @@ function weakGifPrefix(): Buffer {
 	return bytes;
 }
 
+function preview(bytes: Buffer, contentType: string, key: string) {
+	return previewResultFromBytes({ bytes, contentType, key });
+}
+
 describe("s3PreviewContent image detection", () => {
 	it.each([
-		{
-			label: "PNG payloads from the byte signature",
-			bytes: pngHeader(640, 480),
-			expected: { width: 640, height: 480, mediaType: "image/png" },
-		},
-		{
-			label: "GIF payloads from the byte signature",
-			bytes: gifHeader(320, 240),
-			expected: { width: 320, height: 240, mediaType: "image/gif" },
-		},
-		{
-			label: "JPEG payloads from start-of-frame markers",
-			bytes: jpegHeader(1024, 768),
-			expected: { width: 1024, height: 768, mediaType: "image/jpeg" },
-		},
-		{
-			label: "WebP payloads from VP8X headers",
-			bytes: webpHeader(800, 600),
-			expected: { width: 800, height: 600, mediaType: "image/webp" },
-		},
-	])("classifies generic $label", ({ bytes, expected }) => {
-		expect(genericBinaryImagePreviewInfo(bytes, "application/octet-stream")).toEqual(expected);
-	});
-
-	it("does not classify non-generic or malformed payloads as generic images", () => {
-		expect(genericBinaryImagePreviewInfo(pngHeader(24, 24), "image/png")).toBeUndefined();
-		expect(genericBinaryImagePreviewInfo(Buffer.from("not-an-image"), "application/octet-stream")).toBeUndefined();
-		expect(genericBinaryImagePreviewInfo(weakGifPrefix(), "application/octet-stream")).toBeUndefined();
-	});
-
-	it.each([
-		{
-			label: "GIF headers",
-			bytes: gifHeader(48, 32),
-			contentType: "image/gif",
-			key: "image.gif",
-			expected: { width: 48, height: 32, mediaType: "image/gif" },
-		},
-		{
-			label: "JPEG headers",
-			bytes: jpegHeader(48, 32),
-			contentType: "image/jpeg",
-			key: "image.jpg",
-			expected: { width: 48, height: 32, mediaType: "image/jpeg" },
-		},
+		{ label: "PNG headers", header: pngHeader, contentType: "image/png", key: "image.png", mediaType: "image/png" },
+		{ label: "GIF headers", header: gifHeader, contentType: "image/gif", key: "image.gif", mediaType: "image/gif" },
+		{ label: "JPEG headers", header: jpegHeader, contentType: "image/jpeg", key: "image.jpg", mediaType: "image/jpeg" },
 		{
 			label: "WebP VP8X headers",
-			bytes: webpHeader(48, 32),
+			header: webpHeader,
 			contentType: "image/webp",
 			key: "image.webp",
-			expected: { width: 48, height: 32, mediaType: "image/webp" },
-		},
-		{
-			label: "extensionless generic PNG payloads",
-			bytes: pngHeader(48, 32),
-			contentType: "application/octet-stream",
-			key: "extensionless",
-			expected: { width: 48, height: 32, mediaType: "image/png" },
-		},
-		{
-			label: "byte signatures conflicting with the provider content type",
-			bytes: jpegHeader(48, 32),
-			contentType: "image/png",
-			key: "extensionless",
-			expected: { width: 48, height: 32, mediaType: "image/jpeg" },
-		},
-		{
-			label: "JPEG dimensions after a bounded metadata segment",
-			bytes: jpegHeaderWithMetadataSegment(72, 44),
-			contentType: "image/jpeg",
-			key: "metadata-first.jpg",
-			expected: { width: 72, height: 44, mediaType: "image/jpeg" },
-		},
-		{
-			label: "JPEG dimensions after a restart marker",
-			bytes: jpegHeaderWithRestartMarker(96, 54),
-			contentType: "image/jpeg",
-			key: "restart-marker.jpg",
-			expected: { width: 96, height: 54, mediaType: "image/jpeg" },
-		},
-		{
-			label: "JPEG dimensions after padding bytes",
-			bytes: jpegHeaderWithPaddingBytes(88, 50),
-			contentType: "image/jpeg",
-			key: "padded-marker.jpg",
-			expected: { width: 88, height: 50, mediaType: "image/jpeg" },
+			mediaType: "image/webp",
 		},
 		{
 			label: "lossy WebP headers",
-			bytes: webpLossyHeader(64, 40),
+			header: webpLossyHeader,
 			contentType: "image/webp",
 			key: "lossy.webp",
-			expected: { width: 64, height: 40, mediaType: "image/webp" },
+			mediaType: "image/webp",
 		},
 		{
 			label: "lossless WebP headers",
-			bytes: webpLosslessHeader(80, 48),
+			header: webpLosslessHeader,
 			contentType: "image/webp",
 			key: "lossless.webp",
-			expected: { width: 80, height: 48, mediaType: "image/webp" },
+			mediaType: "image/webp",
 		},
-	])("reads image dimensions from $label", ({ bytes, contentType, key, expected }) => {
-		expect(imagePreviewInfo(bytes, contentType, key)).toEqual(expected);
+		{
+			label: "JPEG headers after a bounded metadata segment",
+			header: jpegHeaderWithMetadataSegment,
+			contentType: "image/jpeg",
+			key: "metadata-first.jpg",
+			mediaType: "image/jpeg",
+		},
+		{
+			label: "JPEG headers after a restart marker",
+			header: jpegHeaderWithRestartMarker,
+			contentType: "image/jpeg",
+			key: "restart-marker.jpg",
+			mediaType: "image/jpeg",
+		},
+		{
+			label: "JPEG headers after padding bytes",
+			header: jpegHeaderWithPaddingBytes,
+			contentType: "image/jpeg",
+			key: "padded-marker.jpg",
+			mediaType: "image/jpeg",
+		},
+		{
+			label: "byte signatures conflicting with the provider content type",
+			header: jpegHeader,
+			contentType: "image/png",
+			key: "extensionless",
+			mediaType: "image/jpeg",
+		},
+		{
+			label: "generic binary PNG payloads",
+			header: pngHeader,
+			contentType: "application/octet-stream",
+			key: "extensionless",
+			mediaType: "image/png",
+		},
+		{
+			label: "generic binary GIF payloads",
+			header: gifHeader,
+			contentType: "application/octet-stream; charset=binary",
+			key: "extensionless",
+			mediaType: "image/gif",
+		},
+		{
+			label: "generic binary JPEG payloads",
+			header: jpegHeader,
+			contentType: "application/octet-stream",
+			key: "extensionless",
+			mediaType: "image/jpeg",
+		},
+		{
+			label: "generic binary WebP payloads",
+			header: webpHeader,
+			contentType: "application/octet-stream",
+			key: "extensionless",
+			mediaType: "image/webp",
+		},
+	])("reads the media type and dimensions from $label", ({ header, contentType, key, mediaType }) => {
+		const small = header(48, 32);
+
+		expect(preview(small, contentType, key)).toEqual({
+			kind: "image",
+			title: key,
+			contentType,
+			bytesFetched: small.byteLength,
+			dataUrl: `data:${mediaType};base64,${small.toString("base64")}`,
+		});
+		// The pixel-cap message is the only place the parsed width and height surface.
+		expect(preview(header(12_000, 9_000), contentType, key)).toEqual(
+			expect.objectContaining({
+				kind: "too-large",
+				message: expect.stringContaining("Image dimensions 12,000 x 9,000 exceed"),
+			}),
+		);
+	});
+
+	it.each([
+		{ label: "payloads without any image signature", bytes: Buffer.from("not-an-image") },
+		{ label: "GIF-like prefixes without a GIF version", bytes: weakGifPrefix() },
+	])("does not treat generic binary $label as an image", ({ bytes }) => {
+		expect(preview(bytes, "application/octet-stream", "binary.bin")).toEqual(
+			expect.objectContaining({
+				kind: "unsupported",
+				message: "Unsupported preview type. Download the object to inspect it.",
+			}),
+		);
 	});
 
 	it.each([
@@ -164,10 +174,10 @@ describe("s3PreviewContent image detection", () => {
 			key: "image.png",
 		},
 		{
-			label: "zero-width PNG headers with a non-zero height",
-			bytes: pngHeader(0, 32),
+			label: "zero-height PNG headers",
+			bytes: pngHeader(24, 0),
 			contentType: "image/png",
-			key: "zero.png",
+			key: "image.png",
 		},
 		{
 			label: "truncated GIF headers",
@@ -217,8 +227,14 @@ describe("s3PreviewContent image detection", () => {
 			contentType: "image/webp",
 			key: "unknown.webp",
 		},
-	])("rejects $label", ({ bytes, contentType, key }) => {
-		expect(imagePreviewInfo(bytes, contentType, key)).toBeUndefined();
+	])("reports $label as an unsupported image", ({ bytes, contentType, key }) => {
+		expect(preview(bytes, contentType, key)).toEqual({
+			kind: "unsupported",
+			title: key,
+			contentType,
+			bytesFetched: bytes.byteLength,
+			message: "Unsupported image preview format. Download the object to inspect it.",
+		});
 	});
 });
 

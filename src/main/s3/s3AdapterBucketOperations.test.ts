@@ -36,24 +36,6 @@ describe("S3Adapter bucket operations", () => {
 			]);
 		});
 
-		it("does not fall back to pinned buckets when bucket discovery fails from signature errors", async () => {
-			const adapter = await createAdapter({}, { pinnedBuckets: ["manual"] });
-			awsMock.send.mockRejectedValueOnce({
-				name: "SignatureDoesNotMatch",
-				message: "The request signature did not match.",
-				$metadata: { httpStatusCode: 403, requestId: "REQ-SIG" },
-			});
-
-			await expect(adapter.listBuckets("conn" as ConnectionId)).rejects.toEqual(
-				expect.objectContaining({
-					name: "SignatureDoesNotMatch",
-					message: "The request signature did not match.",
-				}),
-			);
-
-			expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual(["ListBucketsCommand"]);
-		});
-
 		it("normalizes bucket list connection ids before provider reads", async () => {
 			const adapter = await createAdapter({}, { pinnedBuckets: [] });
 			awsMock.send.mockResolvedValueOnce({ Buckets: [{ Name: "visible" }] });
@@ -164,6 +146,7 @@ describe("S3Adapter bucket operations", () => {
 			await expect(adapter.listBuckets("conn" as ConnectionId)).rejects.toMatchObject({
 				name: "SignatureDoesNotMatch",
 			});
+			expect(sentCommandNames()).toEqual(["ListBucketsCommand"]);
 			expect(adapter.loggerMock.addDiagnostic).not.toHaveBeenCalled();
 		});
 

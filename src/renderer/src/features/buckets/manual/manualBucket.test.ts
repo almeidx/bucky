@@ -1,22 +1,106 @@
 /* @vitest-environment happy-dom */
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState, ConnectionId, RendererSnapshot } from "../../../../../shared/types.js";
+import type {
+	AppState,
+	BrowseTabState,
+	ConnectionId,
+	RendererConnectionMetadata,
+	RendererSnapshot,
+	TabId,
+} from "../../../../../shared/types.js";
 import { bucketListStore, setBucketListNotice } from "../../../state/bucketListStore.js";
+import type { ConnectionDialogSource } from "../../../state/dialogSources.js";
 import type { DialogState } from "../../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../../state/dialogStore.js";
-import { type ObjectPageState, getObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
+import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import { openManualBucketDialog, saveManualBucket } from "./manualBucket.js";
-import {
-	activeTab,
-	connection,
-	connectionId,
-	manualBucketDialog,
-	rendererSnapshot,
-	source,
-} from "./manualBucketTestFixtures.js";
+
+const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
+const source: ConnectionDialogSource = { tabId, connectionId };
+
+function manualBucketDialog(bucket: string): Extract<DialogState, { kind: "manual-bucket" }> {
+	return {
+		kind: "manual-bucket",
+		bucket,
+		origin: "sidebar",
+		source,
+	};
+}
+
+function connection(overrides: Partial<RendererConnectionMetadata> = {}): RendererConnectionMetadata {
+	return {
+		id: connectionId,
+		displayName: "AWS",
+		provider: "aws-s3",
+		endpoint: "https://s3.amazonaws.com",
+		region: "us-east-1",
+		addressing: "virtual",
+		maskedAccessKeyId: "AKIA...TEST",
+		skipTlsVerify: false,
+		acceptedHttpWarning: true,
+		acceptedTlsWarning: false,
+		pinnedBuckets: ["example-backups"],
+		bucketRegions: {},
+		status: "verified",
+		secretStorage: "keyring",
+		createdAt: "2026-06-22T00:00:00.000Z",
+		updatedAt: "2026-06-22T00:00:00.000Z",
+		...overrides,
+	};
+}
+
+function activeTab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
+	return {
+		id: tabId,
+		connectionId,
+		bucket: "example-backups",
+		prefix: "",
+		filterText: "",
+		selectedKeys: [],
+		selectedRowIds: [],
+		loaded: true,
+		historyBack: [],
+		historyForward: [],
+		...overrides,
+	};
+}
+
+function rendererSnapshot(connections: RendererConnectionMetadata[], tab = activeTab()): RendererSnapshot {
+	return {
+		config: {
+			schemaVersion: 1,
+			rowSoftCeiling: 1000,
+			defaultDownloadDirectory: undefined,
+			alwaysAskDownloadDirectory: true,
+			verboseLogging: false,
+			connections,
+		},
+		state: {
+			schemaVersion: 1,
+			activeTabId: tab.id,
+			tabs: [tab],
+			layout: {
+				diagnosticsOpen: false,
+				inspectorOpen: true,
+				transferDrawerOpen: false,
+			},
+			recentReports: [],
+		},
+		capabilities: {
+			keyringAvailable: true,
+			importAwsReadable: true,
+			importRcloneReadable: true,
+			desktopIntegration: "electron-shell",
+			warnings: [],
+		},
+		diagnostics: [],
+		transfers: [],
+	};
+}
 
 const staleStatus = "Manual bucket context changed. Open the bucket dialog again to continue.";
 const otherConnectionTab = activeTab({ connectionId: "other-connection" as ConnectionId });

@@ -12,7 +12,7 @@ import { applyTabState, getRendererActiveTab } from "../state/rendererSnapshotSt
 import { buckyApi } from "./buckyApi.js";
 import { userActionErrorMessage } from "./state/appErrorState.js";
 
-export const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
+const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
 
 let tabWriteTail: Promise<unknown> = Promise.resolve();
 

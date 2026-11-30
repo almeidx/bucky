@@ -5,7 +5,7 @@ import type { ObjectTableVirtualRow } from "../listing/object-table/objectTableT
 
 const OBJECT_TABLE_ESTIMATED_ROW_HEIGHT = 34;
 
-export interface ObjectTableVirtualizerRow {
+interface ObjectTableVirtualizerRow {
 	id: string;
 }
 
@@ -242,7 +242,7 @@ interface ObjectTableVirtualLayout {
 }
 
 /** Rows to render and the spacer heights around them; every row when nothing has been measured yet. */
-export function getObjectTableVirtualLayout({
+function getObjectTableVirtualLayout({
 	tableRowCount,
 	totalSize,
 	virtualRows,

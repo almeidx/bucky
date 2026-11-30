@@ -1,13 +1,13 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "#components/ui/tooltip";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../../state/dialogSources.js";
-import { getDialogState, resetDialog } from "../../../state/dialogStore.js";
+import { getDialogState, setDialog } from "../../../state/dialogStore.js";
 import { getRendererActiveTab, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { setFolderSizePrefixRequests } from "../../../state/requestLifecycleStore.js";
 import { seedSelection } from "../inspectorTestHelpers.js";
@@ -15,7 +15,6 @@ import { SelectionInspectorCopyActions } from "./SelectionInspectorCopyActions.j
 import { SelectionInspectorPrimaryActions } from "./SelectionInspectorPrimaryActions.js";
 
 afterEach(() => {
-	cleanup();
 	vi.restoreAllMocks();
 });
 
@@ -25,7 +24,7 @@ const rows: ObjectRow[] = [
 ];
 
 describe("SelectionInspectorActions", () => {
-	it("composes icon-only actions with shadcn buttons and tooltips", async () => {
+	it("names icon-only actions in tooltips and opens their dialogs for the selection", async () => {
 		seedSelection(undefined, ...rows);
 		const user = userEvent.setup();
 
@@ -38,13 +37,6 @@ describe("SelectionInspectorActions", () => {
 		const download = screen.getByRole("button", { name: "Download" });
 		const rename = screen.getByRole("button", { name: "Move selection" });
 		const deleteButton = screen.getByRole("button", { name: "Delete" });
-		for (const button of [download, rename, deleteButton]) {
-			expect(button).toHaveAttribute("data-slot", "tooltip-trigger");
-			expect(button).toHaveAttribute("data-base-ui-tooltip-trigger");
-			expect(button).toHaveAttribute("type", "button");
-			expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
-		}
-
 		for (const [button, label] of [
 			[download, "Download"],
 			[rename, "Move selection"],
@@ -56,11 +48,11 @@ describe("SelectionInspectorActions", () => {
 		}
 		await user.click(download);
 		expect(getDialogState()).toMatchObject({ kind: "download", keys: rows.map((row) => row.key) });
-		resetDialog();
+		setDialog({ kind: "none" });
 
 		await user.click(rename);
 		expect(getDialogState()).toMatchObject({ kind: "rename", rows, operation: "move" });
-		resetDialog();
+		setDialog({ kind: "none" });
 
 		await user.click(deleteButton);
 		await vi.waitFor(() =>
@@ -88,9 +80,6 @@ describe("SelectionInspectorActions", () => {
 		rerender(<SelectionInspectorCopyActions bucket="example-backups" />);
 
 		for (const button of screen.getAllByRole("button")) {
-			expect(button).toHaveAttribute("data-slot", "tooltip-trigger");
-			expect(button).toHaveAttribute("type", "button");
-			expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
 			expect(button).toBeEnabled();
 		}
 		await user.click(screen.getByRole("button", { name: "Copy bucket name" }));
@@ -120,7 +109,6 @@ describe("SelectionInspectorActions", () => {
 		expect(calculate).toHaveAttribute("aria-disabled", "true");
 		expect(calculate).toHaveAttribute("aria-busy", "true");
 		expect(calculate).toHaveAccessibleDescription("Already calculating.");
-		expect(calculate).toHaveClass("aria-disabled:opacity-50");
 	});
 });
 

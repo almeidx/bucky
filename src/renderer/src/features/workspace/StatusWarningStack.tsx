@@ -128,7 +128,7 @@ interface StatusWarningModelOptions {
 	dismissedWarningKeys: ReadonlySet<string>;
 }
 
-export function buildStatusWarningModel({
+function buildStatusWarningModel({
 	activeConnection,
 	capabilityWarnings,
 	dismissedWarningKeys,

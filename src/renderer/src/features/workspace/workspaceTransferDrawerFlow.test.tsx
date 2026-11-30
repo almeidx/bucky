@@ -1,18 +1,13 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
-import { resetTransferActivity, setReports, setTransfers } from "../../state/transferActivityStore.js";
+import { describe, expect, it } from "vitest";
+import { setReports, setTransfers } from "../../state/transferActivityStore.js";
 import { report, transfer } from "./workspaceFlowTestFixtures.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
 describe("workspace transfer drawer flow", () => {
-	afterEach(() => {
-		cleanup();
-		resetTransferActivity();
-	});
-
 	it("renders open transfer drawer reports and hides the drawer", async () => {
 		const user = userEvent.setup();
 		setReports([report]);

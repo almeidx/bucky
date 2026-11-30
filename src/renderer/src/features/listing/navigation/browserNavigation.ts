@@ -29,7 +29,7 @@ import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnap
 import { isPreviewOverlayOpen, previewObject } from "../../preview/objectPreview.js";
 import { LOADING_PREFIX_STATUS, refreshPrefix } from "../prefixes/prefixListing.js";
 
-export const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
+const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
 
 type BrowserNavigationDirection = "back" | "forward";
 
@@ -186,7 +186,7 @@ function historyNavigationTarget(
 	};
 }
 
-export interface HistoryMouseEvent {
+interface HistoryMouseEvent {
 	button: number;
 	timeStamp: number;
 	preventDefault: () => void;

@@ -2,13 +2,23 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { PreviewResult } from "../../../../shared/types.js";
 import { setPreview, setPreviewTarget } from "../../state/objectDetailsStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setPreviewRequest } from "../../state/requestLifecycleStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { PreviewOverlay } from "./PreviewOverlay.js";
-import { previewResult } from "./previewOverlayModelTestFixtures.js";
+
+function previewResult(patch: Partial<PreviewResult> = {}): PreviewResult {
+	return {
+		bytesFetched: 12,
+		kind: "text",
+		text: "ok",
+		title: "manifest.json",
+		...patch,
+	};
+}
 
 describe("PreviewOverlay", () => {
 	it("renders nothing without preview state", () => {

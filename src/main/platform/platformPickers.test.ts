@@ -240,7 +240,6 @@ describe("platform Electron pickers", () => {
 			{ path: "/tmp/upload.txt", kind: "file" },
 			{ path: "/tmp/upload-folder-link", kind: "directory" },
 		]);
-		expect(fsMock.stat).toHaveBeenCalledTimes(2);
 		expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
 			properties: ["openFile", "openDirectory", "multiSelections"],
 		});

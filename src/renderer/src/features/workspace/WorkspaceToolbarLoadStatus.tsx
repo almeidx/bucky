@@ -92,7 +92,7 @@ interface WorkspaceToolbarLoadStatusModelOptions {
 	page: Pick<ObjectPageState, "fullyLoaded" | "isTruncated" | "rows">;
 }
 
-export function buildWorkspaceToolbarLoadStatusModel({
+function buildWorkspaceToolbarLoadStatusModel({
 	filterText,
 	loadAllRequest,
 	page,

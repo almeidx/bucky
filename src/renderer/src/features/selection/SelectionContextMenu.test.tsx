@@ -5,109 +5,67 @@ import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { CommandId } from "../../../../shared/commands.js";
 import type { ObjectRow, RowType } from "../../../../shared/types.js";
-import { type CommandContext, commandFacts, currentCommandContext } from "../../app/commandContext.js";
 import { type ContextMenuState, contextMenuStore, showContextMenu } from "../../state/contextMenuStore.js";
 import { objectMenu, openMenuWorkspace } from "../../state/contextMenuTestFixtures.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import { getObjectPage } from "../../state/objectPageStore.js";
-import { STALE_CONTEXT_MENU_STATUS } from "../context-menu/contextMenuActionRunner.js";
-import { SelectionContextMenu, selectionContextMenuAction, selectionMenuSections } from "./SelectionContextMenu.js";
+import { setDownloadAttempt } from "../../state/requestLifecycleStore.js";
+import { SelectionContextMenu } from "./SelectionContextMenu.js";
 
-describe("selection menu sections", () => {
-	it("builds base selection and copy sections for prefix selections", () => {
-		expect(sectionCommands([row("prefix:configs/", "prefix")])).toEqual([
-			["open-folder-in-new-tab"],
-			["download", "download-options", "move-selection", "copy-selection"],
-			["copy-key", "copy-uri"],
-			["calculate-folder-size"],
-			["delete-selection"],
-		]);
+describe("selection menu items", () => {
+	const object = row("object:manifest.json", "object");
+	const transferItems = ["Download", "Download Options", "Move selection", "Copy selection"];
+	const copyItems = ["Copy Keys", "Copy S3 URIs"];
+	const objectItems = ["Preview", "Edit Tags", "Rewrite metadata", "Create Presigned URL"];
+
+	it.each<{ name: string; rows: ObjectRow[]; sections: string[][] }>([
+		{
+			name: "a single folder",
+			rows: [row("prefix:configs/", "prefix")],
+			sections: [["Open in New Tab"], transferItems, copyItems, ["Calculate Folder Size"], ["Delete"]],
+		},
+		{
+			name: "a single object",
+			rows: [object],
+			sections: [transferItems, [...copyItems, "Copy public URL"], objectItems, ["Delete"]],
+		},
+		{
+			name: "a single folder marker, which is an object key",
+			rows: [row("folder-marker:logs/", "folder-marker")],
+			sections: [transferItems, [...copyItems, "Copy public URL"], objectItems, ["Delete"]],
+		},
+		{
+			name: "several objects",
+			rows: [object, row("object:README.md", "object")],
+			sections: [transferItems, copyItems, ["Delete"]],
+		},
+		{
+			name: "a mixed selection containing folders",
+			rows: [row("prefix:configs/", "prefix"), object, row("prefix:volumes/", "prefix")],
+			sections: [transferItems, copyItems, ["Calculate Folder Sizes"], ["Delete"]],
+		},
+	])("lists the actions that apply to $name", ({ rows, sections }) => {
+		openMenuWorkspace();
+		render(<SelectionContextMenu contextMenu={{ ...objectMenu(), rows }} />);
+
+		expect(menuSections()).toEqual(sections);
+		expect(screen.getByRole("menuitem", { name: "Delete" })).toHaveAttribute("data-variant", "destructive");
 	});
 
-	it("adds object-only actions for single non-prefix rows", () => {
-		const rows = [row("object:manifest.json", "object")];
+	it("shows a download being prepared and disables both download items", () => {
+		openMenuWorkspace();
+		setDownloadAttempt({ requestId: 1, phase: "checking-target" });
+		render(<SelectionContextMenu contextMenu={{ ...objectMenu(), rows: [object] }} />);
 
-		expect(sectionCommands(rows)).toEqual([
-			["download", "download-options", "move-selection", "copy-selection"],
-			["copy-key", "copy-uri", "copy-public-url"],
-			["preview-object", "edit-tags", "edit-metadata", "presign-object"],
-			["delete-selection"],
-		]);
-		expect(sectionsFor(rows)[2]?.map(({ command, label }) => ({ command, label }))).toEqual([
-			{ command: "preview-object", label: "Preview" },
-			{ command: "edit-tags", label: "Edit Tags" },
-			{ command: "edit-metadata", label: "Rewrite metadata" },
-			{ command: "presign-object", label: "Create Presigned URL" },
-		]);
-	});
-
-	it("exposes one pending download item and disables both download actions", () => {
-		const sections = sectionsFor([row("object:manifest.json", "object")], { downloadPending: true });
-
-		expect(
-			sections[0]?.slice(0, 2).map(({ command, disabled, disabledReason, label, pending }) => ({
-				command,
-				disabled,
-				disabledReason,
-				label,
-				pending,
-			})),
-		).toEqual([
-			{ command: "download", label: "Download", disabled: true, disabledReason: "Preparing…", pending: true },
-			{
-				command: "download-options",
-				label: "Download Options",
-				disabled: true,
-				disabledReason: undefined,
-				pending: false,
-			},
-		]);
-	});
-
-	it("treats single folder markers as object-key actions", () => {
-		const commands = sectionCommands([row("folder-marker:logs/", "folder-marker")]);
-
-		expect(commands[2]).toEqual(["preview-object", "edit-tags", "edit-metadata", "presign-object"]);
-		expect(commands[3]).toEqual(["delete-selection"]);
-	});
-
-	it("omits object-only and folder-size actions for multi-object selections", () => {
-		expect(sectionCommands([row("object:manifest.json", "object"), row("object:README.md", "object")])).toEqual([
-			["download", "download-options", "move-selection", "copy-selection"],
-			["copy-key", "copy-uri"],
-			["delete-selection"],
-		]);
-	});
-
-	it("adds folder-size actions for multi-row selections containing prefixes", () => {
-		const items = sectionsFor([
-			row("prefix:configs/", "prefix"),
-			row("object:manifest.json", "object"),
-			row("prefix:volumes/", "prefix"),
-		]);
-
-		expect(items.map((section) => section.map((item) => item.command))).toEqual([
-			["download", "download-options", "move-selection", "copy-selection"],
-			["copy-key", "copy-uri"],
-			["calculate-folder-size"],
-			["delete-selection"],
-		]);
-		expect(items.flat().find((item) => item.command === "calculate-folder-size")?.label).toBe("Calculate Folder Sizes");
-		expect(items.flat().find((item) => item.command === "copy-uri")?.disabledReason).toBe("Bucket required.");
-	});
-
-	it("lists the selection-wide commands for a menu that has let go of its rows", () => {
-		expect(sectionCommands([])).toEqual([
-			["download", "download-options", "move-selection", "copy-selection"],
-			["copy-key", "copy-uri"],
-			["delete-selection"],
-		]);
+		const download = screen.getByRole("menuitem", { name: /^Download\s*Preparing…$/u });
+		expect(download).toHaveAttribute("aria-busy", "true");
+		expect(download).toHaveAttribute("aria-disabled", "true");
+		expect(screen.getByRole("menuitem", { name: "Download Options" })).toHaveAttribute("aria-disabled", "true");
 	});
 });
 
-describe("selectionContextMenuAction", () => {
+describe("selection menu actions", () => {
 	let api: BuckyApi;
 	let clipboardWrite: Mock<(text: string) => Promise<void>>;
 
@@ -123,10 +81,10 @@ describe("selectionContextMenuAction", () => {
 	const secondPrefixRow = row("prefix:logs/archives/", "prefix");
 	const prefixMenu: ContextMenuState = { ...objectMenu(), rows: [firstPrefixRow, objectRow, secondPrefixRow] };
 
-	it.each<[CommandId, ContextMenuState, () => void]>([
-		["download", objectMenu(), () => expect(api.startDownload).toHaveBeenCalledOnce()],
+	it.each<[string, ContextMenuState, () => void]>([
+		["Download", objectMenu(), () => expect(api.startDownload).toHaveBeenCalledOnce()],
 		[
-			"download-options",
+			"Download Options",
 			objectMenu(),
 			() => {
 				expect(getDialogState().kind).toBe("download");
@@ -134,7 +92,7 @@ describe("selectionContextMenuAction", () => {
 			},
 		],
 		[
-			"move-selection",
+			"Move selection",
 			objectMenu(),
 			() =>
 				expect(getDialogState()).toMatchObject({
@@ -145,7 +103,7 @@ describe("selectionContextMenuAction", () => {
 				}),
 		],
 		[
-			"copy-selection",
+			"Copy selection",
 			objectMenu(),
 			() =>
 				expect(getDialogState()).toMatchObject({
@@ -156,7 +114,7 @@ describe("selectionContextMenuAction", () => {
 				}),
 		],
 		[
-			"delete-selection",
+			"Delete",
 			objectMenu(),
 			() =>
 				expect(getDialogState()).toMatchObject({
@@ -165,15 +123,19 @@ describe("selectionContextMenuAction", () => {
 					source: objectMenu().source,
 				}),
 		],
-		["copy-key", objectMenu(), () => expect(clipboardWrite).toHaveBeenCalledWith("logs/app.json")],
-		["copy-uri", objectMenu(), () => expect(clipboardWrite).toHaveBeenCalledWith("s3://example-backups/logs/app.json")],
+		["Copy Keys", objectMenu(), () => expect(clipboardWrite).toHaveBeenCalledWith("logs/app.json")],
 		[
-			"copy-public-url",
+			"Copy S3 URIs",
+			objectMenu(),
+			() => expect(clipboardWrite).toHaveBeenCalledWith("s3://example-backups/logs/app.json"),
+		],
+		[
+			"Copy public URL",
 			objectMenu(),
 			() => expect(clipboardWrite).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/.*logs\/app\.json$/u)),
 		],
 		[
-			"calculate-folder-size",
+			"Calculate Folder Sizes",
 			prefixMenu,
 			() => {
 				expect(api.calculateFolderSize).toHaveBeenCalledTimes(2);
@@ -182,18 +144,18 @@ describe("selectionContextMenuAction", () => {
 			},
 		],
 		[
-			"open-folder-in-new-tab",
+			"Open in New Tab",
 			{ ...objectMenu(), rows: [firstPrefixRow] },
 			() => expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ prefix: "logs/2026/" })),
 		],
-		["preview-object", objectMenu(), () => expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json")],
+		["Preview", objectMenu(), () => expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json")],
 		[
-			"preview-object",
+			"Preview",
 			{ ...objectMenu(), rows: [row("folder-marker:logs/", "folder-marker")] },
 			() => expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/"),
 		],
 		[
-			"edit-tags",
+			"Edit Tags",
 			objectMenu(),
 			() => {
 				expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json");
@@ -201,7 +163,7 @@ describe("selectionContextMenuAction", () => {
 			},
 		],
 		[
-			"edit-metadata",
+			"Rewrite metadata",
 			objectMenu(),
 			() => {
 				expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json");
@@ -209,34 +171,29 @@ describe("selectionContextMenuAction", () => {
 			},
 		],
 		[
-			"presign-object",
+			"Create Presigned URL",
 			objectMenu(),
 			() => {
 				expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json");
 				expect(getDialogState().kind).toBe("presign");
 			},
 		],
-	])("runs %s for the rows and source the menu captured", async (command, menu, expectEffect) => {
-		expect(sectionCommands(menu.rows).flat()).toContain(command);
+	])("%s acts on the rows and source the menu captured", async (item, menu, expectEffect) => {
+		render(<SelectionContextMenu contextMenu={menu} />);
 
-		selectionContextMenuAction(command, menu)();
+		await userEvent.click(screen.getByRole("menuitem", { name: item }));
 
 		await vi.waitFor(() => expectEffect());
 	});
 
-	it("reports a menu whose tab has moved on instead of acting", () => {
-		openMenuWorkspace({ prefix: "archive/" });
+	it("reports a menu whose tab has moved on instead of acting", async () => {
+		render(<SelectionContextMenu contextMenu={objectMenu()} />);
+		act(() => void openMenuWorkspace({ prefix: "archive/" }));
 
-		selectionContextMenuAction("delete-selection", objectMenu())();
-
-		expect(getDialogState().kind).toBe("none");
-		expect(getObjectPage().status).toBe(STALE_CONTEXT_MENU_STATUS);
-	});
-
-	it("does nothing without an open menu", () => {
-		selectionContextMenuAction("delete-selection", undefined)();
+		await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 
 		expect(getDialogState().kind).toBe("none");
+		expect(getObjectPage().status).toBe("Context menu selection changed. Open the menu again to act on items.");
 	});
 });
 
@@ -251,11 +208,6 @@ describe("SelectionContextMenu", () => {
 
 		const menu = screen.getByRole("menu", { name: "Selection actions" });
 		expect(menu.parentElement).toHaveStyle({ position: "fixed" });
-		expect(menu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(5);
-		expect(menu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(4);
-		expect(within(menu).getByRole("menuitem", { name: "Open in New Tab" })).toBeInTheDocument();
-		expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute("data-variant", "destructive");
-		expect(within(menu).queryByRole("menuitem", { name: "Create Presigned URL" })).toBeNull();
 
 		const nestedContextMenu = createEvent.contextMenu(menu);
 		fireEvent(menu, nestedContextMenu);
@@ -278,17 +230,6 @@ describe("SelectionContextMenu", () => {
 		await userEvent.click(screen.getByRole("menuitem", { name: "Create Presigned URL" }));
 
 		await waitFor(() => expect(order).toEqual(["closed", "presign:manifest.json"]));
-	});
-
-	it("copies the public URL from the file context menu", async () => {
-		openMenuWorkspace();
-		const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
-		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-		render(<SelectionContextMenu contextMenu={openMenu()} />);
-
-		await userEvent.click(screen.getByRole("menuitem", { name: "Copy public URL" }));
-
-		await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/manifest\.json$/u)));
 	});
 
 	it("requests dismissal from Escape", async () => {
@@ -342,11 +283,13 @@ function row(id: string, type: RowType): ObjectRow {
 	};
 }
 
-/** The menu's sections for `rows`, as a menu opened on them outside any bucket would list them. */
-function sectionsFor(rows: ObjectRow[], patch: Partial<CommandContext> = {}) {
-	return selectionMenuSections(commandFacts({ ...currentCommandContext(), rows, source: undefined, ...patch }));
-}
-
-function sectionCommands(rows: ObjectRow[]): CommandId[][] {
-	return sectionsFor(rows).map((section) => section.map((item) => item.command));
+/** The labels of the open menu's items, one list per separated group. */
+function menuSections(): string[][] {
+	return Array.from(
+		screen.getByRole("menu").querySelectorAll<HTMLElement>('[data-slot="context-menu-group"]'),
+		(group) =>
+			within(group)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent ?? ""),
+	);
 }

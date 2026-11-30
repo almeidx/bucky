@@ -145,9 +145,9 @@ function isFreshDirectJump(requestId: number, source: DialogSource): boolean {
 	return true;
 }
 
-export const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
+const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
 
-export function resolvingDirectJumpObjectPage(
+function resolvingDirectJumpObjectPage(
 	current: ObjectPageState,
 	feedbackTarget: "field" | "page" = "page",
 	submittedValue?: string,
@@ -165,7 +165,7 @@ export function resolvingDirectJumpObjectPage(
 	};
 }
 
-export function resolvedDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+function resolvedDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
 	const {
 		directJumpFeedback: _,
 		directJumpFieldError: __,
@@ -180,7 +180,7 @@ export function resolvedDirectJumpObjectPage(current: ObjectPageState): ObjectPa
 	};
 }
 
-export function failedDirectJumpObjectPage(
+function failedDirectJumpObjectPage(
 	status: string,
 	fieldLocal: boolean,
 ): (current: ObjectPageState) => ObjectPageState {
@@ -198,14 +198,14 @@ export function failedDirectJumpObjectPage(
 	};
 }
 
-export function failedDirectJumpTabUpdateObjectPage(
+function failedDirectJumpTabUpdateObjectPage(
 	error: unknown,
 	fieldLocal: boolean,
 ): (current: ObjectPageState) => ObjectPageState {
 	return failedDirectJumpObjectPage(`Path update failed: ${userActionErrorMessage(error)}`, fieldLocal);
 }
 
-export function staleDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+function staleDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
 	const {
 		directJumpFeedback: _,
 		directJumpFieldError: __,
@@ -232,13 +232,13 @@ interface DirectJumpResultPlan {
 	targetSource: DialogSource;
 }
 
-export function selectedDirectJumpRow(result: Pick<DirectJumpResult, "rows" | "selectedKey">): ObjectRow | undefined {
+function selectedDirectJumpRow(result: Pick<DirectJumpResult, "rows" | "selectedKey">): ObjectRow | undefined {
 	return result.selectedKey && result.rows
 		? result.rows.rows.find((row) => row.key === result.selectedKey && row.type !== "prefix")
 		: undefined;
 }
 
-export function directJumpTargetSource(
+function directJumpTargetSource(
 	source: DialogSource,
 	result: Pick<DirectJumpResult, "bucket" | "prefix">,
 ): DialogSource {
@@ -250,7 +250,7 @@ export function directJumpTargetSource(
 	};
 }
 
-export function directJumpTabState(
+function directJumpTabState(
 	tab: BrowseTabState,
 	result: Pick<DirectJumpResult, "bucket" | "prefix" | "selectedKey">,
 	selectedRow: ObjectRow | undefined,
@@ -273,7 +273,7 @@ export function directJumpTabState(
 	};
 }
 
-export function directJumpResultPlan(
+function directJumpResultPlan(
 	tab: BrowseTabState,
 	source: DialogSource,
 	result: DirectJumpResult,
@@ -297,7 +297,7 @@ function directJumpBucketForPath(currentBucket: string, path: string): string {
 	return startsWithS3UriScheme(path.trim()) ? normalizeManualBucketName(path) : currentBucket;
 }
 
-export function directJumpFailurePlan(currentBucket: string, path: string, error: unknown): DirectJumpFailurePlan {
+function directJumpFailurePlan(currentBucket: string, path: string, error: unknown): DirectJumpFailurePlan {
 	const normalizedError = normalizedProviderError(error);
 	const regionAdoptionBucket = directJumpBucketForPath(currentBucket, path);
 	return {

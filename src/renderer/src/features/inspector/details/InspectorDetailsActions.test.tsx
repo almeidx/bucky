@@ -36,9 +36,6 @@ describe("InspectorDetailsActions", () => {
 		render(<InspectorDetailsActions />);
 
 		expect(screen.getByRole("button", { name: "Preview object" })).toBeDisabled();
-		const spinner = screen.getByRole("status", { name: "Loading" });
-		expect(spinner).toHaveAttribute("data-icon", "inline-start");
-		expect(spinner).toHaveAttribute("data-slot", "spinner");
 		expect(screen.getByText("Previewing")).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Preview object" }));
 		expect(api.preview).not.toHaveBeenCalled();

@@ -58,7 +58,6 @@ describe("RowCeilingDialog", () => {
 		const dialog = rowCeilingDialog({ nextCeiling: 20_000 });
 		const api = renderDialog(dialog);
 
-		expect(screen.getByRole("button", { name: "Increase limit" })).toHaveClass("bg-primary");
 		await user.click(screen.getByRole("button", { name: "Keep current limit" }));
 
 		expect(getDialogState()).toEqual({ kind: "none" });

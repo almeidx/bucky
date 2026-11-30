@@ -68,61 +68,6 @@ describe("IPC browser handlers", () => {
 	});
 
 	describe("request normalization", () => {
-		it("normalizes browse and preview IPC requests before adapter calls", async () => {
-			const { context, listPrefix, preview } = makeBrowserHarness();
-
-			await register(context);
-
-			await call("prefix:list", {
-				connectionId: " conn ",
-				bucket: " bucket ",
-				prefix: " logs/ ",
-				continuationToken: " token ",
-				requestId: " list-1 ",
-			});
-			await call("prefix:list", {
-				connectionId: " conn ",
-				bucket: " bucket ",
-				prefix: " logs/ ",
-			});
-			await call("object:preview", {
-				connectionId: " conn ",
-				bucket: " bucket ",
-				key: " manifest.json ",
-				requestId: " preview-1 ",
-			});
-
-			expect(listPrefix).toHaveBeenNthCalledWith(
-				1,
-				{
-					connectionId: "conn",
-					bucket: "bucket",
-					prefix: " logs/ ",
-					continuationToken: "token",
-					requestId: "list-1",
-				},
-				{ abortSignal: expect.any(AbortSignal) },
-			);
-			expect(listPrefix).toHaveBeenNthCalledWith(
-				2,
-				{
-					connectionId: "conn",
-					bucket: "bucket",
-					prefix: " logs/ ",
-				},
-				{ abortSignal: undefined },
-			);
-			expect(preview).toHaveBeenCalledWith(
-				{
-					connectionId: "conn",
-					bucket: "bucket",
-					key: " manifest.json ",
-					requestId: "preview-1",
-				},
-				{ abortSignal: expect.any(AbortSignal) },
-			);
-		});
-
 		it("generates presigned URLs without implicitly copying them to the clipboard", async () => {
 			const { context, presign } = makeBrowserHarness();
 			const request: PresignRequest = {

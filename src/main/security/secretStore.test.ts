@@ -5,13 +5,7 @@ import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
 import { makeConnection } from "../config/configStoreTestHarness.js";
 import { SecretStore } from "./secretStore.js";
-import {
-	legacyKeytar,
-	makeConfigStore,
-	makeSafeStorage,
-	makeSecret,
-	storedCiphertext,
-} from "./secretStoreTestHarness.js";
+import { legacyKeytar, makeConfigStore, makeSafeStorage, makeSecret } from "./secretStoreTestHarness.js";
 
 const MISSING_CREDENTIALS_ERROR = "No stored credentials for this connection.";
 const INVALID_SECRET_ERROR = "Stored credentials require string access key ID and secret access key.";
@@ -121,14 +115,6 @@ describe("SecretStore saving", () => {
 
 		expect(safeStorage.encryptStringAsync).not.toHaveBeenCalled();
 		expect(configStore.patchConnection).not.toHaveBeenCalled();
-	});
-
-	it("reports async safeStorage availability", async () => {
-		const safeStorage = makeSafeStorage();
-		const store = new SecretStore(makeConfigStore(), { safeStorage });
-
-		await expect(store.isSecureStorageAvailable()).resolves.toBe(true);
-		expect(safeStorage.isAsyncEncryptionAvailable).toHaveBeenCalledOnce();
 	});
 });
 
@@ -525,3 +511,7 @@ describe("SecretStore plaintext fallback loading", () => {
 		});
 	});
 });
+
+function storedCiphertext(value = "encrypted-secret"): ConnectionMetadata["safeStorageSecret"] {
+	return { version: 1, ciphertext: Buffer.from(value).toString("base64") };
+}

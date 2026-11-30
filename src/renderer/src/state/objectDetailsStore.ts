@@ -17,9 +17,6 @@ interface ObjectDetailsState {
 const INITIAL_OBJECT_DETAILS_STATE: ObjectDetailsState = {};
 
 export const objectDetailsStore = sessionStore(INITIAL_OBJECT_DETAILS_STATE, (store) => ({
-	reset(): void {
-		store.setState(() => INITIAL_OBJECT_DETAILS_STATE);
-	},
 	setField<K extends keyof ObjectDetailsState>(key: K, update: Update<ObjectDetailsState[K]>): void {
 		store.setState((state) => withField(state, key, update));
 	},
@@ -31,10 +28,6 @@ export const objectDetailsStore = sessionStore(INITIAL_OBJECT_DETAILS_STATE, (st
 		);
 	},
 }));
-
-export function resetObjectDetails(): void {
-	objectDetailsStore.actions.reset();
-}
 
 export function setInspector(update: Update<HeadObjectDetails | undefined>): void {
 	objectDetailsStore.actions.setField("inspector", update);

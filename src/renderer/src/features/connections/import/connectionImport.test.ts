@@ -17,17 +17,7 @@ import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendere
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import { requiresImportHttpWarning } from "../connectionHelpers.js";
-import {
-	connectionImportPlaintextWarningDialogState,
-	connectionImportScanFailedDialogState,
-	connectionImportScanStartedDialogState,
-	connectionImportScanSucceededDialogState,
-	connectionImportSubmitFailedDialogState,
-	connectionImportSubmittingDialogState,
-	connectionImportWarningDialogState,
-	importCandidate,
-	loadImportCandidates,
-} from "./connectionImport.js";
+import { importCandidate, loadImportCandidates } from "./connectionImport.js";
 
 type ImportCandidates = BuckyApi["importCandidates"];
 type ImportConnection = BuckyApi["importConnection"];
@@ -204,6 +194,27 @@ describe("loading import candidates", () => {
 			...previousPage,
 			status: "Import discovery failed: Import scan failed.",
 		});
+	});
+});
+
+describe("discovery that settles after the dialog closed", () => {
+	it.each([
+		{ outcome: "candidates", settle: (scan: PromiseWithResolvers<ImportCandidate[]>) => scan.resolve([awsCandidate]) },
+		{
+			outcome: "a failure",
+			settle: (scan: PromiseWithResolvers<ImportCandidate[]>) => scan.reject(new Error("Scan failed.")),
+		},
+	])("does not reopen the dialog for $outcome", async ({ settle }) => {
+		const scan = Promise.withResolvers<ImportCandidate[]>();
+		setup({ api: { importCandidates: vi.fn<ImportCandidates>(() => scan.promise) } });
+
+		const loading = loadImportCandidates();
+		expect(getDialogState()).toEqual({ kind: "connection", importLoading: true, importMode: true });
+		setDialog({ kind: "none" });
+		settle(scan);
+		await loading;
+
+		expect(getDialogState()).toEqual({ kind: "none" });
 	});
 });
 
@@ -413,112 +424,51 @@ describe("importing a candidate", () => {
 	});
 });
 
-describe("connection import discovery dialog state", () => {
-	it("opens a loading import dialog from a closed dialog", () => {
-		expect(connectionImportScanStartedDialogState({ kind: "none" })).toEqual({
-			kind: "connection",
-			importLoading: true,
-			importMode: true,
-		});
-	});
-
-	it.each([
-		{
-			name: "discovery success",
-			actual: (): unknown => connectionImportScanSucceededDialogState({ kind: "none" }, [awsCandidate]),
-		},
-		{
-			name: "discovery failure",
-			actual: (): unknown => connectionImportScanFailedDialogState({ kind: "none" }, "failed"),
-		},
-	])("leaves a closed dialog closed on $name", ({ actual }) => {
-		expect(actual()).toEqual({ kind: "none" });
-	});
-});
-
-describe("connection import submit dialog state", () => {
-	it.each([
-		{
-			name: "submission start",
-			actual: (): unknown => connectionImportSubmittingDialogState({ kind: "none" }, "aws:prod"),
-		},
-		{
-			name: "submission failure",
-			actual: (): unknown => connectionImportSubmitFailedDialogState({ kind: "none" }, "Import failed."),
-		},
-	])("leaves a closed dialog closed on $name", ({ actual }) => {
-		expect(actual()).toEqual({ kind: "none" });
-	});
-
-	it("marks the pending candidate and clears the previous error when submission starts", () => {
-		expect(
-			connectionImportSubmittingDialogState(
-				connectionDialog({
-					importCandidates: [awsCandidate],
-					importError: { kind: "import", message: "Previous failure." },
-				}),
-				"aws:prod",
-			),
-		).toEqual({
-			kind: "connection",
-			importCandidates: [awsCandidate],
-			importError: undefined,
-			importHttpWarningCandidate: undefined,
-			importMode: true,
-			importPlaintextCandidate: undefined,
-			importingCandidateId: "aws:prod",
-		});
-	});
-
-	it("keeps same-candidate warnings pending and clears stale warnings for a different import", () => {
-		expect(
-			connectionImportSubmittingDialogState(
-				connectionDialog({ importHttpWarningCandidate: httpCandidate }),
-				httpCandidate.id,
-			),
-		).toEqual({
-			kind: "connection",
-			importError: undefined,
-			importHttpWarningCandidate: httpCandidate,
-			importMode: true,
-			importPlaintextCandidate: undefined,
-			importingCandidateId: httpCandidate.id,
+describe("an import in flight", () => {
+	it("marks the pending candidate, clears the previous error, and drops another candidate's warnings", async () => {
+		const pending = Promise.withResolvers<RendererSnapshot>();
+		setup({
+			api: { importConnection: vi.fn<ImportConnection>(() => pending.promise) },
+			dialog: connectionDialog({
+				importCandidates: [awsCandidate, httpCandidate],
+				importError: { kind: "import", message: "Previous failure." },
+				importHttpWarningCandidate: httpCandidate,
+				importPlaintextCandidate: httpCandidate,
+			}),
 		});
 
-		expect(
-			connectionImportSubmittingDialogState(
-				connectionImportPlaintextWarningDialogState(
-					connectionDialog({ importCandidates: [httpCandidate] }),
-					httpCandidate,
-				),
-				httpCandidate.id,
-			),
-		).toEqual({
-			kind: "connection",
-			importCandidates: [httpCandidate],
-			importError: undefined,
-			importHttpWarningCandidate: undefined,
-			importMode: true,
-			importPlaintextCandidate: httpCandidate,
-			importingCandidateId: httpCandidate.id,
-		});
+		const importing = importCandidate(awsCandidate);
 
-		expect(
-			connectionImportSubmittingDialogState(
-				connectionDialog({
-					importHttpWarningCandidate: httpCandidate,
-					importPlaintextCandidate: httpCandidate,
-				}),
-				awsCandidate.id,
-			),
-		).toEqual({
+		expect(getDialogState()).toEqual({
 			kind: "connection",
+			importCandidates: [awsCandidate, httpCandidate],
 			importError: undefined,
 			importHttpWarningCandidate: undefined,
 			importMode: true,
 			importPlaintextCandidate: undefined,
 			importingCandidateId: awsCandidate.id,
 		});
+
+		pending.reject(new Error("Stopped."));
+		await importing;
+	});
+
+	it("keeps the accepted warning of the candidate being imported", async () => {
+		const pending = Promise.withResolvers<RendererSnapshot>();
+		setup({
+			api: { importConnection: vi.fn<ImportConnection>(() => pending.promise) },
+			dialog: connectionDialog({ importHttpWarningCandidate: httpCandidate }),
+		});
+
+		const importing = importCandidate(httpCandidate, true);
+
+		expect(getDialogState()).toMatchObject({
+			importHttpWarningCandidate: httpCandidate,
+			importingCandidateId: httpCandidate.id,
+		});
+
+		pending.reject(new Error("Stopped."));
+		await importing;
 	});
 });
 
@@ -551,26 +501,5 @@ describe("connection import HTTP warnings", () => {
 		},
 	])("$name", ({ candidate: importedCandidate, expected }) => {
 		expect(requiresImportHttpWarning(importedCandidate)).toBe(expected);
-	});
-
-	it("keeps discovery loading while replacing the previous error with the warning", () => {
-		expect(
-			connectionImportWarningDialogState(
-				connectionDialog({
-					importCandidates: [awsCandidate],
-					importError: { kind: "import", message: "Import failed." },
-					importLoading: true,
-				}),
-				httpCandidate,
-			),
-		).toEqual({
-			kind: "connection",
-			importCandidates: [awsCandidate],
-			importError: undefined,
-			importHttpWarningCandidate: httpCandidate,
-			importLoading: true,
-			importMode: true,
-			importPlaintextCandidate: undefined,
-		});
 	});
 });

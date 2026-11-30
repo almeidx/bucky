@@ -106,7 +106,7 @@ interface SidebarBucketSectionModelOptions {
 	openingBucket?: string;
 }
 
-export function buildSidebarBucketSectionModel({
+function buildSidebarBucketSectionModel({
 	activeBucket,
 	buckets,
 	bucketListNotice,

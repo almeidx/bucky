@@ -45,7 +45,7 @@ function findBucketTarget(selector: string, bucketName: string): HTMLElement | u
 	);
 }
 
-export function isDeleteBucketDisabled(dialog: DeleteBucketDialogState): boolean {
+function isDeleteBucketDisabled(dialog: DeleteBucketDialogState): boolean {
 	return dialog.typed !== dialog.bucket.name;
 }
 

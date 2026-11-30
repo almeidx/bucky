@@ -6,20 +6,13 @@ interface RendererSnapshotState {
 	snapshot?: RendererSnapshot;
 }
 
-export const INITIAL_RENDERER_SNAPSHOT_STATE: RendererSnapshotState = {};
+const INITIAL_RENDERER_SNAPSHOT_STATE: RendererSnapshotState = {};
 
 export const rendererSnapshotStore = sessionStore(INITIAL_RENDERER_SNAPSHOT_STATE, (store) => ({
-	resetRendererSnapshot(): void {
-		store.setState(() => INITIAL_RENDERER_SNAPSHOT_STATE);
-	},
 	setRendererSnapshot(update: Update<RendererSnapshot | undefined>): void {
 		store.setState((state) => withField(state, "snapshot", update));
 	},
 }));
-
-export function resetRendererSnapshot(): void {
-	rendererSnapshotStore.actions.resetRendererSnapshot();
-}
 
 export function setRendererSnapshot(update: Update<RendererSnapshot | undefined>): void {
 	rendererSnapshotStore.actions.setRendererSnapshot(update);

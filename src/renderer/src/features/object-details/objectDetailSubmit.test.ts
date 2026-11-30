@@ -8,24 +8,92 @@ import type {
 	NormalizedError,
 	OperationReport,
 	PresignResult,
+	TabId,
 } from "../../../../shared/types.js";
 import { resetAppSession } from "../../state/appSession.js";
-import type { DialogState } from "../../state/dialogState.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { DialogState, MetadataDialogState } from "../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeOperationReport, makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { confirmMetadata, confirmPresign, confirmTags } from "./objectDetailSubmit.js";
-import {
-	activeTab,
+
+const tabId = "tab-1" as TabId;
+const connectionId = "connection-1" as ConnectionId;
+const source: DialogSource = {
+	tabId,
 	connectionId,
-	metadataDialog,
-	presignDialog,
-	presignResult,
-	source,
-	tagDialog,
-} from "./objectDetailSubmitTestFixtures.js";
+	bucket: "example-backups",
+	prefix: "docs/",
+};
+
+function metadataDialog(patch: Partial<MetadataDialogState> = {}): MetadataDialogState {
+	return {
+		kind: "metadata",
+		source,
+		key: "docs/report.json",
+		contentType: "",
+		contentDisposition: "",
+		contentEncoding: "",
+		cacheControl: "",
+		userMetadata: "",
+		storageClass: "Standard",
+		original: { userMetadata: {} },
+		...patch,
+	};
+}
+
+function tagDialog(
+	patch: Partial<Extract<DialogState, { kind: "tags" }>> = {},
+): Extract<DialogState, { kind: "tags" }> {
+	return {
+		kind: "tags",
+		source,
+		key: "docs/report.json",
+		tags: "env=stage",
+		original: { env: "prod" },
+		...patch,
+	};
+}
+
+function presignDialog(
+	patch: Partial<Extract<DialogState, { kind: "presign" }>> = {},
+): Extract<DialogState, { kind: "presign" }> {
+	return {
+		kind: "presign",
+		source,
+		key: "docs/report.json",
+		expires: 900,
+		filename: "report.json",
+		...patch,
+	};
+}
+
+function activeTab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
+	return {
+		id: tabId,
+		connectionId,
+		bucket: source.bucket,
+		prefix: source.prefix,
+		filterText: "",
+		selectedKeys: ["docs/report.json"],
+		selectedRowIds: ["object:docs/report.json"],
+		loaded: true,
+		historyBack: [],
+		historyForward: [],
+		...overrides,
+	};
+}
+
+function presignResult(): PresignResult {
+	return {
+		url: "https://signed.example.test/docs/report.json",
+		expiresInSeconds: 120,
+		warnings: [],
+	};
+}
 
 const readyPage: ObjectPageState = {
 	rows: [],
@@ -97,6 +165,14 @@ describe("confirmMetadata", () => {
 			blocked: metadataDialog({
 				contentType: "application/json",
 				original: { contentType: "application/json", userMetadata: {} },
+			}),
+		},
+		{
+			name: "the same user metadata in another order",
+			blocked: metadataDialog({
+				contentType: " application/json ",
+				userMetadata: "project=bucky\nOwner=ops",
+				original: { contentType: "application/json", userMetadata: { Owner: "ops", project: "bucky" } },
 			}),
 		},
 		{

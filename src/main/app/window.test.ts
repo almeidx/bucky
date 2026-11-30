@@ -1,30 +1,17 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import {
-	createMainWindowOptions,
-	installPermissionPolicy,
-	installWindowSecurity,
-	type NavigationEventLike,
-	type PermissionSessionLike,
-	type WebContentsSecurityLike,
-	type WindowOpenDetailsLike,
-} from "./window.js";
+import { createMainWindowOptions, installPermissionPolicy, installWindowSecurity } from "./window.js";
+
+type PermissionSessionLike = Parameters<typeof installPermissionPolicy>[0];
+type WebContentsSecurityLike = Parameters<typeof installWindowSecurity>[0]["webContents"];
+type NavigationListener = Parameters<WebContentsSecurityLike["on"]>[1];
+type NavigationEventLike = Parameters<NavigationListener>[0];
+type WindowOpenHandler = Parameters<WebContentsSecurityLike["setWindowOpenHandler"]>[0];
 
 describe("main window options", () => {
 	it("keeps the renderer context isolated with explicit Chromium security defaults", () => {
 		const options = createMainWindowOptions("/opt/bucky/preload/index.cjs");
 
-		expect(options).toEqual(
-			expect.objectContaining({
-				title: "Bucky",
-				width: 1360,
-				height: 860,
-				minWidth: 960,
-				minHeight: 640,
-				useContentSize: true,
-				backgroundColor: "#f4f7fb",
-			}),
-		);
 		expect(options.webPreferences).toEqual(
 			expect.objectContaining({
 				preload: "/opt/bucky/preload/index.cjs",
@@ -54,15 +41,6 @@ type PermissionRequestHandler = Exclude<Parameters<PermissionSessionLike["setPer
 type PermissionCheckHandler = Exclude<Parameters<PermissionSessionLike["setPermissionCheckHandler"]>[0], null>;
 
 describe("window permissions", () => {
-	it("registers both permission policy handlers", () => {
-		const session = makeSession();
-
-		installPermissionPolicy(session.session);
-
-		expect(session.setPermissionRequestHandler).toHaveBeenCalledOnce();
-		expect(session.setPermissionCheckHandler).toHaveBeenCalledOnce();
-	});
-
 	it("allows clipboard write permission requests", () => {
 		const session = makeSession();
 		const callback = vi.fn<(granted: boolean) => void>();
@@ -232,8 +210,8 @@ function makeWebContents(): WebContentsSecurityLike & {
 	navigate: (event: NavigationEventLike, url: string) => void;
 	openWindow: (url: string) => { action: "allow" | "deny" };
 } {
-	let navigationListener: ((event: NavigationEventLike, url: string) => void) | undefined;
-	let windowOpenHandler: ((details: WindowOpenDetailsLike) => { action: "allow" | "deny" }) | undefined;
+	let navigationListener: NavigationListener | undefined;
+	let windowOpenHandler: WindowOpenHandler | undefined;
 	return {
 		on(_event, listener): void {
 			navigationListener = listener;

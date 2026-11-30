@@ -3,7 +3,9 @@ import { type ContextMenusState, contextMenuStore, showBucketContextMenu } from 
 import { objectDetailsStore, setInspector, setPreview } from "../state/objectDetailsStore.js";
 import {
 	type ObjectListFocusState,
-	objectListFocusStore,
+	getFocusedRowId,
+	getNavigationRowId,
+	getSelectionAnchorRowId,
 	setFocusedRowId,
 	setSelectionAnchorRowId,
 } from "../state/objectListFocusStore.js";
@@ -33,7 +35,11 @@ export function seedTabDetailState(): void {
 
 export function readTabDetailState(): TabDetailState {
 	return {
-		focus: objectListFocusStore.state,
+		focus: {
+			focusedRowId: getFocusedRowId(),
+			navigationRowId: getNavigationRowId(),
+			selectionAnchorRowId: getSelectionAnchorRowId(),
+		},
 		inspector: objectDetailsStore.state.inspector,
 		menus: contextMenuStore.state,
 		preview: objectDetailsStore.state.preview,

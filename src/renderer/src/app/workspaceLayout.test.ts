@@ -8,7 +8,7 @@ import { getRendererLayout, setRendererSnapshot } from "../state/rendererSnapsho
 import { makeSnapshot, makeState } from "../test/appTestFixtures.js";
 import { installMockApi } from "../test/appTestRender.js";
 import { objectTableRef } from "./focusTargets.js";
-import { setDiagnosticsOpen, setInspectorOpen, toggleInspector, toggleTransferDrawer } from "./workspaceLayout.js";
+import { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer } from "./workspaceLayout.js";
 
 type SetLayout = BuckyApi["setLayout"];
 type LayoutState = AppState["layout"];
@@ -19,19 +19,9 @@ afterEach(() => {
 });
 
 describe("workspace layout actions", () => {
-	it("ignores inspector updates that change nothing", async () => {
-		const api = setup({ inspectorOpen: false });
-
-		await setInspectorOpen(false);
-
-		expect(api.setLayout).not.toHaveBeenCalled();
-		expect(getRendererLayout()).toEqual(layout({ inspectorOpen: false }));
-	});
-
 	it("ignores layout changes before a snapshot is known", async () => {
 		const api = installMockApi();
 
-		await setInspectorOpen(false);
 		await toggleInspector();
 		await toggleTransferDrawer();
 		await setDiagnosticsOpen(true);
@@ -48,7 +38,7 @@ describe("workspace layout actions", () => {
 		const { inspectorAction, objectGrid } = renderWorkspace();
 		inspectorAction.focus();
 
-		await setInspectorOpen(false);
+		await toggleInspector();
 
 		expect(api.setLayout).toHaveBeenCalledExactlyOnceWith({
 			diagnosticsOpen: false,
@@ -65,7 +55,7 @@ describe("workspace layout actions", () => {
 		const { inspectorAction } = renderWorkspace();
 		inspectorAction.focus();
 
-		await setInspectorOpen(true);
+		await toggleInspector();
 
 		expect(getRendererLayout()).toEqual(layout({ inspectorOpen: true }));
 		expect(inspectorAction).toHaveFocus();
@@ -76,7 +66,7 @@ describe("workspace layout actions", () => {
 		const { toolbarAction } = renderWorkspace();
 		toolbarAction.focus();
 
-		await setInspectorOpen(false);
+		await toggleInspector();
 
 		expect(toolbarAction).toHaveFocus();
 	});
@@ -90,7 +80,7 @@ describe("workspace layout actions", () => {
 		const { inspectorAction, toolbarAction } = renderWorkspace();
 		inspectorAction.focus();
 
-		const closing = setInspectorOpen(false);
+		const closing = toggleInspector();
 		toolbarAction.focus();
 		persistence.resolve(makeState({}, layout({ inspectorOpen: false })));
 		await closing;
@@ -157,7 +147,7 @@ describe("workspace layout actions", () => {
 			"inspector",
 			{},
 			new Error("State store unavailable."),
-			() => setInspectorOpen(false),
+			toggleInspector,
 			"Inspector layout update failed: State store unavailable.",
 		],
 		[

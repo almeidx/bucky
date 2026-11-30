@@ -16,9 +16,15 @@ import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import { makeContext, makeDownloadRuntime } from "./operationQueueDownloadRunnerTestHarness.js";
-import { makePartialRegistry, makeTransfer } from "./operationQueueTestUtils.js";
+import type { OperationQueue } from "./operationQueue.js";
+import {
+	bundling,
+	connectionId,
+	makeAdapter,
+	makePartialRegistry,
+	makeQueue,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 let fixture: string;
 let root: string;
@@ -82,6 +88,29 @@ function trackedPartialRegistry() {
 	};
 }
 
+/** Downloads one key into `destination`, keeping its bucket path, and waits for the operation to settle. */
+async function download(
+	queue: OperationQueue,
+	key: string,
+	destination = root,
+): Promise<OperationQueue["transfers"][number]> {
+	const report = await queue.startDownload({
+		connectionId,
+		bucket: "bucket",
+		keys: [key],
+		prefixes: [],
+		destination,
+		pathLayout: "bucket",
+		conflictPolicy: "overwrite",
+	});
+	await waitForReport(queue, report.id);
+	return queue.transfers[0]!;
+}
+
+function queueSending(send: unknown, partialRegistry = makePartialRegistry()): OperationQueue {
+	return makeQueue(makeAdapter(bundling(send)), { partialRegistry });
+}
+
 async function createOutsidePartSentinel(partPath: string): Promise<void> {
 	const path = join(outside, basename(partPath));
 	await writeFile(path, "other");
@@ -98,15 +127,14 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Object body must not be requested through a replaced ancestor.");
 		});
-		const runtime = makeDownloadRuntime({ send });
-		const transfer = makeTransfer("download", "folder/new/child/file.txt");
+		const registry = makePartialRegistry();
 
-		await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
+		const transfer = await download(queueSending(send, registry), "folder/new/child/file.txt");
 
 		expect(transfer.status).toBe("failed");
 		expect(transfer.message).toMatch(/directory.*unsafe|directory.*changed/i);
 		expect(send).toHaveBeenCalledExactlyOnceWith(expect.any(HeadObjectCommand), expect.anything());
-		expect(runtime.partialRegistry?.register).not.toHaveBeenCalled();
+		expect(registry.register).not.toHaveBeenCalled();
 		expect(await outsideSnapshot()).toEqual(originalOutside);
 		expect(await readdir(movedParent)).toEqual([]);
 	});
@@ -134,10 +162,8 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Unexpected provider command.");
 		});
-		const runtime = makeDownloadRuntime({ send, partialRegistry: staging.registry });
-		const transfer = makeTransfer("download", "folder/file.txt");
 
-		await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
+		const transfer = await download(queueSending(send, staging.registry), "folder/file.txt");
 
 		expect(transfer.status).toBe("failed");
 		expect(transfer.message).toMatch(/directory.*unsafe|directory.*changed/i);
@@ -147,7 +173,6 @@ describe("directory download traversal during transfers", () => {
 		expect(originalOutside).toBeDefined();
 		expect(await outsideSnapshot()).toEqual(originalOutside);
 		expect(staging.registry.unregister).not.toHaveBeenCalled();
-		expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 	});
 
 	it.each(["complete", "cancel"] as const)(
@@ -155,7 +180,6 @@ describe("directory download traversal during transfers", () => {
 		async (ending) => {
 			const staging = trackedPartialRegistry();
 			let originalOutside: Awaited<ReturnType<typeof outsideSnapshot>> | undefined;
-			let controller: AbortController | undefined;
 			const send = vi.fn<(command: unknown) => Promise<unknown>>(async (command) => {
 				if (command instanceof HeadObjectCommand) {
 					return { ContentLength: 5 };
@@ -174,20 +198,16 @@ describe("directory download traversal during transfers", () => {
 							});
 							await replaceParentWithOutsideSymlink();
 							if (ending === "cancel") {
-								controller?.abort();
+								queue.cancelTransfer(queue.transfers[0]!.id);
 							}
 						})(),
 					};
 				}
 				throw new Error("Unexpected provider command.");
 			});
-			const runtime = makeDownloadRuntime({ send, partialRegistry: staging.registry });
-			vi.mocked(runtime.setAbortController).mockImplementation((_id, value) => {
-				controller = value;
-			});
-			const transfer = makeTransfer("download", "folder/file.txt");
+			const queue = queueSending(send, staging.registry);
 
-			await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
+			const transfer = await download(queue, "folder/file.txt");
 
 			expect(transfer.status).toBe(ending === "cancel" ? "canceled" : "failed");
 			expect(transfer.message).toMatch(ending === "complete" ? /directory.*unsafe|directory.*changed/i : /canceled/i);
@@ -195,15 +215,12 @@ describe("directory download traversal during transfers", () => {
 			expect(await outsideSnapshot()).toEqual(originalOutside);
 			expect(await readFile(join(movedParent, basename(staging.partPath())), "utf8")).toBe("hello");
 			expect(staging.registry.unregister).not.toHaveBeenCalled();
-			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		},
 	);
 
 	it("keeps the selected root symlink pinned to its original directory across a retry", async () => {
 		const selectedLink = join(fixture, "selected-link");
 		await symlink(root, selectedLink, "dir");
-		const context = makeContext(selectedLink);
-		const transfer = makeTransfer("download", "file.txt");
 		let failFirstHead = true;
 		const send = vi.fn<(command: unknown) => Promise<unknown>>(async (command) => {
 			if (command instanceof HeadObjectCommand) {
@@ -218,14 +235,14 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Unexpected provider command.");
 		});
-		const runtime = makeDownloadRuntime({ send });
+		const queue = queueSending(send);
 		const originalOutside = await outsideSnapshot();
 
-		await runDownloadTransfer(runtime, { transfer, context });
+		const transfer = await download(queue, "file.txt", selectedLink);
 		expect(transfer.status).toBe("failed");
 		await rm(selectedLink);
 		await symlink(outside, selectedLink, "dir");
-		await runDownloadTransfer(runtime, { transfer, context });
+		await waitForReport(queue, (await queue.retryTransfer(transfer.id)).id);
 
 		expect(transfer.status).toBe("succeeded");
 		expect(transfer.attempts).toBe(2);

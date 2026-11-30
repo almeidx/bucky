@@ -24,8 +24,7 @@ import {
 	showContextMenu,
 } from "../../../state/contextMenuStore.js";
 import { bucketMenu, objectMenu } from "../../../state/contextMenuTestFixtures.js";
-import { resetDialog, setDialog } from "../../../state/dialogStore.js";
-import { downloadDialog } from "../../../state/dialogTestFixtures.js";
+import { setDialog } from "../../../state/dialogStore.js";
 import { getInspectorDetails, setInspector, setPreview } from "../../../state/objectDetailsStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
@@ -34,23 +33,38 @@ import { requestLifecycleStore, setPreviewRequest } from "../../../state/request
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import {
-	type HistoryMouseEvent,
 	navigateFromMouseButton,
 	navigateHistory,
 	navigateUp,
 	openFolderInNewTab,
 	openRow,
-	STALE_PREFIX_NAVIGATION_STATUS,
 	suppressNativeHistoryNavigation,
 } from "./browserNavigation.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
+type HistoryMouseEvent = Parameters<typeof navigateFromMouseButton>[0];
+const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
 
 const preview: PreviewResult = { bytesFetched: 12, kind: "text", text: "ok", title: "logs/app.log" };
 type UpdateTab = BuckyApi["updateTab"];
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;
+
+function openDownloadDialog(): void {
+	setDialog({
+		kind: "download",
+		keys: ["logs/manifest.json"],
+		prefixes: [],
+		source: { tabId, connectionId, bucket: "example-backups", prefix: "logs/" },
+		destination: "/tmp/downloads",
+		destinationKind: "directory",
+		pathLayout: "selection",
+		conflictPolicy: "rename",
+		rememberDefault: false,
+		alwaysAsk: false,
+	});
+}
 
 const inspector: HeadObjectDetails = {
 	bucket: "example-backups",
@@ -607,7 +621,7 @@ describe("browser history mouse navigation", () => {
 		const overlay = document.createElement("div");
 		overlay.setAttribute("data-preview-overlay", "");
 		const surfaces: [open: () => void, close: () => void][] = [
-			[() => setDialog(downloadDialog()), resetDialog],
+			[openDownloadDialog, () => setDialog({ kind: "none" })],
 			[openCommandPalette, closeCommandPalette],
 			[() => setPreview(preview), () => setPreview(undefined)],
 			[() => showContextMenu(objectMenu()), closeContextMenus],
@@ -633,7 +647,7 @@ describe("browser history mouse navigation", () => {
 
 	it("does not record history mouse events ignored behind a dialog", async () => {
 		const api = setupHistory();
-		setDialog(downloadDialog());
+		openDownloadDialog();
 		const ignored = mouseEvent({ button: 3, timeStamp: 1_000 });
 
 		await press(ignored);
@@ -641,7 +655,7 @@ describe("browser history mouse navigation", () => {
 		expect(ignored.preventDefault).toHaveBeenCalledOnce();
 		expect(navigatedPrefixes(api)).toEqual([]);
 
-		resetDialog();
+		setDialog({ kind: "none" });
 		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
 
 		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);

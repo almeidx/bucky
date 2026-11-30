@@ -1,6 +1,3 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_VERSION } from "../../shared/constants.js";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
@@ -8,13 +5,7 @@ import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
 import { createConnectionInput, openConfigStore, useTempConfigDir } from "../config/configStoreTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import { SecretStore } from "../security/secretStore.js";
-import {
-	awsMock,
-	createAdapter,
-	httpHandlerMock,
-	proxyAgentMock,
-	resetS3AdapterTestHarnessMocks,
-} from "./s3AdapterTestHarness.js";
+import { awsMock, createAdapter, resetS3AdapterTestHarnessMocks } from "./s3AdapterTestHarness.js";
 
 describe("S3Adapter connection", () => {
 	beforeEach(() => {
@@ -398,83 +389,31 @@ describe("S3Adapter connection", () => {
 	});
 
 	describe("client options", () => {
-		it("constructs endpoint, addressing, TLS, CA, and proxy-aware client options", async () => {
-			const root = await mkdtemp(join(tmpdir(), "bucky-ca-"));
-			try {
-				const caPath = join(root, "ca.pem");
-				await writeFile(caPath, "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----");
-				const adapter = await createAdapter(
-					{},
-					{
-						endpoint: "https://storage.example.test",
-						addressing: "virtual",
-						customCaBundlePath: caPath,
-						skipTlsVerify: true,
-						pinnedBuckets: [],
-					},
-				);
-				awsMock.send.mockResolvedValueOnce({ Buckets: [] });
+		// What the TLS, CA and proxy settings do on the wire is covered over real sockets in s3RuntimeTls.test.ts.
+		it("constructs endpoint, addressing, credential, and user agent client options", async () => {
+			const adapter = await createAdapter(
+				{},
+				{
+					endpoint: "https://storage.example.test",
+					addressing: "virtual",
+					pinnedBuckets: [],
+				},
+			);
+			awsMock.send.mockResolvedValueOnce({ Buckets: [] });
 
-				await adapter.listBuckets("conn" as ConnectionId);
+			await adapter.listBuckets("conn" as ConnectionId);
 
-				const clientConfig = awsMock.clientConfigs[0] as Record<string, unknown>;
-				expect(clientConfig.endpoint).toBe("https://storage.example.test");
-				expect(clientConfig.region).toBe("us-east-1");
-				expect(clientConfig.forcePathStyle).toBe(false);
-				expect(clientConfig.customUserAgent).toBe(`Bucky/${APP_VERSION} Electron/unknown`);
-				expect(clientConfig.credentials).toEqual(
-					expect.objectContaining({
-						accessKeyId: "AKIA_TEST",
-						secretAccessKey: "secret",
-					}),
-				);
-				expect(clientConfig.requestHandler).toBeDefined();
-
-				expect(httpHandlerMock.configs).toHaveLength(1);
-				expect(proxyAgentMock.configs).toHaveLength(2);
-				const handlerConfig = httpHandlerMock.configs[0] as {
-					httpsAgent: { options: { ca?: Buffer; rejectUnauthorized?: boolean } };
-				};
-				expect(handlerConfig.httpsAgent.options.ca?.toString("utf8")).toContain("BEGIN CERTIFICATE");
-				expect(handlerConfig.httpsAgent.options.rejectUnauthorized).toBe(false);
-				for (const config of proxyAgentMock.configs as Array<{
-					httpAgent: { options: Record<string, unknown> };
-					httpsAgent: {
-						options: { ca?: Buffer; keepAlive?: boolean; rejectUnauthorized?: boolean };
-					};
-					getProxyForUrl: (url: string) => string;
-				}>) {
-					expect(config.httpAgent.options.keepAlive).toBe(true);
-					expect(config.httpsAgent.options.keepAlive).toBe(true);
-					expect(config.httpsAgent.options.ca?.toString("utf8")).toContain("BEGIN CERTIFICATE");
-					expect(config.httpsAgent.options.rejectUnauthorized).toBe(false);
-					expect(config.getProxyForUrl).toBeTypeOf("function");
-					expect(config).not.toHaveProperty("ca");
-					expect(config).not.toHaveProperty("rejectUnauthorized");
-				}
-				const proxyResolver = (
-					proxyAgentMock.configs[0] as {
-						getProxyForUrl: (url: string) => string;
-					}
-				).getProxyForUrl;
-				const restoreProxyEnv = setProxyEnvironment({
-					http_proxy: "http://http-proxy.example.test:8080",
-					https_proxy: "http://https-proxy.example.test:8443",
-					no_proxy: "",
-				});
-				try {
-					expect(proxyResolver("http://storage.example.test/bucket")).toBe("http://http-proxy.example.test:8080");
-					expect(proxyResolver("https://storage.example.test/bucket")).toBe("http://https-proxy.example.test:8443");
-
-					process.env.no_proxy = "storage.example.test";
-
-					expect(proxyResolver("https://storage.example.test/bucket")).toBe("");
-				} finally {
-					restoreProxyEnv();
-				}
-			} finally {
-				await rm(root, { recursive: true, force: true });
-			}
+			const clientConfig = awsMock.clientConfigs[0] as Record<string, unknown>;
+			expect(clientConfig.endpoint).toBe("https://storage.example.test");
+			expect(clientConfig.region).toBe("us-east-1");
+			expect(clientConfig.forcePathStyle).toBe(false);
+			expect(clientConfig.customUserAgent).toBe(`Bucky/${APP_VERSION} Electron/unknown`);
+			expect(clientConfig.credentials).toEqual(
+				expect.objectContaining({
+					accessKeyId: "AKIA_TEST",
+					secretAccessKey: "secret",
+				}),
+			);
 		});
 
 		it("omits empty endpoints so provider defaults can resolve", async () => {
@@ -620,32 +559,3 @@ describe("S3Adapter connection", () => {
 		});
 	});
 });
-
-function setProxyEnvironment(patch: Record<string, string>): () => void {
-	const keys = [
-		"http_proxy",
-		"HTTP_PROXY",
-		"https_proxy",
-		"HTTPS_PROXY",
-		"no_proxy",
-		"NO_PROXY",
-		"all_proxy",
-		"ALL_PROXY",
-	];
-	const previous = new Map<string, string | undefined>();
-	for (const key of keys) {
-		previous.set(key, process.env[key]);
-		delete process.env[key];
-	}
-	Object.assign(process.env, patch);
-	return () => {
-		for (const key of keys) {
-			const value = previous.get(key);
-			if (value === undefined) {
-				delete process.env[key];
-			} else {
-				process.env[key] = value;
-			}
-		}
-	};
-}

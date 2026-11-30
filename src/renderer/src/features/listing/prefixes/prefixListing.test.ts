@@ -15,7 +15,7 @@ import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { type PageListRequestState, requestLifecycleStore } from "../../../state/requestLifecycleStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { cancelPageListRequest, prefetchNextPage, refreshPrefix } from "./prefixListing.js";
+import { cancelPageListRequest, prefetchNextPage, refreshPrefix, restoredPrefixTab } from "./prefixListing.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
 
@@ -339,5 +339,42 @@ describe("refreshPrefix supersession", () => {
 		expect(appUiStore.state.openingBucket).toBeUndefined();
 		listing.reject(new Error("Stopped after supersession assertion."));
 		await refresh;
+	});
+});
+
+describe("restoredPrefixTab", () => {
+	const docsRow: ObjectRow = {
+		id: "object:docs/report.txt",
+		type: "object",
+		key: "docs/report.txt",
+		displayName: "report.txt",
+	};
+
+	it("keeps only the restored selection the provider still returns", () => {
+		expect(
+			restoredPrefixTab(
+				tab({
+					loaded: false,
+					selectedKeys: ["docs/report.txt", "docs/missing.txt"],
+					selectedRowIds: ["object:docs/report.txt", "object:docs/missing.txt"],
+				}),
+				[docsRow],
+			),
+		).toEqual({
+			...tab(),
+			loaded: true,
+			selectedKeys: ["docs/report.txt"],
+			selectedRowIds: ["object:docs/report.txt"],
+		});
+	});
+
+	it("rebuilds legacy restored row ids from selected keys", () => {
+		expect(
+			restoredPrefixTab(tab({ loaded: false, selectedKeys: ["docs/report.txt"], selectedRowIds: [] }), [docsRow]),
+		).toMatchObject({
+			loaded: true,
+			selectedKeys: ["docs/report.txt"],
+			selectedRowIds: ["object:docs/report.txt"],
+		});
 	});
 });

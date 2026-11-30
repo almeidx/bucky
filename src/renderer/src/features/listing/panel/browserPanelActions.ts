@@ -48,11 +48,11 @@ export function openWorkspaceContextMenu(event: {
 	});
 }
 
-export function isBlankWorkspaceContextMenuTarget(target: EventTarget | null, workspace?: HTMLElement): boolean {
+function isBlankWorkspaceContextMenuTarget(target: EventTarget | null, workspace: HTMLElement): boolean {
 	if (!(target instanceof Element)) {
 		return false;
 	}
-	if (workspace && !workspace.contains(target)) {
+	if (!workspace.contains(target)) {
 		return false;
 	}
 	return !target.closest('[data-object-row], thead, button, a, input, select, textarea, [role="button"]');

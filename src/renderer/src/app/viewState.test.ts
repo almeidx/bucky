@@ -8,9 +8,11 @@ import { getObjectPage, type ObjectPageState, setObjectPage } from "../state/obj
 import { getRendererSnapshot, setRendererSnapshot } from "../state/rendererSnapshotStore.js";
 import { makeSnapshot } from "../test/appTestFixtures.js";
 import { installMockApi } from "../test/appTestRender.js";
-import { enqueueTabWrite, STALE_VIEW_STATE_STATUS, updateActiveTab, updateViewState } from "./viewState.js";
+import { enqueueTabWrite, updateActiveTab, updateViewState } from "./viewState.js";
 
 type UpdateTab = BuckyApi["updateTab"];
+
+const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
 
 const tabId = "tab-1" as TabId;
 const connectionId = "connection-1" as ConnectionId;

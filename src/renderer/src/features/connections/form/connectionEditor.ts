@@ -32,7 +32,7 @@ interface ConnectionTestFailureState {
 	validation: ValidationResult;
 }
 
-export interface ConnectionEditorValidationStartState {
+interface ConnectionEditorValidationStartState {
 	connection: ConnectionMetadata;
 	dialog: DialogState;
 }
@@ -110,7 +110,7 @@ export async function testConnectionFromEditor(connectionToTest?: ConnectionMeta
 	}
 }
 
-export function connectionEditorValidationStartState(
+function connectionEditorValidationStartState(
 	dialog: DialogState,
 	connectionToTest?: ConnectionMetadata,
 ): ConnectionEditorValidationStartState | undefined {
@@ -130,14 +130,14 @@ export function connectionEditorValidationStartState(
 	};
 }
 
-export function refreshedConnectionForValidation(
+function refreshedConnectionForValidation(
 	snapshot: RendererSnapshot,
 	fallback: ConnectionMetadata,
 ): ConnectionMetadata {
 	return snapshot.config.connections.find((item) => item.id === fallback.id) ?? fallback;
 }
 
-export function connectionTestFailureState(error: unknown, checkedAt: string): ConnectionTestFailureState {
+function connectionTestFailureState(error: unknown, checkedAt: string): ConnectionTestFailureState {
 	const normalizedError = normalizedProviderError(error);
 	const message = normalizedError?.message.trim() || userActionErrorMessage(error);
 	return {
@@ -159,7 +159,7 @@ export function isPlaintextConsentRequiredError(error: unknown): boolean {
 	);
 }
 
-export function connectionInputFromValues(values: ConnectionFormValues): Omit<CreateConnectionInput, "secret"> {
+function connectionInputFromValues(values: ConnectionFormValues): Omit<CreateConnectionInput, "secret"> {
 	return {
 		displayName: values.displayName,
 		provider: values.provider,
@@ -175,7 +175,7 @@ export function connectionInputFromValues(values: ConnectionFormValues): Omit<Cr
 	};
 }
 
-export function connectionSecretFromValues(values: ConnectionFormValues): SecretPayload {
+function connectionSecretFromValues(values: ConnectionFormValues): SecretPayload {
 	return {
 		accessKeyId: values.accessKeyId,
 		secretAccessKey: values.secretAccessKey,
@@ -184,14 +184,14 @@ export function connectionSecretFromValues(values: ConnectionFormValues): Secret
 	};
 }
 
-export function createConnectionInputFromValues(values: ConnectionFormValues): CreateConnectionInput {
+function createConnectionInputFromValues(values: ConnectionFormValues): CreateConnectionInput {
 	return {
 		...connectionInputFromValues(values),
 		secret: connectionSecretFromValues(values),
 	};
 }
 
-export function updateConnectionInputFromValues(
+function updateConnectionInputFromValues(
 	connectionId: ConnectionId,
 	values: ConnectionFormValues,
 ): UpdateConnectionInput {
@@ -203,7 +203,7 @@ export function updateConnectionInputFromValues(
 	};
 }
 
-export function connectionSaveRequest(
+function connectionSaveRequest(
 	values: ConnectionFormValues,
 	editingConnectionId?: ConnectionId,
 ): ConnectionSaveRequest {
@@ -212,14 +212,14 @@ export function connectionSaveRequest(
 		: { kind: "create", input: createConnectionInputFromValues(values) };
 }
 
-export function parsePinnedBuckets(value: string): string[] {
+function parsePinnedBuckets(value: string): string[] {
 	return value
 		.split(/[,\n]/u)
 		.map((bucket) => bucket.trim())
 		.filter(Boolean);
 }
 
-export function stringOrUndefined(value: string | undefined): string | undefined {
+function stringOrUndefined(value: string | undefined): string | undefined {
 	const trimmed = value?.trim() ?? "";
 	return trimmed ? trimmed : undefined;
 }

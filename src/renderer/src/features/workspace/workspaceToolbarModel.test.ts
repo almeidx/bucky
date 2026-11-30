@@ -1,19 +1,21 @@
+/* @vitest-environment happy-dom */
+import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { BrowseTabState, ConnectionId, TabId } from "../../../../shared/types.js";
-import { commandFacts } from "../../app/commandContext.js";
-import { dialogSourceFromTab } from "../../state/dialogSources.js";
-import type { PageListRequestState } from "../../state/requestLifecycleStore.js";
-import { buildWorkspaceToolbarModel, type WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
+import type { BrowseTabState, TabId } from "../../../../shared/types.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { type PageListRequestState, setPageListRequest } from "../../state/requestLifecycleStore.js";
+import { connectionId, makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import { useWorkspaceToolbarModel, type WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 const tab: BrowseTabState = {
 	bucket: "example-backups",
-	connectionId: "connection-1" as ConnectionId,
+	connectionId: connectionId,
 	filterText: "manifest",
-	historyBack: [{ bucket: "example-backups", connectionId: "connection-1" as ConnectionId, prefix: "" }],
+	historyBack: [{ bucket: "example-backups", connectionId: connectionId, prefix: "" }],
 	historyForward: [
 		{
 			bucket: "example-backups",
-			connectionId: "connection-1" as ConnectionId,
+			connectionId: connectionId,
 			prefix: "archive/",
 		},
 	],
@@ -24,30 +26,23 @@ const tab: BrowseTabState = {
 	selectedRowIds: [],
 };
 
+/** The toolbar model of a workspace showing `activeTab` with the given panels and page-list request. */
 function toolbarModel(input: {
 	activeTab?: BrowseTabState;
 	inspectorOpen: boolean;
 	pageListRequest?: PageListRequestState;
 	transferDrawerOpen: boolean;
 }): WorkspaceToolbarModel {
-	return buildWorkspaceToolbarModel({
-		activeTab: input.activeTab,
-		facts: commandFacts({
-			tab: input.activeTab,
-			layout: {
-				inspectorOpen: input.inspectorOpen,
-				transferDrawerOpen: input.transferDrawerOpen,
-				diagnosticsOpen: false,
-			},
-			importAvailable: false,
-			loadedRowCount: 0,
-			rows: [],
-			source: dialogSourceFromTab(input.activeTab),
-			downloadPending: false,
-			folderSizePrefixRequests: [],
+	const state = makeState({}, { inspectorOpen: input.inspectorOpen, transferDrawerOpen: input.transferDrawerOpen });
+	setRendererSnapshot(
+		makeSnapshot({
+			...state,
+			activeTabId: input.activeTab?.id,
+			tabs: input.activeTab ? [input.activeTab] : [],
 		}),
-		pageListRequest: input.pageListRequest,
-	});
+	);
+	setPageListRequest(input.pageListRequest);
+	return renderHook(useWorkspaceToolbarModel).result.current;
 }
 
 describe("workspaceToolbarModel", () => {
@@ -159,7 +154,7 @@ describe("workspaceToolbarModel", () => {
 				historyBack: [
 					{
 						bucket: "reports",
-						connectionId: "connection-1" as ConnectionId,
+						connectionId: connectionId,
 						prefix: "archive/2025/",
 					},
 				],
@@ -181,7 +176,7 @@ describe("workspaceToolbarModel", () => {
 				historyForward: [
 					{
 						bucket: "reports",
-						connectionId: "connection-1" as ConnectionId,
+						connectionId: connectionId,
 						prefix: longPrefix,
 					},
 				],

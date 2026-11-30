@@ -1,18 +1,13 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { resetAppUi, setStartupError } from "../../state/appUiStore.js";
+import { describe, expect, it, vi } from "vitest";
+import { setStartupError } from "../../state/appUiStore.js";
 import { BootScreen } from "./BootScreen.js";
 
 describe("BootScreen", () => {
-	afterEach(() => {
-		cleanup();
-		resetAppUi();
-	});
-
 	it("renders the loading shell without the removed sidebar footer", () => {
 		const { container } = render(<BootScreen isRetrying={false} onRetry={vi.fn<() => void>()} />);
 

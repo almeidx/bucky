@@ -184,11 +184,11 @@ async function persistSelectionWithoutDeletedRows(
 	}
 }
 
-export function isRowDeletedByRequest(row: ObjectRow, keys: ReadonlySet<string>, prefixes: readonly string[]): boolean {
+function isRowDeletedByRequest(row: ObjectRow, keys: ReadonlySet<string>, prefixes: readonly string[]): boolean {
 	return prefixes.some((prefix) => row.key.startsWith(prefix)) || (row.type !== "prefix" && keys.has(row.key));
 }
 
-export function confirmDeleteDialogState(
+function confirmDeleteDialogState(
 	source: DialogSource,
 	request: ObjectRowKeysAndPrefixes,
 	rows: ObjectRow[],
@@ -235,7 +235,7 @@ function updateDeleteDialogVersioning(
 	};
 }
 
-export function buildOptimisticDeletePlan(
+function buildOptimisticDeletePlan(
 	tab: BrowseTabState,
 	rows: ObjectRow[],
 	keys: string[],
@@ -264,7 +264,7 @@ export function buildOptimisticDeletePlan(
 	};
 }
 
-export function optimisticDeleteInspectorDetails(
+function optimisticDeleteInspectorDetails(
 	current: HeadObjectDetails | undefined,
 	deletedKeySet: ReadonlySet<string>,
 	prefixes: readonly string[],
@@ -272,7 +272,7 @@ export function optimisticDeleteInspectorDetails(
 	return current && isObjectKeyDeletedByRequest(current.key, deletedKeySet, prefixes) ? undefined : current;
 }
 
-export function optimisticDeleteObjectPage(
+function optimisticDeleteObjectPage(
 	current: ObjectPageState,
 	deletedKeySet: ReadonlySet<string>,
 	prefixes: readonly string[],
@@ -290,11 +290,11 @@ export function optimisticDeleteObjectPage(
 	};
 }
 
-export function optimisticDeleteLoadedRowsStatus(removedCount: number): string {
+function optimisticDeleteLoadedRowsStatus(removedCount: number): string {
 	return `Delete queued; removed ${formatCount(removedCount)} loaded ${removedCount === 1 ? "row" : "rows"}.`;
 }
 
-export function patchTabSelectionInState(
+function patchTabSelectionInState(
 	state: AppState,
 	tabIdToPatch: BrowseTabState["id"],
 	patch: TabSelectionPatch,

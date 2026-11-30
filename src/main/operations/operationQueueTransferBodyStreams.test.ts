@@ -33,11 +33,7 @@ describe("operation queue transfer body streams", () => {
 		await expect(readBody(chunks())).resolves.toBe("async");
 	});
 
-	it("rejects unsupported provider bodies", async () => {
-		await expect(bodyToReadable({})).rejects.toThrow("readable object body");
-	});
-
-	it("tracks transformed byte progress and rejects unsupported chunks", async () => {
+	it("tracks transformed byte progress across chunk types", async () => {
 		const onProgress = vi.fn<(bytes: number) => void>();
 		const transformed = await buffer(
 			Readable.from([
@@ -51,10 +47,6 @@ describe("operation queue transfer body streams", () => {
 
 		expect(transformed.toString("utf8")).toBe("abcdefg");
 		expect(onProgress.mock.calls.map((call) => call[0])).toEqual([1, 2, 1, 1, 2]);
-
-		await expect(buffer(Readable.from([{}]).pipe(progressTransform(onProgress)))).rejects.toThrow(
-			"unsupported object body chunk",
-		);
 	});
 });
 

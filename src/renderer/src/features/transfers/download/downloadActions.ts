@@ -34,7 +34,7 @@ import {
 } from "./downloadAttemptLifecycle.js";
 import { localDownloadPath, suggestedDownloadFilePath } from "./downloadPathHelpers.js";
 
-export type DownloadDestinationKind = DownloadDialogState["destinationKind"];
+type DownloadDestinationKind = DownloadDialogState["destinationKind"];
 
 type DownloadConfig = RendererSnapshot["config"];
 
@@ -224,8 +224,7 @@ export async function chooseDownloadDestination(kind: DownloadDestinationKind): 
 	}
 }
 
-export const STALE_DOWNLOAD_SELECTION_STATUS =
-	"Download selection changed. Select the items again to start a download.";
+const STALE_DOWNLOAD_SELECTION_STATUS = "Download selection changed. Select the items again to start a download.";
 
 function closeStaleDownloadDialog(source: DialogSource): boolean {
 	return closeDialogIfSourceInactive(
@@ -262,18 +261,18 @@ function showDownloadDialogFailure(dialog: DownloadDialogState, failure: string)
 	setDialog((current) => failedDownloadDialog(current, dialog, failure));
 }
 
-export function closeMatchingDownloadDialog(current: DialogState, downloadDialog: DownloadDialogState): DialogState {
+function closeMatchingDownloadDialog(current: DialogState, downloadDialog: DownloadDialogState): DialogState {
 	return isSameDownloadDialog(current, downloadDialog) ? { kind: "none" } : current;
 }
 
-export function downloadFailureStatus(
+function downloadFailureStatus(
 	step: "destination selection" | "preference save" | "start" | "target check",
 	error: unknown,
 ): string {
 	return `Download ${step} failed: ${userActionErrorMessage(error)}`;
 }
 
-export type DownloadSelection = ObjectRowKeysAndPrefixes;
+type DownloadSelection = ObjectRowKeysAndPrefixes;
 
 type DownloadRequestIntent =
 	| { kind: "open-dialog"; dialog: DownloadDialogState }
@@ -284,16 +283,16 @@ type DownloadRequestIntent =
 			targetPath: string;
 	  };
 
-export function initialDownloadRequestIntent({
+function initialDownloadRequestIntent({
 	alwaysAskDownloadDirectory = false,
 	defaultDestination,
-	forceOptions = false,
+	forceOptions,
 	selection,
 	source,
 }: {
 	alwaysAskDownloadDirectory?: boolean;
 	defaultDestination: string;
-	forceOptions?: boolean;
+	forceOptions: boolean;
 	selection: DownloadSelection;
 	source: DialogSource;
 }): DownloadRequestIntent {
@@ -325,7 +324,7 @@ export function initialDownloadRequestIntent({
 	};
 }
 
-export function defaultDownloadStartRequest(
+function defaultDownloadStartRequest(
 	selection: DownloadSelection,
 	source: DialogSource,
 	defaultDestination: string,
@@ -342,7 +341,7 @@ export function defaultDownloadStartRequest(
 	};
 }
 
-export function downloadDialogState({
+function downloadDialogState({
 	alwaysAsk,
 	defaultDestination,
 	selection,
@@ -367,7 +366,7 @@ export function downloadDialogState({
 	};
 }
 
-export function downloadOptionsDialogState(
+function downloadOptionsDialogState(
 	selection: DownloadSelection,
 	source: DialogSource,
 	defaultDestination: string,
@@ -388,7 +387,7 @@ type DownloadConfirmationDestinationIntent =
 	| { defaultDirectory?: string; kind: "choose-directory" }
 	| { defaultPath: string; kind: "choose-file" };
 
-export function downloadConfirmationDestinationIntent(
+function downloadConfirmationDestinationIntent(
 	dialog: DownloadDialogState,
 	defaultDownloadDirectory?: string,
 ): DownloadConfirmationDestinationIntent {
@@ -405,7 +404,7 @@ export function downloadConfirmationDestinationIntent(
 	return { defaultDirectory: defaultDownloadDirectory, kind: "choose-directory" };
 }
 
-export function downloadConfirmationPreferencesUpdate({
+function downloadConfirmationPreferencesUpdate({
 	alwaysAskDownloadDirectory = false,
 	defaultDownloadDirectory,
 	destination,
@@ -427,7 +426,7 @@ export function downloadConfirmationPreferencesUpdate({
 	};
 }
 
-export function downloadConfirmationStartRequest(dialog: DownloadDialogState, destination: string): DownloadRequest {
+function downloadConfirmationStartRequest(dialog: DownloadDialogState, destination: string): DownloadRequest {
 	return {
 		connectionId: dialog.source.connectionId,
 		bucket: dialog.source.bucket,
@@ -440,14 +439,14 @@ export function downloadConfirmationStartRequest(dialog: DownloadDialogState, de
 	};
 }
 
-export function downloadDirectoryPickerDefault(
+function downloadDirectoryPickerDefault(
 	dialog: DownloadDialogState,
 	defaultDownloadDirectory?: string,
 ): string | undefined {
 	return dialog.destination || defaultDownloadDirectory;
 }
 
-export function downloadFilePickerDefault(dialog: DownloadDialogState, defaultDownloadDirectory?: string): string {
+function downloadFilePickerDefault(dialog: DownloadDialogState, defaultDownloadDirectory?: string): string {
 	return suggestedDownloadFilePath(
 		dialog.destinationKind === "file" ? dialog.destination : dialog.destination || defaultDownloadDirectory || "",
 		dialog.keys[0] ?? "download",
@@ -456,7 +455,7 @@ export function downloadFilePickerDefault(dialog: DownloadDialogState, defaultDo
 }
 
 /** A picked file is an exact path for this download only, so it is never remembered as the default folder. */
-export function selectedDownloadDestinationDialog(
+function selectedDownloadDestinationDialog(
 	current: DialogState,
 	expected: DownloadDialogState,
 	destination: string,

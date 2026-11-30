@@ -34,18 +34,12 @@ import { getObjectPage, objectPageStore, type ObjectPageState, setObjectPage } f
 import { getRendererActiveTab, getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import { STALE_TAB_ACTIVATION_STATUS } from "../tabs/tabLifecycle.js";
 import {
-	bucketNewTabFailedObjectPage,
-	bucketRootTabForSelection,
 	bucketSelectionRetryStatus,
 	chooseBucket,
-	connectionShellTabForSelection,
-	newBucketRootTab,
 	openBucketContextMenu,
 	openBucketFromAuxClick,
 	openBucketInNewTab,
-	openingBucketNewTabObjectPage,
 	selectConnection,
 } from "./sidebarNavigation.js";
 
@@ -171,12 +165,17 @@ describe("selecting a connection", () => {
 		await vi.waitFor(() => expect(api.listBuckets).toHaveBeenCalled());
 		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({
+				id: tabId,
 				connectionId: archiveConnectionId,
 				bucket: undefined,
 				prefix: "",
+				filterText: "",
+				sort: undefined,
 				selectedKeys: [],
 				selectedRowIds: [],
 				loaded: false,
+				historyBack: [],
+				historyForward: [],
 			}),
 		);
 		expect(getRendererSnapshot()?.state).toBe(lastPersistedState(api));
@@ -210,11 +209,17 @@ describe("choosing a bucket", () => {
 		await vi.waitFor(() => expect(api.listPrefix).toHaveBeenCalled());
 		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({
+				id: tabId,
+				connectionId,
 				bucket: "reports",
 				prefix: "",
+				filterText: "",
+				sort: undefined,
 				selectedKeys: [],
 				selectedRowIds: [],
 				loaded: false,
+				historyBack: [],
+				historyForward: [],
 			}),
 		);
 		expect(getRendererSnapshot()?.state).toBe(lastPersistedState(api));
@@ -450,6 +455,8 @@ describe("opening a bucket in a new tab", () => {
 				selectedKeys: [],
 				selectedRowIds: [],
 				loaded: false,
+				historyBack: [],
+				historyForward: [],
 			}),
 		);
 		const target = vi.mocked(api.updateTab).mock.calls[0]![0];
@@ -544,7 +551,11 @@ describe("opening a bucket in a new tab", () => {
 
 		await openBucketInNewTab("logs");
 
-		expect(getObjectPage()).toEqual({ ...objectPage(), loading: false, status: STALE_TAB_ACTIVATION_STATUS });
+		expect(getObjectPage()).toEqual({
+			...objectPage(),
+			loading: false,
+			status: "Tab activation changed. Select the tab again to load it.",
+		});
 		expect(getRendererSnapshot()?.state).toBe(movedState);
 		expect(readTabDetailState()).toEqual(detailState);
 		expect(api.listPrefix).not.toHaveBeenCalled();
@@ -600,19 +611,6 @@ describe("opening a bucket in a new tab", () => {
 		expect(api.listPrefix).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({ connectionId, bucket: "archive", prefix: "" }),
 		);
-	});
-
-	it("preserves the current object page while restating new-tab progress", () => {
-		const current: ObjectPageState = { ...objectPage(), loading: true, status: "Loading..." };
-
-		expect(openingBucketNewTabObjectPage(current, "logs")).toEqual({
-			...current,
-			status: "Opening s3://logs/ in a new tab.",
-		});
-		expect(bucketNewTabFailedObjectPage(current, new Error("State store unavailable."))).toEqual({
-			...current,
-			status: "Open bucket in new tab failed: State store unavailable.",
-		});
 	});
 });
 
@@ -681,65 +679,6 @@ describe("sidebar bucket pointer actions", () => {
 	});
 });
 
-describe("sidebar navigation tabs", () => {
-	it("builds connection and bucket selection tabs with browser state reset", () => {
-		const currentTab = {
-			...connectionShellTabForSelection(undefined, connectionId),
-			bucket: "example-backups",
-			prefix: "logs/",
-			filterText: "manifest",
-			sort: { column: "name", direction: "desc", complete: true } as const,
-			selectedKeys: ["logs/manifest.json"],
-			selectedRowIds: ["object:logs/manifest.json"],
-			loaded: true,
-			historyBack: [{ bucket: "example-backups", prefix: "" }],
-			historyForward: [{ bucket: "example-backups", prefix: "archive/" }],
-		};
-
-		expect(connectionShellTabForSelection(currentTab, archiveConnectionId)).toMatchObject({
-			connectionId: archiveConnectionId,
-			bucket: undefined,
-			prefix: "",
-			filterText: "",
-			sort: undefined,
-			selectedKeys: [],
-			selectedRowIds: [],
-			loaded: false,
-			historyBack: [],
-			historyForward: [],
-		});
-		expect(bucketRootTabForSelection(currentTab, "reports")).toMatchObject({
-			bucket: "reports",
-			prefix: "",
-			filterText: "",
-			sort: undefined,
-			selectedKeys: [],
-			selectedRowIds: [],
-			loaded: false,
-			historyBack: [],
-			historyForward: [],
-		});
-	});
-
-	it("builds a new tab at the bucket root for each new-tab open", () => {
-		const nextTab = newBucketRootTab(connectionId, "logs");
-
-		expect(nextTab).toMatchObject({
-			connectionId,
-			bucket: "logs",
-			prefix: "",
-			filterText: "",
-			selectedKeys: [],
-			selectedRowIds: [],
-			loaded: false,
-			historyBack: [],
-			historyForward: [],
-		});
-		expect(nextTab.id).not.toBe(tabId);
-		expect(newBucketRootTab(connectionId, "logs").id).not.toBe(nextTab.id);
-	});
-});
-
 /**
  * Starts a session with `tabs` open and the first one active, a listing loaded
  * and one of its objects inspected. `statuses` collects every page status the
@@ -800,6 +739,7 @@ function activeTab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
 		loaded: true,
 		historyBack: [{ bucket: "example-backups", prefix: "" }],
 		historyForward: [{ bucket: "example-backups", prefix: "archive/" }],
+		sort: { column: "name", direction: "desc", complete: true },
 		...overrides,
 	};
 }

@@ -11,6 +11,7 @@ import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { hangingReadable } from "./operationQueueDownloadTestHarness.js";
 import {
+	bundling,
 	connectionId,
 	makeAdapter,
 	makeLogger,
@@ -33,16 +34,6 @@ async function makeRoot(): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-operation-")));
 	roots.push(root);
 	return root;
-}
-
-function bundling(send: unknown): Partial<S3Adapter> {
-	return {
-		bundle: vi.fn(async () => ({
-			client: { send },
-			connection: {},
-			secret: {},
-		})) as unknown as S3Adapter["bundle"],
-	};
 }
 
 function helloSend(): ReturnType<typeof vi.fn> {
@@ -573,17 +564,20 @@ describe("operationQueue download operation", () => {
 });
 
 describe("operationQueue download progress summaries", () => {
-	it("updates non-prefix download summaries from queued counts and byte progress", async () => {
+	it.each([
+		{ label: "with a byte total once every size is known", secondSize: 2, bytes: "3 B / 5 B" },
+		{ label: "without a byte total while a size is unknown", secondSize: undefined, bytes: "3 B" },
+	])("updates non-prefix download summaries from queued counts $label", async ({ secondSize, bytes }) => {
 		const root = await makeRoot();
 		const held = Promise.withResolvers<void>();
 		const send = vi.fn(async (command: { constructor: { name: string }; input: { Key: string } }) => {
 			const first = command.input.Key === "first.txt";
-			if (command.constructor.name === "HeadObjectCommand") return { ContentLength: first ? 3 : 2 };
+			if (command.constructor.name === "HeadObjectCommand") return { ContentLength: first ? 3 : secondSize };
 			if (!first) await held.promise;
 			return { Body: Readable.from([first ? "abc" : "de"]) };
 		});
 		const queue = makeQueue(makeAdapter(bundling(send)));
-		const expected = "Download running: 2 queued, 1 complete, 3 B / 5 B downloaded.";
+		const expected = `Download running: 2 queued, 1 complete, ${bytes} downloaded.`;
 
 		const report = await queue.startDownload({
 			connectionId,

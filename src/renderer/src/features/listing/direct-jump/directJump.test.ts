@@ -15,7 +15,7 @@ import { getObjectPage, setObjectPage } from "../../../state/objectPageStore.js"
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { jumpPathFromTab, STALE_DIRECT_JUMP_STATUS } from "./directJump.js";
+import { jumpPathFromTab } from "./directJump.js";
 
 type DirectJump = BuckyApi["directJump"];
 type ListBuckets = BuckyApi["listBuckets"];
@@ -112,7 +112,7 @@ describe("jumpPathFromTab", () => {
 
 			expect(api.listBuckets).toHaveBeenCalledOnce();
 			expect(api.updateTab).not.toHaveBeenCalled();
-			expect(getObjectPage().status).toBe(STALE_DIRECT_JUMP_STATUS);
+			expect(getObjectPage().status).toBe("Path context changed. Submit the path again to continue.");
 			expect(getDialogState()).toEqual({ kind: "none" });
 		});
 

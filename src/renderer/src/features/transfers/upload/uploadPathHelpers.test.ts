@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	localUploadPathBasename,
 	normalizedRemoteUploadPrefix,
 	optimisticUploadRows,
 	remoteUploadKeyForLocalPath,
@@ -9,10 +8,10 @@ import {
 
 describe("uploadPathHelpers", () => {
 	it("normalizes local upload paths into remote object keys", () => {
-		expect(localUploadPathBasename("/tmp/archive/report.csv")).toBe("report.csv");
-		expect(localUploadPathBasename("C:\\tmp\\archive\\report.csv")).toBe("report.csv");
-		expect(localUploadPathBasename("/tmp/archive/")).toBe("archive");
-		expect(localUploadPathBasename("")).toBeUndefined();
+		expect(remoteUploadKeyForLocalPath("", { path: "C:\\tmp\\archive\\report.csv", kind: "file" })).toBe("report.csv");
+		expect(remoteUploadKeyForLocalPath("", { path: "/tmp/archive/", kind: "file" })).toBe("archive");
+		expect(remoteUploadKeyForLocalPath("reports", { path: "", kind: "file" })).toBeUndefined();
+		expect(remoteUploadKeyForLocalPath("reports", { path: "/", kind: "directory" })).toBeUndefined();
 		expect(normalizedRemoteUploadPrefix("reports")).toBe("reports/");
 		expect(normalizedRemoteUploadPrefix("reports/")).toBe("reports/");
 		expect(normalizedRemoteUploadPrefix("")).toBe("");

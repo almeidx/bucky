@@ -16,9 +16,9 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { OperationQueue } from "./operationQueue.js";
 import {
+	bundling,
 	connectionId,
 	makeAdapter,
 	makePartialRegistry,
@@ -58,11 +58,7 @@ function queueAnswering(
 		send.mockResolvedValueOnce(response);
 	}
 	const adapter = makeAdapter({
-		bundle: vi.fn(async () => ({
-			client: { send },
-			connection: {},
-			secret: {},
-		})) as unknown as S3Adapter["bundle"],
+		...bundling(send),
 	});
 	return { queue: makeQueue(adapter, { partialRegistry: registry }), send };
 }
@@ -95,11 +91,7 @@ describe("operationQueue download local targets operation", () => {
 			return command.constructor.name === "HeadObjectCommand" ? headResponse() : bodyResponse(contents);
 		});
 		const adapter = makeAdapter({
-			bundle: vi.fn(async () => ({
-				client: { send },
-				connection: {},
-				secret: {},
-			})) as unknown as S3Adapter["bundle"],
+			...bundling(send),
 		});
 		const queue = makeQueue(adapter);
 		const report = await queue.startDownload({
@@ -162,11 +154,7 @@ describe("operationQueue download local targets operation", () => {
 				return bodyResponse(command.input.Key === "first.txt" ? "first" : "later");
 			});
 			const adapter = makeAdapter({
-				bundle: vi.fn(async () => ({
-					client: { send },
-					connection: {},
-					secret: {},
-				})) as unknown as S3Adapter["bundle"],
+				...bundling(send),
 			});
 			const queue = makeQueue(adapter);
 			try {

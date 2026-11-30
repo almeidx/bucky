@@ -7,7 +7,7 @@ import type {
 } from "../../../../../shared/types.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 
-export const browserViewConnectionId = "connection-1" as ConnectionId;
+const browserViewConnectionId = "connection-1" as ConnectionId;
 const browserViewTabId = "tab-1" as TabId;
 
 export function browserViewObjectRows(): ObjectRow[] {

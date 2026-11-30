@@ -62,11 +62,11 @@ describe("release version script", () => {
 		const root = await createReleaseFixture();
 		try {
 			await writeFile(join(root, "package.json"), JSON.stringify({ version: 42 }) + "\n");
-			await expect(script.readReleaseMetadata(root)).rejects.toThrow(/string version/u);
+			await expect(script.checkReleaseVersion(root)).rejects.toThrow(/string version/u);
 
 			await writeFile(join(root, "package.json"), JSON.stringify({ version: "0.1.0" }) + "\n");
 			await writeFile(join(root, "src/shared/constants.ts"), 'export const APP_NAME = "Bucky";\n');
-			await expect(script.readReleaseMetadata(root)).rejects.toThrow(/must export APP_VERSION/u);
+			await expect(script.checkReleaseVersion(root)).rejects.toThrow(/must export APP_VERSION/u);
 		} finally {
 			await rm(root, { force: true, recursive: true });
 		}

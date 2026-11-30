@@ -20,16 +20,26 @@ import {
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 import {
-	baseConnection,
-	lastUpdateConnectionInput,
-	openActiveConnectionEditor,
-	saveConnection,
-} from "./connectionEditorFlowTestHelpers.js";
-import {
 	fillNewConnectionForm,
 	openNewConnectionForm,
 	saveNewConnectionForm,
 } from "./connectionFormCreateSaveFlowTestHelpers.js";
+
+async function openActiveConnectionEditor(user: UserEvent): Promise<void> {
+	await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+}
+
+async function saveConnection(user: UserEvent): Promise<void> {
+	await user.click(screen.getByLabelText("Save connection"));
+}
+
+function lastUpdateConnectionInput(api: BuckyApi): Parameters<BuckyApi["updateConnection"]>[0] {
+	return vi.mocked(api.updateConnection).mock.calls[0]![0];
+}
+
+function baseConnection(): ReturnType<typeof makeSnapshot>["config"]["connections"][number] {
+	return makeSnapshot(makeState()).config.connections[0]!;
+}
 
 type StoredConnection = RendererSnapshot["config"]["connections"][number];
 

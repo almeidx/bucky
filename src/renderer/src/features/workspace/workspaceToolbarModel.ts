@@ -84,7 +84,7 @@ export function useWorkspaceToolbarModel(): WorkspaceToolbarModel {
 	return useSyncExternalStore(subscribeToModelSources, currentModel);
 }
 
-export function buildWorkspaceToolbarModel({
+function buildWorkspaceToolbarModel({
 	activeTab,
 	facts,
 	pageListRequest,

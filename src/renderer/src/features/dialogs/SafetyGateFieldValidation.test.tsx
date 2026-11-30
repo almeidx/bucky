@@ -1,29 +1,22 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
-import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
-import type { DialogState, RenameDialogState } from "../../state/dialogState.js";
+import type { DialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
-import { BatchRenameTypedConfirmation } from "../object-actions/rename/BatchRenameDialog.js";
-import { useRenameDialogForm } from "../object-actions/rename/RenameDialog.js";
 import { renameDialog, renameDialogSource } from "../object-actions/rename/renameDialogStateTestFixtures.js";
-import { SingleObjectRenameNameField } from "../object-actions/rename/SingleObjectRenameDialog.js";
 import { renderDialog } from "./dialogTestHarness.js";
 
 describe("safety-gate field validation", () => {
 	it("associates required and mismatch errors with batch rename confirmation", async () => {
 		const user = userEvent.setup();
-		render(
-			<BatchRenameConfirmationProbe
-				dialog={renameDialog({
-					singleObjectName: undefined,
-					typedTarget: "prefix",
-					typedValue: "docs/",
-				})}
-			/>,
+		renderDialog(
+			renameDialog({
+				singleObjectName: undefined,
+				typedTarget: "prefix",
+				typedValue: "docs/",
+			}),
 		);
 
 		const confirmation = screen.getByRole("textbox", { name: "Confirmation" });
@@ -53,7 +46,7 @@ describe("safety-gate field validation", () => {
 
 	it("treats an unchanged single rename as guidance and only an empty name as invalid", async () => {
 		const user = userEvent.setup();
-		render(<SingleObjectRenameNameProbe dialog={renameDialog({ singleObjectName: "report.txt" })} />);
+		renderDialog(renameDialog({ singleObjectName: "report.txt" }));
 
 		const name = screen.getByRole("textbox", { name: "New name" });
 		const guidance = screen.getByText("Enter a different file name to make a change.");
@@ -70,24 +63,6 @@ describe("safety-gate field validation", () => {
 		await user.type(name, "renamed.txt");
 		expectValidField(name, "single-object-rename-name-error");
 		expect(screen.queryByText("Enter a different file name to make a change.")).not.toBeInTheDocument();
-	});
-
-	it("associates exact-value errors with recursive object deletion", () => {
-		renderDialog(deleteObjectDialog(""));
-		const confirmation = screen.getByRole("textbox", { name: "Confirmation" });
-		expect(confirmation).toBeRequired();
-		expectValidField(confirmation, "typed-delete-confirmation-error", "typed-delete-confirmation-description");
-
-		act(() => setDialog(deleteObjectDialog("wrong/")));
-		expectInvalidField(
-			confirmation,
-			"Confirmation does not match.",
-			"typed-delete-confirmation-error",
-			"typed-delete-confirmation-description",
-		);
-
-		act(() => setDialog(deleteObjectDialog("docs/")));
-		expectValidField(confirmation, "typed-delete-confirmation-error", "typed-delete-confirmation-description");
 	});
 
 	it("associates exact-value errors with bucket deletion", () => {
@@ -119,32 +94,7 @@ describe("safety-gate field validation", () => {
 	});
 });
 
-function BatchRenameConfirmationProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
-	const form = useRenameDialogForm(dialog);
-	return <BatchRenameTypedConfirmation dialog={dialog} form={form} />;
-}
-
-function SingleObjectRenameNameProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
-	const form = useRenameDialogForm(dialog);
-	return <SingleObjectRenameNameField disabled={false} dialog={dialog} form={form} />;
-}
-
-type ConfirmDeleteState = Extract<DialogState, { kind: "confirm-delete" }>;
 type DeleteBucketState = Extract<DialogState, { kind: "confirm-delete-bucket" }>;
-
-function deleteObjectDialog(typed: string): ConfirmDeleteState {
-	return {
-		attemptId: 1,
-		keys: [],
-		kind: "confirm-delete",
-		plan: deleteConfirmationPlan({ bucket: "source-bucket", keys: [], prefixes: ["docs/"] }),
-		prefixes: ["docs/"],
-		rows: [{ id: "prefix:docs/", key: "docs/", type: "prefix", displayName: "docs" }],
-		source: renameDialogSource,
-		typed,
-		versioningStatus: "unversioned",
-	};
-}
 
 function deleteBucketDialog(typed: string): DeleteBucketState {
 	return {

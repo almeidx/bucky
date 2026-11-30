@@ -176,7 +176,7 @@ interface BrowserStatusBarModelOptions {
 	statusLocation?: string;
 }
 
-export function buildBrowserStatusBarModel({
+function buildBrowserStatusBarModel({
 	loadAllRequest,
 	page,
 	pageListRequest,

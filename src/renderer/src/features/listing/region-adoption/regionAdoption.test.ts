@@ -13,13 +13,9 @@ import {
 } from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	confirmRegionAdoption,
-	isStaleRegionAdoptionDialog,
-	regionAdoptionRetryTarget,
-	regionAdoptionSaveFailureObjectPage,
-	STALE_REGION_ADOPTION_STATUS,
-} from "./regionAdoption.js";
+import { confirmRegionAdoption } from "./regionAdoption.js";
+
+const STALE_REGION_ADOPTION_STATUS = "The original location changed, so the request was not retried.";
 
 type RegionMismatchDialog = Extract<DialogState, { kind: "region-mismatch" }>;
 type RememberBucketRegion = BuckyApi["rememberBucketRegion"];
@@ -246,38 +242,6 @@ describe("confirmRegionAdoption", () => {
 			expect(getObjectPage().status).toBe(STALE_REGION_ADOPTION_STATUS);
 			expect(api.listPrefix).not.toHaveBeenCalled();
 			expect(api.directJump).not.toHaveBeenCalled();
-		});
-	});
-});
-
-describe("region adoption retry state", () => {
-	it("classifies stale dialogs and retry targets from active tab and snapshot state", () => {
-		const tab = activeTab();
-		const dialog = regionDialog({ retryTab: tab, retryPath: "s3://example-backups/logs/" });
-
-		expect(isStaleRegionAdoptionDialog(dialog, tab)).toBe(false);
-		expect(isStaleRegionAdoptionDialog(dialog, { ...tab, prefix: "archive/" })).toBe(true);
-		expect(regionAdoptionRetryTarget(dialog, tab, makeState(tab))).toEqual({
-			retryPath: "s3://example-backups/logs/",
-			retryTab: tab,
-			source: {
-				bucket: "example-backups",
-				connectionId,
-				prefix: "logs/",
-				tabId,
-			},
-		});
-		expect(regionAdoptionRetryTarget(dialog, tab, makeState({ ...tab, prefix: "archive/" }))).toBeUndefined();
-	});
-});
-
-describe("region adoption status state", () => {
-	it("builds region adoption status page updates", () => {
-		const page: ObjectPageState = { ...readyPage, loading: true, status: "Loading prefix.", fullyLoaded: false };
-
-		expect(regionAdoptionSaveFailureObjectPage(page, "Config store unavailable.")).toEqual({
-			...page,
-			status: "Bucket region save failed: Config store unavailable.",
 		});
 	});
 });

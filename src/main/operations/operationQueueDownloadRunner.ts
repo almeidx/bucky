@@ -265,7 +265,7 @@ async function writeDownloadBodyToPart(input: {
 	});
 }
 
-export async function fsyncDirectory(path: string): Promise<void> {
+async function fsyncDirectory(path: string): Promise<void> {
 	const handle = await open(path, "r").catch(() => undefined);
 	if (!handle) {
 		return;

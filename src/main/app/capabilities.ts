@@ -24,7 +24,7 @@ export function createCapabilityCache(load: () => Promise<CapabilityStatus>): Ca
 	};
 }
 
-export interface MainCapabilityLoaders {
+interface MainCapabilityLoaders {
 	discoverImportCandidates: () => Promise<Pick<ImportDiscovery, "awsReadable" | "rcloneReadable">>;
 	isKeyringAvailable: () => Promise<boolean>;
 	detectDesktopIntegration: () => Promise<CapabilityStatus["desktopIntegration"]>;

@@ -32,7 +32,7 @@ export function RenameDialog({ dialog }: { dialog: RenameDialogState }): ReactEl
 	);
 }
 
-export function useRenameDialogForm(dialog: RenameDialogState) {
+function useRenameDialogForm(dialog: RenameDialogState) {
 	const form = useForm({
 		defaultValues: renameDialogFormValues(dialog),
 		onSubmit: async ({ value }) => {

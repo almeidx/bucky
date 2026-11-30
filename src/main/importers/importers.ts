@@ -150,7 +150,7 @@ export function requiresHttpCredentialWarning(endpoint: string | undefined, hasS
 }
 
 /** Reads the INI dialect AWS and rclone share; an unreadable (undefined) source has no sections. */
-export function parseIni(input = ""): ParsedSection[] {
+function parseIni(input = ""): ParsedSection[] {
 	const sections: ParsedSection[] = [];
 	let current: ParsedSection | undefined;
 	for (const rawLine of input.split(/\r?\n/u)) {

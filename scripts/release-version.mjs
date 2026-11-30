@@ -23,7 +23,7 @@ function isValidReleaseVersion(version) {
 	);
 }
 
-export async function readReleaseMetadata(root = process.cwd()) {
+async function readReleaseMetadata(root = process.cwd()) {
 	const packagePath = resolve(root, "package.json");
 	const constantsPath = resolve(root, "src/shared/constants.ts");
 	const packageJson = JSON.parse(await readFile(packagePath, "utf8"));

@@ -5,22 +5,113 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState } from "../../../../../shared/types.js";
-import { connectionId, installAppTestHooks, makeState, renderWithMockApi } from "../../../test/appTestHarness.js";
+import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
 import {
-	captureUnhandledRejections,
-	flushUnhandledRejections,
-} from "./browserHistoryNavigationPersistenceFlowTestHelpers.js";
-import {
-	parentNavigationListPrefix,
-	parentNavigationResult,
-	parentNavigationState,
-	parentNavigationTargetState,
-	renderParentNavigationWithSnapshotControl,
-	type ListPrefix,
-	type ListPrefixMock,
-	type ListPrefixResult,
-} from "./browserNavigationFlowTestHelpers.js";
+	connectionId,
+	installAppTestHooks,
+	makeState,
+	renderWithMockApi,
+	makeActiveTabSwitchSnapshot,
+	nextTick,
+	trackUnhandledRejections,
+} from "../../../test/appTestHarness.js";
+
+type ListPrefix = BuckyApi["listPrefix"];
+type ListPrefixRequest = Parameters<ListPrefix>[0];
+type ListPrefixResult = Awaited<ReturnType<ListPrefix>>;
+type ListPrefixMock = ReturnType<typeof parentNavigationListPrefix>;
+
+function parentNavigationState(selectedKey = "configs/database/item.json"): AppState {
+	return makeState({
+		prefix: "configs/database/",
+		selectedKeys: [selectedKey],
+		sort: { column: "name", direction: "desc", complete: true },
+		loaded: true,
+	});
+}
+
+function parentNavigationListPrefix() {
+	return vi.fn<ListPrefix>(async (request) => parentNavigationResult(request));
+}
+
+function parentNavigationResult(request: ListPrefixRequest): ListPrefixResult {
+	return {
+		bucket: request.bucket,
+		prefix: request.prefix,
+		rows: [
+			{
+				id: `object:${request.prefix}item.json`,
+				type: "object",
+				key: `${request.prefix}item.json`,
+				displayName: `${request.prefix || "root-"}item.json`,
+				size: 128,
+			},
+		],
+		isTruncated: false,
+		loadedCount: 1,
+		statusMessage: "End of prefix.",
+	};
+}
+
+function parentNavigationTargetState(state: AppState): AppState {
+	return {
+		...state,
+		tabs: [parentNavigationTargetTab(state.tabs[0]!)],
+	};
+}
+
+function parentNavigationTargetTab(tab: BrowseTabState): BrowseTabState {
+	return {
+		...tab,
+		prefix: "configs/",
+		sort: undefined,
+		selectedKeys: [],
+		selectedRowIds: [],
+		loaded: false,
+		historyBack: [
+			{
+				connectionId,
+				bucket: "example-backups",
+				prefix: "configs/database/",
+			},
+		],
+		historyForward: [],
+	};
+}
+
+async function renderParentNavigationWithSnapshotControl(
+	state: AppState,
+	listPrefix: ListPrefixMock,
+): Promise<{ api: BuckyApi; switchActiveTab: () => void }> {
+	let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+	const switchedSnapshot = makeActiveTabSwitchSnapshot(state);
+	const { api } = await renderWithMockApi({
+		appState: state,
+		api: {
+			listPrefix,
+			onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
+				pushSnapshot = callback;
+				return () => undefined;
+			}),
+		},
+	});
+	await waitFor(() =>
+		expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/database/" })),
+	);
+	await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+	await waitFor(() => expect(pushSnapshot).toBeDefined());
+	vi.mocked(api.updateTab).mockClear();
+	listPrefix.mockClear();
+
+	return {
+		api,
+		switchActiveTab(): void {
+			act(() => {
+				pushSnapshot?.(switchedSnapshot);
+			});
+		},
+	};
+}
 
 interface NavigationPersistenceCase {
 	label: string;
@@ -256,7 +347,7 @@ describe("browser navigation flow", () => {
 			vi.mocked(api.updateTab).mockClear();
 			listPrefix.mockClear();
 			vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-			const rejections = captureUnhandledRejections();
+			const rejections = trackUnhandledRejections();
 			try {
 				await trigger(user);
 
@@ -265,10 +356,10 @@ describe("browser navigation flow", () => {
 				expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(expectedPath);
 				expect(within(screen.getByRole("grid", { name: "Object list" })).getByText(visibleRow)).toBeInTheDocument();
 				expect(listPrefix).not.toHaveBeenCalled();
-				await flushUnhandledRejections();
+				await nextTick();
 				expect(rejections.unhandled).toEqual([]);
 			} finally {
-				rejections.dispose();
+				rejections.stop();
 			}
 		},
 	);

@@ -13,15 +13,12 @@ import {
 	nextTick,
 	renderWithMockApi,
 	selectManifest,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import { renderWithSnapshotSwitch } from "../prefixes/objectListSnapshotSwitchTestHelpers.js";
-import { multiSelectionObjectRows } from "./objectListSelectionFlowTestHelpers.js";
-import {
-	captureUnhandledRejections,
-	manifestTableRow,
-	objectTableRow,
-	stateStoreUnavailableMessage,
-} from "./objectListSelectionPersistenceFlowTestHelpers.js";
+import { manifestTableRow, objectTableRow, multiSelectionObjectRows } from "./objectListSelectionFlowTestHelpers.js";
+
+const stateStoreUnavailableMessage = "State store unavailable.";
 
 installAppTestHooks();
 
@@ -378,7 +375,7 @@ describe("object list selection persistence", () => {
 	it.each(selectionPersistenceFailureCases)(
 		"$name",
 		async ({ interact, selectedKeys, selectedRowIds, unselectedRowsAfterFailure }) => {
-			const rejections = captureUnhandledRejections();
+			const rejections = trackUnhandledRejections();
 			const { api } = await renderWithMockApi();
 			const user = userEvent.setup();
 			await screen.findByText("manifest.json");

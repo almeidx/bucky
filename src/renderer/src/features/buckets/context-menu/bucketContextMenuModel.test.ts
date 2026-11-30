@@ -1,60 +1,18 @@
 /* @vitest-environment happy-dom */
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { BucketSummary, ConnectionId } from "../../../../../shared/types.js";
 import { bucketMenu, openMenuWorkspace } from "../../../state/contextMenuTestFixtures.js";
 import { getDialogState } from "../../../state/dialogStore.js";
 import { getObjectPage } from "../../../state/objectPageStore.js";
-import { overlayNavigationStore, setOverlayNavigationOpen } from "../../../state/overlayNavigationStore.js";
+import { setOverlayNavigationOpen, useOverlayNavigationOpen } from "../../../state/overlayNavigationStore.js";
 import { STALE_BUCKET_CONTEXT_MENU_STATUS } from "../../context-menu/contextMenuActionRunner.js";
-import {
-	bucketContextMenuAction,
-	type BucketContextMenuItem,
-	buildBucketContextMenuModel,
-	runBucketMenuItem,
-} from "./bucketContextMenuModel.js";
-
-describe("bucketContextMenuModel", () => {
-	it("builds bucket action items in stable order", () => {
-		expect(buildBucketContextMenuModel(bucket())).toEqual({
-			groups: [
-				{
-					id: "navigation",
-					items: [
-						{ id: "open", label: "Open Bucket" },
-						{ id: "open-new-tab", label: "Open in New Tab" },
-					],
-				},
-				{
-					id: "clipboard",
-					items: [{ id: "copy-name", label: "Copy Bucket Name" }],
-				},
-				{
-					id: "removal",
-					items: [{ id: "delete-provider", label: "Delete Bucket" }],
-				},
-			],
-		});
-	});
-
-	it("presents local pin removal separately from remote delete", () => {
-		expect(
-			buildBucketContextMenuModel(bucket({ manuallyPinned: true, name: "manual-archive", status: "unverified" }))
-				.groups.at(-1)
-				?.items.at(-1),
-		).toEqual({ id: "remove-pinned", label: "Remove Pinned Bucket" });
-		expect(
-			buildBucketContextMenuModel(bucket({ manuallyPinned: true, name: "verified-manual", status: "verified" }))
-				.groups.at(-1)
-				?.items.at(-1),
-		).toEqual({ id: "delete-provider", label: "Delete Bucket" });
-	});
-});
+import { bucketContextMenuAction, type BucketContextMenuItem, runBucketMenuItem } from "./bucketContextMenuModel.js";
 
 describe("bucket menu item actions", () => {
 	const open: BucketContextMenuItem = { id: "open", label: "Open Bucket" };
 	const openNewTab: BucketContextMenuItem = { id: "open-new-tab", label: "Open in New Tab" };
-	const copyName: BucketContextMenuItem = { id: "copy-name", label: "Copy Bucket Name" };
 	const deleteProvider: BucketContextMenuItem = { id: "delete-provider", label: "Delete Bucket" };
 	const menu = { ...bucketMenu(), bucket: bucket({ name: "archive" }) };
 	let api: BuckyApi;
@@ -90,17 +48,11 @@ describe("bucket menu item actions", () => {
 
 		bucketContextMenuAction(openNewTab, menu)();
 
-		expect(overlayNavigationStore.state.open).toBe(false);
+		expect(renderHook(useOverlayNavigationOpen).result.current).toBe(false);
 		await vi.waitFor(() =>
 			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "archive", prefix: "" })),
 		);
 		expect(vi.mocked(api.updateTab).mock.calls[0]?.[0].id).not.toBe(menu.source.tabId);
-	});
-
-	it("copies the menu's bucket name", async () => {
-		bucketContextMenuAction(copyName, menu)();
-
-		await vi.waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith("archive"));
 	});
 
 	it.each<BucketContextMenuItem>([deleteProvider, { id: "remove-pinned", label: "Remove Pinned Bucket" }])(

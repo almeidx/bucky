@@ -278,7 +278,7 @@ describe("S3Adapter copy", () => {
 					ContentEncoding: "gzip",
 					CacheControl: "max-age=60",
 					Metadata: { owner: "ops" },
-					StorageClass: "STANDARD",
+					StorageClass: " standard-ia ",
 				})
 				.mockResolvedValueOnce({});
 
@@ -296,7 +296,7 @@ describe("S3Adapter copy", () => {
 				ContentEncoding: "gzip",
 				CacheControl: "max-age=60",
 				Metadata: { owner: "ops" },
-				StorageClass: "STANDARD",
+				StorageClass: "STANDARD_IA",
 			});
 		});
 
@@ -312,7 +312,7 @@ describe("S3Adapter copy", () => {
 					ContentEncoding: "",
 					CacheControl: ["max-age=60"],
 					Metadata: { " owner ": "ops", OWNER: "duplicate", blank: "", bad: 12 },
-					StorageClass: "  ",
+					StorageClass: "not-a-storage-class",
 				})
 				.mockResolvedValueOnce({});
 
@@ -500,6 +500,21 @@ describe("S3Adapter copy", () => {
 						},
 					});
 					return unsupported;
+				},
+			],
+			[
+				"details nested in the provider response body",
+				() => ({
+					message: "Provider rejected",
+					$response: { body: "<Error><Code>NotImplemented</Code><Header>x-amz-copy-source</Header></Error>" },
+				}),
+			],
+			[
+				"cyclic provider details",
+				() => {
+					const cyclic: Record<string, unknown> = { code: "NotImplemented", operation: "UploadPartCopy" };
+					cyclic.self = cyclic;
+					return cyclic;
 				},
 			],
 		])("falls back to client-side copy for %s", async (_label, createError) => {

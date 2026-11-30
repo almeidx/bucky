@@ -79,7 +79,7 @@ export function regionAdoptionPromptState({
 	};
 }
 
-export function shouldOfferRegionAdoption(
+function shouldOfferRegionAdoption(
 	connection: ConnectionMetadata | undefined,
 	bucket: string,
 	correctRegion: string,

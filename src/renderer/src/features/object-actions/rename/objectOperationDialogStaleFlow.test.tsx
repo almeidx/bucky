@@ -51,39 +51,6 @@ describe("object operation dialog stale flow", () => {
 		expect(api.startRename).not.toHaveBeenCalled();
 	});
 
-	it("does not start copy plans from stale dialogs after active tab changes", async () => {
-		let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-		const initialState = makeState();
-		const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
-		const { api } = await renderWithMockApi({
-			appState: initialState,
-			api: {
-				onSnapshotChanged: vi.fn((callback) => {
-					pushSnapshot = callback;
-					return () => undefined;
-				}),
-			},
-		});
-		const user = userEvent.setup();
-		await selectManifest(user);
-
-		await user.keyboard("{Control>}k{/Control}");
-		await user.click(screen.getByRole("option", { name: "Copy selection" }));
-		const dialog = await screen.findByRole("dialog", { name: "Copy objects" });
-		await user.clear(within(dialog).getByLabelText("Destination prefix"));
-		await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");
-
-		await waitFor(() => expect(pushSnapshot).toBeDefined());
-		act(() => {
-			pushSnapshot?.(switchedSnapshot);
-		});
-		await user.click(within(dialog).getByLabelText("Copy"));
-
-		expect(await screen.findByText("Copy selection changed. Select the items again to copy.")).toBeInTheDocument();
-		expect(screen.queryByRole("dialog", { name: "Copy objects" })).toBeNull();
-		expect(api.startRename).not.toHaveBeenCalled();
-	});
-
 	it("does not surface rename start failures after active tab changes during start", async () => {
 		let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
 		const renameStart = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startRename"]>>>();

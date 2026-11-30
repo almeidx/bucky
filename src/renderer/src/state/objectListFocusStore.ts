@@ -9,10 +9,7 @@ export interface ObjectListFocusState {
 
 const INITIAL_OBJECT_LIST_FOCUS_STATE: ObjectListFocusState = {};
 
-export const objectListFocusStore = sessionStore(INITIAL_OBJECT_LIST_FOCUS_STATE, (store) => ({
-	reset(): void {
-		store.setState(() => INITIAL_OBJECT_LIST_FOCUS_STATE);
-	},
+const objectListFocusStore = sessionStore(INITIAL_OBJECT_LIST_FOCUS_STATE, (store) => ({
 	setField<K extends keyof ObjectListFocusState>(key: K, update: Update<ObjectListFocusState[K]>): void {
 		store.setState((state) => withField(state, key, update));
 	},
@@ -34,10 +31,6 @@ export function setNavigationRowId(update: Update<string | undefined>): void {
 
 export function setSelectionAnchorRowId(update: Update<string | undefined>): void {
 	objectListFocusStore.actions.setField("selectionAnchorRowId", update);
-}
-
-export function resetObjectListFocus(): void {
-	objectListFocusStore.actions.reset();
 }
 
 export function getFocusedRowId(): string | undefined {

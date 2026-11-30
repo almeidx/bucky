@@ -1,52 +1,89 @@
-import type { FileHandle } from "node:fs/promises";
-import { type Mock, describe, expect, it, vi } from "vitest";
-import { fsyncDirectory } from "./operationQueueDownloadRunner.js";
+import type * as fsPromises from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, type FileHandle } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bundling, connectionId, makeAdapter, makeQueue, waitForReport } from "./operationQueueTestUtils.js";
 
-const openMock = vi.hoisted(() => vi.fn<(path: string) => Promise<FileHandle>>());
+// Directory fsync cannot be made to fail on a real filesystem, so the read-only directory open is intercepted.
+const directoryOpen = vi.hoisted(() => ({
+	intercept: undefined as ((path: string, open: () => Promise<FileHandle>) => Promise<FileHandle>) | undefined,
+}));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("node:fs/promises")>();
-	return { ...actual, open: openMock };
+	const actual = await importOriginal<typeof fsPromises>();
+	const open = ((path: string, flags?: string | number, mode?: number) => {
+		const openActual = () => actual.open(path, flags, mode);
+		return flags === "r" && directoryOpen.intercept ? directoryOpen.intercept(path, openActual) : openActual();
+	}) as typeof fsPromises.open;
+	return { ...actual, open };
 });
 
-type HandleStub = {
-	close: Mock<() => Promise<void>>;
-	sync: Mock<() => Promise<void>>;
-};
+describe("download durability is best-effort", () => {
+	let root: string;
 
-function makeHandle(failing?: "sync" | "close"): HandleStub {
-	return {
-		close: vi.fn<() => Promise<void>>(async () => {
-			if (failing === "close") {
-				throw new Error("directory close failed");
-			}
-		}),
-		sync: vi.fn<() => Promise<void>>(async () => {
-			if (failing === "sync") {
-				throw new Error("directory sync failed");
-			}
-		}),
-	};
-}
-
-describe("fsyncDirectory best-effort durability", () => {
-	it.each([
-		{ failing: undefined, name: "the directory handle syncs and closes cleanly" },
-		{ failing: "sync" as const, name: "the directory sync fails" },
-		{ failing: "close" as const, name: "the directory handle close fails" },
-	])("never rejects when $name", async (row) => {
-		const handle = makeHandle(row.failing);
-		openMock.mockResolvedValue(handle as unknown as FileHandle);
-
-		await expect(fsyncDirectory("/downloads")).resolves.toBeUndefined();
-
-		expect(handle.sync).toHaveBeenCalledTimes(1);
-		expect(handle.close).toHaveBeenCalledTimes(1);
+	beforeEach(async () => {
+		root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-fsync-")));
 	});
 
-	it("never rejects when the directory handle cannot be opened", async () => {
-		openMock.mockRejectedValue(new Error("directory open failed"));
+	afterEach(async () => {
+		directoryOpen.intercept = undefined;
+		await rm(root, { force: true, recursive: true });
+	});
 
-		await expect(fsyncDirectory("/downloads")).resolves.toBeUndefined();
+	it.each([
+		{
+			name: "the destination directory cannot be opened",
+			failing: async () => {
+				throw new Error("directory open failed");
+			},
+		},
+		{
+			name: "the destination directory sync fails",
+			failing: async (open: () => Promise<FileHandle>) => {
+				const handle = await open();
+				handle.sync = async () => {
+					throw new Error("directory sync failed");
+				};
+				return handle;
+			},
+		},
+		{
+			name: "the destination directory handle close fails",
+			failing: async (open: () => Promise<FileHandle>) => {
+				const handle = await open();
+				const close = handle.close.bind(handle);
+				handle.close = async () => {
+					await close();
+					throw new Error("directory close failed");
+				};
+				return handle;
+			},
+		},
+	])("completes the download when $name", async ({ failing }) => {
+		const opened: string[] = [];
+		directoryOpen.intercept = async (path, open) => {
+			if (path !== root) return open();
+			opened.push(path);
+			return failing(open);
+		};
+		const send = async (command: { constructor: { name: string } }) =>
+			command.constructor.name === "HeadObjectCommand" ? { ContentLength: 5 } : { Body: Readable.from(["hello"]) };
+		const queue = makeQueue(makeAdapter(bundling(send)));
+
+		const report = await queue.startDownload({
+			connectionId,
+			bucket: "bucket",
+			keys: ["file.txt"],
+			prefixes: [],
+			destination: root,
+			conflictPolicy: "overwrite",
+		});
+		await waitForReport(queue, report.id);
+
+		expect(opened).toEqual([root]);
+		expect(queue.transfers[0]).toEqual(expect.objectContaining({ status: "succeeded", message: "Download complete." }));
+		expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
 	});
 });

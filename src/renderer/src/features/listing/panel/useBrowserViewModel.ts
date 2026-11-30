@@ -38,7 +38,7 @@ export type BrowserEmptyStateModel =
 			title: string;
 	  };
 
-export interface BrowserViewModel {
+interface BrowserViewModel {
 	activeConnection?: ConnectionMetadata;
 	activeRowElementId?: string;
 	browserStatusLocation?: string;
@@ -55,7 +55,6 @@ export interface BrowserViewModel {
 interface BrowserViewModelOptions {
 	activeTab?: BrowseTabState;
 	connections: ConnectionMetadata[];
-	navigationRowId?: string;
 	page: ObjectPageState;
 }
 
@@ -124,9 +123,9 @@ export function getVisibleObjectRows(): ObjectRow[] {
 	});
 }
 
-export function buildBrowserViewModel(
-	{ activeTab, connections, navigationRowId, page }: BrowserViewModelOptions,
-	rowState: BrowserViewRowsState = browserViewRowsStateForTab(activeTab, navigationRowId, page.rows),
+function buildBrowserViewModel(
+	{ activeTab, connections, page }: BrowserViewModelOptions,
+	rowState: BrowserViewRowsState,
 ): BrowserViewModel {
 	const activeConnection = connections.find((connection) => connection.id === activeTab?.connectionId);
 
@@ -157,7 +156,7 @@ function browserViewRowsStateForTab(
 	activeTab: BrowseTabState | undefined,
 	navigationRowId: string | undefined,
 	rows: ObjectRow[],
-	selection: BrowserViewSelectionState = browserViewSelectionStateForTab(activeTab, rows),
+	selection: BrowserViewSelectionState,
 ): BrowserViewRowsState {
 	const tableState = activeTab ? { filterText: activeTab.filterText, sort: activeTab.sort } : undefined;
 	const visibleRows = visibleObjectTableRows(rows, tableState);

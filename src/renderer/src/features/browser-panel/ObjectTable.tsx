@@ -83,10 +83,7 @@ interface ObjectTableRenderModel extends ObjectTableModel {
 	virtualizer: ObjectTableFocusedVirtualizerModel;
 }
 
-export function useObjectTableRenderModel({
-	navigationRowId,
-	rows,
-}: ObjectTableRenderModelOptions): ObjectTableRenderModel {
+function useObjectTableRenderModel({ navigationRowId, rows }: ObjectTableRenderModelOptions): ObjectTableRenderModel {
 	const tableModel = useObjectTableModel({ rows });
 	const activeRowIndex = useMemo(
 		() => (navigationRowId ? indexOfTableRow(tableModel.tableRows, navigationRowId) : undefined),
@@ -114,7 +111,7 @@ interface ObjectTableModel {
 	tableRows: Row<ObjectTableFeatures, ObjectRow>[];
 }
 
-export function useObjectTableModel({ rows }: ObjectTableModelOptions): ObjectTableModel {
+function useObjectTableModel({ rows }: ObjectTableModelOptions): ObjectTableModel {
 	const table = useTable({
 		columns: OBJECT_TABLE_COLUMNS,
 		data: rows,
@@ -143,7 +140,7 @@ const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectTableFeatures, ObjectRow>[] = OBJECT
 	}),
 );
 
-export function objectTableColumnDisplayValue(row: ObjectRow, column: ObjectTableSortColumn): string {
+function objectTableColumnDisplayValue(row: ObjectRow, column: ObjectTableSortColumn): string {
 	if (column === "name") {
 		return row.displayName;
 	}
@@ -156,10 +153,7 @@ export function objectTableColumnDisplayValue(row: ObjectRow, column: ObjectTabl
 	return formatTimestamp(row.lastModified);
 }
 
-export function objectTableColumnAccessorValue(
-	row: ObjectRow,
-	column: ObjectTableSortColumn,
-): number | string | undefined {
+function objectTableColumnAccessorValue(row: ObjectRow, column: ObjectTableSortColumn): number | string | undefined {
 	if (column === "name") {
 		return row.displayName;
 	}

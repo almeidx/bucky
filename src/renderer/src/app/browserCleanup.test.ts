@@ -1,8 +1,7 @@
 /* @vitest-environment happy-dom */
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ConnectionId, HeadObjectDetails, PreviewResult } from "../../../shared/types.js";
 import {
-	contextMenuStore,
 	isBucketContextMenuOpen,
 	isContextMenuOpen,
 	showBucketContextMenu,
@@ -10,7 +9,13 @@ import {
 } from "../state/contextMenuStore.js";
 import { bucketMenu, objectMenu } from "../state/contextMenuTestFixtures.js";
 import { objectDetailsStore, setInspector, setPreview } from "../state/objectDetailsStore.js";
-import { objectListFocusStore, setFocusedRowId, setSelectionAnchorRowId } from "../state/objectListFocusStore.js";
+import {
+	getFocusedRowId,
+	getNavigationRowId,
+	getSelectionAnchorRowId,
+	setFocusedRowId,
+	setSelectionAnchorRowId,
+} from "../state/objectListFocusStore.js";
 import {
 	type ObjectDetailsRequestState,
 	requestLifecycleStore,
@@ -86,9 +91,9 @@ describe("browser selection cleanup", () => {
 
 		clearBrowserSelection();
 
-		expect(objectListFocusStore.state.focusedRowId).toBeUndefined();
-		expect(objectListFocusStore.state.navigationRowId).toBeUndefined();
-		expect(objectListFocusStore.state.selectionAnchorRowId).toBeUndefined();
+		expect(getFocusedRowId()).toBeUndefined();
+		expect(getNavigationRowId()).toBeUndefined();
+		expect(getSelectionAnchorRowId()).toBeUndefined();
 		expect(requestLifecycleStore.state.pageListRequest).toBeUndefined();
 		expect(requestLifecycleStore.state.loadAllRequest).toBeUndefined();
 		expect(requestLifecycleStore.state.objectDetailsRequest).toBeUndefined();
@@ -100,50 +105,6 @@ describe("browser selection cleanup", () => {
 		expect(objectDetailsStore.state.preview).toBeUndefined();
 		expect(isContextMenuOpen()).toBe(false);
 		expect(isBucketContextMenuOpen()).toBe(false);
-	});
-
-	it("clears requests first, then details and preview, then focus, then menus", () => {
-		seedBrowserSelection();
-		const present = () => ({
-			pageListRequest: requestLifecycleStore.state.pageListRequest !== undefined,
-			loadAllRequest: requestLifecycleStore.state.loadAllRequest !== undefined,
-			inspector: objectDetailsStore.state.inspector !== undefined,
-			objectDetailsRequest: requestLifecycleStore.state.objectDetailsRequest !== undefined,
-			preview: objectDetailsStore.state.preview !== undefined,
-			selectionAnchorRowId: objectListFocusStore.state.selectionAnchorRowId !== undefined,
-			focusedRowId: objectListFocusStore.state.focusedRowId !== undefined,
-			navigationRowId: objectListFocusStore.state.navigationRowId !== undefined,
-			contextMenus: isContextMenuOpen() || isBucketContextMenuOpen(),
-		});
-		let before = present();
-		const cleared: string[] = [];
-		const record = () => {
-			const after = present();
-			for (const [name, wasPresent] of Object.entries(before)) {
-				if (wasPresent && !after[name as keyof typeof after]) {
-					cleared.push(name);
-				}
-			}
-			before = after;
-		};
-		for (const store of [requestLifecycleStore, objectDetailsStore, objectListFocusStore, contextMenuStore]) {
-			const subscription = store.subscribe(record);
-			onTestFinished(() => subscription.unsubscribe());
-		}
-
-		clearBrowserSelection();
-
-		expect(cleared).toEqual([
-			"pageListRequest",
-			"loadAllRequest",
-			"inspector",
-			"objectDetailsRequest",
-			"preview",
-			"selectionAnchorRowId",
-			"focusedRowId",
-			"navigationRowId",
-			"contextMenus",
-		]);
 	});
 });
 

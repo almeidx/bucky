@@ -91,8 +91,6 @@ describe("AppImage verifier packaged asar contents", () => {
 	it("requires runtime modules that the packaged main process loads", async () => {
 		const failures: string[] = [];
 
-		expect(verifier.requiredAsarEntries).toContain("/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js");
-
 		verifier.requireAsarEntries(
 			[
 				"/dist/main/index.js",

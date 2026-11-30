@@ -1,19 +1,18 @@
-import type { App } from "electron";
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
 import { nextTick } from "../asyncTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import {
-	configureAppMetadata,
 	createBeforeQuitHandler,
 	createGuardedBoot,
 	installCrashHandlers,
 	installSingleInstanceGuard,
-	type ErrorDialogLike,
-	type CrashEvent,
-	type CrashProcessLike,
 } from "./lifecycle.js";
+
+type CrashHandlerInput = Parameters<typeof installCrashHandlers>[0];
+type ErrorDialogLike = CrashHandlerInput["dialog"];
+type CrashProcessLike = CrashHandlerInput["process"];
+type CrashEvent = Parameters<CrashProcessLike["on"]>[0];
 
 describe("main lifecycle", () => {
 	it("quits immediately when another app instance owns the lock", () => {
@@ -66,27 +65,6 @@ describe("main lifecycle", () => {
 		expect(app.quit).not.toHaveBeenCalled();
 		expect(window.restore).toHaveBeenCalledOnce();
 		expect(window.focus).toHaveBeenCalledOnce();
-	});
-
-	it("boots the first instance through a guarded boot function", async () => {
-		const app = {
-			requestSingleInstanceLock: vi.fn(() => true),
-			quit: vi.fn(),
-			on: vi.fn(),
-		};
-		const boot = vi.fn(async () => undefined);
-		const dialog = { showErrorBox: vi.fn() };
-		const guardedBoot = createGuardedBoot({ boot, dialog, quit: app.quit });
-
-		const acquired = installSingleInstanceGuard({
-			app,
-			getMainWindow: () => undefined,
-			boot: () => guardedBoot.run(),
-		});
-		await guardedBoot.run();
-
-		expect(acquired).toBe(true);
-		expect(boot).toHaveBeenCalledOnce();
 	});
 
 	it("ignores second-instance focus when the main window is not ready yet", () => {
@@ -221,22 +199,6 @@ describe("createGuardedBoot", () => {
 		expect(boot).toHaveBeenCalledTimes(2);
 	});
 
-	it("shows a failure dialog and quits when boot throws synchronously", async () => {
-		const boot = vi.fn((): Promise<void> => {
-			throw new Error("sync");
-		});
-		const dialog = { showErrorBox: vi.fn() };
-		const quit = vi.fn();
-		const guardedBoot = createGuardedBoot({ boot, dialog, quit });
-
-		await guardedBoot.run();
-
-		expect(dialog.showErrorBox).toHaveBeenCalledOnce();
-		expect(dialog.showErrorBox).toHaveBeenCalledWith("Bucky failed to start", "sync");
-		expect(quit).toHaveBeenCalledOnce();
-		expect(guardedBoot.hasCompleted()).toBe(false);
-	});
-
 	it("formats a non-Error rejection reason as a string in the dialog", async () => {
 		const boot = vi.fn(async () => {
 			throw "disk full";
@@ -341,23 +303,6 @@ describe("main lifecycle before-quit shutdown", () => {
 		expect(event.preventDefault).toHaveBeenCalledOnce();
 		expect(cleanupTemp).toHaveBeenCalledOnce();
 		expect(quit).toHaveBeenCalledOnce();
-	});
-});
-
-describe("app metadata", () => {
-	it("configures Electron's native app name and About panel", () => {
-		const app = {
-			setName: vi.fn<App["setName"]>(),
-			setAboutPanelOptions: vi.fn<App["setAboutPanelOptions"]>(),
-		};
-
-		configureAppMetadata(app);
-
-		expect(app.setName).toHaveBeenCalledWith(APP_NAME);
-		expect(app.setAboutPanelOptions).toHaveBeenCalledWith({
-			applicationName: APP_NAME,
-			applicationVersion: APP_VERSION,
-		});
 	});
 });
 

@@ -90,9 +90,7 @@ interface ObjectTableResponsiveSortModel {
 	triggerLabel: string;
 }
 
-export function buildObjectTableResponsiveSortModel(
-	sort: ObjectTableSortState | undefined,
-): ObjectTableResponsiveSortModel {
+function buildObjectTableResponsiveSortModel(sort: ObjectTableSortState | undefined): ObjectTableResponsiveSortModel {
 	const summary = sort ? OBJECT_TABLE_SORT_LABELS[sort.column] : "Sort";
 
 	return {

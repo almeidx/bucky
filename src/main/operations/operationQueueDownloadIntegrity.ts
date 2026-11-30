@@ -16,15 +16,15 @@ const FULL_OBJECT_CHECKSUM_PATTERNS = {
 
 type DownloadChecksumAlgorithm = keyof typeof FULL_OBJECT_CHECKSUM_PATTERNS;
 
-function integrityDecision(
+function verifiableChecksums(
 	headers: DownloadIntegrityMetadata,
-):
-	| { type: "checksum"; checksums: { algorithm: DownloadChecksumAlgorithm; expected: string }[] }
-	| { type: "length-only" } {
+): { algorithm: DownloadChecksumAlgorithm; expected: string }[] {
 	const checksums: { algorithm: DownloadChecksumAlgorithm; expected: string }[] = [];
 	// Composite checksums require the original part boundaries. Missing/unknown types
 	// and malformed values do not establish a digest of the completed file either.
 	// https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html
+	// ETags remain opaque object identities: their hex shape does not prove MD5
+	// provenance (for example, SSE-KMS/SSE-C and directory bucket objects).
 	if (headers.checksumType === "FULL_OBJECT") {
 		for (const algorithm of Object.keys(FULL_OBJECT_CHECKSUM_PATTERNS) as DownloadChecksumAlgorithm[]) {
 			const expected = headers.checksum?.[algorithm];
@@ -33,36 +33,27 @@ function integrityDecision(
 			}
 		}
 	}
-	if (checksums.length > 0) {
-		return { type: "checksum", checksums };
-	}
-	// ETags remain opaque object identities: their hex shape does not prove MD5
-	// provenance (for example, SSE-KMS/SSE-C and directory bucket objects).
-	return { type: "length-only" };
+	return checksums;
 }
 
+/** Rejects when the staged file has the wrong length or fails a full-object checksum the provider declared. */
 export async function verifyDownload(
 	file: FileHandle,
 	expectedLength: number | undefined,
 	metadata: DownloadIntegrityMetadata,
 	discard: () => Promise<void>,
-): Promise<"checksum" | "length-only"> {
+): Promise<void> {
 	const actual = await file.stat();
 	if (expectedLength !== undefined && actual.size !== expectedLength) {
 		throw new Error("Downloaded byte count " + actual.size + " did not match expected " + expectedLength + ".");
 	}
-	const decision = integrityDecision(metadata);
-	if (decision.type === "length-only") {
-		return decision.type;
-	}
-	for (const { algorithm, expected } of decision.checksums) {
+	for (const { algorithm, expected } of verifiableChecksums(metadata)) {
 		const actual = await checksumFile(file, algorithm);
 		if (actual !== expected) {
 			await discard();
 			throw new Error("Downloaded file failed " + algorithm + " checksum verification.");
 		}
 	}
-	return decision.type;
 }
 
 async function checksumFile(file: FileHandle, algorithm: DownloadChecksumAlgorithm): Promise<string> {

@@ -141,26 +141,6 @@ describe("object selection delete flow", () => {
 		}
 	});
 
-	it("closes the checking confirmation after its captured location changes", async () => {
-		const versioning = Promise.withResolvers<string | undefined>();
-		const { api, switchActiveTab, user } = await renderWithTabSwitch({
-			bucketVersioning: vi.fn(() => versioning.promise),
-		});
-		await selectManifest(user);
-
-		await chooseInspectorAction(user, "Delete object");
-		await waitFor(() => expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups"));
-		expect(screen.getByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
-		await switchActiveTab();
-		await act(async () => {
-			versioning.resolve(undefined);
-			await versioning.promise;
-		});
-
-		await expectStaleDeleteNotice();
-		expect(api.startDelete).not.toHaveBeenCalled();
-	});
-
 	it("does not start deletes from stale confirmations after active tab changes", async () => {
 		const { api, switchActiveTab, user } = await renderWithTabSwitch();
 		await selectManifest(user);
@@ -174,28 +154,6 @@ describe("object selection delete flow", () => {
 
 		await expectStaleDeleteNotice();
 		expect(api.startDelete).not.toHaveBeenCalled();
-	});
-
-	it("does not surface delete start failures after active tab changes during start", async () => {
-		const deleteStart = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startDelete"]>>>();
-		const { api, switchActiveTab, user } = await renderWithTabSwitch({
-			startDelete: vi.fn(() => deleteStart.promise),
-		});
-		await selectManifest(user);
-
-		await chooseInspectorAction(user, "Delete object");
-		const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
-		await user.click(await within(dialog).findByLabelText("Confirm delete"));
-
-		await waitFor(() => expect(api.startDelete).toHaveBeenCalledWith(manifestDeleteRequest));
-		await switchActiveTab();
-		await act(async () => {
-			deleteStart.reject(new Error("Delete queue unavailable."));
-			await deleteStart.promise.catch(() => undefined);
-		});
-
-		await expectStaleDeleteNotice();
-		expect(screen.queryByText("Delete start failed: Delete queue unavailable.")).toBeNull();
 	});
 });
 

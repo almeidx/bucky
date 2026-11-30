@@ -144,11 +144,14 @@ describe("normalizeError", () => {
 			["TooManyRequests", "Rate exceeded.", "throttling"],
 			["LimitExceededException", "Request limit exceeded.", "throttling"],
 		])("prefers explicit %s classification over generic 403 access denial", (name, message, category) => {
-			const result = normalizeError({
-				name,
-				message,
-				$metadata: { httpStatusCode: 403 },
-			});
+			const result = normalizeError(
+				{
+					name,
+					message,
+					$metadata: { httpStatusCode: 403 },
+				},
+				"operation",
+			);
 
 			expect(result.category).toBe(category);
 		});
@@ -268,20 +271,23 @@ describe("normalizeError", () => {
 				expected: { retryCount: 0 },
 			},
 		])("normalizes $label", ({ metadata, expected }) => {
-			const result = normalizeError(providerError({ $metadata: metadata }));
+			const result = normalizeError(providerError({ $metadata: metadata }), "operation");
 
 			expect(result).toEqual(expect.objectContaining(expected));
 		});
 
 		it("redacts raw details", () => {
-			const result = normalizeError({
-				name: "Unknown",
-				message: "aws_secret_access_key = super-secret",
-				headers: {
-					Authorization: "Bearer header-secret",
+			const result = normalizeError(
+				{
+					name: "Unknown",
+					message: "aws_secret_access_key = super-secret",
+					headers: {
+						Authorization: "Bearer header-secret",
+					},
+					secret_access_key: "snake-secret",
 				},
-				secret_access_key: "snake-secret",
-			});
+				"operation",
+			);
 
 			expect(result.redactedDetail).not.toContain("super-secret");
 			expect(result.redactedDetail).not.toContain("header-secret");
@@ -294,6 +300,7 @@ describe("normalizeError", () => {
 					message: "provider returned a custom failure",
 					$metadata: { extendedRequestId: "EXT-REQ" },
 				}),
+				"operation",
 			);
 
 			expect(result).toEqual(
@@ -311,6 +318,7 @@ describe("normalizeError", () => {
 				providerError({
 					message: "provider failed with secretAccessKey=RAW_SECRET while keeping context",
 				}),
+				"operation",
 			);
 
 			expect(result).toEqual(
@@ -324,7 +332,7 @@ describe("normalizeError", () => {
 		});
 
 		it("falls back to stringifying primitive unknown provider errors", () => {
-			const result = normalizeError("provider returned something unexpected");
+			const result = normalizeError("provider returned something unexpected", "operation");
 
 			expect(result).toEqual(
 				expect.objectContaining({
@@ -399,7 +407,7 @@ describe("normalizeError", () => {
 				correctRegion: undefined,
 			},
 		])("extracts the bucket region from $label", ({ error, correctRegion }) => {
-			const result = normalizeError(error);
+			const result = normalizeError(error, "operation");
 
 			expect(result.correctRegion).toBe(correctRegion);
 		});
@@ -410,6 +418,7 @@ describe("normalizeError", () => {
 					message: "region mismatch",
 					$response: { headers: { "x-amz-bucket-region": ["eu-central-1"] } },
 				}),
+				"operation",
 			);
 
 			expect(result.category).toBe("region-mismatch");
@@ -556,7 +565,7 @@ describe("normalizeError", () => {
 
 	describe("TLS failures", () => {
 		it("gives custom CA bundle failures a path-focused TLS hint", () => {
-			const result = normalizeError(new Error("Custom CA bundle could not be read: /tmp/ca.pem"));
+			const result = normalizeError(new Error("Custom CA bundle could not be read: /tmp/ca.pem"), "operation");
 
 			expect(result).toEqual(
 				expect.objectContaining({

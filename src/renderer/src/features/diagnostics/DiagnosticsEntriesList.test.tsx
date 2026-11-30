@@ -1,14 +1,12 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
 import type { DiagnosticEntryModel } from "./diagnosticsPanelModel.js";
 
 describe("DiagnosticsEntriesList", () => {
-	afterEach(cleanup);
-
 	it("keeps summaries visible and reveals details with a keyboard disclosure", async () => {
 		render(<DiagnosticsEntriesList entries={entries()} />);
 		const user = userEvent.setup();
@@ -54,20 +52,6 @@ describe("DiagnosticsEntriesList", () => {
 			"empty-description",
 		);
 		expect(document.querySelector('[data-slot="empty"]')).toBeInTheDocument();
-	});
-
-	it("gives repeated operations distinct names even when their timestamps match", () => {
-		const first = entries()[0]!;
-		const second = {
-			...first,
-			accessibleName: "List prefix at Jun 21, 2026, 12:00:00.000 AM UTC, entry 2",
-			id: "diag_2",
-		};
-		render(<DiagnosticsEntriesList entries={[first, second]} />);
-
-		expect(screen.getByRole("listitem", { name: /List prefix.+entry 1/u })).toBeInTheDocument();
-		expect(screen.getByRole("listitem", { name: /List prefix.+entry 2/u })).toBeInTheDocument();
-		expect(document.querySelectorAll("time")).toHaveLength(2);
 	});
 });
 

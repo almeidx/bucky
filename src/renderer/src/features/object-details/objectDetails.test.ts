@@ -22,7 +22,6 @@ import { installMockApi } from "../../test/appTestRender.js";
 import {
 	loadInspector,
 	loadObjectDetailsForLocation,
-	objectDetailsErrorMarksBucketError,
 	openMetadataDialog,
 	openPresignDialog,
 	openTagsDialog,
@@ -225,14 +224,6 @@ describe("loadObjectDetailsForLocation", () => {
 		expect(bucketStatusUpdates).toBe(1);
 		expect(bucketStatuses()).toEqual([{ name: bucket, status: "verified", error: undefined }]);
 		expect(getObjectPage()).toBe(page);
-	});
-});
-
-describe("objectDetailsErrorMarksBucketError", () => {
-	it("marks provider-wide object detail failures as bucket errors", () => {
-		expect(objectDetailsErrorMarksBucketError(normalizedError("region-mismatch", "Provider failed."))).toBe(true);
-		expect(objectDetailsErrorMarksBucketError(normalizedError("signature", "Provider failed."))).toBe(true);
-		expect(objectDetailsErrorMarksBucketError(normalizedError("not-found", "Provider failed."))).toBe(false);
 	});
 });
 

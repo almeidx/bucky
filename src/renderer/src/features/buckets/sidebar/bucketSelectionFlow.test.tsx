@@ -2,6 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../../shared/types.js";
@@ -12,14 +13,62 @@ import {
 	makeSnapshot,
 	makeState,
 	nextTick,
+	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 import { APP_SIDEBAR_OVERLAY_QUERY } from "../../workspace/AppShell.js";
-import {
-	bucketJsonListPrefix,
-	bucketWelcomeListPrefix,
-	renderBucketSelectionReady,
-	selectableBuckets,
-} from "./bucketSelectionFlowTestHelpers.js";
+
+function selectableBuckets(...names: string[]): Awaited<ReturnType<BuckyApi["listBuckets"]>> {
+	return names.map((name) => ({
+		name,
+		status: "verified",
+		manuallyPinned: false,
+	}));
+}
+
+function bucketWelcomeListPrefix(): ReturnType<typeof vi.fn<BuckyApi["listPrefix"]>> {
+	return vi.fn<BuckyApi["listPrefix"]>(async (request) => ({
+		bucket: request.bucket,
+		prefix: request.prefix,
+		rows: [
+			{
+				id: `object:${request.bucket}/welcome.txt`,
+				type: "object",
+				key: "welcome.txt",
+				displayName: `${request.bucket}-welcome.txt`,
+				size: 18,
+			},
+		],
+		isTruncated: false,
+		loadedCount: 1,
+		statusMessage: "End of prefix.",
+	}));
+}
+
+function bucketJsonListPrefix(): ReturnType<typeof vi.fn<BuckyApi["listPrefix"]>> {
+	return vi.fn<BuckyApi["listPrefix"]>(async (request) => ({
+		bucket: request.bucket,
+		prefix: request.prefix,
+		rows: [
+			{
+				id: `object:${request.bucket}.json`,
+				type: "object",
+				key: `${request.bucket}.json`,
+				displayName: `${request.bucket}.json`,
+				size: 10,
+			},
+		],
+		isTruncated: false,
+		loadedCount: 1,
+		statusMessage: "End of prefix.",
+	}));
+}
+
+async function renderBucketSelectionReady(options: Parameters<typeof renderWithMockApi>[0] = {}) {
+	const result = await renderWithMockApi(options);
+	const user = userEvent.setup();
+
+	return { ...result, user };
+}
 
 function twoBucketList(): ReturnType<typeof vi.fn<BuckyApi["listBuckets"]>> {
 	return vi.fn<BuckyApi["listBuckets"]>(async () => selectableBuckets("example-backups", "logs"));

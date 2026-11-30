@@ -11,14 +11,64 @@ import {
 	installAppTestHooks,
 	makeActiveTabSwitchSnapshot,
 	renderWithMockApi,
+	nextTick,
+	trackUnhandledRejections,
+	makeState,
 } from "../../../test/appTestHarness.js";
-import {
-	captureUnhandledRejections,
-	flushUnhandledRejections,
-	historyBackState,
-	historyForwardState,
-	historyListPrefix,
-} from "./browserHistoryNavigationPersistenceFlowTestHelpers.js";
+
+type ListPrefix = BuckyApi["listPrefix"];
+
+function historyBackState(): AppState {
+	return makeState({
+		prefix: "configs/",
+		historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
+		historyForward: [],
+		selectedKeys: ["configs/item.json"],
+		sort: { column: "name", direction: "desc", complete: true },
+		loaded: true,
+	});
+}
+
+function historyForwardState(): AppState {
+	return makeState({
+		prefix: "",
+		historyBack: [],
+		historyForward: [{ connectionId, bucket: "example-backups", prefix: "configs/" }],
+		selectedKeys: ["root-item.json"],
+		sort: { column: "name", direction: "desc", complete: true },
+		loaded: true,
+	});
+}
+
+function historyListPrefix() {
+	return vi.fn<ListPrefix>(async (request) => ({
+		bucket: request.bucket,
+		prefix: request.prefix,
+		rows:
+			request.prefix === "configs/"
+				? [
+						{
+							id: "object:configs/item.json",
+							type: "object" as const,
+							key: "configs/item.json",
+							displayName: "item.json",
+							size: 128,
+						},
+					]
+				: [
+						{
+							id: "object:root-item.json",
+							type: "object" as const,
+							key: "root-item.json",
+							displayName: "root-item.json",
+							size: 256,
+						},
+					],
+		isTruncated: false,
+		loadedCount: 1,
+		statusMessage: "End of prefix.",
+	}));
+}
 
 interface HistoryPersistenceCase {
 	direction: string;
@@ -231,7 +281,7 @@ describe("browser toolbar history navigation flow", () => {
 			vi.mocked(api.updateTab).mockClear();
 			listPrefix.mockClear();
 			vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-			const rejections = captureUnhandledRejections();
+			const rejections = trackUnhandledRejections();
 			try {
 				await user.click(screen.getByLabelText(direction));
 
@@ -241,10 +291,10 @@ describe("browser toolbar history navigation flow", () => {
 				expect(within(objectList).getByText(visibleRow)).toBeInTheDocument();
 				expect(screen.queryByText(absentRow)).not.toBeInTheDocument();
 				expect(listPrefix).not.toHaveBeenCalled();
-				await flushUnhandledRejections();
+				await nextTick();
 				expect(rejections.unhandled).toEqual([]);
 			} finally {
-				rejections.dispose();
+				rejections.stop();
 			}
 		},
 	);

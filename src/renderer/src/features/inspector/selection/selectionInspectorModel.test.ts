@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT, buildSelectionInspectorModel } from "./selectionInspectorModel.js";
+import { buildSelectionInspectorModel } from "./selectionInspectorModel.js";
 
 describe("selectionInspectorModel", () => {
 	it("builds single-row detail state", () => {
@@ -45,7 +45,7 @@ describe("selectionInspectorModel", () => {
 	});
 
 	it("limits visible selected-row previews and reports the hidden count", () => {
-		const rows = Array.from({ length: SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT + 3 }, (_, index) =>
+		const rows = Array.from({ length: 11 }, (_, index) =>
 			row(`object:item-${index}.txt`, "object", `item-${index}.txt`, index),
 		);
 
@@ -55,7 +55,7 @@ describe("selectionInspectorModel", () => {
 			knownSizeCount: 11,
 			title: "11 selected",
 			unresolvedSizeCount: 0,
-			visibleRows: rows.slice(0, SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT),
+			visibleRows: rows.slice(0, 8),
 		});
 	});
 });

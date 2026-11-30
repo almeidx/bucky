@@ -7,21 +7,14 @@ import { getRendererActiveTab } from "./rendererSnapshotStore.js";
 
 const INITIAL_DIALOG_STATE: DialogState = { kind: "none" };
 
-export const dialogStore = sessionStore(INITIAL_DIALOG_STATE as DialogState, (store) => ({
+const dialogStore = sessionStore(INITIAL_DIALOG_STATE as DialogState, (store) => ({
 	setDialog(update: Update<DialogState>): void {
 		store.setState((current) => (typeof update === "function" ? update(current) : update));
-	},
-	resetDialog(): void {
-		store.setState(() => INITIAL_DIALOG_STATE);
 	},
 }));
 
 export function setDialog(update: Update<DialogState>): void {
 	dialogStore.actions.setDialog(update);
-}
-
-export function resetDialog(): void {
-	dialogStore.actions.resetDialog();
 }
 
 export function getDialogState(): DialogState {

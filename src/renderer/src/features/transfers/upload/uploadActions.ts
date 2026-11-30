@@ -154,7 +154,7 @@ async function inspectDroppedUpload(payload: UploadDropPayload, source: DialogSo
 	await reviewUpload(request, entries);
 }
 
-export const STALE_UPLOAD_TARGET_STATUS = "Upload target changed. Choose the files or folders again to upload.";
+const STALE_UPLOAD_TARGET_STATUS = "Upload target changed. Choose the files or folders again to upload.";
 
 function closeStaleUploadDialog(source: DialogSource): boolean {
 	return closeDialogIfSourceInactive(
@@ -172,13 +172,13 @@ function closeStaleUploadDialogFor(uploadDialog: UploadDialogState): boolean {
 	);
 }
 
-export const DROPPED_UPLOAD_NO_PATHS_STATUS = "Dropped items did not expose local paths for upload.";
+const DROPPED_UPLOAD_NO_PATHS_STATUS = "Dropped items did not expose local paths for upload.";
 
-export function usableUploadEntries(entries: LocalUploadEntry[]): LocalUploadEntry[] {
+function usableUploadEntries(entries: LocalUploadEntry[]): LocalUploadEntry[] {
 	return entries.filter((entry) => entry.path.trim());
 }
 
-export function uploadDialogState(entries: LocalUploadEntry[], source: DialogSource): UploadDialogState | undefined {
+function uploadDialogState(entries: LocalUploadEntry[], source: DialogSource): UploadDialogState | undefined {
 	const usableEntries = usableUploadEntries(entries);
 	if (usableEntries.length === 0) {
 		return undefined;
@@ -192,7 +192,7 @@ export function uploadDialogState(entries: LocalUploadEntry[], source: DialogSou
 	};
 }
 
-export function uploadStartRequest(dialog: UploadDialogState): UploadRequest {
+function uploadStartRequest(dialog: UploadDialogState): UploadRequest {
 	return {
 		connectionId: dialog.source.connectionId,
 		bucket: dialog.source.bucket,
@@ -202,44 +202,44 @@ export function uploadStartRequest(dialog: UploadDialogState): UploadRequest {
 	};
 }
 
-export function uploadFileSelectionFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
+function uploadFileSelectionFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
 	return {
 		...current,
 		status: `Upload file selection failed: ${userActionErrorMessage(error)}`,
 	};
 }
 
-export function droppedUploadInspectionFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
+function droppedUploadInspectionFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
 	return {
 		...current,
 		status: `Dropped upload inspection failed: ${userActionErrorMessage(error)}`,
 	};
 }
 
-export function droppedUploadNoPathsObjectPage(current: ObjectPageState): ObjectPageState {
+function droppedUploadNoPathsObjectPage(current: ObjectPageState): ObjectPageState {
 	return {
 		...current,
 		status: DROPPED_UPLOAD_NO_PATHS_STATUS,
 	};
 }
 
-export const UPLOAD_QUEUED_STATUS = "Upload queued.";
+const UPLOAD_QUEUED_STATUS = "Upload queued.";
 
-export function optimisticUploadLoadedRowsStatus(addedCount: number): string {
+function optimisticUploadLoadedRowsStatus(addedCount: number): string {
 	if (addedCount <= 0) {
 		return UPLOAD_QUEUED_STATUS;
 	}
 	return `Upload queued; added ${formatCount(addedCount)} loaded ${addedCount === 1 ? "row" : "rows"}.`;
 }
 
-export function uploadQueuedObjectPage(current: ObjectPageState): ObjectPageState {
+function uploadQueuedObjectPage(current: ObjectPageState): ObjectPageState {
 	return {
 		...current,
 		status: UPLOAD_QUEUED_STATUS,
 	};
 }
 
-export function optimisticUploadObjectPage(current: ObjectPageState, uploadDialog: UploadDialogState): ObjectPageState {
+function optimisticUploadObjectPage(current: ObjectPageState, uploadDialog: UploadDialogState): ObjectPageState {
 	const uploadedRows = optimisticUploadRows(uploadDialog.entries, uploadDialog.prefix);
 	if (uploadedRows.length === 0) {
 		return uploadQueuedObjectPage(current);
@@ -253,7 +253,7 @@ export function optimisticUploadObjectPage(current: ObjectPageState, uploadDialo
 	};
 }
 
-export interface UploadDropPayload {
+interface UploadDropPayload {
 	files: File[];
 	items: DataTransferItem[];
 }
@@ -273,11 +273,11 @@ type UploadDropPlan =
 	| { kind: "noop"; preventDefault: false }
 	| { kind: "inspect-dropped-paths"; payload: UploadDropPayload; preventDefault: true };
 
-export function hasUploadDragPayload(types: readonly string[]): boolean {
+function hasUploadDragPayload(types: readonly string[]): boolean {
 	return types.includes("Files");
 }
 
-export function uploadDragOverPlan({
+function uploadDragOverPlan({
 	hasUploadTarget,
 	types,
 }: {
@@ -289,25 +289,25 @@ export function uploadDragOverPlan({
 		: { kind: "noop", preventDefault: false };
 }
 
-export function isUploadDragLeaveInside(currentTarget: EventTarget | null, relatedTarget: EventTarget | null): boolean {
+function isUploadDragLeaveInside(currentTarget: EventTarget | null, relatedTarget: EventTarget | null): boolean {
 	return currentTarget instanceof Node && relatedTarget instanceof Node && currentTarget.contains(relatedTarget);
 }
 
-export function uploadDragLeavePlan(
+function uploadDragLeavePlan(
 	currentTarget: EventTarget | null,
 	relatedTarget: EventTarget | null,
 ): UploadDragLeavePlan {
 	return isUploadDragLeaveInside(currentTarget, relatedTarget) ? { kind: "noop" } : { kind: "clear-drag-feedback" };
 }
 
-export function droppedUploadPayload(dataTransfer: UploadDropDataTransfer): UploadDropPayload {
+function droppedUploadPayload(dataTransfer: UploadDropDataTransfer): UploadDropPayload {
 	return {
 		files: Array.from(dataTransfer.files),
 		items: dataTransfer.items ? Array.from(dataTransfer.items) : [],
 	};
 }
 
-export function uploadDropPlan({
+function uploadDropPlan({
 	dataTransfer,
 	hasUploadTarget,
 }: {

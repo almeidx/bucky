@@ -108,7 +108,7 @@ interface MetadataRewriteFieldsProps {
 	userMetadataWarnings: readonly string[];
 }
 
-export function MetadataRewriteFields({
+function MetadataRewriteFields({
 	disabled,
 	dialog,
 	form,
@@ -238,7 +238,7 @@ function MetadataRewriteUserMetadataField({
 	);
 }
 
-export function useMetadataRewriteForm(dialog: MetadataDialogState) {
+function useMetadataRewriteForm(dialog: MetadataDialogState) {
 	const form = useForm({
 		defaultValues: metadataRewriteFormValues(dialog),
 		onSubmit: async () => {

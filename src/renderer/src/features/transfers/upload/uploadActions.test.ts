@@ -13,15 +13,19 @@ import { nextTick } from "../../../test/appTestAsync.js";
 import { connectionId, makeOperationReport, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import {
-	DROPPED_UPLOAD_NO_PATHS_STATUS,
-	STALE_UPLOAD_TARGET_STATUS,
 	confirmUpload,
 	handleUploadDragLeave,
 	handleUploadDragOver,
 	handleUploadDrop,
 	requestUpload,
-	type UploadDropPayload,
 } from "./uploadActions.js";
+
+interface UploadDropPayload {
+	files: File[];
+	items?: DataTransferItem[];
+}
+
+const STALE_UPLOAD_TARGET_STATUS = "Upload target changed. Choose the files or folders again to upload.";
 
 type ChooseUploadPaths = BuckyApi["chooseUploadPaths"];
 type DroppedFilePaths = BuckyApi["droppedFilePaths"];
@@ -246,6 +250,56 @@ describe("confirmUpload", () => {
 		expect(getObjectPage().status).toBe("Upload queued; added 1 loaded row.");
 	});
 
+	it.each([
+		{
+			name: "several new rows",
+			entries: [
+				{ path: "/tmp/site", kind: "directory" },
+				{ path: " /tmp/second.json", kind: "file" },
+			] satisfies LocalUploadEntry[],
+			rowIds: ["object:configs/app.json", "prefix:configs/site/", "object:configs/second.json"],
+			status: "Upload queued; added 2 loaded rows.",
+		},
+		{
+			name: "an object that is already loaded, keeping the loaded row",
+			entries: [{ path: "/tmp/uploads/app.json", kind: "file" }] satisfies LocalUploadEntry[],
+			rowIds: ["object:configs/app.json"],
+			status: "Upload queued.",
+		},
+		{
+			name: "a path without a name to list",
+			entries: [{ path: "/", kind: "directory" }] satisfies LocalUploadEntry[],
+			rowIds: ["object:configs/app.json"],
+			status: "Upload queued.",
+		},
+	])("reports a queued upload of $name", async ({ entries, rowIds, status }) => {
+		const loaded = objectPage().rows[0];
+		seed({ dialog: uploadDialog({ entries }) });
+
+		await confirmUpload();
+
+		expect(getObjectPage().rows.map((row) => row.id)).toEqual(rowIds);
+		expect(getObjectPage().rows[0]).toEqual(loaded);
+		expect(getObjectPage().status).toBe(status);
+	});
+
+	it("adds no rows to another location once the upload is queued", async () => {
+		seed({
+			dialog: uploadDialog(),
+			api: {
+				startUpload: vi.fn<StartUpload>(async () => {
+					showTab({ prefix: "other/" });
+					return makeOperationReport("op-upload", "upload");
+				}),
+			},
+		});
+
+		await confirmUpload();
+
+		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(getObjectPage()).toEqual({ ...objectPage(), status: "Upload queued." });
+	});
+
 	it("keeps changed dialogs open after successful upload starts", async () => {
 		const changedDialog = uploadDialog({ conflictPolicy: "skip" });
 		const api = seed({
@@ -378,7 +432,7 @@ describe("handleUploadDrop", () => {
 		await nextTick();
 
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(getObjectPage().status).toBe(DROPPED_UPLOAD_NO_PATHS_STATUS);
+		expect(getObjectPage().status).toBe("Dropped items did not expose local paths for upload.");
 	});
 
 	it("ignores older same-target drop inspection after a newer review opens", async () => {
@@ -444,10 +498,14 @@ describe("upload drag feedback", () => {
 		expect(appUiStore.state.draggingUpload).toBe(true);
 	});
 
-	it("clears drag feedback for drags that cannot be uploaded", () => {
-		seed();
+	it.each([
+		{ name: "text drags", types: ["text/plain"], tab: undefined },
+		{ name: "a payload type that only resembles files", types: ["files"], tab: undefined },
+		{ name: "file drags with no upload target", types: ["Files"], tab: null },
+	])("clears drag feedback for $name", ({ types, tab }) => {
+		seed({ tab });
 		setDraggingUpload(true);
-		const event = dropEvent(uploadDropPayload(), ["text/plain"]);
+		const event = dropEvent(uploadDropPayload(), types);
 
 		handleUploadDragOver(event);
 

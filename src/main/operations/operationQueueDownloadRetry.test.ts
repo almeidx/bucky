@@ -6,10 +6,16 @@ import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { TransferId } from "../../shared/types.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { OperationQueue } from "./operationQueue.js";
 import { failingReadable, hangingReadable } from "./operationQueueDownloadTestHarness.js";
-import { connectionId, makeAdapter, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import {
+	bundling,
+	connectionId,
+	makeAdapter,
+	makeQueue,
+	waitForCondition,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 type SendMock = ReturnType<typeof vi.fn>;
 
@@ -27,11 +33,7 @@ afterEach(async () => {
 
 function queueSending(send: SendMock): OperationQueue {
 	const adapter = makeAdapter({
-		bundle: vi.fn(async () => ({
-			client: { send },
-			connection: {},
-			secret: {},
-		})) as unknown as S3Adapter["bundle"],
+		...bundling(send),
 	});
 	return makeQueue(adapter);
 }

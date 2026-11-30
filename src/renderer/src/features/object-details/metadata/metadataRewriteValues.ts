@@ -74,7 +74,7 @@ export function metadataDialogWithFormValues(
 	};
 }
 
-export function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
+function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
 	const metadata = metadataValuesFromDialog(dialog);
 	const blockingValidationWarnings = validateMetadataRewrite({
 		connectionId: "" as ConnectionId,
@@ -107,15 +107,15 @@ export function metadataDialogUserMetadataWarnings(dialog: MetadataDialogState):
 	].filter((warning): warning is string => Boolean(warning));
 }
 
-export function metadataDialogHasChanges(dialog: MetadataDialogState): boolean {
+function metadataDialogHasChanges(dialog: MetadataDialogState): boolean {
 	return !areMetadataDialogValuesEqual(metadataValuesFromDialog(dialog), dialog.original);
 }
 
-export function metadataDialogHasInvalidUserMetadata(dialog: MetadataDialogState): boolean {
+function metadataDialogHasInvalidUserMetadata(dialog: MetadataDialogState): boolean {
 	return Object.keys(metadataValuesFromDialog(dialog).userMetadata).some((key) => key.trim() === "");
 }
 
-export function metadataDialogHasDuplicateUserMetadata(dialog: MetadataDialogState): boolean {
+function metadataDialogHasDuplicateUserMetadata(dialog: MetadataDialogState): boolean {
 	return hasDuplicateKeyValueKeys(dialog.userMetadata, {
 		caseInsensitive: true,
 		normalizeKey: normalizeUserMetadataKey,

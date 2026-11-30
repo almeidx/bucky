@@ -4,7 +4,7 @@ import { sessionStore } from "./appSession.js";
 // The navigation sheet a narrow window shows in place of the docked sidebar.
 // It is store state rather than the shell's own because actions elsewhere
 // dismiss it. It is only ever open in that layout.
-export const overlayNavigationStore = sessionStore({ open: false }, (store) => ({
+const overlayNavigationStore = sessionStore({ open: false }, (store) => ({
 	setOpen(open: boolean): void {
 		store.setState((state) => (state.open === open ? state : { open }));
 	},

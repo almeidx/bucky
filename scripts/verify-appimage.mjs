@@ -12,7 +12,7 @@ const nodeBuiltinDependencies = new Set(
 	builtinModules.map((name) => (name.startsWith("node:") ? name.slice(5) : name)),
 );
 
-export const requiredAsarEntries = [
+const requiredAsarEntries = [
 	"/dist/main/index.js",
 	"/dist/preload/index.cjs",
 	"/dist/renderer/index.html",

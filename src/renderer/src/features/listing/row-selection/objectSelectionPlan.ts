@@ -19,7 +19,7 @@ export function tabHasSelection(tab: BrowseTabState): boolean {
 	return tab.selectedKeys.length > 0 || (tab.selectedRowIds?.length ?? 0) > 0;
 }
 
-export function clampedVisibleRowIndex(index: number, visibleRows: ObjectRow[]): number {
+function clampedVisibleRowIndex(index: number, visibleRows: ObjectRow[]): number {
 	return Math.min(Math.max(index, 0), visibleRows.length - 1);
 }
 
@@ -141,7 +141,7 @@ export function keyboardRowIndex({
 	return selectedIndex >= 0 ? selectedIndex : undefined;
 }
 
-export function keyboardFocusRow(inputs: KeyboardFocusInputs): ObjectRow | undefined {
+function keyboardFocusRow(inputs: KeyboardFocusInputs): ObjectRow | undefined {
 	const index = keyboardRowIndex(inputs);
 	return index === undefined ? undefined : inputs.visibleRows[index];
 }
@@ -171,7 +171,7 @@ type ObjectSelectionKeyboardPlan =
 			stopPropagation: false;
 	  };
 
-export interface ObjectSelectionKeyboardPlanOptions {
+interface ObjectSelectionKeyboardPlanOptions {
 	activeTab?: BrowseTabState;
 	focusedRowId?: string;
 	key: string;
@@ -191,7 +191,7 @@ export function isObjectSelectionKeyboardKey(key: string, shiftKey: boolean): bo
 	return key === "Escape" || key === "Enter" || isKeyboardContextMenuKey(key, shiftKey) || isKeyboardNavigationKey(key);
 }
 
-export function isKeyboardContextMenuKey(key: string, shiftKey: boolean): boolean {
+function isKeyboardContextMenuKey(key: string, shiftKey: boolean): boolean {
 	return key === "ContextMenu" || (shiftKey && key === "F10");
 }
 
@@ -216,7 +216,7 @@ export function objectSelectionKeyboardPlan(options: ObjectSelectionKeyboardPlan
 	return noopKeyboardPlan();
 }
 
-export function objectSelectionContextMenuKeyboardPlan({
+function objectSelectionContextMenuKeyboardPlan({
 	activeTab,
 	focusedRowId,
 	rows,
@@ -240,7 +240,7 @@ export function objectSelectionContextMenuKeyboardPlan({
 		: noopKeyboardPlan();
 }
 
-export function objectSelectionRowOpenKeyboardPlan({
+function objectSelectionRowOpenKeyboardPlan({
 	activeTab,
 	focusedRowId,
 	rows,
@@ -260,7 +260,7 @@ export function objectSelectionRowOpenKeyboardPlan({
 	return row ? { kind: "open-row", preventDefault: true, row, stopPropagation: false } : noopKeyboardPlan();
 }
 
-export function objectSelectionNavigationKeyboardPlan({
+function objectSelectionNavigationKeyboardPlan({
 	activeTab,
 	focusedRowId,
 	key,

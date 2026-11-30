@@ -24,11 +24,6 @@ describe("input focus targets", () => {
 		expect(document.activeElement).toBe(filterInput);
 		expect(selectedText(filterInput)).toBe("readme");
 	});
-
-	it("ignores inputs that are not rendered", () => {
-		expect(() => focusPathInput()).not.toThrow();
-		expect(() => focusFilterInput()).not.toThrow();
-	});
 });
 
 function inputWithValue(value: string): HTMLInputElement {

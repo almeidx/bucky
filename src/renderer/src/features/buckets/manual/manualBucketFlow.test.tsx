@@ -13,15 +13,30 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import { chooseSidebarBucketAction } from "../sidebar/sidebarBucketActionsTestHelpers.js";
-import { saveAndOpenManualBucket, saveManualBucket } from "./manualBucketGuardFlowTestHelpers.js";
 import {
 	fillManualBucketName,
 	manualBucketHeadingName,
 	manualBucketInputName,
 	openManualBucketDialog,
 } from "./manualBucketInputFlowTestHelpers.js";
+
+async function saveAndOpenManualBucket(user: UserEvent, bucketName: string): Promise<void> {
+	await fillManualBucketDialog(user, bucketName);
+	await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
+}
+
+async function saveManualBucket(user: UserEvent, bucketName: string): Promise<void> {
+	await fillManualBucketDialog(user, bucketName);
+	await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+}
+
+async function fillManualBucketDialog(user: UserEvent, bucketName: string): Promise<void> {
+	await chooseSidebarBucketAction(user, "Add manual bucket");
+	await user.type(screen.getByLabelText("Bucket name"), bucketName);
+}
 
 const exampleBackups: BucketSummary = {
 	name: "example-backups",
@@ -214,7 +229,7 @@ describe("manual bucket flow", () => {
 			await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 			await waitFor(() => expect(screen.getByRole("button", { name: "Bucket actions" })).toHaveFocus());
 			await nextTick();
-			expect(unhandled.reasons).toEqual([]);
+			expect(unhandled.unhandled).toEqual([]);
 		} finally {
 			unhandled.stop();
 		}
@@ -303,7 +318,7 @@ describe("manual bucket flow", () => {
 			expect(screen.getByText("manifest.json")).toBeInTheDocument();
 			expect(api.listPrefix).not.toHaveBeenCalled();
 			await nextTick();
-			expect(unhandled.reasons).toEqual([]);
+			expect(unhandled.unhandled).toEqual([]);
 		} finally {
 			unhandled.stop();
 		}
@@ -478,20 +493,6 @@ function captureSnapshotPush() {
 			act(() => {
 				callback?.(snapshot);
 			});
-		},
-	};
-}
-
-function trackUnhandledRejections() {
-	const reasons: unknown[] = [];
-	const onUnhandled = (reason: unknown): void => {
-		reasons.push(reason);
-	};
-	process.on("unhandledRejection", onUnhandled);
-	return {
-		reasons,
-		stop(): void {
-			process.off("unhandledRejection", onUnhandled);
 		},
 	};
 }

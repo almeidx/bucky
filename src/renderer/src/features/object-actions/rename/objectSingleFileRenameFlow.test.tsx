@@ -4,9 +4,9 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { getDialogState, setDialog } from "../../../state/dialogStore.js";
+import { getDialogState } from "../../../state/dialogStore.js";
 import { connectionId, installAppTestHooks, makeOperationReport } from "../../../test/appTestHarness.js";
-import { buildObjectRenameDialogState } from "./objectRename.js";
+import { openRenameDialog } from "./objectRename.js";
 import {
 	clearRenameMocks,
 	findObjectList,
@@ -242,20 +242,12 @@ describe("single-file object rename flow", () => {
 		if (pendingDialog.kind !== "rename") {
 			throw new Error("Expected a pending rename dialog.");
 		}
-		const replacement = buildObjectRenameDialogState({
-			mode: "single-object",
-			rows: pendingDialog.rows,
-			source: pendingDialog.source,
-		});
-		if (!replacement) {
-			throw new Error("Expected a replacement rename dialog.");
-		}
-		act(() => setDialog({ ...replacement, singleObjectName: "replacement.json" }));
+		act(() => openRenameDialog(pendingDialog.rows, pendingDialog.source, "move", "single-object"));
 
 		const replacementDialog = await screen.findByRole("dialog", { name: renameFileDialogName });
 		const replacementInput = within(replacementDialog).getByLabelText("New name");
 		expect(replacementInput).toBeEnabled();
-		expect(replacementInput).toHaveValue("replacement.json");
+		expect(replacementInput).toHaveValue("meta.json");
 		await waitFor(() => expect(replacementInput).toHaveFocus());
 
 		await act(async () => {

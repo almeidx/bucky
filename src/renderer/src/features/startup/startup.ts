@@ -101,7 +101,7 @@ export async function loadInitialSnapshot(): Promise<void> {
 	}
 }
 
-export async function loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): Promise<void> {
+async function loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): Promise<void> {
 	const source = dialogSourceFromTab(active);
 	if (!source) {
 		return;

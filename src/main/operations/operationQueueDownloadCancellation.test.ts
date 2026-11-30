@@ -11,6 +11,7 @@ import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { OperationQueue } from "./operationQueue.js";
 import { failingReadable, hangingReadable } from "./operationQueueDownloadTestHarness.js";
 import {
+	bundling,
 	connectionId,
 	makeAdapter,
 	makeLogger,
@@ -44,16 +45,6 @@ function gate(): Deferred {
 	const pending = Promise.withResolvers<void>();
 	gates.push(pending);
 	return pending;
-}
-
-function bundling(send: unknown): Partial<S3Adapter> {
-	return {
-		bundle: vi.fn(async () => ({
-			client: { send },
-			connection: {},
-			secret: {},
-		})) as unknown as S3Adapter["bundle"],
-	};
 }
 
 async function startDownload(

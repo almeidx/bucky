@@ -13,7 +13,7 @@ const INITIAL_COMMAND_PALETTE_STATE: CommandPaletteState = {
 	querySeeded: false,
 };
 
-export const commandPaletteStore = sessionStore(INITIAL_COMMAND_PALETTE_STATE, (store) => ({
+const commandPaletteStore = sessionStore(INITIAL_COMMAND_PALETTE_STATE, (store) => ({
 	openCommandPalette(query = ""): void {
 		store.setState(() => ({
 			open: true,

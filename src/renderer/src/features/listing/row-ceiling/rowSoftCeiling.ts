@@ -46,7 +46,7 @@ export async function confirmRowSoftCeiling(): Promise<void> {
 	}));
 }
 
-export function rowSoftCeilingDialogState(loadedCount: number, ceiling: number): RowCeilingDialogState {
+function rowSoftCeilingDialogState(loadedCount: number, ceiling: number): RowCeilingDialogState {
 	return {
 		kind: "row-ceiling",
 		loadedCount,
@@ -63,18 +63,18 @@ function isValidRowSoftCeiling(dialog: RowCeilingDialogState): boolean {
 	);
 }
 
-export function rowSoftCeilingConfirmValue(dialog: DialogState): number | undefined {
+function rowSoftCeilingConfirmValue(dialog: DialogState): number | undefined {
 	if (dialog.kind !== "row-ceiling" || !isValidRowSoftCeiling(dialog)) {
 		return undefined;
 	}
 	return Math.floor(dialog.nextCeiling);
 }
 
-export function rowSoftCeilingSaveFailureStatus(error: unknown): string {
+function rowSoftCeilingSaveFailureStatus(error: unknown): string {
 	return `Couldn’t save the row limit: ${userActionErrorMessage(error)}`;
 }
 
-export function rowSoftCeilingSavedStatus(nextCeiling: number): string {
+function rowSoftCeilingSavedStatus(nextCeiling: number): string {
 	return `Row limit set to ${formatCount(nextCeiling)} rows.`;
 }
 

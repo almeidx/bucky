@@ -260,7 +260,7 @@ function isObjectTableHorizontalNavigationKey(key: string): key is ObjectTableHo
 	return key === "ArrowLeft" || key === "ArrowRight";
 }
 
-export function nextObjectTableColumnIndex(
+function nextObjectTableColumnIndex(
 	current: number,
 	key: ObjectTableHorizontalNavigationKey,
 	visibleColumnIndices: readonly number[],
@@ -272,7 +272,7 @@ export function nextObjectTableColumnIndex(
 	return visibleColumnIndices[nextPosition] ?? 1;
 }
 
-export function objectTableVisibleColumnIndices(table: HTMLTableElement | null): number[] {
+function objectTableVisibleColumnIndices(table: HTMLTableElement | null): number[] {
 	const firstDataRow = table?.tBodies[0]?.querySelector<HTMLTableRowElement>('tr:not([aria-hidden="true"])');
 	if (!firstDataRow || typeof window === "undefined") {
 		return [1];

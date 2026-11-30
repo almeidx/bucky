@@ -143,7 +143,7 @@ function bucketStatusIcon(status: RenderedBucketStatus): ReactElement {
 	return <CircleHelp aria-hidden="true" data-bucket-status-icon="unverified" />;
 }
 
-export function openSidebarBucketContextMenuFromKeyboard(event: KeyboardEvent<HTMLButtonElement>): boolean {
+function openSidebarBucketContextMenuFromKeyboard(event: KeyboardEvent<HTMLButtonElement>): boolean {
 	if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
 		return false;
 	}

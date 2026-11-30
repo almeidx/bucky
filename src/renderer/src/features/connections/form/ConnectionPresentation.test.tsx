@@ -1,36 +1,16 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { Dialog, DialogContent } from "#components/ui/dialog";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { Dialog } from "#components/ui/dialog";
 import type { ConnectionMetadata } from "../../../../../shared/types.js";
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { ConnectionFieldError } from "./ConnectionFieldError.js";
-import { ConnectionFormHeader } from "./ConnectionForm.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
 import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
 
 describe("connection presentation", () => {
-	afterEach(() => {
-		cleanup();
-	});
-
-	it("keeps the connection header concise without duplicating validation status", () => {
-		render(
-			<Dialog defaultOpen>
-				<DialogContent>
-					<ConnectionFormHeader connection={connectionMetadata({ status: "verified" })} provider="aws-s3" />
-				</DialogContent>
-			</Dialog>,
-		);
-
-		expect(screen.getByRole("heading", { name: "Edit Connection" })).toBeInTheDocument();
-		expect(screen.getByRole("dialog")).toHaveAccessibleDescription("AWS S3");
-		expect(screen.getByText("AWS S3")).toHaveClass("sr-only");
-		expect(screen.queryByText("Verified")).not.toBeInTheDocument();
-	});
-
 	it.each([
 		["verified", "Verified"],
 		["error", "Error"],

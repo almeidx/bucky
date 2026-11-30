@@ -1,24 +1,12 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, screen } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { resetAppSession } from "../../../state/appSession.js";
-import { setDialog } from "../../../state/dialogStore.js";
-import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
-import {
-	connectionId,
-	installAppTestHooks,
-	installMockApi,
-	makeSnapshot,
-	makeState,
-	renderWithMockApi,
-	tabId,
-} from "../../../test/appTestHarness.js";
+import { installAppTestHooks, renderWithMockApi } from "../../../test/appTestHarness.js";
 import { chooseSidebarBucketAction } from "../sidebar/sidebarBucketActionsTestHelpers.js";
-import { saveManualBucket } from "./manualBucket.js";
-import { manualBucketHeadingName } from "./manualBucketInputFlowTestHelpers.js";
-import { manualBucketDialog } from "./manualBucketTestFixtures.js";
+import { fillManualBucketName, manualBucketHeadingName } from "./manualBucketInputFlowTestHelpers.js";
 
 describe("manual bucket focus restoration", () => {
 	installAppTestHooks();
@@ -26,31 +14,34 @@ describe("manual bucket focus restoration", () => {
 	it.each([false, true])(
 		"does not move focus into a replacement workspace after saving (openAfterSave=%s)",
 		async (openAfterSave) => {
-			// Stands in for the workspace the save hands focus back to. A mounted app
-			// would add its own frames to the ones captured below.
-			const previousFocusTarget = document.createElement("button");
-			if (openAfterSave) {
-				previousFocusTarget.setAttribute("aria-label", "Object list");
-			} else {
-				previousFocusTarget.setAttribute("data-manual-bucket-dialog-opener", "");
-			}
-			document.body.append(previousFocusTarget);
-			setRendererSnapshot(makeSnapshot(makeState()));
-			installMockApi();
-			setDialog({ ...manualBucketDialog("logs"), source: { tabId, connectionId } });
+			const { api } = await renderWithMockApi();
+			await screen.findByText("manifest.json");
+			const user = userEvent.setup();
+			const dialog = await fillManualBucketName(user, "logs");
 			const pendingFrames: FrameRequestCallback[] = [];
 			const captureFrame = (callback: FrameRequestCallback): number => pendingFrames.push(callback);
 			const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(captureFrame);
 			try {
-				await saveManualBucket(openAfterSave);
+				await user.click(
+					within(dialog).getByRole("button", {
+						name: openAfterSave ? "Save and open manual bucket" : "Save manual bucket",
+					}),
+				);
+				await waitFor(() =>
+					expect(screen.queryByRole("dialog", { name: manualBucketHeadingName })).not.toBeInTheDocument(),
+				);
 			} finally {
 				requestFrame.mockRestore();
 			}
-			expect(pendingFrames).toHaveLength(1);
+			expect(api.updateConnection).toHaveBeenCalledWith(
+				expect.objectContaining({ pinnedBuckets: ["example-backups", "logs"] }),
+			);
+			// The save's focus restoration is among them; the closing dialog may add frames of its own.
+			expect(pendingFrames.length).toBeGreaterThan(0);
 
-			// Keep the old action's pending frame while replacing the workspace, as
-			// happens between tests sharing the renderer module registry.
-			previousFocusTarget.remove();
+			// Keep the old action's pending frames while replacing the app, as happens
+			// between tests sharing the renderer module registry.
+			cleanup();
 			resetAppSession();
 			await renderWithMockApi();
 			await screen.findByText("manifest.json");
@@ -61,7 +52,11 @@ describe("manual bucket focus restoration", () => {
 
 			const nextFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(captureFrame);
 			try {
-				await act(async () => pendingFrames.shift()?.(0));
+				await act(async () => {
+					for (const frame of pendingFrames.splice(0)) {
+						frame(0);
+					}
+				});
 				expect(nextControl).toHaveFocus();
 				expect(pendingFrames).toHaveLength(0);
 			} finally {

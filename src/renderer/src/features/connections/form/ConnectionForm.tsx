@@ -211,7 +211,7 @@ interface ConnectionFormHeaderProps {
 	provider: ConnectionFormValues["provider"];
 }
 
-export function ConnectionFormHeader({ connection, provider }: ConnectionFormHeaderProps): ReactElement {
+function ConnectionFormHeader({ connection, provider }: ConnectionFormHeaderProps): ReactElement {
 	return (
 		<DialogHeader>
 			<DialogTitle>{connection ? "Edit Connection" : "New Connection"}</DialogTitle>

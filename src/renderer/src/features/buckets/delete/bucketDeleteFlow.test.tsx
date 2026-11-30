@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { BucketSummary, RendererSnapshot } from "../../../../../shared/types.js";
@@ -13,14 +13,32 @@ import {
 	nextTick,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
+import { openBucketContextMenu } from "../context-menu/bucketContextMenuFlowTestHelpers.js";
 import { chooseSidebarBucketAction } from "../sidebar/sidebarBucketActionsTestHelpers.js";
-import {
-	chooseBucketDeleteMenuItem,
-	confirmBucketDelete,
-	openBucketContextMenu,
-	openBucketDeleteDialog,
-	typeBucketDeleteConfirmation,
-} from "./bucketDeleteFlowTestHelpers.js";
+
+export { openBucketContextMenu };
+
+async function chooseBucketDeleteMenuItem(user: UserEvent, menu: HTMLElement): Promise<void> {
+	await user.click(within(menu).getByRole("menuitem", { name: "Delete Bucket" }));
+}
+
+async function openBucketDeleteDialog(user: UserEvent, bucketName = "example-backups"): Promise<HTMLElement> {
+	await chooseBucketDeleteMenuItem(user, await openBucketContextMenu(bucketName));
+
+	return screen.findByRole("alertdialog", { name: "Delete Bucket" });
+}
+
+async function typeBucketDeleteConfirmation(
+	user: UserEvent,
+	dialog: HTMLElement,
+	bucketName = "example-backups",
+): Promise<void> {
+	await user.type(within(dialog).getByLabelText("Confirmation"), bucketName);
+}
+
+async function confirmBucketDelete(user: UserEvent, dialog: HTMLElement): Promise<void> {
+	await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+}
 
 const deleteDialogName = "Delete Bucket";
 const staleBucketStatus = "Bucket context changed. Open the bucket menu again to continue.";

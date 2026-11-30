@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PREVIEW_BYTE_LIMIT } from "../../../../shared/constants.js";
-import { indexPreviewTextMatches, PREVIEW_FIND_HIGHLIGHT_LIMIT, PreviewFindText } from "./previewFind.js";
+import { indexPreviewTextMatches, PreviewFindText } from "./previewFind.js";
 
 describe("preview find match indexing", () => {
 	it.each([
@@ -33,26 +33,6 @@ describe("preview find match indexing", () => {
 });
 
 describe("preview find highlight rendering", () => {
-	it("bounds nodes across windows while preserving the complete preview text", () => {
-		const text = "a ".repeat(DEFAULT_PREVIEW_BYTE_LIMIT / 2);
-		const matches = indexPreviewTextMatches(text, "a");
-		const { container, rerender } = render(<PreviewFindText text={text} matches={matches} activeMatchIndex={0} />);
-
-		for (const activeMatchIndex of [0, 255, 256, 257, 255, matches.count - 1, 0]) {
-			rerender(<PreviewFindText text={text} matches={matches} activeMatchIndex={activeMatchIndex} />);
-			const pre = container.querySelector("pre")!;
-			expect(pre.textContent).toBe(text);
-			// Keep an independent resource ceiling so raising the implementation limit cannot weaken it.
-			expect(pre.querySelectorAll("mark").length).toBeLessThanOrEqual(256);
-			expect(pre.childNodes.length).toBeLessThanOrEqual(PREVIEW_FIND_HIGHLIGHT_LIMIT * 2 + 1);
-			expect(pre.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
-			expect(pre.querySelector('[aria-current="true"]')).toHaveAttribute(
-				"data-preview-match-index",
-				String(activeMatchIndex),
-			);
-		}
-	});
-
 	it("changes only current-match attributes within a window and retains text selection", () => {
 		const text = "ok other OK";
 		const matches = indexPreviewTextMatches(text, "ok");

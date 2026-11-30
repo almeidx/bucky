@@ -5,21 +5,15 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
+import type { OperationId, RendererSnapshot, TransferId } from "../../../../../shared/types.js";
 import {
+	connectionId,
 	emitNativeMenuCommand,
 	installAppTestHooks,
 	makeState,
 	nextTick,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
-import {
-	expectTogglePressed,
-	expectTransferDrawerHidden,
-	expectTransferDrawerVisible,
-	runningTransfer,
-	toggleTransfersButtonName,
-	transfersRegionName,
-} from "./transferDrawerVisibilityFlowTestHelpers.js";
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -198,3 +192,43 @@ describe("transfer drawer visibility flow", () => {
 		}
 	});
 });
+
+const visibleTransferKey = "manual.json";
+const transfersRegionName = "Activity";
+const toggleTransfersButtonName = /^(?:Hide|Show) activity$/u;
+
+function runningTransfer(
+	overrides: Partial<RendererSnapshot["transfers"][number]> = {},
+): RendererSnapshot["transfers"][number] {
+	return {
+		id: "transfer_1" as TransferId,
+		operationId: "op_1" as OperationId,
+		kind: "download",
+		status: "running",
+		connectionId,
+		bucket: "example-backups",
+		key: visibleTransferKey,
+		bytesDone: 12,
+		bytesTotal: 120,
+		attempts: 1,
+		message: "Downloading",
+		...overrides,
+	};
+}
+
+async function expectTransferDrawerVisible(): Promise<void> {
+	expect(await screen.findByRole("region", { name: transfersRegionName })).toBeVisible();
+	expect(await screen.findByText(visibleTransferKey)).toBeInTheDocument();
+}
+
+async function expectTogglePressed(pressed: boolean): Promise<void> {
+	expect(await screen.findByRole("button", { name: toggleTransfersButtonName })).toHaveAttribute(
+		"aria-pressed",
+		String(pressed),
+	);
+}
+
+function expectTransferDrawerHidden(): void {
+	expect(screen.queryByRole("region", { name: transfersRegionName })).not.toBeInTheDocument();
+	expect(screen.queryByText(visibleTransferKey)).not.toBeInTheDocument();
+}

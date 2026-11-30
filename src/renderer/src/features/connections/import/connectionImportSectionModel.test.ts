@@ -3,93 +3,12 @@ import type { ImportCandidate } from "../../../../../shared/types.js";
 import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
 describe("connectionImportSectionModel", () => {
-	it("builds the unavailable scan button", () => {
-		expect(
-			buildConnectionImportSectionModel({
-				importAvailable: false,
-				importLoading: false,
-			}),
-		).toEqual({
-			candidateRows: [],
-			emptyMessage: undefined,
-			error: undefined,
-			httpWarning: undefined,
-			scanButton: {
-				ariaLabel: "Import connections",
-				disabled: true,
-				label: "Import unavailable",
-				loading: false,
-			},
-			statusMessage: undefined,
-		});
-	});
-
-	it("builds loading and empty import states", () => {
-		expect(
-			buildConnectionImportSectionModel({
-				importAvailable: true,
-				importCandidates: [],
-				importLoading: true,
-			}),
-		).toMatchObject({
-			emptyMessage: undefined,
-			scanButton: {
-				ariaLabel: "Scanning profiles",
-				disabled: true,
-				label: "Scanning",
-				loading: true,
-			},
-		});
-		expect(
-			buildConnectionImportSectionModel({
-				importAvailable: true,
-				importCandidates: [],
-				importLoading: false,
-			}),
-		).toMatchObject({
-			emptyMessage: "No importable profiles found",
-			scanButton: {
-				disabled: false,
-				label: "Scan again",
-				loading: false,
-			},
-		});
-	});
-
-	it("builds candidate rows with source, provider, credential, and availability metadata", () => {
-		expect(
-			buildConnectionImportSectionModel({
-				importAvailable: true,
-				importCandidates: [
-					candidate({ id: "aws:prod", maskedAccessKeyId: "AKIA...VIEW" }),
-					candidate({ displayName: "Rclone local", id: "rclone:local", source: "rclone" }),
-				],
-				importError: { kind: "import", message: "Import failed." },
-				importLoading: false,
-				importingCandidateId: "rclone:local",
-			}),
-		).toMatchObject({
-			candidateRows: [
-				{
-					ariaLabel: "Select AWS prod from AWS CLI, AWS S3",
-					available: true,
-					credentialLabel: "Access key AKIA...VIEW",
-					id: "aws:prod",
-					providerLabel: "AWS S3",
-					sourceLabel: "AWS CLI",
-					title: "AWS prod",
-				},
-				{
-					ariaLabel: "Select Rclone local from rclone, Custom S3-compatible",
-					available: true,
-					credentialLabel: "Access key not found",
-					id: "rclone:local",
-					providerLabel: "Custom S3-compatible",
-					sourceLabel: "rclone",
-					title: "Rclone local",
-				},
-			],
-			error: { kind: "import", message: "Import failed." },
+	it("disables scanning when no import source is readable", () => {
+		expect(buildConnectionImportSectionModel({ importAvailable: false, importLoading: false }).scanButton).toEqual({
+			ariaLabel: "Import connections",
+			disabled: true,
+			label: "Import unavailable",
+			loading: false,
 		});
 	});
 

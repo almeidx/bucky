@@ -42,7 +42,7 @@ export const confirmDeleteDialogFocus: DialogFocus<ConfirmDeleteDialogState> = {
 			firstConnected([...claimed, opener]) ?? document.querySelector<HTMLElement>("[aria-label='Object list']"),
 };
 
-export function isConfirmDeleteDisabled(dialog: ConfirmDeleteDialogState): boolean {
+function isConfirmDeleteDisabled(dialog: ConfirmDeleteDialogState): boolean {
 	return (
 		dialog.versioningStatus === "checking" || (dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue)
 	);

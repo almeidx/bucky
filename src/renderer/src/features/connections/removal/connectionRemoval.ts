@@ -21,12 +21,12 @@ import {
 import { selectConnection } from "../../sidebar/sidebarNavigation.js";
 import { STALE_TAB_LIFECYCLE_STATUS } from "../../tabs/tabLifecycle.js";
 
-export type ConnectionRemovalFollowUp =
+type ConnectionRemovalFollowUp =
 	| { kind: "leave-current" }
 	| { kind: "select-fallback"; connectionId: ConnectionId }
 	| { kind: "clear-active" };
 
-export interface ConnectionRemovalFollowUpInput {
+interface ConnectionRemovalFollowUpInput {
 	activeTab?: BrowseTabState;
 	connections: RendererSnapshot["config"]["connections"];
 	removedConnectionId: ConnectionId;
@@ -61,7 +61,7 @@ export async function confirmRemoveConnection(): Promise<void> {
 	}
 }
 
-export function connectionRemovalFollowUp({
+function connectionRemovalFollowUp({
 	activeTab,
 	connections,
 	removedConnectionId,
@@ -79,11 +79,11 @@ export function connectionRemovalFollowUp({
 		: { kind: "clear-active" };
 }
 
-export function clearedConnectionSelectionPatch(): Partial<BrowseTabState> {
+function clearedConnectionSelectionPatch(): Partial<BrowseTabState> {
 	return { connectionId: undefined, bucket: undefined, ...clearedTabBrowseState() };
 }
 
-export function appStateWithClearedActiveTab(state: AppState, patch: Partial<BrowseTabState>): AppState {
+function appStateWithClearedActiveTab(state: AppState, patch: Partial<BrowseTabState>): AppState {
 	return {
 		...state,
 		tabs: state.tabs.map((item) => (item.id === state.activeTabId ? { ...item, ...patch } : item)),

@@ -20,17 +20,10 @@ const INITIAL_BUCKET_LIST_STATE: BucketListState = {
 };
 
 export const bucketListStore = sessionStore(INITIAL_BUCKET_LIST_STATE, (store) => ({
-	reset(): void {
-		store.setState(() => INITIAL_BUCKET_LIST_STATE);
-	},
 	setField<K extends keyof BucketListState>(key: K, update: Update<BucketListState[K]>): void {
 		store.setState((state) => withField(state, key, update));
 	},
 }));
-
-export function resetBucketList(): void {
-	bucketListStore.actions.reset();
-}
 
 export function setBucketListNotice(update: Update<BucketListNotice | undefined>): void {
 	bucketListStore.actions.setField("bucketListNotice", update);

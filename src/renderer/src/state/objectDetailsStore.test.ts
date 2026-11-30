@@ -1,14 +1,14 @@
+/* @vitest-environment happy-dom */
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { HeadObjectDetails, PreviewResult } from "../../../shared/types.js";
-import { objectDetailsStore, resetObjectDetails, setInspector, setPreview } from "./objectDetailsStore.js";
-
-const inspector: HeadObjectDetails = {
-	bucket: "example-backups",
-	escapedKey: "manifest.json",
-	key: "manifest.json",
-	metadata: { owner: "ops" },
-	s3Uri: "s3://example-backups/manifest.json",
-};
+import type { ConnectionId, PreviewResult, TabId } from "../../../shared/types.js";
+import {
+	type ObjectPreviewTarget,
+	setPreview,
+	setPreviewTarget,
+	useObjectPreview,
+	useObjectPreviewTarget,
+} from "./objectDetailsStore.js";
 
 const preview: PreviewResult = {
 	bytesFetched: 12,
@@ -17,35 +17,30 @@ const preview: PreviewResult = {
 	title: "manifest.json",
 };
 
-function seedObjectDetails(): void {
-	setInspector(inspector);
-	setPreview(preview);
-}
+const target: ObjectPreviewTarget = {
+	key: "manifest.json",
+	source: {
+		tabId: "tab-1" as TabId,
+		connectionId: "connection-1" as ConnectionId,
+		bucket: "example-backups",
+		prefix: "",
+	},
+};
 
 describe("objectDetailsStore", () => {
-	it("preserves the current state object for no-op functional updates", () => {
-		seedObjectDetails();
-		const previous = objectDetailsStore.state;
+	it("forgets the preview target when the preview is cleared, but not when it is replaced", () => {
+		const state = renderHook(() => ({ preview: useObjectPreview(), target: useObjectPreviewTarget() }));
 
-		setInspector((current) => current);
-		setPreview((current) => current);
+		act(() => {
+			setPreviewTarget(target);
+			setPreview(preview);
+			setPreview((current) => current && { ...current, title: "renamed.json" });
+		});
 
-		expect(objectDetailsStore.state).toBe(previous);
-	});
+		expect(state.result.current).toEqual({ preview: { ...preview, title: "renamed.json" }, target });
 
-	it("updates and resets object detail state", () => {
-		seedObjectDetails();
+		act(() => setPreview(undefined));
 
-		expect(objectDetailsStore.state).toEqual({ inspector, preview });
-
-		setInspector((current) => current && { ...current, key: "renamed.json" });
-		setPreview((current) => current && { ...current, title: "renamed.json" });
-
-		expect(objectDetailsStore.state.inspector?.key).toBe("renamed.json");
-		expect(objectDetailsStore.state.preview?.title).toBe("renamed.json");
-
-		resetObjectDetails();
-
-		expect(objectDetailsStore.state).toEqual({});
+		expect(state.result.current).toEqual({ preview: undefined, target: undefined });
 	});
 });

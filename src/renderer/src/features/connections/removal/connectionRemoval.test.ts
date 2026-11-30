@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type {
-	AppState,
 	BrowseTabState,
 	ConnectionId,
 	RendererConnectionMetadata,
@@ -16,7 +15,7 @@ import type { ConnectionSelectionSource } from "../../../state/dialogSources.js"
 import type { DialogState } from "../../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../../state/dialogStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../../state/objectListFocusStore.js";
-import { emptyObjectPage, type ObjectPageState, getObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
+import { type ObjectPageState, getObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import {
 	getRendererActiveTab,
 	getRendererSnapshot,
@@ -25,14 +24,7 @@ import {
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import { STALE_TAB_LIFECYCLE_STATUS } from "../../tabs/tabLifecycle.js";
-import {
-	type ConnectionRemovalFollowUp,
-	type ConnectionRemovalFollowUpInput,
-	appStateWithClearedActiveTab,
-	clearedConnectionSelectionPatch,
-	confirmRemoveConnection,
-	connectionRemovalFollowUp,
-} from "./connectionRemoval.js";
+import { confirmRemoveConnection } from "./connectionRemoval.js";
 
 type RemoveConnection = BuckyApi["removeConnection"];
 type UpdateTab = BuckyApi["updateTab"];
@@ -40,7 +32,6 @@ type UpdateTab = BuckyApi["updateTab"];
 const connectionId = "connection-1" as ConnectionId;
 const fallbackConnectionId = "connection-2" as ConnectionId;
 const tabId = "tab-1" as TabId;
-const inactiveTabId = "tab-2" as TabId;
 const focusedRowId = "object:logs/report.txt";
 
 function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
@@ -96,14 +87,6 @@ function removalDialog(): Extract<DialogState, { kind: "confirm-remove-connectio
 		kind: "confirm-remove-connection",
 		connection: connection(),
 		source: source(),
-	};
-}
-
-function appState(): AppState {
-	return {
-		...makeState(),
-		activeTabId: tabId,
-		tabs: [tab(), tab({ id: inactiveTabId, prefix: "inactive/" })],
 	};
 }
 
@@ -167,11 +150,23 @@ describe("confirming a connection removal", () => {
 		expect(getDialogState()).toEqual({ kind: "none" });
 	});
 
-	it("leaves current context when removing an inactive or stale connection", async () => {
+	it.each([
+		{
+			label: "the tab it was requested from moved on",
+			activeTab: tab({ prefix: "archive/" }),
+			dialog: removalDialog(),
+		},
+		{
+			label: "the removed connection is not the active one",
+			activeTab: tab({ connectionId: fallbackConnectionId }),
+			dialog: { ...removalDialog(), source: undefined },
+		},
+	])("leaves the current context when $label", async ({ activeTab, dialog }) => {
 		const next = rendererSnapshot([connection(fallbackConnectionId)], tab({ prefix: "" }));
 		const { api, confirm } = setup({
-			activeTab: tab({ prefix: "archive/" }),
+			activeTab,
 			api: { removeConnection: vi.fn<RemoveConnection>(async () => next) },
+			dialog,
 		});
 
 		await confirm();
@@ -246,7 +241,19 @@ describe("clearing the active tab after removing the last connection", () => {
 
 		await confirm();
 
-		const clearedTab = { ...tab(), ...clearedConnectionSelectionPatch() };
+		const clearedTab = {
+			...tab(),
+			connectionId: undefined,
+			bucket: undefined,
+			prefix: "",
+			filterText: "",
+			sort: undefined,
+			selectedKeys: [],
+			selectedRowIds: [],
+			loaded: false,
+			historyBack: [],
+			historyForward: [],
+		};
 		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(clearedTab);
 		expect(getRendererActiveTab()).toEqual(clearedTab);
 		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(false);
@@ -327,106 +334,5 @@ describe("clearing the active tab after removing the last connection", () => {
 		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(true);
 		expect(getFocusedRowId()).toBe(focusedRowId);
 		expect(getObjectPage().status).toBe(STALE_TAB_LIFECYCLE_STATUS);
-	});
-});
-
-describe("connectionRemovalFollowUp", () => {
-	it.each<{
-		name: string;
-		input: ConnectionRemovalFollowUpInput;
-		expected: ConnectionRemovalFollowUp;
-	}>([
-		{
-			name: "selects a fallback when a sourced active removal has remaining connections",
-			input: {
-				activeTab: tab(),
-				connections: [connection(fallbackConnectionId)],
-				removedConnectionId: connectionId,
-				source: source(),
-			},
-			expected: { kind: "select-fallback", connectionId: fallbackConnectionId },
-		},
-		{
-			name: "clears active selection when a sourced active removal has no fallback",
-			input: {
-				activeTab: tab(),
-				connections: [],
-				removedConnectionId: connectionId,
-				source: source(),
-			},
-			expected: { kind: "clear-active" },
-		},
-		{
-			name: "leaves current context when the sourced active tab moved on",
-			input: {
-				activeTab: tab({ prefix: "archive/" }),
-				connections: [connection(fallbackConnectionId)],
-				removedConnectionId: connectionId,
-				source: source(),
-			},
-			expected: { kind: "leave-current" },
-		},
-		{
-			name: "leaves current context when the removed connection was not active",
-			input: {
-				activeTab: tab({ connectionId: fallbackConnectionId }),
-				connections: [],
-				removedConnectionId: connectionId,
-			},
-			expected: { kind: "leave-current" },
-		},
-		{
-			name: "uses the active tab for unsourced active removals with a fallback",
-			input: {
-				activeTab: tab(),
-				connections: [connection(fallbackConnectionId)],
-				removedConnectionId: connectionId,
-			},
-			expected: { kind: "select-fallback", connectionId: fallbackConnectionId },
-		},
-		{
-			name: "uses the active tab for unsourced active removals without a fallback",
-			input: {
-				activeTab: tab(),
-				connections: [],
-				removedConnectionId: connectionId,
-			},
-			expected: { kind: "clear-active" },
-		},
-	])("$name", ({ input, expected }) => {
-		expect(connectionRemovalFollowUp(input)).toEqual(expected);
-	});
-});
-
-describe("connection removal cleanup state", () => {
-	it("builds the cleared active-tab patch and applies it only to the active tab", () => {
-		const patch = clearedConnectionSelectionPatch();
-		expect(patch).toEqual({
-			connectionId: undefined,
-			bucket: undefined,
-			prefix: "",
-			filterText: "",
-			sort: undefined,
-			selectedKeys: [],
-			selectedRowIds: [],
-			loaded: false,
-			historyBack: [],
-			historyForward: [],
-		});
-
-		expect(appStateWithClearedActiveTab(appState(), patch)).toEqual({
-			...appState(),
-			tabs: [{ ...tab(), ...patch }, tab({ id: inactiveTabId, prefix: "inactive/" })],
-		});
-	});
-
-	it("builds cleared object pages", () => {
-		expect(emptyObjectPage("Choose a connection.")).toEqual({
-			rows: [],
-			isTruncated: false,
-			loading: false,
-			status: "Choose a connection.",
-			fullyLoaded: false,
-		});
 	});
 });

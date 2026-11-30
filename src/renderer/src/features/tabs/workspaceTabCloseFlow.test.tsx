@@ -15,14 +15,76 @@ import {
 	renderWithMockApi,
 	tabId,
 } from "../../test/appTestHarness.js";
-import {
-	bucketObjectListPrefix,
-	connectionShellTab,
-	dbSnapshotsTab,
-	logsArchiveTab,
-	stateWithDbSnapshotsTab,
-	stateWithSecondTab,
-} from "./workspaceTabCloseFlowTestHelpers.js";
+
+type ListPrefix = BuckyApi["listPrefix"];
+
+function stateWithSecondTab(second: BrowseTabState) {
+	const state = makeState();
+	const active = state.tabs[0]!;
+	state.tabs = [active, second];
+	return state;
+}
+
+function stateWithDbSnapshotsTab(patch: Partial<BrowseTabState> = {}) {
+	return stateWithSecondTab(dbSnapshotsTab(patch));
+}
+
+function bucketObjectListPrefix() {
+	return vi.fn<ListPrefix>(async (request) => ({
+		bucket: request.bucket,
+		prefix: request.prefix,
+		rows: [
+			{
+				id: `object:${request.bucket}.txt`,
+				type: "object" as const,
+				key: `${request.bucket}.txt`,
+				displayName: `${request.bucket}.txt`,
+				size: 10,
+			},
+		],
+		isTruncated: false,
+		loadedCount: 1,
+		statusMessage: "End of prefix.",
+	}));
+}
+
+function connectionShellTab(patch: Partial<BrowseTabState> = {}): BrowseTabState {
+	return {
+		id: "tab_second" as TabId,
+		connectionId,
+		prefix: "",
+		filterText: "",
+		selectedKeys: [],
+		loaded: false,
+		...patch,
+	};
+}
+
+function dbSnapshotsTab(patch: Partial<BrowseTabState> = {}): BrowseTabState {
+	return {
+		id: "tab_second" as TabId,
+		connectionId,
+		bucket: "db-snapshots",
+		prefix: "",
+		filterText: "",
+		selectedKeys: [],
+		loaded: false,
+		...patch,
+	};
+}
+
+function logsArchiveTab(patch: Partial<BrowseTabState> = {}): BrowseTabState {
+	return {
+		id: "tab_third" as TabId,
+		connectionId,
+		bucket: "logs",
+		prefix: "archive/",
+		filterText: "",
+		selectedKeys: [],
+		loaded: false,
+		...patch,
+	};
+}
 
 type CloseTab = BuckyApi["closeTab"];
 type ListBuckets = BuckyApi["listBuckets"];

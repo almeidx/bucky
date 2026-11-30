@@ -22,16 +22,6 @@ export function sourceObjectRow(overrides: SourceObjectRowOverrides = {}): Objec
 	});
 }
 
-export function destinationObjectRow(): ObjectRow {
-	return makeObjectRow({
-		key: "api/schema.json",
-		prefix: "api/",
-		type: "object",
-		size: 84,
-		contentType: "application/json",
-	});
-}
-
 export async function renderSingleFileRenameRows(
 	rows: ObjectRow[],
 	apiOverrides: Partial<BuckyApi> = {},

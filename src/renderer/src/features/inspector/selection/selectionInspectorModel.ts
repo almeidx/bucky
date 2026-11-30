@@ -1,7 +1,7 @@
 import { formatCount } from "../../../../../shared/modelFormatting.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 
-export const SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT = 8;
+const SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT = 8;
 
 export interface SelectionInspectorModel {
 	folderMarkerCount: number;

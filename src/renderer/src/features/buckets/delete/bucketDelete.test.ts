@@ -33,7 +33,7 @@ import { type ObjectPageState, getObjectPage, setObjectPage } from "../../../sta
 import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { confirmDeleteBucket, planBucketDeleteConfirmation, requestDeleteBucket } from "./bucketDelete.js";
+import { confirmDeleteBucket, requestDeleteBucket } from "./bucketDelete.js";
 
 type DeleteBucketDialog = Extract<DialogState, { kind: "confirm-delete-bucket" }>;
 
@@ -522,122 +522,76 @@ describe("confirming a bucket deletion", () => {
 	});
 });
 
-describe("planning a bucket delete confirmation", () => {
-	const activeTab = tab();
-	const staleExpectation = { kind: "stale", bucket: bucket(), source };
-
+describe("confirming against a changed workspace", () => {
 	it.each([
+		{ label: "no tab is active", workspace: () => snapshot({ activeTabId: "closed-tab" as TabId }) },
 		{
-			label: "no-op for a closed dialog",
-			dialog: { kind: "none" } satisfies DialogState,
-			tab: activeTab,
-			expected: { kind: "noop" },
+			label: "the active tab shows another connection",
+			workspace: () => snapshot({ tabs: [tab({ connectionId: otherConnectionId })] }),
 		},
-		{
-			label: "no-op until the typed confirmation matches",
-			dialog: deleteDialog({ typed: "example" }),
-			tab: activeTab,
-			expected: { kind: "noop" },
-		},
-		{
-			label: "stale for another active tab",
-			dialog: deleteDialog(),
-			tab: { ...activeTab, id: "other-tab" as TabId },
-			expected: staleExpectation,
-		},
-		{
-			label: "stale without an active tab",
-			dialog: deleteDialog(),
-			tab: undefined,
-			expected: staleExpectation,
-		},
-		{
-			label: "stale for another connection",
-			dialog: deleteDialog(),
-			tab: { ...activeTab, connectionId: otherConnectionId },
-			expected: staleExpectation,
-		},
-	])("plans $label", ({ dialog, tab: active, expected }) => {
-		expect(planBucketDeleteConfirmation(dialog, active, snapshot())).toEqual(expected);
+	])("closes the confirmation as stale when $label", async ({ workspace }) => {
+		const { api, confirm } = setup({ snapshot: workspace() });
+
+		await confirm();
+
+		expect(api.deleteBucket).not.toHaveBeenCalled();
+		expect(api.updateConnection).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(getObjectPage().status).toBe(staleStatus);
 	});
 
-	it("plans provider bucket deletions for active remote buckets", () => {
-		expect(planBucketDeleteConfirmation(deleteDialog(), activeTab, snapshot())).toEqual({
-			kind: "delete-provider",
-			bucket: bucket(),
-			removePinnedBucket: false,
-			source,
-		});
-		const pinnedVerified = bucket({ manuallyPinned: true });
-		expect(planBucketDeleteConfirmation(deleteDialog({ bucket: pinnedVerified }), activeTab, snapshot())).toEqual({
-			kind: "delete-provider",
-			bucket: pinnedVerified,
-			removePinnedBucket: false,
-			source,
-		});
-	});
-
-	it("plans pinned-bucket removal requests from the current snapshot", () => {
-		const missingBucket = missingPinnedBucket();
-		const dialog = deleteDialog({ bucket: missingBucket, typed: "missing-archive" });
-
-		expect(planBucketDeleteConfirmation(dialog, activeTab, snapshot())).toEqual({
-			kind: "remove-pinned",
-			bucket: missingBucket,
-			removePinnedBucket: true,
-			source,
-			update: {
-				id: connectionId,
-				pinnedBuckets: ["example-backups"],
-			},
-		});
-		expect(planBucketDeleteConfirmation(dialog, activeTab, undefined)).toEqual({
-			kind: "stale",
-			bucket: missingBucket,
-			source,
-		});
-	});
-
-	it("is stale when the source connection is no longer configured", () => {
+	it("closes a pin removal as stale when its connection is no longer configured", async () => {
 		const missingSource = { ...source, connectionId: "missing-connection" as ConnectionId };
-		const dialog = deleteDialog({ bucket: missingPinnedBucket(), source: missingSource, typed: "missing-archive" });
+		const { api, confirm } = setup({
+			dialog: deleteDialog({ bucket: missingPinnedBucket(), source: missingSource, typed: "missing-archive" }),
+			snapshot: snapshot({ tabs: [tab({ connectionId: missingSource.connectionId })] }),
+		});
 
-		expect(
-			planBucketDeleteConfirmation(
-				dialog,
-				{ ...activeTab, connectionId: missingSource.connectionId },
-				snapshot({ pinnedBuckets: ["unrelated"] }),
-			),
-		).toEqual({ kind: "stale", bucket: dialog.bucket, source: missingSource });
+		await confirm();
+
+		expect(api.updateConnection).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(getObjectPage().status).toBe(staleStatus);
 	});
+});
 
-	it("takes the pinned buckets from the source connection only", () => {
+describe("removing a pinned bucket", () => {
+	it("takes the pinned buckets from the source connection only", async () => {
 		const base = snapshot();
 		const sourceConnection = base.config.connections[0]!;
-		const multiConnection: RendererSnapshot = {
-			...base,
-			config: {
-				...base.config,
-				connections: [{ ...sourceConnection, id: otherConnectionId, pinnedBuckets: ["other"] }, sourceConnection],
+		const { api, confirm } = setup({
+			dialog: deleteDialog({ bucket: missingPinnedBucket(), typed: "missing-archive" }),
+			snapshot: {
+				...base,
+				config: {
+					...base.config,
+					connections: [{ ...sourceConnection, id: otherConnectionId, pinnedBuckets: ["other"] }, sourceConnection],
+				},
 			},
-		};
-		const dialog = deleteDialog({ bucket: missingPinnedBucket(), typed: "missing-archive" });
+		});
 
-		expect(planBucketDeleteConfirmation(dialog, activeTab, multiConnection)).toMatchObject({
-			kind: "remove-pinned",
-			update: { id: connectionId, pinnedBuckets: ["example-backups"] },
+		await confirm();
+
+		expect(api.updateConnection).toHaveBeenCalledExactlyOnceWith({
+			id: connectionId,
+			pinnedBuckets: ["example-backups"],
 		});
 	});
 
 	it.each([
 		{ label: "every entry of the removed name", name: "logs", pinnedBuckets: ["example-backups", "logs", "logs"] },
 		{ label: "nothing when the name is not pinned", name: "missing", pinnedBuckets: ["example-backups"] },
-	])("removes $label from the pinned buckets", ({ name, pinnedBuckets }) => {
-		const dialog = deleteDialog({ bucket: missingPinnedBucket(name), typed: name });
+	])("removes $label from the pinned buckets", async ({ name, pinnedBuckets }) => {
+		const { api, confirm } = setup({
+			dialog: deleteDialog({ bucket: missingPinnedBucket(name), typed: name }),
+			snapshot: snapshot({ pinnedBuckets }),
+		});
 
-		expect(planBucketDeleteConfirmation(dialog, activeTab, snapshot({ pinnedBuckets }))).toMatchObject({
-			kind: "remove-pinned",
-			update: { id: connectionId, pinnedBuckets: ["example-backups"] },
+		await confirm();
+
+		expect(api.updateConnection).toHaveBeenCalledExactlyOnceWith({
+			id: connectionId,
+			pinnedBuckets: ["example-backups"],
 		});
 	});
 });

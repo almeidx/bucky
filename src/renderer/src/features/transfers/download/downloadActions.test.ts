@@ -17,15 +17,9 @@ import {
 	tabId,
 } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	STALE_DOWNLOAD_SELECTION_STATUS,
-	chooseDownloadDestination,
-	confirmDownload,
-	defaultDownloadStartRequest,
-	downloadOptionsDialogState,
-	requestDownload,
-	type DownloadDestinationKind,
-} from "./downloadActions.js";
+import { chooseDownloadDestination, confirmDownload, requestDownload } from "./downloadActions.js";
+
+type DownloadDestinationKind = DownloadDialogState["destinationKind"];
 
 type ChooseDirectory = BuckyApi["chooseDirectory"];
 type ChooseSavePath = BuckyApi["chooseSavePath"];
@@ -48,7 +42,13 @@ const manifestRow: ObjectRow = {
 	displayName: "manifest.json",
 };
 
-const stalePage = { ...objectPage(), status: STALE_DOWNLOAD_SELECTION_STATUS };
+const nestedRow: ObjectRow = { id: "object:logs/app.log", type: "object", key: "logs/app.log", displayName: "app.log" };
+const prefixRow: ObjectRow = { id: "prefix:configs/", type: "prefix", key: "configs/", displayName: "configs" };
+
+const stalePage = {
+	...objectPage(),
+	status: "Download selection changed. Select the items again to start a download.",
+};
 
 describe("requestDownload", () => {
 	it("opens options when the stored-default target already exists", async () => {
@@ -62,25 +62,113 @@ describe("requestDownload", () => {
 
 		expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
 		expect(api.startDownload).not.toHaveBeenCalled();
-		expect(getDialogState()).toEqual(
-			downloadOptionsDialogState({ keys: ["manifest.json"], prefixes: [] }, source, "/tmp/default-downloads"),
-		);
+		expect(getDialogState()).toEqual(downloadDialog({ destination: "/tmp/default-downloads" }));
 		expect(getDownloadAttempt()).toBeUndefined();
 	});
 
 	it("starts the stored-default request when the target is available", async () => {
 		const api = seed({
 			api: { localPathExists: vi.fn<LocalPathExists>(async () => false) },
+			config: { defaultDownloadDirectory: "/tmp/default-downloads/" },
+			dialog: { kind: "none" },
+		});
+
+		await requestDownload(false, [nestedRow], source);
+
+		expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/app.log");
+		expect(api.startDownload).toHaveBeenCalledWith({
+			connectionId,
+			bucket: "example-backups",
+			keys: ["logs/app.log"],
+			prefixes: [],
+			destination: "/tmp/default-downloads/",
+			destinationKind: "directory",
+			pathLayout: "selection",
+			conflictPolicy: "ask",
+		});
+		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(getDownloadAttempt()).toBeUndefined();
+	});
+
+	it.each([
+		{
+			name: "no default destination is stored, offering to remember one",
+			config: {},
+			forceOptions: false,
+			dialog: { destination: "", rememberDefault: true, alwaysAsk: false },
+		},
+		{
+			name: "options are asked for despite a stored default",
+			config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+			forceOptions: true,
+			dialog: { destination: "/tmp/default-downloads", rememberDefault: false, alwaysAsk: false },
+		},
+		{
+			name: "preferences say to always ask",
+			config: { defaultDownloadDirectory: "/tmp/default-downloads", alwaysAskDownloadDirectory: true },
+			forceOptions: false,
+			dialog: { destination: "/tmp/default-downloads", rememberDefault: false, alwaysAsk: true },
+		},
+	])("opens the dialog without checking a target when $name", async ({ config, forceOptions, dialog }) => {
+		const api = seed({ config, dialog: { kind: "none" } });
+
+		await requestDownload(forceOptions, [manifestRow], source);
+
+		expect(api.localPathExists).not.toHaveBeenCalled();
+		expect(api.startDownload).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual(downloadDialog(dialog));
+	});
+
+	it.each([
+		{
+			selection: "an object with a prefix",
+			rows: [manifestRow, prefixRow],
+			keys: ["manifest.json"],
+			prefixes: ["configs/"],
+		},
+		{
+			selection: "several objects",
+			rows: [manifestRow, nestedRow],
+			keys: ["manifest.json", "logs/app.log"],
+			prefixes: [],
+		},
+		{ selection: "a prefix alone", rows: [prefixRow], keys: [], prefixes: ["configs/"] },
+	])("opens stored-default options instead of quick-starting $selection", async ({ rows, keys, prefixes }) => {
+		const api = seed({ config: { defaultDownloadDirectory: "/tmp/default-downloads" }, dialog: { kind: "none" } });
+
+		await requestDownload(false, rows, source);
+
+		expect(api.localPathExists).not.toHaveBeenCalled();
+		expect(api.startDownload).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual(downloadDialog({ keys, prefixes, destination: "/tmp/default-downloads" }));
+	});
+
+	it.each([
+		{ settlement: "the target is missing", settle: async () => false },
+		{ settlement: "the target already exists", settle: async () => true },
+		{
+			settlement: "the target check fails",
+			settle: async (): Promise<boolean> => {
+				throw new Error("Path probe unavailable.");
+			},
+		},
+	])("does not act on a stored-default download when the tab changes before $settlement", async ({ settle }) => {
+		const api = seed({
+			api: {
+				localPathExists: vi.fn<LocalPathExists>(async () => {
+					switchActiveTab();
+					return settle();
+				}),
+			},
 			config: { defaultDownloadDirectory: "/tmp/default-downloads" },
 			dialog: { kind: "none" },
 		});
 
 		await requestDownload(false, [manifestRow], source);
 
-		expect(api.startDownload).toHaveBeenCalledWith(
-			defaultDownloadStartRequest({ keys: ["manifest.json"], prefixes: [] }, source, "/tmp/default-downloads"),
-		);
+		expect(api.startDownload).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(getObjectPage()).toEqual(stalePage);
 		expect(getDownloadAttempt()).toBeUndefined();
 	});
 });
@@ -108,6 +196,7 @@ describe("confirmDownload", () => {
 		await confirmDownload();
 
 		expect(api.chooseDirectory).not.toHaveBeenCalled();
+		expect(api.setDownloadPreferences).not.toHaveBeenCalled();
 		expect(api.startDownload).toHaveBeenCalledWith({
 			connectionId,
 			bucket: "example-backups",
@@ -360,6 +449,58 @@ describe("confirmDownload", () => {
 			expect(getDialogState()).toEqual({ kind: "none" });
 			expect(getObjectPage()).toEqual(stalePage);
 		});
+
+		it("saves a changed always-ask preference without replacing the stored default", async () => {
+			const api = seed({
+				config: { defaultDownloadDirectory: "/tmp/current-default", alwaysAskDownloadDirectory: false },
+				dialog: downloadDialog({ destination: "/tmp/one-off", alwaysAsk: true }),
+			});
+
+			await confirmDownload();
+
+			expect(api.setDownloadPreferences).toHaveBeenCalledWith("/tmp/current-default", true);
+			expect(api.startDownload).toHaveBeenCalledWith(expect.objectContaining({ destination: "/tmp/one-off" }));
+		});
+
+		it("never remembers an exact file path as the default directory", async () => {
+			const api = seed({
+				dialog: downloadDialog({
+					destination: "/tmp/exact-file.json",
+					destinationKind: "file",
+					rememberDefault: true,
+					conflictPolicy: "overwrite",
+				}),
+			});
+
+			await confirmDownload();
+
+			expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+			expect(api.startDownload).toHaveBeenCalledWith(
+				expect.objectContaining({
+					destination: "/tmp/exact-file.json",
+					destinationKind: "file",
+					conflictPolicy: "overwrite",
+				}),
+			);
+		});
+
+		it("leaves a dialog that changed while the download was starting open", async () => {
+			const dialog = downloadDialog({ destination: "/tmp/downloads" });
+			const changed = { ...dialog, alwaysAsk: true };
+			seed({
+				api: {
+					startDownload: vi.fn<StartDownload>(async () => {
+						setDialog(changed);
+						return makeOperationReport("operation-1", "download");
+					}),
+				},
+				dialog,
+			});
+
+			await confirmDownload();
+
+			expect(getDialogState()).toBe(changed);
+		});
 	});
 });
 
@@ -504,6 +645,23 @@ describe("chooseDownloadDestination", () => {
 
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage()).toEqual(stalePage);
+	});
+
+	it("leaves a dialog that replaced the one the picker was opened from untouched", async () => {
+		const replacement = pickerDialog({ keys: ["other.json"] });
+		seed({
+			api: {
+				chooseDirectory: vi.fn<ChooseDirectory>(async () => {
+					setDialog(replacement);
+					return "/tmp/picked-directory";
+				}),
+			},
+			dialog: pickerDialog(),
+		});
+
+		await chooseDownloadDestination("directory");
+
+		expect(getDialogState()).toBe(replacement);
 	});
 
 	it("does not open pickers when the active dialog is not a download", async () => {

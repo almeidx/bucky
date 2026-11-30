@@ -47,7 +47,7 @@ interface ObjectTableSortActionPlanOptions {
 	tableSort?: ObjectTableSortState;
 }
 
-export function objectTableSortActionPlan({
+function objectTableSortActionPlan({
 	column,
 	loadAllSortAvailable,
 	pageFullyLoaded,

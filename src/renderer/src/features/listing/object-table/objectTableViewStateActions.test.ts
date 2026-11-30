@@ -22,6 +22,16 @@ describe("requestSort", () => {
 		expect(getDialogState()).toEqual({ kind: "none" });
 	});
 
+	it("marks the sort incomplete while the listing is not known to be fully loaded", async () => {
+		const api = setup({}, { fullyLoaded: false, isTruncated: false });
+
+		await requestSort("lastModified");
+
+		expect(api.updateTab).toHaveBeenCalledWith(
+			expect.objectContaining({ sort: { column: "lastModified", direction: "asc", complete: false } }),
+		);
+	});
+
 	it("routes truncated pages to load-all only while a bucket target is active", async () => {
 		const withoutBucket = setup({ bucket: undefined }, { fullyLoaded: false, isTruncated: true });
 

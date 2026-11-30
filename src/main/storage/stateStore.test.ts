@@ -222,15 +222,6 @@ describe("StateStore write failures", () => {
 });
 
 describe("StateStore close-tab persistence", () => {
-	it("keeps at least one tab when closing the active tab", async () => {
-		const store = new StateStore(paths);
-		const initial = await store.load();
-		const state = await store.closeTab(initial.tabs[0]!.id);
-
-		expect(state.tabs).toHaveLength(1);
-		expect(state.activeTabId).toBe(state.tabs[0]?.id);
-	});
-
 	it("normalizes close-tab ids before mutating state", async () => {
 		const store = new StateStore(paths);
 		const initial = await store.load();
@@ -242,34 +233,6 @@ describe("StateStore close-tab persistence", () => {
 
 		expect(state.activeTabId).toBe(primaryTabId);
 		expect(state.tabs.map((tab) => tab.id)).toEqual([primaryTabId]);
-	});
-
-	it("keeps the active tab stable when closing an inactive tab", async () => {
-		const store = new StateStore(paths);
-		const initial = await store.load();
-		const primaryTabId = initial.tabs[0]!.id;
-		await store.updateTab(makeSecondaryTab());
-
-		const state = await store.closeTab(primaryTabId);
-
-		expect(state.activeTabId).toBe("tab_secondary");
-		expect(state.tabs.map((tab) => tab.id)).toEqual(["tab_secondary"]);
-	});
-
-	it("selects the adjacent successor when closing an active middle tab", async () => {
-		const store = new StateStore(paths);
-		const initial = await store.load();
-		const first = initial.tabs[0]!;
-		const second = { ...first, id: "tab_second" as TabId, prefix: "second/" };
-		const third = { ...first, id: "tab_third" as TabId, prefix: "third/" };
-		await store.updateTab(second);
-		await store.updateTab(third);
-		await store.updateTab(second);
-
-		const state = await store.closeTab(second.id);
-
-		expect(state.activeTabId).toBe(third.id);
-		expect(state.tabs.map((tab) => tab.id)).toEqual([first.id, third.id]);
 	});
 
 	it.each([

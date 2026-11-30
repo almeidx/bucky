@@ -19,18 +19,13 @@ import {
 } from "../../app/request-guards/requestGuards.js";
 import { resetAppSession } from "../../state/appSession.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import {
-	getObjectPage,
-	INITIAL_OBJECT_PAGE_STATE,
-	type ObjectPageState,
-	objectPageStore,
-	setObjectPage,
-} from "../../state/objectPageStore.js";
+import { getObjectPage, type ObjectPageState, objectPageStore, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { requestLifecycleStore } from "../../state/requestLifecycleStore.js";
+import { nextTick } from "../../test/appTestAsync.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import { loadInitialSnapshot, loadStartupPrefix } from "./startup.js";
+import { loadInitialSnapshot } from "./startup.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
 type UpdateTab = BuckyApi["updateTab"];
@@ -111,7 +106,7 @@ function snapshot(
 	};
 }
 
-/** Seeds the stores with the snapshot startup restored `active` from and installs the api the load runs against. */
+/** Installs an api whose startup snapshot has `active` as its active tab; startup itself runs through `run`. */
 function setup(
 	options: {
 		active?: BrowseTabState;
@@ -128,15 +123,25 @@ function setup(
 		connection: options.connection,
 		rowSoftCeiling: options.rowSoftCeiling,
 	});
-	setRendererSnapshot(next);
 	if (options.page) {
 		setObjectPage(options.page);
 	}
 	const api = installMockApi(next, {
+		snapshot: vi.fn<BuckyApi["snapshot"]>(async () => next),
 		listPrefix: options.listPrefix ?? vi.fn<ListPrefix>(async () => listResult()),
 		...(options.updateTab ? { updateTab: options.updateTab } : {}),
 	});
-	return { active, api, next, run: () => loadStartupPrefix(active, next) };
+	return {
+		active,
+		api,
+		next,
+		/** Resolves once the snapshot is applied and the startup list call is in flight. */
+		start: loadInitialSnapshot,
+		async run(): Promise<void> {
+			await loadInitialSnapshot();
+			await nextTick();
+		},
+	};
 }
 
 function failingList(error: unknown): ListPrefix {
@@ -164,7 +169,7 @@ function pageListRequest() {
 	return requestLifecycleStore.state.pageListRequest;
 }
 
-describe("loadStartupPrefix", () => {
+describe("startup prefix load", () => {
 	describe("request lifecycle", () => {
 		it.each([
 			{ name: "a connection and bucket", active: tab({ bucket: undefined, connectionId: undefined }) },
@@ -172,19 +177,20 @@ describe("loadStartupPrefix", () => {
 			{ name: "a bucket", active: tab({ bucket: undefined }) },
 		])("does nothing for active tabs without $name", async ({ active }) => {
 			const { api, run } = setup({ active });
+			const page = getObjectPage();
 
 			await run();
 
 			expect(api.listPrefix).not.toHaveBeenCalled();
 			expect(pageListRequest()).toBeUndefined();
-			expect(getObjectPage()).toEqual(INITIAL_OBJECT_PAGE_STATE);
+			expect(getObjectPage()).toBe(page);
 		});
 
 		it("starts and finishes a refresh request around the startup list call", async () => {
 			const { listPrefix, settle } = pendingList();
-			const { api, run } = setup({ listPrefix });
+			const { api, start } = setup({ listPrefix });
 
-			const load = run();
+			await start();
 
 			expect(pageListRequest()).toEqual({
 				requestId: "prefix-1",
@@ -201,7 +207,7 @@ describe("loadStartupPrefix", () => {
 			});
 
 			settle(undefined);
-			await load;
+			await nextTick();
 
 			expect(pageListRequest()).toBeUndefined();
 		});
@@ -211,11 +217,15 @@ describe("loadStartupPrefix", () => {
 		it("loads the startup prefix, persists tab state, and opens the soft-ceiling dialog", async () => {
 			const rows = [row("logs/a.txt"), row("logs/b.txt")];
 			const { active, api, next, run } = setup({
-				listPrefix: vi.fn<ListPrefix>(async () => listResult({ rows, isTruncated: true })),
+				// The ceiling that counts is the startup snapshot's, whatever the store holds by the time the list returns.
+				listPrefix: vi.fn<ListPrefix>(async () => {
+					setRendererSnapshot(
+						(current) => current && { ...current, config: { ...current.config, rowSoftCeiling: 1000 } },
+					);
+					return listResult({ rows, isTruncated: true });
+				}),
 				rowSoftCeiling: 2,
 			});
-			// The ceiling that counts is the startup snapshot's, whatever the store holds by the time the list returns.
-			setRendererSnapshot({ ...next, config: { ...next.config, rowSoftCeiling: 1000 } });
 
 			await run();
 
@@ -335,12 +345,10 @@ describe("loadStartupPrefix", () => {
 		}>([
 			{ reason: "the error is not a region mismatch", error: { ...regionError, category: "network" } },
 			{ reason: "the detected region is blank", error: { ...regionError, correctRegion: "   " } },
-			{ reason: "the tab has no connection", active: tab({ connectionId: undefined }) },
 			{
 				reason: "the tab connection is unknown",
 				active: tab({ connectionId: "missing-connection" as ConnectionId }),
 			},
-			{ reason: "the tab has no bucket", active: tab({ bucket: undefined }) },
 			{
 				reason: "the remembered bucket region already matches",
 				connection: { bucketRegions: { "example-backups": "eu-west-1" } },
@@ -378,12 +386,12 @@ describe("loadStartupPrefix", () => {
 			"exits quietly for superseded list $outcome while finishing the request",
 			async ({ listError }) => {
 				const { listPrefix, settle } = pendingList();
-				const { api, next, run } = setup({ listPrefix });
+				const { api, next, start } = setup({ listPrefix });
 
-				const load = run();
+				await start();
 				const newerRequest = beginPageListRequest("refresh");
 				settle(listError);
-				await load;
+				await nextTick();
 
 				expect(getObjectPage().status).toBe("Loading prefix.");
 				expect(api.updateTab).not.toHaveBeenCalled();
@@ -396,13 +404,13 @@ describe("loadStartupPrefix", () => {
 		it.each(outcomes)("records stale status for list $outcome after the active tab changed", async ({ listError }) => {
 			const page = loadingObjectPage();
 			const { listPrefix, settle } = pendingList();
-			const { api, run } = setup({ listPrefix, page });
+			const { api, start } = setup({ listPrefix, page });
 			const switched = snapshot({ activeTab: otherTab() });
 
-			const load = run();
+			await start();
 			setRendererSnapshot(switched);
 			settle(listError);
-			await load;
+			await nextTick();
 
 			expect(getObjectPage()).toEqual({ ...page, loading: false, status: STALE_ACTIVATION_STATUS });
 			expect(api.updateTab).not.toHaveBeenCalled();
@@ -416,12 +424,12 @@ describe("loadStartupPrefix", () => {
 			{ outcome: "failures", listError: new Error("Provider aborted.") },
 		])("preserves cancellation state for canceled list $outcome", async ({ listError }) => {
 			const { listPrefix, settle } = pendingList();
-			const { api, next, run } = setup({ listPrefix });
+			const { api, next, start } = setup({ listPrefix });
 
-			const load = run();
+			await start();
 			cancelPageListRequest();
 			settle(listError);
-			await load;
+			await nextTick();
 
 			expect(getObjectPage()).toMatchObject({ rows: [], loading: false, status: "Prefix load canceled." });
 			expect(api.updateTab).not.toHaveBeenCalled();
@@ -492,15 +500,15 @@ describe("loadStartupPrefix", () => {
 			},
 		])("preserves cancellation state when canceled persistence $settlement", async ({ settle }) => {
 			const persistence = Promise.withResolvers<AppState>();
-			const { active, api, next, run } = setup({
+			const { active, api, next, start } = setup({
 				updateTab: vi.fn<UpdateTab>(() => persistence.promise),
 			});
 
-			const load = run();
+			await start();
 			await vi.waitFor(() => expect(api.updateTab).toHaveBeenCalledOnce());
 			cancelPageListRequest();
 			settle(persistence, active);
-			await load;
+			await nextTick();
 
 			expect(getObjectPage()).toMatchObject({
 				rows: [{ key: "logs/report.txt" }],

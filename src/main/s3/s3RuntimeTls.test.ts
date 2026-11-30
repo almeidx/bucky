@@ -26,7 +26,10 @@ const proxyEnvironmentKeys = [
 	"npm_config_no_proxy",
 ];
 
-describe("S3 endpoint TLS over real connections", () => {
+const bucketListXml =
+	'<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Buckets><Bucket><Name>local-test-bucket</Name></Bucket></Buckets></ListAllMyBucketsResult>';
+
+describe("S3 endpoint TLS and proxy routing over real connections", () => {
 	const clients: S3Client[] = [];
 	const serverClosers: (() => Promise<void>)[] = [];
 
@@ -119,7 +122,51 @@ describe("S3 endpoint TLS over real connections", () => {
 		expect(endpoint.requests).toBe(0);
 	});
 
+	describe("plain-http endpoints", () => {
+		it("sends requests through the proxy from the environment", async () => {
+			const endpoint = await startPlainServer();
+			const proxy = await startPlainServer();
+			vi.stubEnv("http_proxy", proxy.url);
+
+			await expect(listBuckets(endpoint.url, {})).resolves.toMatchObject({ Buckets: [{ Name: "local-test-bucket" }] });
+
+			// A forward proxy receives the absolute URL of the endpoint it is asked to reach.
+			expect(proxy.requestUrls).toEqual([`${endpoint.url}/?x-id=ListBuckets`]);
+			expect(endpoint.requestUrls).toEqual([]);
+		});
+
+		it("bypasses the proxy for NO_PROXY hosts", async () => {
+			const endpoint = await startPlainServer();
+			const proxy = await startPlainServer();
+			vi.stubEnv("HTTP_PROXY", proxy.url);
+			vi.stubEnv("NO_PROXY", "127.0.0.1");
+
+			await expect(listBuckets(endpoint.url, {})).resolves.toMatchObject({ Buckets: [{ Name: "local-test-bucket" }] });
+
+			expect(endpoint.requestUrls).toHaveLength(1);
+			expect(proxy.requestUrls).toEqual([]);
+		});
+
+		async function startPlainServer() {
+			const requestUrls: string[] = [];
+			const server = createHttpServer((request, response) => {
+				requestUrls.push(request.url ?? "");
+				response.writeHead(200, { "content-type": "application/xml" });
+				response.end(bucketListXml);
+			});
+			return { url: `http://127.0.0.1:${await listen(server)}`, requestUrls };
+		}
+	});
+
 	async function listBuckets(
+		endpoint: string,
+		tls: Partial<Pick<ConnectionMetadata, "customCaBundlePath" | "skipTlsVerify">>,
+	) {
+		const client = await endpointClient(endpoint, tls);
+		return client.send(new ListBucketsCommand({}), { abortSignal: AbortSignal.timeout(3_000) });
+	}
+
+	async function endpointClient(
 		endpoint: string,
 		tls: Partial<Pick<ConnectionMetadata, "customCaBundlePath" | "skipTlsVerify">>,
 	) {
@@ -149,7 +196,7 @@ describe("S3 endpoint TLS over real connections", () => {
 		);
 		const { client } = await runtime.bundle(connection.id);
 		clients.push(client);
-		return client.send(new ListBucketsCommand({}), { abortSignal: AbortSignal.timeout(3_000) });
+		return client;
 	}
 
 	async function startEndpoint() {
@@ -157,9 +204,7 @@ describe("S3 endpoint TLS over real connections", () => {
 		const server = createHttpsServer(await certificate(), (_request, response) => {
 			state.requests += 1;
 			response.writeHead(200, { "content-type": "application/xml" });
-			response.end(
-				'<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Buckets><Bucket><Name>local-test-bucket</Name></Bucket></Buckets></ListAllMyBucketsResult>',
-			);
+			response.end(bucketListXml);
 		});
 		state.url = `https://127.0.0.1:${await listen(server)}`;
 		return state;

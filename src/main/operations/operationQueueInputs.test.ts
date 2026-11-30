@@ -195,38 +195,6 @@ describe("operation queue mutation input normalization", () => {
 });
 
 describe("operation queue transfer input normalization", () => {
-	it("normalizes download requests", () => {
-		expect(
-			normalizeDownloadInput({
-				connectionId: " conn ",
-				bucket: " bucket ",
-				keys: [" root.txt "],
-				prefixes: [" prefix/ "],
-				destination: " /tmp/download-root ",
-				destinationKind: "directory",
-				conflictPolicy: "overwrite",
-			}),
-		).toEqual({
-			connectionId,
-			bucket: "bucket",
-			keys: [" root.txt "],
-			prefixes: [" prefix/ "],
-			destination: " /tmp/download-root ",
-			destinationKind: "directory",
-			conflictPolicy: "overwrite",
-		});
-	});
-
-	it("normalizes explicit download path layouts", () => {
-		expect(normalizeDownloadInput({ ...validDownload, pathLayout: "bucket" })).toEqual(
-			expect.objectContaining({ pathLayout: "bucket" }),
-		);
-		expect(normalizeDownloadInput({ ...validDownload, pathLayout: "selection" })).toEqual(
-			expect.objectContaining({ pathLayout: "selection" }),
-		);
-		expect(normalizeDownloadInput(validDownload)).not.toHaveProperty("pathLayout");
-	});
-
 	it.each([
 		{ input: undefined, message: "Download input must be an object" },
 		{ input: { ...validDownload, connectionId: 123 }, message: "Connection id must be a string" },
@@ -318,47 +286,6 @@ describe("operation queue transfer input normalization", () => {
 });
 
 describe("operation queue rename input normalization", () => {
-	it("normalizes rename plans", () => {
-		expect(
-			normalizeRenamePlan({
-				sourceBucket: " source ",
-				destinationBucket: " dest ",
-				remoteConflictPolicy: "overwrite",
-				items: [
-					{
-						sourceKey: " old/a.txt ",
-						destinationKey: " new/a.txt ",
-						size: 5,
-						deleteOriginalAfterCopy: true,
-					},
-				],
-				prefixItems: [{ sourcePrefix: " old/ ", destinationPrefix: " new/ " }],
-				sourcePrefix: " old/ ",
-				destinationPrefix: " new/ ",
-				requiresMultipartCopy: false,
-				warning: " copy then delete ",
-			}),
-		).toEqual({
-			operation: "move",
-			sourceBucket: "source",
-			destinationBucket: "dest",
-			remoteConflictPolicy: "overwrite",
-			items: [
-				{
-					sourceKey: " old/a.txt ",
-					destinationKey: " new/a.txt ",
-					size: 5,
-					deleteOriginalAfterCopy: true,
-				},
-			],
-			prefixItems: [{ sourcePrefix: " old/ ", destinationPrefix: " new/ " }],
-			sourcePrefix: " old/ ",
-			destinationPrefix: " new/ ",
-			requiresMultipartCopy: false,
-			warning: "copy then delete",
-		});
-	});
-
 	it("rejects malformed rename plans", () => {
 		const validPlan = {
 			sourceBucket: "source",

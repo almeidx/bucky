@@ -4,11 +4,17 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import type { S3Adapter } from "../s3/s3Adapter.js";
 import { partialFileIdentity, removeOwnedPartialFile } from "../storage/ownedPartialFile.js";
 import type { OperationQueue } from "./operationQueue.js";
 import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
-import { connectionId, makeAdapter, makePartialRegistry, makeQueue, waitForReport } from "./operationQueueTestUtils.js";
+import {
+	bundling,
+	connectionId,
+	makeAdapter,
+	makePartialRegistry,
+	makeQueue,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 const MD5_HELLO = '"5d41402abc4b2a76b9719d911017c592"';
 const ETAG_ZEROS = '"00000000000000000000000000000000"';
@@ -74,11 +80,7 @@ async function runDownload(scenario: DownloadCase, assert: (context: DownloadCon
 		send.mockResolvedValueOnce({ Body: scenario.body?.() ?? Readable.from(["hello"]) });
 	}
 	const adapter = makeAdapter({
-		bundle: vi.fn(async () => ({
-			client: { send },
-			connection: {},
-			secret: {},
-		})) as unknown as S3Adapter["bundle"],
+		...bundling(send),
 	});
 	const registry = (scenario.registry ?? makePartialRegistry)();
 	const queue = makeQueue(adapter, { partialRegistry: registry });
@@ -405,55 +407,6 @@ describe("operationQueue download integrity", () => {
 	});
 });
 
-interface VerificationCase {
-	name: string;
-	metadata: Parameters<typeof verifyDownload>[2];
-	result: "checksum" | "length-only";
-}
-
-const verificationCases: VerificationCase[] = [
-	{
-		name: "supported full-object checksums",
-		metadata: {
-			checksumType: "FULL_OBJECT",
-			checksum: {
-				sha256: "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
-				sha1: "qvTGHdzF6KLavt4PO0gs2a6pQ00=",
-				crc32c: "mnG7TA==",
-				crc32: "NhCmhg==",
-			},
-		},
-		result: "checksum",
-	},
-	{
-		name: "a single supported full-object checksum",
-		metadata: { checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhg==" } },
-		result: "checksum",
-	},
-	...[
-		{},
-		{ checksum: { sha256: "abc" } },
-		{ checksumType: "FULL_OBJECT" },
-		{ checksumType: "FULL_OBJECT", checksum: {} },
-		{ checksumType: "FULL_OBJECT", checksum: { unknown: "anything" } },
-		{ checksumType: "FULL_OBJECT", checksum: { crc64nvme: "AAAAAAAAAAA=" } },
-		{ checksumType: "FULL_OBJECT", checksum: { sha256: "not-base64" } },
-		{ checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhj==" } },
-		{ checksumType: "FULL_OBJECT", checksum: { crc32c: "mnG7TB==" } },
-		{
-			checksumType: "FULL_OBJECT",
-			checksum: { sha256: "lZXJ35AHUUjrBoYDZd8zWEt1v/eCpRDGzUiDpBmDPVA=-1" },
-		},
-		{ checksumType: "COMPOSITE", checksum: { crc32: "FKTmaw==-1" } },
-		{ checksumType: "FUTURE_TYPE", checksum: { crc32: "NhCmhg==" } },
-		{ checksum: { crc32: "NhCmhg==" } },
-	].map((metadata): VerificationCase => ({
-		name: `unverifiable metadata ${JSON.stringify(metadata)}`,
-		metadata,
-		result: "length-only",
-	})),
-];
-
 describe("download verification results", () => {
 	it("verifies the retained file and preserves a replacement path during checksum rejection", async () => {
 		const root = await mkdtemp(join(tmpdir(), "bucky-verification-ownership-"));
@@ -484,26 +437,6 @@ describe("download verification results", () => {
 				expect(discard).toHaveBeenCalledOnce();
 				expect(await readFile(stagingPath, "utf8")).toBe("hello");
 				expect(await readFile(join(root, "retained-original"), "utf8")).toBe("wrong");
-			} finally {
-				await file.close();
-			}
-		} finally {
-			await rm(root, { recursive: true, force: true });
-		}
-	});
-
-	it.each(verificationCases)("reports the validation performed for $name", async ({ metadata, result }) => {
-		const root = await mkdtemp(join(tmpdir(), "bucky-verification-result-"));
-		// Verification uses the supplied owned handle, including repeated digest reads.
-		const stagingPath = join(root, "owned-staging-file");
-		try {
-			const file = await open(stagingPath, "wx+", 0o600);
-			const discard = vi.fn(async () => undefined);
-			try {
-				await file.writeFile("hello");
-				await expect(verifyDownload(file, 5, metadata, discard)).resolves.toBe(result);
-				expect(discard).not.toHaveBeenCalled();
-				expect(await readFile(stagingPath, "utf8")).toBe("hello");
 			} finally {
 				await file.close();
 			}

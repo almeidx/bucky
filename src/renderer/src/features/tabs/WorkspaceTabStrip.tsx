@@ -281,7 +281,7 @@ interface WorkspaceTabStripItemCandidate {
 	tab: BrowseTabState;
 }
 
-export function buildWorkspaceTabStripModel(tabs: BrowseTabState[]): WorkspaceTabStripItemModel[] {
+function buildWorkspaceTabStripModel(tabs: BrowseTabState[]): WorkspaceTabStripItemModel[] {
 	const candidates = tabs.map(workspaceTabStripItemCandidate);
 	const labels = uniqueLabels(candidates.map((item) => item.label));
 	const accessibleIdentities = uniqueLabels(candidates.map((item) => item.location));

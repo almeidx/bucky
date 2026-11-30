@@ -60,6 +60,21 @@ describe("S3Adapter tags", () => {
 		expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("GetObjectTaggingCommand");
 	});
 
+	it("skips malformed provider tags and reads a missing tag value as empty", async () => {
+		const adapter = await createAdapter();
+		awsMock.send.mockResolvedValueOnce({
+			TagSet: [
+				{ Key: "env", Value: "prod" },
+				{ Key: "flag" },
+				{ Key: " ", Value: "ignored" },
+				{ Key: "bad", Value: 123 },
+				"malformed",
+			],
+		});
+
+		expect(await adapter.getTags("conn" as ConnectionId, "bucket", "key")).toEqual({ env: "prod", flag: "" });
+	});
+
 	it("writes and deletes tags through distinct SDK commands", async () => {
 		const adapter = await createAdapter();
 		awsMock.send.mockResolvedValue({});

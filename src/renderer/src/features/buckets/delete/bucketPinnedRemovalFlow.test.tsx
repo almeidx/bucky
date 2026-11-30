@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
@@ -12,13 +12,61 @@ import {
 	makeState,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
-import {
-	confirmPinnedRemoval,
-	connectionWithMissingPinnedBucket,
-	missingPinnedBucketList,
-	openPinnedRemovalDialog,
-	typePinnedRemovalConfirmation,
-} from "./bucketPinnedRemovalFlowTestHelpers.js";
+
+const missingPinnedBucketName = "missing-archive";
+
+function connectionWithMissingPinnedBucket(state: AppState = makeState()) {
+	const connection = makeSnapshot(state).config.connections[0]!;
+	return {
+		...connection,
+		pinnedBuckets: ["example-backups", missingPinnedBucketName],
+	};
+}
+
+function missingPinnedBucketList() {
+	return [
+		{ name: "example-backups", status: "verified" as const, manuallyPinned: false },
+		{
+			name: missingPinnedBucketName,
+			status: "error" as const,
+			manuallyPinned: true,
+			error: {
+				category: "not-found" as const,
+				title: "Bucket not found",
+				message: "Bucket missing-archive was not found.",
+				hint: "Remove the pin or check the bucket name.",
+			},
+		},
+	];
+}
+
+async function openPinnedRemovalDialog(user: UserEvent): Promise<HTMLElement> {
+	fireEvent.contextMenu(await screen.findByLabelText(`Open bucket ${missingPinnedBucketName}`), {
+		clientX: 96,
+		clientY: 220,
+	});
+
+	const menu = await screen.findByRole("menu", {
+		name: `Bucket actions for ${missingPinnedBucketName}`,
+	});
+	const removePin = within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" });
+	expect(removePin).toHaveAttribute("data-variant", "default");
+	await user.click(removePin);
+
+	return screen.findByRole("alertdialog", { name: "Remove Pinned Bucket" });
+}
+
+async function typePinnedRemovalConfirmation(
+	user: UserEvent,
+	dialog: HTMLElement,
+	bucketName = missingPinnedBucketName,
+): Promise<void> {
+	await user.type(within(dialog).getByLabelText("Confirmation"), bucketName);
+}
+
+async function confirmPinnedRemoval(user: UserEvent, dialog: HTMLElement): Promise<void> {
+	await user.click(within(dialog).getByRole("button", { name: "Confirm remove pinned bucket" }));
+}
 
 const pinnedRemovalDialogName = "Remove Pinned Bucket";
 

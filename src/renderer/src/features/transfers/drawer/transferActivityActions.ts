@@ -56,11 +56,11 @@ export function pendingTransferRowAction(
 	return TRANSFER_ROW_ACTIONS.find((action) => pendingActionKeys.has(transferRowActionKey(id, action)));
 }
 
-export function cancelTransfer(id: TransferItem["id"], failureLabel = "Cancel transfer"): Promise<void> {
+export function cancelTransfer(id: TransferItem["id"], failureLabel: string): Promise<void> {
 	return runTransferRowAction(id, "cancel", failureLabel, () => buckyApi().cancelTransfer(id));
 }
 
-export function retryTransfer(id: TransferItem["id"], failureLabel = "Retry transfer"): Promise<void> {
+export function retryTransfer(id: TransferItem["id"], failureLabel: string): Promise<void> {
 	return runTransferRowAction(id, "retry", failureLabel, () => buckyApi().retryTransfer(id));
 }
 
@@ -141,6 +141,6 @@ async function runOperationAction(
 	}
 }
 
-export function transferActivityActionFailedStatus(label: string, error: unknown): string {
+function transferActivityActionFailedStatus(label: string, error: unknown): string {
 	return `${label} failed: ${userActionErrorMessage(error)}`;
 }

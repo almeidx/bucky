@@ -37,6 +37,9 @@ describe("inspectorSelectionModel", () => {
 				selectedRows: [{ ...row, id: "object:README.md", key: "README.md" }],
 			}),
 		).toEqual({ kind: "selection" });
+		expect(buildInspectorSelectionModel({ bucket, connectionId, details, selectedRows: [] })).toEqual({
+			kind: "empty",
+		});
 	});
 
 	it("keeps matching details unavailable until their active refresh resolves", () => {
@@ -95,13 +98,5 @@ describe("inspectorSelectionModel", () => {
 				selectedRows: [row],
 			}),
 		).toEqual({ kind: "selection" });
-	});
-
-	it("withholds details when the current selection no longer matches", () => {
-		const shown = (selectedRows: ObjectRow[]) => buildInspectorSelectionModel({ bucket, details, selectedRows });
-
-		expect(shown([row])).toEqual({ details, kind: "details" });
-		expect(shown([{ ...row, id: "object:README.md", key: "README.md" }])).toEqual({ kind: "selection" });
-		expect(shown([])).toEqual({ kind: "empty" });
 	});
 });

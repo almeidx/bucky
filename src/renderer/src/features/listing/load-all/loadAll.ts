@@ -37,7 +37,7 @@ interface LoadAllProgress extends LoadAllPageSnapshot {
 	status: string | undefined;
 }
 
-export const STALE_LOAD_ALL_STATUS = "Load all context changed. Open the load-all action again to continue.";
+const STALE_LOAD_ALL_STATUS = "Load all context changed. Open the load-all action again to continue.";
 const LOADING_ALL_ROWS_STATUS_PREFIX = "Loading all rows";
 const CANCELING_LOAD_ALL_STATUS = "Canceling load all.";
 
@@ -181,7 +181,7 @@ function stopForStaleLoadAllSource(source: DialogSource): boolean {
 	return true;
 }
 
-export function loadingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
+function loadingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
 	return {
 		...current,
 		continuationMessage: undefined,
@@ -191,7 +191,7 @@ export function loadingLoadAllObjectPage(current: ObjectPageState): ObjectPageSt
 	};
 }
 
-export function loadAllProgressObjectPage({
+function loadAllProgressObjectPage({
 	continuationToken,
 	isTruncated,
 	rows,
@@ -209,7 +209,7 @@ export function loadAllProgressObjectPage({
 	};
 }
 
-export function failedLoadAllObjectPage({
+function failedLoadAllObjectPage({
 	continuationToken,
 	isTruncated,
 	rows,
@@ -225,11 +225,7 @@ export function failedLoadAllObjectPage({
 	};
 }
 
-export function canceledLoadAllObjectPage({
-	continuationToken,
-	isTruncated,
-	rows,
-}: LoadAllPageSnapshot): ObjectPageState {
+function canceledLoadAllObjectPage({ continuationToken, isTruncated, rows }: LoadAllPageSnapshot): ObjectPageState {
 	return {
 		rows,
 		continuationToken,
@@ -240,11 +236,7 @@ export function canceledLoadAllObjectPage({
 	};
 }
 
-export function loadAllSoftCeilingObjectPage({
-	continuationToken,
-	isTruncated,
-	rows,
-}: LoadAllPageSnapshot): ObjectPageState {
+function loadAllSoftCeilingObjectPage({ continuationToken, isTruncated, rows }: LoadAllPageSnapshot): ObjectPageState {
 	return {
 		rows,
 		continuationToken,
@@ -255,7 +247,7 @@ export function loadAllSoftCeilingObjectPage({
 	};
 }
 
-export function cancelingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
+function cancelingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
 	return { ...current, status: CANCELING_LOAD_ALL_STATUS };
 }
 
@@ -263,6 +255,6 @@ export function isLoadAllProgressStatus(status: string): boolean {
 	return status === CANCELING_LOAD_ALL_STATUS || status.startsWith(LOADING_ALL_ROWS_STATUS_PREFIX);
 }
 
-export function staleLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
+function staleLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
 	return { ...current, loading: false, status: STALE_LOAD_ALL_STATUS };
 }

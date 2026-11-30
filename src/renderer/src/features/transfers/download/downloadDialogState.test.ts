@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BrowseTabState, ConnectionId } from "../../../../../shared/types.js";
 import type { DownloadDialogState } from "../../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../../state/dialogStore.js";
-import {
-	downloadDialogModel,
-	downloadDialogWithField,
-	isSameDownloadDialogScope,
-	updateDownloadDialogField,
-} from "./downloadDialogState.js";
+import { downloadDialogModel, updateDownloadDialogField } from "./downloadDialogState.js";
 
 describe("downloadDialogState", () => {
 	it("builds the single-object download model with a selection-relative preview", () => {
@@ -100,27 +95,44 @@ describe("downloadDialogState", () => {
 });
 
 describe("download dialog field edits", () => {
-	it("updates fields only on matching download dialog scopes", () => {
-		const dialog = downloadDialog();
+	it.each([
+		{ change: "other keys", open: (): DownloadDialogState => downloadDialog({ keys: ["logs/other.json"] }) },
+		{ change: "other prefixes", open: (): DownloadDialogState => downloadDialog({ prefixes: ["logs/"] }) },
+		{
+			change: "another destination mode",
+			open: (): DownloadDialogState => downloadDialog({ destinationKind: "file" }),
+		},
+		{
+			change: "another location",
+			open: (): DownloadDialogState => {
+				const dialog = downloadDialog();
+				return { ...dialog, source: { ...dialog.source, prefix: "archive/" } };
+			},
+		},
+	])("ignores an edit made on a dialog since replaced by one with $change", ({ open }) => {
+		const current = open();
+		setDialog(current);
 
-		expect(downloadDialogWithField(dialog, dialog, "destination", "/tmp/other")).toEqual({
-			...dialog,
-			destination: "/tmp/other",
-		});
-		expect(
-			downloadDialogWithField(downloadDialog({ keys: ["logs/other.json"] }), dialog, "destination", "/tmp/other"),
-		).toEqual(downloadDialog({ keys: ["logs/other.json"] }));
-		expect(downloadDialogWithField({ kind: "none" }, dialog, "alwaysAsk", true)).toEqual({
-			kind: "none",
-		});
+		updateDownloadDialogField(downloadDialog(), "destination", "/tmp/other");
+
+		expect(getDialogState()).toBe(current);
 	});
 
-	it("matches source, selected rows, prefixes, and destination mode", () => {
-		const dialog = downloadDialog();
+	it("ignores an edit once the dialog is closed", () => {
+		setDialog({ kind: "none" });
 
-		expect(isSameDownloadDialogScope(dialog, dialog)).toBe(true);
-		expect(isSameDownloadDialogScope(downloadDialog({ prefixes: ["logs/"] }), dialog)).toBe(false);
-		expect(isSameDownloadDialogScope(downloadDialog({ destinationKind: "file" }), dialog)).toBe(false);
+		updateDownloadDialogField(downloadDialog(), "alwaysAsk", true);
+
+		expect(getDialogState()).toEqual({ kind: "none" });
+	});
+
+	it("clears a shown failure when a field is edited", () => {
+		const dialog = downloadDialog({ error: "Download start failed: Queue unavailable." });
+		setDialog(dialog);
+
+		updateDownloadDialogField(dialog, "destination", "/tmp/other");
+
+		expect(getDialogState()).toEqual({ ...dialog, destination: "/tmp/other", error: undefined });
 	});
 
 	it("writes matching field updates to the dialog store", () => {

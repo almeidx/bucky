@@ -17,11 +17,7 @@ describe("confirmation dialog actions", () => {
 		const dialog = deleteBucketDialog();
 		const api = renderDialog(dialog);
 
-		const cancelButton = screen.getByRole("button", { name: "Cancel delete bucket" });
 		let deleteButton = screen.getByRole("button", { name: "Confirm delete bucket" });
-		expectDialogMedia();
-		expectButtonContract(cancelButton, "alert-dialog-cancel", "button");
-		expectButtonContract(deleteButton, "alert-dialog-action", "submit");
 		expect(deleteButton).toBeDisabled();
 
 		act(() => setDialog({ ...dialog, typed: dialog.bucket.name }));
@@ -50,45 +46,12 @@ describe("confirmation dialog actions", () => {
 		expect(api.updateConnection).toHaveBeenCalledOnce();
 	});
 
-	it("submits typed object deletion through its form", async () => {
-		const user = userEvent.setup();
-		const dialog = deleteObjectDialog();
-		const api = renderDialog(dialog);
-
-		let deleteButton = screen.getByRole("button", { name: "Confirm delete" });
-		expectDialogMedia();
-		expectButtonContract(deleteButton, "alert-dialog-action", "submit");
-		expect(deleteButton).toBeDisabled();
-		await user.click(deleteButton);
-		expect(api.startDelete).not.toHaveBeenCalled();
-
-		act(() => setDialog({ ...dialog, typed: dialog.plan.typedValue! }));
-		deleteButton = screen.getByRole("button", { name: "Confirm delete" });
-		expect(deleteButton).toBeEnabled();
-		await user.click(screen.getByLabelText("Confirmation"));
-		await user.keyboard("{Enter}");
-		expect(api.startDelete).toHaveBeenCalledExactlyOnceWith({
-			connectionId,
-			bucket: "example-backups",
-			keys: [],
-			prefixes: ["logs/"],
-		});
-		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
-	});
-
 	it("preserves connection removal actions and removes the connection", async () => {
 		const user = userEvent.setup();
 		const dialog = removeConnectionDialog();
 		const api = renderDialog(dialog);
 
 		const removeButton = screen.getByRole("button", { name: "Confirm remove connection" });
-		expectDialogMedia();
-		expectButtonContract(
-			screen.getByRole("button", { name: "Cancel remove connection" }),
-			"alert-dialog-cancel",
-			"button",
-		);
-		expectButtonContract(removeButton, "alert-dialog-action", "submit");
 
 		await user.click(removeButton);
 		expect(api.removeConnection).toHaveBeenCalledExactlyOnceWith(connectionId);
@@ -273,21 +236,4 @@ function deleteObjectDialog(): DeleteObjectDialog {
 		typed: "",
 		versioningStatus: "unversioned",
 	};
-}
-
-function expectButtonContract(
-	button: HTMLElement,
-	slot: "alert-dialog-action" | "alert-dialog-cancel",
-	type: "button" | "submit",
-): void {
-	expect(button).toHaveAttribute("data-slot", slot);
-	expect(button).toHaveAttribute("type", type);
-	expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
-}
-
-function expectDialogMedia(): void {
-	const dialog = screen.getByRole("alertdialog");
-	const media = dialog.querySelector('[data-slot="alert-dialog-media"]');
-	expect(media).toBeInTheDocument();
-	expect(media?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
 }

@@ -1,4 +1,4 @@
-export { nextTick } from "./appTestAsync.js";
+export { nextTick, trackUnhandledRejections } from "./appTestAsync.js";
 export {
 	chooseInspectorAction,
 	expectPreviewOverlay,

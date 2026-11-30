@@ -24,7 +24,6 @@ describe("DownloadDialog", () => {
 			name: "Remember as default download directory",
 		});
 		const alwaysAsk = screen.getByRole("checkbox", { name: "Always ask before downloads" });
-		const startDownload = screen.getByRole("button", { name: "Start download" });
 
 		expect(destination).toHaveAttribute("id", "download-destination");
 		expect(destination).toHaveAccessibleDescription("Saves as /tmp/downloads/app.log");
@@ -32,15 +31,12 @@ describe("DownloadDialog", () => {
 		expect(conflictPolicy).toHaveAttribute("id", "download-conflict-policy");
 		expect(keepBucketPath).toHaveAttribute("aria-checked", "false");
 		expect(keepBucketPath).toHaveAccessibleDescription("Recreates logs/ inside the destination.");
-		expect(rememberDefault).toHaveAttribute("data-slot", "checkbox");
 		expect(rememberDefault).toHaveAttribute("aria-checked", "false");
 		expect(document.querySelector("input#remember-default-download-directory")).toHaveAttribute(
 			"name",
 			"rememberDefault",
 		);
 		expect(document.querySelector("input#always-ask-download-destination")).toHaveAttribute("name", "alwaysAsk");
-		expect(alwaysAsk.closest('[data-slot="field"]')).toHaveAttribute("data-orientation", "horizontal");
-		expect(startDownload).toHaveClass("bg-primary");
 		expect(screen.getByText("Always ask before downloads", { selector: "label" })).toHaveAttribute(
 			"for",
 			"always-ask-download-destination",

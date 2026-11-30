@@ -24,10 +24,10 @@ import {
 type RenameDialogOpenMode = "move-dialog" | "single-object";
 
 interface ObjectRenameDialogStateOptions {
-	mode?: RenameDialogOpenMode;
-	operation?: RemoteCopyMode;
+	mode: RenameDialogOpenMode;
+	operation: RemoteCopyMode;
 	rows: ObjectRow[];
-	source?: DialogSource;
+	source: DialogSource | undefined;
 }
 
 // Never rewound, not even when the app session resets, so an attempt from an
@@ -166,9 +166,9 @@ function objectRenamePlanForDialog(dialog: RenameDialogState): { plan: RenamePla
 	};
 }
 
-export function buildObjectRenameDialogState({
-	mode = "move-dialog",
-	operation = "move",
+function buildObjectRenameDialogState({
+	mode,
+	operation,
 	rows,
 	source,
 }: ObjectRenameDialogStateOptions): RenameDialogState | undefined {

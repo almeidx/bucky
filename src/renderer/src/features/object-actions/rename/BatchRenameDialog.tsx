@@ -257,7 +257,7 @@ interface BatchRenameTypedConfirmationProps {
 	form: RenameDialogFormApi;
 }
 
-export function BatchRenameTypedConfirmation({ dialog, form }: BatchRenameTypedConfirmationProps): ReactElement | null {
+function BatchRenameTypedConfirmation({ dialog, form }: BatchRenameTypedConfirmationProps): ReactElement | null {
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	if (!dialog.typedValue) {
 		return null;

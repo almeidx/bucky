@@ -5,11 +5,42 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState } from "../../../../../shared/types.js";
-import { installAppTestHooks, makeState, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
+import type { AppState, RendererSnapshot } from "../../../../../shared/types.js";
+import {
+	installAppTestHooks,
+	makeState,
+	nextTick,
+	renderWithMockApi,
+	makeActiveTabSwitchSnapshot,
+	trackUnhandledRejections,
+} from "../../../test/appTestHarness.js";
 import { loadAllObjectRow, loadAllResult } from "../load-all/objectListPrefixLoadAllFlowTestHelpers.js";
-import { captureUnhandledRejections } from "../row-selection/objectListSelectionPersistenceFlowTestHelpers.js";
-import { renderPendingFilterUpdate } from "./objectListFilterFlowTestHelpers.js";
+
+async function renderPendingFilterUpdate() {
+	let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+	const filterUpdate = Promise.withResolvers<AppState>();
+	const initialState = makeState();
+	const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+	const result = await renderWithMockApi({
+		appState: initialState,
+		api: {
+			onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
+				pushSnapshot = callback;
+				return () => undefined;
+			}),
+		},
+	});
+	await screen.findByText("manifest.json");
+	vi.mocked(result.api.updateTab).mockClear();
+	vi.mocked(result.api.updateTab).mockImplementationOnce(() => filterUpdate.promise);
+	return {
+		...result,
+		filterUpdate,
+		initialState,
+		pushSnapshot: () => pushSnapshot,
+		switchedSnapshot,
+	};
+}
 
 installAppTestHooks();
 
@@ -201,7 +232,7 @@ describe("object list filter persistence flow", () => {
 
 		await screen.findByText("manifest.json");
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		const rejections = captureUnhandledRejections();
+		const rejections = trackUnhandledRejections();
 		try {
 			const filterInput = screen.getByLabelText("Toolbar filter loaded rows");
 			fireEvent.change(filterInput, {

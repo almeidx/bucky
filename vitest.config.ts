@@ -6,8 +6,6 @@ import { configDefaults, defineConfig } from "vitest/config";
 // file here.
 const moduleMockingRendererTests = [
 	"src/renderer/src/features/workspace/appRenderIsolation.test.tsx",
-	"src/renderer/src/features/browser-panel/useObjectTableRenderModel.test.tsx",
-	"src/renderer/src/features/workspace/workspaceRenderIsolation.test.tsx",
 	"src/renderer/src/features/browser-panel/useObjectTableVirtualizer.test.tsx",
 ];
 

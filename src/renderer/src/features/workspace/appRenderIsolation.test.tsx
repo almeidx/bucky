@@ -1,12 +1,9 @@
 import { screen } from "@testing-library/dom";
 /* @vitest-environment happy-dom */
-// End-to-end counterpart to `workspaceRenderIsolation.test.tsx`: that file pins
-// what re-renders inside the workspace when the workspace is the only thing
-// rendering, this one pins it with the whole app mounted, where a subscription
-// in the app root re-renders it and cascades through every counter below. Each
-// update covered here re-rendered all ten while the root subscribed to state it
-// never renders. `app: 0` is the assertion that matters in every case: once the
-// root re-renders, nothing below it can be isolated.
+// Pins what re-renders with the whole app mounted, where a subscription in the
+// app root re-renders it and cascades through every counter below. `app: 0` is
+// the assertion that matters in every case: once the root re-renders, nothing
+// below it can be isolated.
 import { act, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -19,8 +16,8 @@ import { setFocusedRowId } from "../../state/objectListFocusStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setLoadAllRequest, setPageListRequest } from "../../state/requestLifecycleStore.js";
-import { setTransfers } from "../../state/transferActivityStore.js";
-import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
+import { dismissWarning, setTransfers } from "../../state/transferActivityStore.js";
+import { installAppTestHooks, makeSnapshot, makeState, renderWithMockApi } from "../../test/appTestHarness.js";
 
 interface RenderCounts {
 	app: number;
@@ -295,10 +292,32 @@ describe("app render isolation", () => {
 			}),
 		).toEqual(noRenders);
 	});
+
+	it("re-renders only the warning stack when a status warning is dismissed", async () => {
+		const snapshot = makeSnapshot(makeState());
+		const connection = { ...snapshot.config.connections[0]!, skipTlsVerify: true };
+		expect(
+			await measure(() => dismissWarning(`connection:${connection.id}:tls:${connection.updatedAt}`), {
+				config: { connections: [connection] },
+			}),
+		).toEqual({ ...noRenders, statusWarnings: 1 });
+	});
+
+	it("re-renders only the drawer and its toolbar toggle when the drawer is toggled", async () => {
+		expect(await measure(() => toggleLayoutFlag("transferDrawerOpen"))).toEqual({
+			...noRenders,
+			toolbar: 1,
+			transferDrawer: 1,
+		});
+	});
+
+	it("re-renders nothing outside the panel when diagnostics opens", async () => {
+		expect(await measure(() => toggleLayoutFlag("diagnosticsOpen"))).toEqual(noRenders);
+	});
 });
 
-async function measure(run: () => void): Promise<RenderCounts> {
-	await renderWithMockApi();
+async function measure(run: () => void, options: Parameters<typeof renderWithMockApi>[0] = {}): Promise<RenderCounts> {
+	await renderWithMockApi(options);
 	await waitFor(() => expect(screen.getByRole("toolbar", { name: "Object browser" })).toBeTruthy());
 	for (const key of Object.keys(counts) as (keyof RenderCounts)[]) {
 		counts[key] = 0;
@@ -310,4 +329,18 @@ async function measure(run: () => void): Promise<RenderCounts> {
 	});
 
 	return { ...counts };
+}
+
+function toggleLayoutFlag(flag: "diagnosticsOpen" | "transferDrawerOpen"): void {
+	setRendererSnapshot((current) =>
+		current
+			? {
+					...current,
+					state: {
+						...current.state,
+						layout: { ...current.state.layout, [flag]: !current.state.layout[flag] },
+					},
+				}
+			: current,
+	);
 }

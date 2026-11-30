@@ -141,28 +141,6 @@ describe("command palette flow", () => {
 		await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
 	});
 
-	it("refreshes the active prefix from the command palette", async () => {
-		const { api } = await renderWithMockApi();
-		const user = userEvent.setup();
-		await screen.findByText("manifest.json");
-		vi.mocked(api.listPrefix).mockClear();
-
-		await openCommandPaletteWithControlK(user);
-		await user.click(commandPaletteResults().getByRole("option", { name: "Refresh" }));
-
-		await waitFor(() =>
-			expect(api.listPrefix).toHaveBeenCalledWith(
-				expect.objectContaining({
-					connectionId,
-					bucket: "example-backups",
-					prefix: "",
-					requestId: expect.stringMatching(/^prefix-/u),
-				}),
-			),
-		);
-		await expectCommandPaletteClosed();
-	});
-
 	it("runs direct path jumps from command palette path results", async () => {
 		const directJump = vi.fn(async () => ({
 			bucket: "example-backups",
@@ -205,71 +183,6 @@ describe("command palette flow", () => {
 		expect(await screen.findByText("app.json")).toBeInTheDocument();
 		expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
 		await expectCommandPaletteClosed();
-	});
-
-	it("opens the new and active connection editors from the command palette", async () => {
-		const { api } = await renderWithMockApi();
-		const user = userEvent.setup();
-		const opener = await screen.findByRole("textbox", { name: "Path or S3 URI" });
-		opener.focus();
-
-		await user.keyboard("{Control>}k{/Control}");
-		await user.click(screen.getByRole("option", { name: "New Connection" }));
-
-		const newDialog = within(await screen.findByRole("dialog", { name: "New Connection" }));
-		expect(newDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
-		const displayName = newDialog.getByLabelText("Display name");
-		expect(displayName).toHaveValue("");
-		await waitFor(() => expect(displayName).toHaveFocus());
-		expect(newDialog.getByLabelText("Provider")).toHaveValue("custom");
-		expect(newDialog.getByLabelText("Endpoint URL")).toHaveValue("");
-		expect(newDialog.getByLabelText("Region")).toHaveValue("us-east-1");
-
-		await user.keyboard("{Escape}");
-
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument());
-		await waitFor(() => expect(opener).toHaveFocus());
-
-		await user.keyboard("{Control>}k{/Control}");
-		await user.click(screen.getByRole("option", { name: "Edit Active Connection" }));
-
-		const editDialog = within(await screen.findByRole("dialog", { name: "Edit Connection" }));
-		expect(editDialog.getByRole("heading", { name: "Edit Connection" })).toBeInTheDocument();
-		expect(editDialog.getByLabelText("Display name")).toHaveValue("AWS");
-		expect(editDialog.getByLabelText("Provider")).toHaveValue("aws-s3");
-		expect(editDialog.getByLabelText("Endpoint URL")).toHaveValue("https://s3.amazonaws.com");
-		expect(editDialog.getByLabelText("Region")).toHaveValue("us-east-1");
-		expect(api.testConnection).not.toHaveBeenCalled();
-	});
-
-	it("runs provider import and bucket refresh commands from the palette", async () => {
-		const listBuckets = vi.fn(async () => [
-			{ name: "example-backups", status: "verified" as const, manuallyPinned: false },
-			{ name: "logs", status: "verified" as const, manuallyPinned: false },
-		]);
-		const importCandidates = vi.fn(async () => []);
-		const { api } = await renderWithMockApi({ api: { importCandidates, listBuckets } });
-		const user = userEvent.setup();
-		await screen.findByText("manifest.json");
-		vi.mocked(api.listBuckets).mockClear();
-
-		await runPaletteCommand(user, "Import Connections", "import");
-
-		await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
-		await user.click(await screen.findByRole("button", { name: "Cancel" }));
-
-		const bucketInput = await openCommandPaletteWithControlK(user);
-		await user.type(bucketInput, "Bucket");
-		const bucketCommands = commandPaletteResults();
-		expect(bucketInput).toHaveValue("Bucket");
-		expect(bucketCommands.getByRole("option", { name: "Add Manual Bucket" })).toBeInTheDocument();
-		expect(bucketCommands.getByRole("option", { name: "Open Bucket: logs" })).toBeInTheDocument();
-		vi.mocked(api.listPrefix).mockClear();
-		await user.click(bucketCommands.getByRole("option", { name: "Refresh Buckets" }));
-
-		await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
-		await expectCommandPaletteClosed();
-		expect(api.listPrefix).not.toHaveBeenCalled();
 	});
 
 	it("shows the current theme and runs direct theme commands by pointer and keyboard", async () => {

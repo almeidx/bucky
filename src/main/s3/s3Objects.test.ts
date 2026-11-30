@@ -113,6 +113,29 @@ describe("S3 create object operation", () => {
 			}),
 		);
 	});
+
+	it.each([
+		{ label: "names containing a slash", patch: { name: "nested/name" }, message: "Names cannot contain a slash." },
+		{
+			label: "conflict policies other than cancel",
+			patch: { conflictPolicy: "overwrite" as "cancel" },
+			message: "Create object conflict policy must be cancel.",
+		},
+	])("rejects $label before the provider write", async ({ patch, message }) => {
+		await expect(
+			adapter.createObject({
+				connectionId: "conn" as ConnectionId,
+				bucket: "bucket",
+				prefix: "",
+				name: "notes",
+				kind: "folder",
+				conflictPolicy: "cancel",
+				...patch,
+			}),
+		).rejects.toThrow(message);
+
+		expect(awsMock.send).not.toHaveBeenCalled();
+	});
 });
 
 describe("S3 object put operation", () => {
@@ -362,6 +385,9 @@ describe("S3 object delete operation", () => {
 		await expect(
 			adapter.deleteObjects("conn" as ConnectionId, "bucket", "a.txt" as unknown as string[]),
 		).rejects.toThrow("Delete keys must be an array.");
+		await expect(adapter.deleteObjects("conn" as ConnectionId, "bucket", [])).rejects.toThrow(
+			"Delete keys must not be empty.",
+		);
 		await expect(adapter.deleteObjects("conn" as ConnectionId, "bucket", [123 as unknown as string])).rejects.toThrow(
 			"Object key must be a string.",
 		);

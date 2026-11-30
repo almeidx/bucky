@@ -1,20 +1,125 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { E2E_BOOT_RELEASE_CHANNEL } from "../shared/constants.js";
-import { IPC_INVOKE } from "../shared/ipc.js";
-import type { NormalizedError } from "../shared/types.js";
+import { IPC_INVOKE, type IpcPushChannels } from "../shared/ipc.js";
+import type { ConnectionId, NormalizedError } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
-import {
-	e2eMock,
-	electronMock,
-	emitPreloadEvent,
-	loadPreloadApi,
-	nextTick,
-	resetPreloadTestHarness,
-	restorePreloadTestEnvironment,
-} from "./indexTestHarness.js";
 
 const listPrefixRequest = { prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0];
+
+const mocks = vi.hoisted(() => {
+	const exposed = new Map<string, unknown>();
+	const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+	const defaultInvoke = async (channel: string, ...args: unknown[]): Promise<unknown> => ({
+		channel,
+		args,
+	});
+	const defaultPathForFile = (file: File): string => `/tmp/uploads/${file.name}`;
+	return {
+		defaultInvoke,
+		defaultPathForFile,
+		electronMock: {
+			exposed,
+			listeners,
+			contextBridge: {
+				exposeInMainWorld: vi.fn((name: string, api: unknown) => {
+					exposed.set(name, api);
+				}),
+			},
+			ipcRenderer: {
+				invoke: vi.fn(defaultInvoke),
+				on: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+					const channelListeners = listeners.get(channel) ?? new Set();
+					channelListeners.add(listener);
+					listeners.set(channel, channelListeners);
+				}),
+				off: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+					listeners.get(channel)?.delete(listener);
+				}),
+				once: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+					const wrappedListener = (...args: unknown[]): void => {
+						listeners.get(channel)?.delete(wrappedListener);
+						listener(...args);
+					};
+					const channelListeners = listeners.get(channel) ?? new Set();
+					channelListeners.add(wrappedListener);
+					listeners.set(channel, channelListeners);
+				}),
+				send: vi.fn((_channel: string, ..._args: unknown[]): void => undefined),
+			},
+			webUtils: {
+				getPathForFile: vi.fn(defaultPathForFile),
+			},
+		},
+	};
+});
+
+const electronMock = mocks.electronMock;
+
+const originalE2eMock = process.env.BUCKY_E2E_MOCK;
+const originalE2eHoldBoot = process.env.BUCKY_E2E_HOLD_BOOT;
+const originalNodeEnv = process.env.NODE_ENV;
+
+vi.mock("electron", () => ({
+	contextBridge: electronMock.contextBridge,
+	ipcRenderer: electronMock.ipcRenderer,
+	webUtils: electronMock.webUtils,
+}));
+
+function resetPreloadTestHarness(): void {
+	vi.resetModules();
+	electronMock.exposed.clear();
+	electronMock.listeners.clear();
+	electronMock.contextBridge.exposeInMainWorld.mockClear();
+	electronMock.ipcRenderer.invoke.mockReset();
+	electronMock.ipcRenderer.invoke.mockImplementation(mocks.defaultInvoke);
+	electronMock.ipcRenderer.on.mockClear();
+	electronMock.ipcRenderer.off.mockClear();
+	electronMock.ipcRenderer.once.mockClear();
+	electronMock.ipcRenderer.send.mockClear();
+	electronMock.webUtils.getPathForFile.mockReset();
+	electronMock.webUtils.getPathForFile.mockImplementation(mocks.defaultPathForFile);
+	process.env.BUCKY_E2E_MOCK = "";
+	process.env.BUCKY_E2E_HOLD_BOOT = "";
+	process.env.NODE_ENV = "test";
+}
+
+function restorePreloadTestEnvironment(): void {
+	restoreEnv("BUCKY_E2E_MOCK", originalE2eMock);
+	restoreEnv("BUCKY_E2E_HOLD_BOOT", originalE2eHoldBoot);
+	restoreEnv("NODE_ENV", originalNodeEnv);
+}
+
+function restoreEnv(name: string, value: string | undefined): void {
+	if (value === undefined) {
+		delete process.env[name];
+	} else {
+		process.env[name] = value;
+	}
+}
+
+async function loadPreloadApi(): Promise<BuckyApi> {
+	await import("./index.js");
+	const api = electronMock.exposed.get("bucky");
+	if (!api) {
+		throw new Error("Preload did not expose window.bucky.");
+	}
+	return api as BuckyApi;
+}
+
+async function emitPreloadEvent(
+	channel: keyof IpcPushChannels | typeof E2E_BOOT_RELEASE_CHANNEL,
+	payload: unknown,
+): Promise<void> {
+	for (const listener of electronMock.listeners.get(channel) ?? []) {
+		listener({}, payload);
+	}
+	await Promise.resolve();
+}
+
+async function nextTick(): Promise<void> {
+	await new Promise<void>((resolve) => setImmediate(resolve));
+}
 
 describe("preload bridge", () => {
 	beforeEach(() => {
@@ -28,7 +133,6 @@ describe("preload bridge", () => {
 	it("exposes the IPC-backed API through context isolation", async () => {
 		const api = await loadPreloadApi();
 
-		expect(e2eMock.createE2eMockApi).not.toHaveBeenCalled();
 		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledExactlyOnceWith("bucky", api);
 		expect(Object.keys(api).toSorted()).toEqual(
 			[
@@ -43,19 +147,15 @@ describe("preload bridge", () => {
 		);
 	});
 
-	it.each(Object.entries(IPC_INVOKE))(
-		"%s invokes its contract channel with the caller's arguments",
-		async (method, { channel, normalized }) => {
-			const api = await loadPreloadApi();
-			const result = { from: channel };
-			electronMock.ipcRenderer.invoke.mockResolvedValueOnce(normalized ? { ok: true, value: result } : result);
-			const invoke = api[method as keyof typeof IPC_INVOKE] as (...args: unknown[]) => Promise<unknown>;
+	it("invokes a method's contract channel with the caller's arguments", async () => {
+		const api = await loadPreloadApi();
+		const versioning = "Enabled";
+		electronMock.ipcRenderer.invoke.mockResolvedValueOnce(versioning);
 
-			await expect(invoke("first", { second: true })).resolves.toBe(result);
+		await expect(api.bucketVersioning("conn" as ConnectionId, "bucket")).resolves.toBe(versioning);
 
-			expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith(channel, "first", { second: true });
-		},
-	);
+		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith("bucket:versioning", "conn", "bucket");
+	});
 
 	it("resolves dropped files locally and sends native menu state one-way", async () => {
 		const api = await loadPreloadApi();
@@ -75,8 +175,10 @@ describe("preload bridge", () => {
 		process.env.BUCKY_E2E_MOCK = "1";
 		const api = await loadPreloadApi();
 
-		expect(e2eMock.createE2eMockApi).toHaveBeenCalledOnce();
-		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
+		const snapshot = await api.snapshot();
+
+		expect(snapshot.config.connections.length).toBeGreaterThan(0);
+		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledExactlyOnceWith("bucky", api);
 		expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
 		expect(electronMock.ipcRenderer.once).not.toHaveBeenCalled();
 		const menuState = { ready: true } as Parameters<BuckyApi["setNativeMenuState"]>[0];
@@ -84,14 +186,31 @@ describe("preload bridge", () => {
 		expect(electronMock.ipcRenderer.send).toHaveBeenCalledWith("menu:state", menuState);
 	});
 
+	it("ignores the E2E mock switch outside the test environment", async () => {
+		process.env.BUCKY_E2E_MOCK = "1";
+		process.env.NODE_ENV = "production";
+		const api = await loadPreloadApi();
+
+		await api.snapshot();
+
+		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith("snapshot");
+	});
+
 	it("holds the E2E snapshot behind a one-shot Electron release signal", async () => {
 		process.env.BUCKY_E2E_MOCK = "1";
 		process.env.BUCKY_E2E_HOLD_BOOT = "1";
+		const api = await loadPreloadApi();
+		const delivered = vi.fn();
 
-		await loadPreloadApi();
+		void api.snapshot().then(delivered);
+		await nextTick();
+		expect(delivered).not.toHaveBeenCalled();
 
-		expect(electronMock.ipcRenderer.once).toHaveBeenCalledWith(E2E_BOOT_RELEASE_CHANNEL, expect.any(Function));
-		expect(e2eMock.createE2eMockApi.mock.calls[0]?.[0]).toBeInstanceOf(Promise);
+		await emitPreloadEvent(E2E_BOOT_RELEASE_CHANNEL, undefined);
+		await nextTick();
+
+		expect(delivered).toHaveBeenCalledOnce();
+		expect(electronMock.listeners.get(E2E_BOOT_RELEASE_CHANNEL)?.size).toBe(0);
 	});
 
 	describe("main-process events", () => {

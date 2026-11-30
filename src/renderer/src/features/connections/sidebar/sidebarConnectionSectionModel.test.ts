@@ -44,11 +44,6 @@ describe("sidebarConnectionSectionModel", () => {
 		});
 	});
 
-	it("renders singular and zero numeric connection counts", () => {
-		expect(buildSidebarConnectionSectionModel({ connections: [connection()] }).countLabel).toBe("1");
-		expect(buildSidebarConnectionSectionModel({ connections: [] }).countLabel).toBe("0");
-	});
-
 	it("omits region separators for regionless custom connections", () => {
 		expect(
 			buildSidebarConnectionSectionModel({

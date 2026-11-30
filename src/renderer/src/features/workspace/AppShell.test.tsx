@@ -17,7 +17,7 @@ import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { openBucketFromAuxClick, openBucketInNewTab } from "../sidebar/sidebarNavigation.js";
-import { APP_SIDEBAR_OVERLAY_QUERY, AppShell, useResponsiveAppSidebar } from "./AppShell.js";
+import { AppShell, useResponsiveAppSidebar } from "./AppShell.js";
 
 const nativeMatchMedia = window.matchMedia;
 let mediaMatches = false;
@@ -48,7 +48,6 @@ describe("responsive app sidebar", () => {
 		render(<ResponsiveSidebarHarness />);
 
 		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
-		expect(window.matchMedia).toHaveBeenCalledWith(APP_SIDEBAR_OVERLAY_QUERY);
 
 		await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectionId } from "../../../shared/types.js";
+import type { AppState, BrowseTabState, BucketSummary, ConnectionId, ObjectRow, TabId } from "../../../shared/types.js";
 import {
+	type ConnectionDialogSource,
+	type DialogSource,
 	areBrowseTabsSameLocation,
 	bucketSelectionSourceFromTab,
 	connectionDialogSourceFromTab,
@@ -28,26 +30,173 @@ import {
 	isSameRenameDialogAttempt,
 	isSameTagsDialog,
 	isSameUploadDialog,
+	type DownloadDialogState,
+	type MetadataDialogState,
 	type MetadataDialogValues,
+	type RegionMismatchDialogState,
+	type RenameDialogState,
 	type TagsDialogState,
+	type UploadDialogState,
 } from "./dialogState.js";
-import {
-	bucketSummary,
+
+const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
+
+const tab: BrowseTabState = {
+	id: tabId,
 	connectionId,
-	connectionSource,
-	deleteBucketDialog,
-	deleteDialog,
-	downloadDialog,
-	makeState,
-	metadataDialog,
-	regionDialog,
-	renameDialog,
-	rows,
-	source,
-	tab,
-	tabWith,
-	uploadDialog,
-} from "./dialogTestFixtures.js";
+	bucket: "example-backups",
+	prefix: "logs/",
+	filterText: "",
+	selectedKeys: [],
+	loaded: true,
+};
+
+const source: DialogSource = {
+	tabId,
+	connectionId,
+	bucket: "example-backups",
+	prefix: "logs/",
+};
+
+const connectionSource: ConnectionDialogSource = { tabId, connectionId };
+
+const rows: ObjectRow[] = [
+	{
+		id: "object:logs/manifest.json",
+		type: "object",
+		key: "logs/manifest.json",
+		displayName: "manifest.json",
+	},
+];
+
+function tabWith(patch: Partial<BrowseTabState>): BrowseTabState {
+	return { ...tab, ...patch };
+}
+
+function makeState(activeTab: BrowseTabState): AppState {
+	return {
+		schemaVersion: 1,
+		activeTabId: activeTab.id,
+		tabs: [activeTab],
+		layout: {
+			inspectorOpen: true,
+			transferDrawerOpen: false,
+			diagnosticsOpen: false,
+		},
+		recentReports: [],
+	};
+}
+
+function bucketSummary(): BucketSummary {
+	return { name: "example-backups", status: "verified", manuallyPinned: false };
+}
+
+function downloadDialog(patch: Partial<DownloadDialogState> = {}): DownloadDialogState {
+	return {
+		kind: "download",
+		keys: ["logs/manifest.json"],
+		prefixes: [],
+		source,
+		destination: "/tmp/downloads",
+		destinationKind: "directory",
+		pathLayout: "selection",
+		conflictPolicy: "rename",
+		rememberDefault: false,
+		alwaysAsk: false,
+		...patch,
+	};
+}
+
+function uploadDialog(patch: Partial<UploadDialogState> = {}): UploadDialogState {
+	return {
+		kind: "upload",
+		entries: [{ path: "/tmp/manifest.json", kind: "file" }],
+		source,
+		prefix: "logs/",
+		conflictPolicy: "overwrite",
+		...patch,
+	};
+}
+
+function metadataDialog(patch: Partial<MetadataDialogState> = {}): MetadataDialogState {
+	return {
+		kind: "metadata",
+		source,
+		key: "logs/manifest.json",
+		contentType: "application/json",
+		contentDisposition: "",
+		contentEncoding: "",
+		cacheControl: "",
+		userMetadata: "owner=ops",
+		storageClass: "STANDARD",
+		original: {
+			contentType: "application/json",
+			userMetadata: { owner: "ops" },
+		},
+		...patch,
+	};
+}
+
+function regionDialog(patch: Partial<RegionMismatchDialogState> = {}): RegionMismatchDialogState {
+	return {
+		kind: "region-mismatch",
+		connectionId,
+		bucket: "example-backups",
+		currentRegion: "us-east-1",
+		correctRegion: "us-west-2",
+		retryTab: tab,
+		retryPath: "s3://example-backups/logs/",
+		...patch,
+	};
+}
+
+function deleteDialog() {
+	return {
+		kind: "confirm-delete" as const,
+		attemptId: 1,
+		keys: ["logs/manifest.json"],
+		prefixes: [],
+		rows,
+		source,
+		typed: "",
+		versioningStatus: "unversioned" as const,
+		plan: {
+			level: "plain" as const,
+			message: "Delete one object?",
+			objectCount: 1,
+			prefixCount: 0,
+			preview: [{ key: "logs/manifest.json", type: "Object" as const }],
+			remainingCount: 0,
+			versioningStatus: "unversioned" as const,
+		},
+	};
+}
+
+function deleteBucketDialog(bucket: BucketSummary) {
+	return {
+		kind: "confirm-delete-bucket" as const,
+		bucket,
+		source: connectionSource,
+		typed: "",
+	};
+}
+
+function renameDialog(patch: Partial<RenameDialogState> = {}): RenameDialogState {
+	return {
+		kind: "rename",
+		attemptId: 1,
+		rows,
+		source,
+		operation: "move",
+		destinationBucket: "archive",
+		destinationPrefix: "logs/",
+		remoteConflictPolicy: "cancel",
+		singleObjectName: "manifest.json",
+		typed: "",
+		...patch,
+	};
+}
 
 const bucket = bucketSummary();
 const download = downloadDialog();

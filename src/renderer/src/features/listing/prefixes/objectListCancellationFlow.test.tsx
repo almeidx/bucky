@@ -5,20 +5,68 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
 import {
-	createCancelableLoadAllListPrefix,
-	lateLoadAllPageResult,
-	startCancelableLoadAll,
-} from "../load-all/objectListPrefixLoadAllCancellationFlowTestHelpers.js";
-import type { ListPrefixResult } from "../load-all/objectListPrefixLoadAllFlowTestHelpers.js";
-import { captureUnhandledRejections } from "../row-selection/objectListSelectionPersistenceFlowTestHelpers.js";
+	installAppTestHooks,
+	nextTick,
+	renderWithMockApi,
+	trackUnhandledRejections,
+} from "../../../test/appTestHarness.js";
+import {
+	type ListPrefixResult,
+	loadAllObjectRow,
+	loadAllResult,
+	loadAllRowsDialogName,
+	type ListPrefixRequest,
+} from "../load-all/objectListPrefixLoadAllFlowTestHelpers.js";
 import { prefixResult, startupRow } from "./objectListPrefixListingFlowTestHelpers.js";
 import {
 	lateStartupPrefixResult,
 	startCancelableStartupPrefix,
 } from "./objectListPrefixStartupCancellationFlowTestHelpers.js";
 import { expectRefreshButtonState } from "./objectListRefreshFlowTestHelpers.js";
+
+type ListPrefix = BuckyApi["listPrefix"];
+
+type CancelableLoadAllListPrefix = ReturnType<typeof createCancelableLoadAllListPrefix>;
+
+function createCancelableLoadAllListPrefix(nextPage: { promise: Promise<ListPrefixResult> }) {
+	return vi.fn<ListPrefix>(async (request: ListPrefixRequest) => {
+		if (request.continuationToken) {
+			return nextPage.promise;
+		}
+		return loadAllResult({
+			rows: [loadAllObjectRow("a.bin", 1), loadAllObjectRow("b.bin", 2), loadAllObjectRow("c.bin", 3)],
+			continuationToken: "page-2",
+			isTruncated: true,
+			loadedCount: 3,
+			statusMessage: "Loaded first page.",
+		});
+	});
+}
+
+async function startCancelableLoadAll(
+	listPrefix: CancelableLoadAllListPrefix,
+): Promise<{ requestId: string | undefined; user: UserEvent }> {
+	const user = userEvent.setup();
+	await screen.findByText("a.bin");
+	screen.getByRole("button", { name: "Load all rows" }).focus();
+	await user.keyboard("{Enter}");
+	const dialog = await screen.findByRole("dialog", { name: loadAllRowsDialogName });
+	within(dialog).getByRole("button", { name: "Load all rows" }).focus();
+	await user.keyboard("{Enter}");
+	await vi.waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+
+	return {
+		requestId: listPrefix.mock.calls[1]?.[0].requestId,
+		user,
+	};
+}
+
+function lateLoadAllPageResult(): ListPrefixResult {
+	return loadAllResult({
+		rows: [loadAllObjectRow("d.bin", 4)],
+	});
+}
 
 installAppTestHooks();
 
@@ -197,7 +245,7 @@ describe.each(cancelEntryPoints)("object list $entryPoint cancellation", (scenar
 
 	it("surfaces cancellation delivery failures without unhandled rejection", async () => {
 		const run = await scenario.start({ cancelListPrefixRequest: cancelIpcFailure() });
-		const rejections = captureUnhandledRejections();
+		const rejections = trackUnhandledRejections();
 		try {
 			await run.user.click(await screen.findByLabelText(scenario.cancelLabel));
 

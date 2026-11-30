@@ -37,7 +37,7 @@ import {
 	type E2eMockEnv,
 } from "./e2eMockFixtures.js";
 
-export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve()): BuckyApi {
+export function createE2eMockApi(snapshotReady: Promise<void>): BuckyApi {
 	const initial = makeInitialSnapshot();
 	let snapshot = initial.snapshot;
 	let reports = initial.reports;

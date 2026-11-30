@@ -5,32 +5,155 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { AppState, BrowseTabState } from "../../../../shared/types.js";
+import type { AppState, BrowseTabState, RendererSnapshot, TabId } from "../../../../shared/types.js";
 import {
 	connectionId,
 	getObjectTableScrollElement,
 	installAppTestHooks,
 	makeSnapshot,
+	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
-import { trackUnhandledRejections } from "../startup/appStartupFlowTestHelpers.js";
-import {
-	bucketObjectListPrefix,
-	bucketObjectPrefixResult,
-	connectionShellTab,
-	dbSnapshotsTab,
-	logsTab,
-	manifestPrefixResult,
-	nightlyDbPrefixResult,
-	noConnectionShellTab,
-	snapshotListenerCapture,
-	stateWithRestoredTabs,
-	withActiveTab,
-	withSwitchedTab,
-	type ListPrefix,
-	type ListPrefixResult,
-} from "./tabActivationFlowTestHelpers.js";
+
+type ListPrefixRequest = Parameters<BuckyApi["listPrefix"]>[0];
+type ListPrefix = BuckyApi["listPrefix"];
+type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+
+function dbSnapshotsTab(): BrowseTabState {
+	return restoredBucketTab("tab_second", "db-snapshots", "nightly/");
+}
+
+function logsTab(): BrowseTabState {
+	return restoredBucketTab("tab_third", "logs", "archive/");
+}
+
+function connectionShellTab(): BrowseTabState {
+	return {
+		id: "tab_shell" as TabId,
+		connectionId,
+		prefix: "",
+		filterText: "",
+		selectedKeys: [],
+		loaded: false,
+	};
+}
+
+function noConnectionShellTab(): BrowseTabState {
+	return {
+		id: "tab_shell" as TabId,
+		prefix: "",
+		filterText: "",
+		selectedKeys: [],
+		selectedRowIds: [],
+		loaded: false,
+		historyBack: [],
+		historyForward: [],
+	};
+}
+
+function stateWithRestoredTabs(...restoredTabs: BrowseTabState[]) {
+	const state = makeState();
+	const active = state.tabs[0]!;
+	state.tabs = [active, ...restoredTabs];
+	return { active, state };
+}
+
+function withActiveTab(state: AppState, tab: BrowseTabState): AppState {
+	return { ...state, activeTabId: tab.id };
+}
+
+function withSwitchedTab(state: AppState, tab: BrowseTabState): AppState {
+	return { ...withActiveTab(state, tab), tabs: [...state.tabs, tab] };
+}
+
+function snapshotListenerCapture() {
+	let listener: ((snapshot: RendererSnapshot) => void) | undefined;
+	return {
+		onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
+			listener = callback;
+			return () => undefined;
+		}),
+		get captured(): boolean {
+			return listener !== undefined;
+		},
+		push(snapshot: RendererSnapshot): void {
+			listener?.(snapshot);
+		},
+	};
+}
+
+function nightlyDbPrefixResult(): ListPrefixResult {
+	return objectPrefixResult({
+		bucket: "db-snapshots",
+		prefix: "nightly/",
+		key: "nightly/db.sql",
+		displayName: "db.sql",
+		size: 2048,
+	});
+}
+
+function manifestPrefixResult(): ListPrefixResult {
+	return objectPrefixResult({
+		bucket: "example-backups",
+		prefix: "",
+		key: "manifest.json",
+		displayName: "manifest.json",
+		size: 3481,
+	});
+}
+
+function bucketObjectListPrefix() {
+	return vi.fn<ListPrefix>(async (request) => bucketObjectPrefixResult(request));
+}
+
+function bucketObjectPrefixResult(request: ListPrefixRequest): ListPrefixResult {
+	return objectPrefixResult({
+		bucket: request.bucket,
+		prefix: request.prefix,
+		key: `${request.bucket}.txt`,
+		displayName: `${request.bucket}.txt`,
+		size: 10,
+	});
+}
+
+function objectPrefixResult(input: {
+	bucket: string;
+	prefix: string;
+	key: string;
+	displayName: string;
+	size: number;
+}): ListPrefixResult {
+	return {
+		bucket: input.bucket,
+		prefix: input.prefix,
+		rows: [
+			{
+				id: `object:${input.key}`,
+				type: "object",
+				key: input.key,
+				displayName: input.displayName,
+				size: input.size,
+			},
+		],
+		isTruncated: false,
+		loadedCount: 1,
+		statusMessage: "End of prefix.",
+	};
+}
+
+function restoredBucketTab(id: string, bucket: string, prefix: string): BrowseTabState {
+	return {
+		id: id as TabId,
+		connectionId,
+		bucket,
+		prefix,
+		filterText: "",
+		selectedKeys: [],
+		loaded: false,
+	};
+}
 
 const dbSnapshotsTrigger = "Activate tab s3://db-snapshots/nightly/";
 const logsTrigger = "Activate tab s3://logs/archive/";

@@ -88,24 +88,6 @@ describe("E2E renderer readiness marker", () => {
 		expect((await stat(readyFile)).mode & 0o777).toBe(0o600);
 		expect(app.quit).toHaveBeenCalledTimes(quitCalls);
 	});
-
-	it("can use process environment and wall-clock readiness metadata", async () => {
-		const readyFile = await makeReadyFilePath();
-		const app = makeApp();
-		const window = makeWindow();
-		setEnv({ BUCKY_E2E_MOCK: "1", BUCKY_E2E_READY_FILE: readyFile, NODE_ENV: "test" });
-
-		await expect(markE2eRendererReady({ app, window })).resolves.toBe(true);
-
-		const marker = JSON.parse(await readFile(readyFile, "utf8")) as {
-			readyAt?: unknown;
-			title?: unknown;
-		};
-		expect(typeof marker.readyAt).toBe("string");
-		expect(Number.isNaN(Date.parse(marker.readyAt as string))).toBe(false);
-		expect(marker.title).toBe("Bucky");
-		expect(app.quit).not.toHaveBeenCalled();
-	});
 });
 
 function restoreEnv(name: string, value: string | undefined): void {

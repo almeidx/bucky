@@ -67,7 +67,7 @@ export async function confirmDeleteBucket(): Promise<void> {
 	}
 }
 
-export function planBucketDeleteConfirmation(
+function planBucketDeleteConfirmation(
 	dialog: DialogState,
 	activeTab: BrowseTabState | undefined,
 	snapshot: RendererSnapshot | undefined,

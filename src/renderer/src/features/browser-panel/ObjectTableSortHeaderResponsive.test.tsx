@@ -9,9 +9,8 @@ import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import type { ObjectTableSortState } from "../listing/object-table/objectTableTypes.js";
-import { useObjectTableModel } from "./ObjectTable.js";
-import { buildObjectTableResponsiveSortModel, ObjectTableResponsiveSortMenu } from "./ObjectTableResponsiveSortMenu.js";
-import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
+import { ObjectTable } from "./ObjectTable.js";
+import { ObjectTableResponsiveSortMenu } from "./ObjectTableResponsiveSortMenu.js";
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 const NativeResizeObserver = globalThis.ResizeObserver;
@@ -68,7 +67,6 @@ describe("ObjectTableSortHeader responsive controls", () => {
 		expect(screen.getByRole("button", { name: "Sort by Size, descending" })).toHaveFocus();
 		expect(container.querySelectorAll('[data-object-table-sort-control="wide"]')).toHaveLength(4);
 		expect(container.querySelector("[data-object-table-sort-header]")).toBeInTheDocument();
-		expect(container.querySelector("[data-object-table-sort-header]")?.parentElement).toHaveClass("sticky", "top-0");
 		expect(
 			screen.getByRole("button", {
 				description: "Currently sorted ascending.",
@@ -171,52 +169,17 @@ describe("ObjectTableSortHeader responsive controls", () => {
 		expect(screen.getByRole("button", { name: "Sort by Size, descending" })).toHaveFocus();
 	});
 
-	it("describes the current sort and every exact next action", () => {
-		const model = buildObjectTableResponsiveSortModel({
-			column: "size",
-			direction: "asc",
-		});
+	it("offers every column with the direction choosing it would apply", async () => {
+		const user = userEvent.setup();
+		render(<ObjectTableResponsiveSortMenuProbe sort={{ column: "size", direction: "asc" }} />);
 
-		expect(model.summary).toBe("Size");
-		expect(model.menuLabel).toBe("Sort by");
-		expect(model.triggerLabel).toBe(sizeAscendingTriggerName);
-		expect(
-			model.actions.map(({ ariaLabel, column, direction, directionLabel, label }) => ({
-				ariaLabel,
-				column,
-				direction,
-				directionLabel,
-				label,
-			})),
-		).toEqual([
-			{
-				ariaLabel: "Sort by Name, ascending",
-				column: "name",
-				direction: "asc",
-				directionLabel: "Ascending",
-				label: "Name",
-			},
-			{
-				ariaLabel: "Sort by Type, ascending",
-				column: "type",
-				direction: "asc",
-				directionLabel: "Ascending",
-				label: "Type",
-			},
-			{
-				ariaLabel: "Sort by Size, descending",
-				column: "size",
-				direction: "desc",
-				directionLabel: "Descending",
-				label: "Size",
-			},
-			{
-				ariaLabel: "Sort by Last modified, ascending",
-				column: "lastModified",
-				direction: "asc",
-				directionLabel: "Ascending",
-				label: "Last modified",
-			},
+		await user.click(screen.getByRole("button", { name: sizeAscendingTriggerName }));
+
+		expect(screen.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual([
+			"Sort by Name, ascending",
+			"Sort by Type, ascending",
+			"Sort by Size, descending",
+			"Sort by Last modified, ascending",
 		]);
 	});
 
@@ -270,25 +233,17 @@ function ObjectTableResponsiveSortMenuProbe({ sort }: { sort?: ObjectTableSortSt
 }
 
 function ObjectTableSortHeaderProbe(): ReactElement {
-	const { headerGroups, leafColumns } = useObjectTableModel({
-		rows: [
-			{
-				displayName: "manifest.json",
-				id: "object:manifest.json",
-				key: "manifest.json",
-				type: "object",
-			},
-		],
-	});
-
 	return (
-		<div className="object-table">
-			<ObjectTableSortHeaderTable
-				headerGroups={headerGroups}
-				leafColumns={leafColumns}
-				sort={{ column: "size", direction: "asc" }}
-			/>
-		</div>
+		<ObjectTable
+			canRefreshEmptyState={false}
+			emptyRefreshLabel="Retry refresh"
+			emptyState={{ description: "End of prefix.", kind: "prefix" }}
+			loading={false}
+			rows={[{ displayName: "manifest.json", id: "object:manifest.json", key: "manifest.json", type: "object" }]}
+			selectedRowIds={new Set()}
+			sort={{ column: "size", direction: "asc" }}
+			onRefresh={() => {}}
+		/>
 	);
 }
 

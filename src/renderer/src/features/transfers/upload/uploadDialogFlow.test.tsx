@@ -14,8 +14,12 @@ import {
 	renderWithMockApi,
 	runPaletteCommand,
 } from "../../../test/appTestHarness.js";
-import { renderUploadReady, uploadDialogName } from "./uploadFlowTestHelpers.js";
-import { queueUploadFromToolbar } from "./uploadOptimisticFlowTestHelpers.js";
+import {
+	openUploadDialog,
+	renderUploadReady,
+	startUploadFromDialog,
+	uploadDialogName,
+} from "./uploadFlowTestHelpers.js";
 
 describe("upload dialog flow", () => {
 	installAppTestHooks();
@@ -96,7 +100,7 @@ describe("upload dialog flow", () => {
 		const objectList = screen.getByRole("grid", { name: "Object list" });
 		expect(within(objectList).queryByRole("rowheader", { name: "site" })).toBeNull();
 
-		await queueUploadFromToolbar(user);
+		await startUploadFromDialog(user, await openUploadDialog(user));
 
 		await waitFor(() =>
 			expect(startUpload).toHaveBeenCalledWith({

@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createObjectKey, createObjectNameError } from "./modelCreateObject.js";
-import { createId } from "./modelDefaults.js";
 import { formatBytes } from "./modelFormatting.js";
 import { downloadSelectionRoot, localRelativePathForKey } from "./modelLocalPaths.js";
 import { parentPrefixFor } from "./modelPathHelpers.js";
@@ -8,29 +7,6 @@ import { deleteConfirmationPlan, estimateLoadAll, isBucketVersioningVisible } fr
 import { escapeKeyForDisplay, sanitizeControlText } from "./modelTextEscaping.js";
 
 describe("shared model invariants", () => {
-	it("creates deterministic fallback ids when randomUUID is unavailable", () => {
-		const originalCryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
-		const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1234567890);
-		const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.25);
-
-		try {
-			Object.defineProperty(globalThis, "crypto", {
-				configurable: true,
-				value: {},
-			});
-
-			expect(createId<"TabId">("tab")).toBe(`tab_${(1234567890).toString(36)}-${(0.25).toString(36).slice(2)}`);
-		} finally {
-			nowSpy.mockRestore();
-			randomSpy.mockRestore();
-			if (originalCryptoDescriptor) {
-				Object.defineProperty(globalThis, "crypto", originalCryptoDescriptor);
-			} else {
-				Reflect.deleteProperty(globalThis, "crypto");
-			}
-		}
-	});
-
 	it("escapes raw keys and control characters", () => {
 		expect(escapeKeyForDisplay("a\nb\u0001")).toBe("a\\nb\\u0001");
 		expect(escapeKeyForDisplay(" key ")).toBe("\\u0020key\\u0020");

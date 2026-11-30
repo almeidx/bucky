@@ -2,25 +2,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { TabId } from "../../../shared/types.js";
-import { clearFilterDraft, filterDraftStore, setFilterDraft, useFilterDraftValue } from "./filterDraftStore.js";
+import { clearFilterDraft, getFilterDraftValue, setFilterDraft, useFilterDraftValue } from "./filterDraftStore.js";
 
 const tabId = "tab-1" as TabId;
 const secondTabId = "tab-2" as TabId;
 
 describe("filterDraftStore", () => {
-	it("sets and clears a draft for a tab", () => {
-		setFilterDraft(tabId, "readme");
-
-		expect(filterDraftStore.state).toEqual({
-			draft: { tabId, value: "readme" },
-		});
-
-		clearFilterDraft();
-
-		expect(filterDraftStore.state).toEqual({});
-	});
-
-	it("returns a draft only for its matching tab", () => {
+	it("returns a draft only for its matching tab, until it is cleared", () => {
 		const matching = renderHook(() => useFilterDraftValue(tabId));
 		const mismatched = renderHook(() => useFilterDraftValue(secondTabId));
 
@@ -29,6 +17,14 @@ describe("filterDraftStore", () => {
 		});
 
 		expect(matching.result.current).toBe("readme");
+		expect(getFilterDraftValue(tabId)).toBe("readme");
 		expect(mismatched.result.current).toBeUndefined();
+		expect(getFilterDraftValue(secondTabId)).toBeUndefined();
+
+		act(() => {
+			clearFilterDraft();
+		});
+
+		expect(matching.result.current).toBeUndefined();
 	});
 });

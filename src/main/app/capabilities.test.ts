@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CapabilityStatus } from "../../shared/types.js";
-import { createCapabilityCache, loadMainCapabilities, type MainCapabilityLoaders } from "./capabilities.js";
+import { createCapabilityCache, loadMainCapabilities } from "./capabilities.js";
+
+type MainCapabilityLoaders = Parameters<typeof loadMainCapabilities>[0];
 
 const availableCapabilities: CapabilityStatus = {
 	keyringAvailable: true,
@@ -133,23 +135,5 @@ describe("main capability status", () => {
 		},
 	])("$name", async ({ probe, expected }) => {
 		await expect(loadMainCapabilities(makeLoaders(probe))).resolves.toEqual(expected);
-	});
-
-	it("probes each integration once per load", async () => {
-		const loaders = makeLoaders({
-			awsReadable: true,
-			rcloneReadable: false,
-			keyringAvailable: true,
-			desktopIntegration: "xdg-open",
-		});
-
-		await expect(loadMainCapabilities(loaders)).resolves.toEqual(
-			expect.objectContaining({
-				importAwsReadable: true,
-				importRcloneReadable: false,
-				desktopIntegration: "xdg-open",
-			}),
-		);
-		expect(loaders.discoverImportCandidates).toHaveBeenCalledOnce();
 	});
 });

@@ -1,10 +1,11 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../shared/types.js";
+import { getRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import {
 	emitNativeMenuCommand,
 	installAppTestHooks,
@@ -12,8 +13,9 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
-import { renderPendingStartup, trackUnhandledRejections } from "./appStartupFlowTestHelpers.js";
+import { BootScreen } from "./BootScreen.js";
 
 describe("Bucky renderer startup flow", () => {
 	installAppTestHooks();
@@ -67,41 +69,35 @@ describe("Bucky renderer startup flow", () => {
 	});
 
 	describe("snapshot lifecycle", () => {
-		it("does not update the app UI store after unmounting during startup snapshot load", async () => {
+		it("drops a startup failure that arrives after the app unmounted", async () => {
 			const snapshotRequest = await renderPendingStartup();
-			const { appUiStore } = await import("../../state/appUiStore.js");
 
 			expect(await screen.findByRole("status", { name: "Restoring your workspace" })).toBeInTheDocument();
 
 			cleanup();
-			expect(appUiStore.state).toEqual({ draggingUpload: false });
-
 			await act(async () => {
 				snapshotRequest.reject(new Error("Late startup failure."));
 				await snapshotRequest.promise.catch(() => undefined);
 				await nextTick();
 			});
 
-			expect(appUiStore.state).toEqual({ draggingUpload: false });
+			render(<BootScreen isRetrying={false} onRetry={() => undefined} />);
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		});
 
-		it("does not update the renderer snapshot store after unmounting during startup snapshot load", async () => {
+		it("drops a startup snapshot that arrives after the app unmounted", async () => {
 			const snapshotRequest = await renderPendingStartup();
-			const { INITIAL_RENDERER_SNAPSHOT_STATE, rendererSnapshotStore } =
-				await import("../../state/rendererSnapshotStore.js");
 
 			expect(await screen.findByRole("status", { name: "Restoring your workspace" })).toBeInTheDocument();
 
 			cleanup();
-			expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
-
 			await act(async () => {
 				snapshotRequest.resolve(makeSnapshot(makeState()));
 				await snapshotRequest.promise;
 				await nextTick();
 			});
 
-			expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
+			expect(getRendererSnapshot()).toBeUndefined();
 		});
 
 		it("ignores stale StrictMode startup snapshot resolutions", async () => {
@@ -115,10 +111,9 @@ describe("Bucky renderer startup flow", () => {
 				.mockImplementationOnce(() => staleSnapshotRequest.promise)
 				.mockResolvedValueOnce(currentSnapshot);
 			await renderWithMockApi({ api: { snapshot }, strictMode: true });
-			const { rendererSnapshotStore } = await import("../../state/rendererSnapshotStore.js");
 
 			await waitFor(() => expect(snapshot).toHaveBeenCalledTimes(2));
-			await waitFor(() => expect(rendererSnapshotStore.state.snapshot).toBe(currentSnapshot));
+			await waitFor(() => expect(getRendererSnapshot()).toBe(currentSnapshot));
 
 			await act(async () => {
 				staleSnapshotRequest.resolve(staleSnapshot);
@@ -126,7 +121,7 @@ describe("Bucky renderer startup flow", () => {
 				await nextTick();
 			});
 
-			expect(rendererSnapshotStore.state.snapshot).toBe(currentSnapshot);
+			expect(getRendererSnapshot()).toBe(currentSnapshot);
 		});
 	});
 
@@ -150,3 +145,11 @@ describe("Bucky renderer startup flow", () => {
 		});
 	});
 });
+
+async function renderPendingStartup(): Promise<PromiseWithResolvers<RendererSnapshot>> {
+	const snapshotRequest = Promise.withResolvers<RendererSnapshot>();
+	await renderWithMockApi({
+		api: { snapshot: vi.fn<BuckyApi["snapshot"]>(() => snapshotRequest.promise) },
+	});
+	return snapshotRequest;
+}

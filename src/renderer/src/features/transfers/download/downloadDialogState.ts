@@ -109,7 +109,7 @@ export function updateDownloadDialogField<K extends DownloadDialogFormField>(
 	setDialog((current) => downloadDialogWithField(current, dialog, field, value));
 }
 
-export function downloadDialogWithField<K extends DownloadDialogFormField>(
+function downloadDialogWithField<K extends DownloadDialogFormField>(
 	current: DialogState,
 	expected: DownloadDialogState,
 	field: K,
@@ -118,7 +118,7 @@ export function downloadDialogWithField<K extends DownloadDialogFormField>(
 	return isSameDownloadDialogScope(current, expected) ? { ...current, [field]: value, error: undefined } : current;
 }
 
-export function isSameDownloadDialogScope(
+function isSameDownloadDialogScope(
 	current: DialogState,
 	expected: DownloadDialogState,
 ): current is DownloadDialogState {

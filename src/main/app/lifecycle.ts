@@ -60,7 +60,7 @@ export function installSingleInstanceGuard(input: {
 	return true;
 }
 
-export interface ErrorDialogLike {
+interface ErrorDialogLike {
 	showErrorBox: (title: string, content: string) => void;
 }
 
@@ -128,9 +128,9 @@ export function createBeforeQuitHandler(input: {
 	};
 }
 
-export type CrashEvent = "uncaughtException" | "unhandledRejection";
+type CrashEvent = "uncaughtException" | "unhandledRejection";
 
-export interface CrashProcessLike {
+interface CrashProcessLike {
 	on: (event: CrashEvent, listener: (error: unknown) => void) => void;
 }
 

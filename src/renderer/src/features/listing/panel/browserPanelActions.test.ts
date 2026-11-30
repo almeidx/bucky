@@ -5,12 +5,7 @@ import { contextMenuStore } from "../../../state/contextMenuStore.js";
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	isBlankWorkspaceContextMenuTarget,
-	openFolderRowFromAuxClick,
-	openWorkspaceContextMenu,
-	refreshActivePrefix,
-} from "./browserPanelActions.js";
+import { openFolderRowFromAuxClick, openWorkspaceContextMenu, refreshActivePrefix } from "./browserPanelActions.js";
 
 afterEach(async () => {
 	// Let listings started by an action settle before the session resets.
@@ -18,8 +13,10 @@ afterEach(async () => {
 });
 
 describe("blank workspace context-menu targeting", () => {
-	it("accepts only empty list space, not rows, headers, or interactive controls", () => {
-		const blank = document.createElement("div");
+	it("leaves the native menu alone on rows, headers, controls, and targets outside the list", () => {
+		showTab();
+		const preventDefault = vi.fn<() => void>();
+		const workspace = document.createElement("div");
 		const row = document.createElement("tr");
 		row.dataset.objectRow = "";
 		const rowCell = document.createElement("td");
@@ -28,15 +25,14 @@ describe("blank workspace context-menu targeting", () => {
 		const headerCell = document.createElement("th");
 		header.append(headerCell);
 		const button = document.createElement("button");
-		const outside = document.createElement("div");
-		blank.append(row, header, button);
+		workspace.append(row, header, button);
 
-		expect(isBlankWorkspaceContextMenuTarget(blank, blank)).toBe(true);
-		expect(isBlankWorkspaceContextMenuTarget(rowCell, blank)).toBe(false);
-		expect(isBlankWorkspaceContextMenuTarget(headerCell, blank)).toBe(false);
-		expect(isBlankWorkspaceContextMenuTarget(button, blank)).toBe(false);
-		expect(isBlankWorkspaceContextMenuTarget(outside, blank)).toBe(false);
-		expect(isBlankWorkspaceContextMenuTarget(null)).toBe(false);
+		for (const target of [rowCell, headerCell, button, document.createElement("div"), null]) {
+			openWorkspaceContextMenu({ target, currentTarget: workspace, clientX: 5, clientY: 5, preventDefault });
+		}
+
+		expect(preventDefault).not.toHaveBeenCalled();
+		expect(contextMenuStore.state.workspaceContextMenu).toBeUndefined();
 	});
 
 	it("opens the workspace menu at the pointer with a captured tab source", () => {
@@ -71,15 +67,11 @@ describe("blank workspace context-menu targeting", () => {
 		expect(contextMenuStore.state.workspaceContextMenu).toMatchObject({ x: 24, y: 24 });
 	});
 
-	it("leaves the native menu alone on rows and without a bucket", () => {
-		showTab();
+	it("leaves the native menu alone without a bucket", () => {
+		setRendererSnapshot(makeSnapshot(makeState({ bucket: undefined })));
 		const preventDefault = vi.fn<() => void>();
 		const workspace = document.createElement("div");
-		const button = document.createElement("button");
-		workspace.append(button);
 
-		openWorkspaceContextMenu({ target: button, currentTarget: workspace, clientX: 5, clientY: 5, preventDefault });
-		setRendererSnapshot(makeSnapshot(makeState({ bucket: undefined })));
 		openWorkspaceContextMenu({ target: workspace, currentTarget: workspace, clientX: 5, clientY: 5, preventDefault });
 
 		expect(preventDefault).not.toHaveBeenCalled();

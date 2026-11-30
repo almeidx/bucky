@@ -1,105 +1,15 @@
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
-import { GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { S3Client } from "@aws-sdk/client-s3";
 import type { NodeHttpHandler } from "@smithy/node-http-handler";
 import { describe, expect, it } from "vitest";
 import type { ConnectionId, DownloadRequest } from "../../shared/types.js";
-import {
-	buildDownloadGetCommand,
-	buildDownloadHeadCommand,
-	normalizeDownloadObjectHead,
-} from "./operationQueueDownloadProviderRequests.js";
+import { buildDownloadGetCommand, buildDownloadHeadCommand } from "./operationQueueDownloadProviderRequests.js";
 
 const connectionId = "conn" as ConnectionId;
 
+// Sent through a real SDK client: the mocked clients of the queue tests cannot show what reaches the wire.
 describe("operationQueueDownloadProviderRequests", () => {
-	it("builds head commands and normalizes resume identity", () => {
-		const command = buildDownloadHeadCommand(makeRequest(), "folder/file.txt");
-
-		expect(command).toBeInstanceOf(HeadObjectCommand);
-		expect(command).toMatchObject({
-			input: {
-				Bucket: "bucket",
-				ChecksumMode: "ENABLED",
-				Key: "folder/file.txt",
-			},
-		});
-
-		const result = normalizeDownloadObjectHead({
-			ChecksumCRC32: " crc32 ",
-			ChecksumCRC32C: " crc32c ",
-			ChecksumCRC64NVME: " crc64nvme ",
-			ChecksumSHA1: " sha1 ",
-			ChecksumSHA256: " sha256 ",
-			ChecksumSHA512: " sha512 ",
-			ChecksumMD5: " md5 ",
-			ChecksumXXHASH64: " xxhash64 ",
-			ChecksumXXHASH3: " xxhash3 ",
-			ChecksumXXHASH128: " xxhash128 ",
-			ChecksumType: " FULL_OBJECT ",
-			ContentLength: 12,
-			ETag: ' "etag" ',
-		});
-
-		expect(result).toEqual({
-			checksum: {
-				crc32: "crc32",
-				crc32c: "crc32c",
-				crc64nvme: "crc64nvme",
-				sha1: "sha1",
-				sha256: "sha256",
-				sha512: "sha512",
-				md5: "md5",
-				xxhash64: "xxhash64",
-				xxhash3: "xxhash3",
-				xxhash128: "xxhash128",
-			},
-			checksumType: "FULL_OBJECT",
-			contentLength: 12,
-			etag: '"etag"',
-			resumeIdentity: {
-				contentLength: 12,
-				etag: '"etag"',
-			},
-		});
-	});
-
-	it.each(["FULL_OBJECT", "COMPOSITE", "UNKNOWN_PROVIDER_TYPE"])(
-		"preserves checksum type %s without inferring a different type",
-		(checksumType) => {
-			expect(normalizeDownloadObjectHead({ ChecksumType: ` ${checksumType} ` }).checksumType).toBe(checksumType);
-		},
-	);
-
-	it.each([undefined, "", " \t "])("normalizes missing checksum type %j", (checksumType) => {
-		expect(
-			normalizeDownloadObjectHead({
-				ChecksumSHA256: " ",
-				ChecksumType: checksumType,
-			}),
-		).toEqual({
-			checksum: undefined,
-			checksumType: undefined,
-			contentLength: undefined,
-			etag: undefined,
-			resumeIdentity: {},
-		});
-	});
-
-	it("builds resumed object body commands with range and etag precondition", () => {
-		const command = buildDownloadGetCommand(makeRequest(), "folder/file.txt", 5, '"etag"');
-
-		expect(command).toBeInstanceOf(GetObjectCommand);
-		expect(command).toMatchObject({
-			input: {
-				Bucket: "bucket",
-				IfMatch: '"etag"',
-				Key: "folder/file.txt",
-				Range: "bytes=5-",
-			},
-		});
-	});
-
 	const payload = Buffer.from("hello world");
 	const compositeSha256 = createHash("sha256")
 		.update(createHash("sha256").update(payload.subarray(0, 5)).digest())

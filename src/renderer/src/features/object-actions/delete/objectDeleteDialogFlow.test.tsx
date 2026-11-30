@@ -11,7 +11,7 @@ import {
 	renderWithMockApi,
 	selectManifest,
 } from "../../../test/appTestHarness.js";
-import { expectStartedDelete } from "./objectDeleteFlowTestHelpers.js";
+import { expectStartedDelete, selectTwoObjectRows } from "./objectDeleteFlowTestHelpers.js";
 
 type BucketVersioning = BuckyApi["bucketVersioning"];
 type ListPrefix = BuckyApi["listPrefix"];
@@ -19,15 +19,6 @@ type User = ReturnType<typeof userEvent.setup>;
 
 function versionedApi(status: string) {
 	return { bucketVersioning: vi.fn<BucketVersioning>(async () => status) };
-}
-
-async function selectTwoObjectRows(user: User): Promise<void> {
-	await screen.findByText("manifest.json");
-	const objectList = screen.getByLabelText("Object list");
-	objectList.focus();
-	await user.keyboard("{ArrowDown}");
-	await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
-	await screen.findByRole("heading", { name: "2 selected" });
 }
 
 describe("object delete dialog flow", () => {

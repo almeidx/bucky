@@ -81,11 +81,11 @@ type MenuEntrySpec =
 			type: "separator";
 	  };
 
-export function createApplicationMenuTemplate(
+function createApplicationMenuTemplate(
 	sendCommand: (command: CommandId) => void,
 	facts: CommandFacts,
-	platform: NodeJS.Platform = process.platform,
 ): MenuItemConstructorOptions[] {
+	const { platform } = process;
 	const sectionItems: MenuItemConstructorOptions[] = menuSections(platform).map((section) => ({
 		label: section.label,
 		submenu: section.items.map((item) => menuEntryToMenuItem(section.label, item, sendCommand, facts)),

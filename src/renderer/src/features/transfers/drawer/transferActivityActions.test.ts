@@ -3,18 +3,17 @@ import { act, renderHook } from "@testing-library/react";
 import { toast } from "sonner";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { NormalizedError, OperationId, TransferId } from "../../../../../shared/types.js";
+import type { OperationId, TransferId } from "../../../../../shared/types.js";
 import { getObjectPage, setObjectPage, type ObjectPageState } from "../../../state/objectPageStore.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import {
-	cancelOperation,
 	cancelTransfer,
 	copyTransferLocalPath,
 	openTransferLocalPath,
+	pendingTransferRowAction,
 	retryOperation,
 	retryTransfer,
 	revealTransferLocalPath,
-	transferActivityActionFailedStatus,
 	usePendingTransferActionKeys,
 } from "./transferActivityActions.js";
 
@@ -24,38 +23,6 @@ const transferId = "transfer-1" as TransferId;
 const operationId = "operation-1" as OperationId;
 
 describe("transfer activity actions", () => {
-	it("dispatches local path copy, open, and reveal actions", async () => {
-		const { api, page, writeText } = seed();
-
-		await Promise.all([
-			copyTransferLocalPath(transferId, "/tmp/downloads/manifest.json"),
-			openTransferLocalPath(transferId, "/tmp/downloads/manifest.json"),
-			revealTransferLocalPath(transferId, "/tmp/downloads/manifest.json"),
-		]);
-
-		expect(writeText).toHaveBeenCalledWith("/tmp/downloads/manifest.json");
-		expect(api.openPath).toHaveBeenCalledWith("/tmp/downloads/manifest.json");
-		expect(api.revealPath).toHaveBeenCalledWith("/tmp/downloads/manifest.json");
-		expect(getObjectPage()).toBe(page);
-	});
-
-	it("dispatches transfer and operation cancel/retry actions", async () => {
-		const { api, page } = seed();
-
-		await Promise.all([
-			cancelTransfer(transferId),
-			retryTransfer(transferId),
-			cancelOperation(operationId),
-			retryOperation(operationId),
-		]);
-
-		expect(api.cancelTransfer).toHaveBeenCalledWith(transferId);
-		expect(api.retryTransfer).toHaveBeenCalledWith(transferId);
-		expect(api.cancelOperation).toHaveBeenCalledWith(operationId);
-		expect(api.retryOperation).toHaveBeenCalledWith(operationId);
-		expect(getObjectPage()).toBe(page);
-	});
-
 	it.each([
 		{
 			action: "local path",
@@ -76,8 +43,20 @@ describe("transfer activity actions", () => {
 					}),
 				},
 			}),
-			dispatch: () => cancelTransfer(transferId),
-			status: "Cancel transfer failed: Cancel expired.",
+			dispatch: () => cancelTransfer(transferId, "Cancel download of manifest.json"),
+			status: "Cancel download of manifest.json failed: Cancel expired.",
+		},
+		{
+			action: "transfer retry",
+			options: () => ({
+				api: {
+					retryTransfer: vi.fn<BuckyApi["retryTransfer"]>(async () => {
+						throw new Error("Partial file missing.");
+					}),
+				},
+			}),
+			dispatch: () => retryTransfer(transferId, "Retry download of manifest.json"),
+			status: "Retry download of manifest.json failed: Partial file missing.",
 		},
 	])("reports $action failures without changing the current object page", async ({ options, dispatch, status }) => {
 		const { page } = seed(options());
@@ -87,21 +66,6 @@ describe("transfer activity actions", () => {
 
 		expect(errorToast).toHaveBeenCalledWith(status);
 		expect(getObjectPage()).toBe(page);
-	});
-
-	it("reports a transfer failure under the label its caller supplies", async () => {
-		seed({
-			api: {
-				retryTransfer: vi.fn<BuckyApi["retryTransfer"]>(async () => {
-					throw new Error("Partial file missing.");
-				}),
-			},
-		});
-		const errorToast = spyOnToast("error");
-
-		await retryTransfer(transferId, "Retry download of manifest.json");
-
-		expect(errorToast).toHaveBeenCalledWith("Retry download of manifest.json failed: Partial file missing.");
 	});
 
 	it("returns operation failures and mirrors them in the object-page status", async () => {
@@ -138,17 +102,17 @@ describe("transfer activity actions", () => {
 		let firstCancel: Promise<void> | undefined;
 		let duplicateCancel: Promise<void> | undefined;
 		act(() => {
-			firstCancel = cancelTransfer(transferId);
-			duplicateCancel = cancelTransfer(transferId);
+			firstCancel = cancelTransfer(transferId, "Cancel transfer");
+			duplicateCancel = cancelTransfer(transferId, "Cancel transfer");
 		});
 
 		expect(api.cancelTransfer).toHaveBeenCalledOnce();
-		expect(pendingKeys.current).toContain(`transfer:${transferId}:cancel`);
+		expect(pendingTransferRowAction(transferId, pendingKeys.current)).toBe("cancel");
 
 		pending.resolve();
 		await act(async () => {
 			await Promise.all([firstCancel, duplicateCancel]);
-			await cancelTransfer(transferId);
+			await cancelTransfer(transferId, "Cancel transfer");
 		});
 
 		expect(api.cancelTransfer).toHaveBeenCalledTimes(2);
@@ -168,35 +132,6 @@ describe("transfer activity actions", () => {
 	});
 });
 
-describe("transferActivityActionFailedStatus", () => {
-	it("builds failure statuses for local path actions", () => {
-		expect(transferActivityActionFailedStatus("Copy local path", new Error("Clipboard denied."))).toBe(
-			"Copy local path failed: Clipboard denied.",
-		);
-		expect(transferActivityActionFailedStatus("Open local path", "Portal denied local file access.")).toBe(
-			"Open local path failed: Portal denied local file access.",
-		);
-		expect(transferActivityActionFailedStatus("Reveal local path", normalizedError("Portal request failed."))).toBe(
-			"Reveal local path failed: Portal request failed.",
-		);
-	});
-
-	it("builds failure statuses for transfer and operation actions", () => {
-		expect(transferActivityActionFailedStatus("Cancel transfer", new Error("Cancel expired."))).toBe(
-			"Cancel transfer failed: Cancel expired.",
-		);
-		expect(transferActivityActionFailedStatus("Retry transfer", new Error("Partial file missing."))).toBe(
-			"Retry transfer failed: Partial file missing.",
-		);
-		expect(transferActivityActionFailedStatus("Cancel operation", new Error("Rejected."))).toBe(
-			"Cancel operation failed: Rejected.",
-		);
-		expect(transferActivityActionFailedStatus("Retry operation", undefined)).toBe(
-			"Retry operation failed: Action failed.",
-		);
-	});
-});
-
 function seed(options: { api?: Partial<BuckyApi>; writeText?: WriteText } = {}) {
 	const writeText = options.writeText ?? vi.fn<WriteText>(async () => undefined);
 	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -208,15 +143,6 @@ function spyOnToast(method: "error" | "success") {
 	const spy = vi.spyOn(toast, method);
 	onTestFinished(() => spy.mockRestore());
 	return spy;
-}
-
-function normalizedError(message: string): NormalizedError {
-	return {
-		category: "network",
-		hint: "Check the local runtime integration.",
-		message,
-		title: "Transfer action failed",
-	};
 }
 
 function objectPage(): ObjectPageState {

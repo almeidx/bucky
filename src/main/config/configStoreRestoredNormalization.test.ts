@@ -1,5 +1,8 @@
+import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { loadRestoredConfig, useTempConfigDir } from "./configStoreTestHarness.js";
+import type { AppConfig } from "../../shared/types.js";
+import type { AppPaths } from "../app/paths.js";
+import { openConfigStore, useTempConfigDir } from "./configStoreTestHarness.js";
 
 const temp = useTempConfigDir();
 const ciphertext = Buffer.from("encrypted-secret").toString("base64");
@@ -540,3 +543,8 @@ lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message =
 		});
 	});
 });
+
+async function loadRestoredConfig(paths: AppPaths, toml: string): Promise<AppConfig> {
+	await writeFile(paths.configFile, toml);
+	return await openConfigStore(paths).load();
+}

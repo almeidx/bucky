@@ -8,7 +8,6 @@ import {
 	discoverImportCandidates,
 	loadImportMaterial,
 	loadImportMaterialFromDiscovery,
-	parseIni,
 } from "./importers.js";
 
 const AWS_CONFIG = [".aws", "config"];
@@ -58,20 +57,32 @@ const UNAVAILABLE_DISCOVERY: ImportDiscovery = {
 };
 
 describe("import parser", () => {
-	it("parses AWS profile sections and key values", () => {
-		const sections = parseIni(`
+	it("reads profile sections while ignoring orphan, comment and malformed lines", async () => {
+		await withTempHome(async (root) => {
+			await writeSourceFile(
+				root,
+				AWS_CONFIG,
+				`
 	orphan = ignored
+	# aws_access_key_id = COMMENTED
 	[default]
 	aws_access_key_id = AKIA_TEST
 	malformed-line
+	; region = commented
 
 	[profile prod]
 	region = eu-west-1
 	endpoint_url = https://s3.example.test
-`);
-		expect(sections.map((section) => section.name)).toEqual(["default", "prod"]);
-		expect(sections[1]?.values.region).toBe("eu-west-1");
-		expect(sections[0]?.values).toEqual({ aws_access_key_id: "AKIA_TEST" });
+`,
+			);
+
+			const { candidates } = await discoverImportCandidates();
+
+			expect(candidates).toEqual([
+				expect.objectContaining({ id: "aws:default", maskedAccessKeyId: "AKIA...TEST", region: undefined }),
+				expect.objectContaining({ id: "aws:prod", region: "eu-west-1", endpoint: "https://s3.example.test" }),
+			]);
+		});
 	});
 });
 
@@ -113,8 +124,8 @@ force_path_style = true
 			);
 
 			const discovery = await discoverImportCandidates();
-			const awsMaterial = await loadImportMaterialFromDiscovery(discovery, "aws:prod");
-			const rcloneMaterial = await loadImportMaterialFromDiscovery(discovery, "rclone:backups");
+			const awsMaterial = await loadImportMaterial("aws:prod");
+			const rcloneMaterial = await loadImportMaterial("rclone:backups");
 
 			expect(discovery.awsReadable).toBe(true);
 			expect(discovery.rcloneReadable).toBe(true);
@@ -212,7 +223,7 @@ secret_access_key = blank-secret
 			);
 
 			const discovery = await discoverImportCandidates();
-			const material = await loadImportMaterialFromDiscovery(discovery, "aws:padded");
+			const material = await loadImportMaterial("aws:padded");
 
 			expect(discovery.candidates.map((candidate) => candidate.id)).toEqual(["aws:padded", "rclone:remote"]);
 			expect(discovery.candidates).toEqual([
@@ -339,7 +350,7 @@ aws_session_token = config-token
 			);
 
 			const discovery = await discoverImportCandidates();
-			const material = await loadImportMaterialFromDiscovery(discovery, "aws:config-only");
+			const material = await loadImportMaterial("aws:config-only");
 
 			expect(discovery.awsReadable).toBe(true);
 			expect(discovery.candidates[0]).toEqual(
@@ -416,8 +427,8 @@ force_path_style = false
 			);
 
 			const discovery = await discoverImportCandidates();
-			const awsMaterial = await loadImportMaterialFromDiscovery(discovery, "aws:virtual");
-			const rcloneMaterial = await loadImportMaterialFromDiscovery(discovery, "rclone:public");
+			const awsMaterial = await loadImportMaterial("aws:virtual");
+			const rcloneMaterial = await loadImportMaterial("rclone:public");
 
 			expect(discovery.candidates).toEqual([
 				expect.objectContaining({

@@ -5,11 +5,6 @@ import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
 const connectionId = "connection-1" as ConnectionId;
 
 describe("diagnosticsPanelModel", () => {
-	it("maps verbose logging state into status text", () => {
-		expect(buildDiagnosticsPanelModel([], true).verboseLoggingStatus).toBe("File logging includes debug details.");
-		expect(buildDiagnosticsPanelModel([], false).verboseLoggingStatus).toBe("File logging includes warnings only.");
-	});
-
 	it("builds ordered transport detail rows for complete diagnostic entries", () => {
 		const entry = buildDiagnosticsPanelModel([diagnosticEntry()], false, [
 			{

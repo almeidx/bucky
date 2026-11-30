@@ -376,7 +376,7 @@ describe("IPC input validation", () => {
 	});
 
 	describe("platform channels", () => {
-		it("coerces optional dialog paths and rejects malformed platform paths", async () => {
+		it("keeps usable dialog paths, drops unusable ones, and rejects malformed platform paths", async () => {
 			const { context } = makeValidationHarness();
 			electronMock.dialog.showOpenDialog.mockResolvedValueOnce({
 				canceled: false,
@@ -396,6 +396,12 @@ describe("IPC input validation", () => {
 				properties: ["openDirectory", "createDirectory"],
 			});
 			expect(electronMock.dialog.showSaveDialog).toHaveBeenCalledWith({ defaultPath: undefined });
+
+			electronMock.dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+			await call("platform:choose-directory", "/tmp/start here ");
+			expect(electronMock.dialog.showOpenDialog).toHaveBeenLastCalledWith(
+				expect.objectContaining({ defaultPath: "/tmp/start here " }),
+			);
 
 			await expect(call("platform:path-exists", 123)).rejects.toThrow("Local path must be a non-empty string");
 			await expect(call("platform:reveal", "")).rejects.toThrow("Local path must be a non-empty string");

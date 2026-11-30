@@ -110,7 +110,7 @@ function previewTextResult(input: { bytes: Buffer; contentType: string | undefin
 	};
 }
 
-export function imagePreviewInfo(bytes: Buffer, contentType: string, key: string): ImagePreviewInfo | undefined {
+function imagePreviewInfo(bytes: Buffer, contentType: string, key: string): ImagePreviewInfo | undefined {
 	const detected = imagePreviewInfoFromBytes(bytes);
 	if (detected) {
 		return detected;
@@ -132,10 +132,7 @@ export function imagePreviewInfo(bytes: Buffer, contentType: string, key: string
 	return undefined;
 }
 
-export function genericBinaryImagePreviewInfo(
-	bytes: Buffer,
-	contentType: string | undefined,
-): ImagePreviewInfo | undefined {
+function genericBinaryImagePreviewInfo(bytes: Buffer, contentType: string | undefined): ImagePreviewInfo | undefined {
 	const mediaType = contentType?.split(";", 1)[0]?.trim().toLowerCase();
 	return mediaType === "application/octet-stream" ? imagePreviewInfoFromBytes(bytes) : undefined;
 }
@@ -221,7 +218,10 @@ function webpDimensions(bytes: Buffer): ImageDimensions | undefined {
 		const b1 = bytes[22]!;
 		const b2 = bytes[23]!;
 		const b3 = bytes[24]!;
-		return dimensionsOrUndefined(1 + (((b1 & 0x3f) << 8) | b0), 1 + ((b3 << 6) | (b2 << 2) | ((b1 & 0xc0) >> 6)));
+		return dimensionsOrUndefined(
+			1 + (((b1 & 0x3f) << 8) | b0),
+			1 + (((b3 & 0x0f) << 10) | (b2 << 2) | ((b1 & 0xc0) >> 6)),
+		);
 	}
 	return undefined;
 }

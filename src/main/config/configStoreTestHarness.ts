@@ -1,6 +1,6 @@
-import { chmod, rm, writeFile } from "node:fs/promises";
+import { chmod, rm } from "node:fs/promises";
 import { afterEach, beforeEach } from "vitest";
-import type { AppConfig, ConnectionId, ConnectionMetadata, CreateConnectionInput } from "../../shared/types.js";
+import type { ConnectionId, ConnectionMetadata, CreateConnectionInput } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
 import { tempAppPaths } from "../storage/tempAppPathsTestHarness.js";
 import { ConfigStore } from "./configStore.js";
@@ -23,11 +23,6 @@ export function useTempConfigDir(): { readonly root: string; readonly paths: App
 /** A store whose warnings go nowhere. */
 export function openConfigStore(paths: AppPaths): ConfigStore {
 	return new ConfigStore(paths, { warn: () => undefined });
-}
-
-export async function loadRestoredConfig(paths: AppPaths, toml: string): Promise<AppConfig> {
-	await writeFile(paths.configFile, toml);
-	return await openConfigStore(paths).load();
 }
 
 export function createConnectionInput(overrides: Partial<CreateConnectionInput> = {}): CreateConnectionInput {
