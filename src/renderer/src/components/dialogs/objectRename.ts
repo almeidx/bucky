@@ -3,20 +3,23 @@ import { buckyApi } from "../../app/buckyApi.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../state/appSession.js";
 import { closeContextMenu } from "../../state/contextMenuStore.js";
-import { isSameRenameDialogAttempt } from "../../state/dialogObjectComparisons.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { getDialogState, type RenameDialogState, setDialog } from "../../state/dialogStore.js";
+import { type DialogSource, dialogSourceFromTab, isActiveDialogSource } from "../../state/dialogSources.js";
+import { isSameRenameDialogAttempt, type RenameDialogState } from "../../state/dialogState.js";
+import { closeDialogIfSourceInactive, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import { batchRenamePlanForDialog, isRenameDisabled } from "./renameDialogSubmitState.js";
 import {
+	batchRenamePlanForDialog,
+	isRenameDisabled,
+	isSameRenameDialogScope,
+	type RenameDialogFormField,
+	type RenameDialogFormValues,
+	renameDialogWithFieldValue,
 	singleObjectRenameDefaultName,
 	singleObjectRenamePlan,
 	singleObjectRenameRow,
-} from "./singleObjectRenameState.js";
+} from "./renameDialogState.js";
 
 type RenameDialogOpenMode = "move-dialog" | "single-object";
 
@@ -56,6 +59,17 @@ export function openRenameDialog(
 	if (dialog) {
 		setDialog(dialog);
 	}
+}
+
+/** Writes one edited field into the open rename dialog, unless `dialog` is no longer the one open. */
+export function updateRenameDialogField<K extends RenameDialogFormField>(
+	dialog: RenameDialogState,
+	field: K,
+	value: RenameDialogFormValues[K],
+): void {
+	setDialog((current) =>
+		isSameRenameDialogScope(current, dialog) ? renameDialogWithFieldValue(current, field, value) : current,
+	);
 }
 
 /**
@@ -119,20 +133,12 @@ export async function confirmRename(attempt?: RenameDialogState): Promise<void> 
 	}
 }
 
-/**
- * True when the tab left the location `dialog` was opened from. The dialog is
- * then closed if it is still the open one, and the page reports the change.
- */
 function closeStaleRenameDialog(dialog: RenameDialogState): boolean {
-	if (isActiveDialogSource(getRendererActiveTab(), dialog.source)) {
-		return false;
-	}
-	closeMatchingRenameDialog(dialog);
-	setObjectPage((current) => ({
-		...current,
-		status: renameSelectionChangedStatus(dialog),
-	}));
-	return true;
+	return closeDialogIfSourceInactive(
+		dialog.source,
+		(current) => isSameRenameDialogAttempt(current, dialog),
+		renameSelectionChangedStatus(dialog),
+	);
 }
 
 function closeMatchingRenameDialog(dialog: RenameDialogState): void {

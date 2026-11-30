@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
 import type { BucketSummary, ConnectionMetadata, OperationReport, RendererSnapshot } from "../../../../shared/types.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { connectionId, makeOperationReport, makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { activeConnectionDialogSource, activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 

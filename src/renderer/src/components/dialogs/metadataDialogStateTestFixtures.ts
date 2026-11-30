@@ -1,6 +1,6 @@
 import type { ConnectionId, TabId } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import type { MetadataDialogState } from "../../state/dialogStore.js";
+import type { MetadataDialogState } from "../../state/dialogState.js";
 
 export const metadataDialogSource: DialogSource = {
 	tabId: "tab-1" as TabId,

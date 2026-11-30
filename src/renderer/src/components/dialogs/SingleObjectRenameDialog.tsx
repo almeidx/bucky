@@ -3,40 +3,35 @@ import { Check } from "lucide-react";
 import { useRef, type ReactElement } from "react";
 import { escapeKeyForDisplay } from "../../../../shared/modelTextEscaping.js";
 import type { ObjectRow, RemoteConflictPolicy } from "../../../../shared/types.js";
-import type { RenameDialogState } from "../../state/dialogStore.js";
+import type { RenameDialogState } from "../../state/dialogState.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
-import { Field, FieldGroup, FieldTitle } from "../ui/field.js";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from "../ui/field.js";
+import { Input } from "../ui/input.js";
 import { Spinner } from "../ui/spinner.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
-import { isRenameDisabled } from "./renameDialogSubmitState.js";
-import { SingleObjectRenameNameField } from "./SingleObjectRenameNameField.js";
-import { singleObjectRenameDestinationKey } from "./singleObjectRenameState.js";
+import { updateRenameDialogField } from "./objectRename.js";
+import type { RenameDialogFormApi } from "./RenameDialog.js";
 import {
-	type RenameDialogFormApi,
-	type RenameDialogFormFieldChange,
+	isRenameDisabled,
 	renameDialogWithFormValues,
-} from "./useRenameDialogForm.js";
+	singleObjectRenameDestinationKey,
+	singleObjectRenameNameError,
+} from "./renameDialogState.js";
 
 interface SingleObjectRenameDialogProps {
 	dialog: RenameDialogState;
 	form: RenameDialogFormApi;
-	onFieldChange: RenameDialogFormFieldChange;
 	singleObject: ObjectRow;
 }
 
-export function SingleObjectRenameDialog({
-	dialog,
-	form,
-	onFieldChange,
-	singleObject,
-}: SingleObjectRenameDialogProps): ReactElement {
+export function SingleObjectRenameDialog({ dialog, form, singleObject }: SingleObjectRenameDialogProps): ReactElement {
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const pendingFocusRef = useRef<HTMLHeadingElement>(null);
 
@@ -64,7 +59,7 @@ export function SingleObjectRenameDialog({
 			</DialogFormHeaderGroup>
 			<DialogScrollableBody>
 				<SingleObjectRenameSummary dialog={dialog} singleObject={singleObject} />
-				<SingleObjectRenameFields dialog={dialog} disabled={isSubmitting} form={form} onFieldChange={onFieldChange} />
+				<SingleObjectRenameFields dialog={dialog} disabled={isSubmitting} form={form} />
 				<SingleObjectRenameOverwriteWarning dialog={dialog} />
 			</DialogScrollableBody>
 			<DialogFormFooter>
@@ -90,33 +85,27 @@ interface SingleObjectRenameFieldsProps {
 	disabled: boolean;
 	dialog: RenameDialogState;
 	form: RenameDialogFormApi;
-	onFieldChange: RenameDialogFormFieldChange;
 }
 
-function SingleObjectRenameFields({
-	disabled,
-	dialog,
-	form,
-	onFieldChange,
-}: SingleObjectRenameFieldsProps): ReactElement {
+function SingleObjectRenameFields({ disabled, dialog, form }: SingleObjectRenameFieldsProps): ReactElement {
 	return (
 		<FieldGroup>
-			<SingleObjectRenameNameField disabled={disabled} dialog={dialog} form={form} onFieldChange={onFieldChange} />
-			<SingleObjectRenameConflictPolicyField disabled={disabled} form={form} onFieldChange={onFieldChange} />
+			<SingleObjectRenameNameField disabled={disabled} dialog={dialog} form={form} />
+			<SingleObjectRenameConflictPolicyField disabled={disabled} dialog={dialog} form={form} />
 		</FieldGroup>
 	);
 }
 
 interface SingleObjectRenameConflictPolicyFieldProps {
 	disabled: boolean;
+	dialog: RenameDialogState;
 	form: RenameDialogFormApi;
-	onFieldChange: RenameDialogFormFieldChange;
 }
 
 function SingleObjectRenameConflictPolicyField({
 	disabled,
+	dialog,
 	form,
-	onFieldChange,
 }: SingleObjectRenameConflictPolicyFieldProps): ReactElement {
 	return (
 		<form.Field name="remoteConflictPolicy">
@@ -136,7 +125,7 @@ function SingleObjectRenameConflictPolicyField({
 								return;
 							}
 							field.handleChange(remoteConflictPolicy);
-							onFieldChange("remoteConflictPolicy", remoteConflictPolicy);
+							updateRenameDialogField(dialog, "remoteConflictPolicy", remoteConflictPolicy);
 						}}
 					>
 						<ToggleGroupItem className="min-w-0 flex-1" value="cancel">
@@ -198,4 +187,67 @@ function SingleObjectRenameSummary({ dialog, singleObject }: SingleObjectRenameS
 
 function singleObjectConflictChoice(policy: RemoteConflictPolicy): "cancel" | "overwrite" {
 	return policy === "overwrite" ? "overwrite" : "cancel";
+}
+
+const SINGLE_OBJECT_RENAME_DESCRIPTION_ID = "single-object-rename-name-description";
+const SINGLE_OBJECT_RENAME_ERROR_ID = "single-object-rename-name-error";
+
+interface SingleObjectRenameNameFieldProps {
+	disabled: boolean;
+	dialog: RenameDialogState;
+	form: RenameDialogFormApi;
+}
+
+export function SingleObjectRenameNameField({
+	disabled,
+	dialog,
+	form,
+}: SingleObjectRenameNameFieldProps): ReactElement {
+	return (
+		<form.Field name="singleObjectName">
+			{(field) => {
+				const error = singleObjectRenameNameError(dialog, field.state.value);
+				const invalid = error !== undefined;
+				const unchanged =
+					!invalid &&
+					isRenameDisabled(
+						renameDialogWithFormValues(dialog, {
+							...form.state.values,
+							singleObjectName: field.state.value,
+						}),
+					);
+				const describedBy = invalid
+					? SINGLE_OBJECT_RENAME_ERROR_ID
+					: unchanged
+						? SINGLE_OBJECT_RENAME_DESCRIPTION_ID
+						: undefined;
+				return (
+					<Field data-disabled={disabled} data-invalid={invalid}>
+						<FieldLabel htmlFor="single-object-rename-name">New name</FieldLabel>
+						<Input
+							aria-describedby={describedBy}
+							aria-invalid={invalid}
+							disabled={disabled}
+							id="single-object-rename-name"
+							name={field.name}
+							value={field.state.value}
+							onBlur={field.handleBlur}
+							onChange={(event) => {
+								const singleObjectName = event.currentTarget.value;
+								field.handleChange(singleObjectName);
+								updateRenameDialogField(dialog, "singleObjectName", singleObjectName);
+							}}
+						/>
+						{error ? (
+							<FieldError id={SINGLE_OBJECT_RENAME_ERROR_ID}>{error}</FieldError>
+						) : unchanged ? (
+							<FieldDescription id={SINGLE_OBJECT_RENAME_DESCRIPTION_ID}>
+								Enter a different file name to make a change.
+							</FieldDescription>
+						) : null}
+					</Field>
+				);
+			}}
+		</form.Field>
+	);
 }

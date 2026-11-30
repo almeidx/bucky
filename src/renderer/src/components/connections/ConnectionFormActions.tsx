@@ -3,7 +3,7 @@ import { ReactElement, useLayoutEffect, useRef } from "react";
 import { Button } from "#components/ui/button";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { testConnectionFromEditor } from "../../app/connections/connectionEditor.js";
-import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { connectionSelectionSourceFromTab } from "../../state/dialogSources.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { DialogFormCancelButton } from "../dialogs/DialogFormCancelButton.js";

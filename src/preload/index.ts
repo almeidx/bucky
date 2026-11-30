@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { NativeMenuState } from "../shared/commands.js";
 import { E2E_BOOT_RELEASE_CHANNEL } from "../shared/constants.js";
 import {
 	IPC_INVOKE,
@@ -7,7 +8,7 @@ import {
 	type IpcInvokeApi,
 	type IpcPushChannels,
 } from "../shared/ipc.js";
-import type { NativeMenuState, NormalizedIpcResult } from "../shared/types.js";
+import type { NormalizedIpcResult } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
 import { droppedFilePaths } from "./droppedFilePaths.js";
 import { createE2eMockApi } from "./e2eMock.js";

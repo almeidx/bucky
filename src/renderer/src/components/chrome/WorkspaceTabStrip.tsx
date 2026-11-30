@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { paletteActionShortcut } from "../../commands/paletteActionPresentation.js";
+import { paletteActionShortcut } from "../../commands/palette.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { Button } from "../ui/button.js";
 import { ScrollArea } from "../ui/scroll-area.js";

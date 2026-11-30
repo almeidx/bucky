@@ -1,23 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { SINGLE_COPY_LIMIT_BYTES } from "../../../../shared/constants.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
+import { updateRenameDialogField } from "./objectRename.js";
 import {
+	isRenameDisabled,
 	isSameRenameDialogScope,
 	renameDialogWithFieldValue,
-	updateRenameDialogField,
-} from "./renameDialogFieldState.js";
-import { renameOverwriteExamples } from "./renameDialogPreviewState.js";
-import { renameDialog, renameDialogSource, renameObjectRow } from "./renameDialogStateTestFixtures.js";
-import { isRenameDisabled } from "./renameDialogSubmitState.js";
-import {
+	renameOverwriteExamples,
 	singleObjectRenameDefaultName,
 	singleObjectRenameDestinationKey,
 	singleObjectRenameNameError,
 	singleObjectRenamePlan,
 	singleObjectRenameRow,
-} from "./singleObjectRenameState.js";
+} from "./renameDialogState.js";
+import { renameDialog, renameDialogSource, renameObjectRow } from "./renameDialogStateTestFixtures.js";
 
-describe("renameDialogPreviewState", () => {
+describe("rename overwrite preview", () => {
 	it("builds overwrite examples", () => {
 		expect(
 			renameOverwriteExamples(
@@ -39,7 +37,7 @@ describe("renameDialogPreviewState", () => {
 	});
 });
 
-describe("renameDialogSubmitState", () => {
+describe("rename submit gating", () => {
 	it("disables unchanged or empty single-object rename submissions", () => {
 		expect(
 			isRenameDisabled(
@@ -181,7 +179,7 @@ describe("renameDialogSubmitState", () => {
 	});
 });
 
-describe("renameDialogFieldState", () => {
+describe("rename field edits", () => {
 	it("updates matching rename dialogs in the dialog store", () => {
 		const current = renameDialog();
 		setDialog(current);
@@ -221,7 +219,7 @@ describe("renameDialogFieldState", () => {
 	});
 });
 
-describe("singleObjectRenameState", () => {
+describe("single-object rename", () => {
 	it("detects and plans single-object rename dialogs", () => {
 		const dialog = renameDialog({
 			singleObjectName: "archive.txt",

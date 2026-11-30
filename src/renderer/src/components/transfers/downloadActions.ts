@@ -2,14 +2,15 @@ import { downloadSelectionRoot } from "../../../../shared/modelLocalPaths.js";
 import type { DownloadRequest, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
-import { isSameDownloadDialog } from "../../state/dialogSourceComparisons.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
-import { getDialogState, setDialog, type DialogState, type DownloadDialogState } from "../../state/dialogStore.js";
-import { setObjectPage, type ObjectPageState } from "../../state/objectPageStore.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+	isSameDialogSource,
+} from "../../state/dialogSources.js";
+import { type DialogState, type DownloadDialogState, isSameDownloadDialog } from "../../state/dialogState.js";
+import { closeDialogIfSourceInactive, closeStaleDialog, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import {
 	applyDownloadPreferencesSnapshot,
@@ -241,21 +242,19 @@ export const STALE_DOWNLOAD_SELECTION_STATUS =
 	"Download selection changed. Select the items again to start a download.";
 
 function closeStaleDownloadDialog(source: DialogSource): boolean {
-	if (isActiveDialogSource(getRendererActiveTab(), source)) {
-		return false;
-	}
-	setDialog((current) => closeDownloadDialogForSource(current, source));
-	setObjectPage(staleDownloadSelectionObjectPage);
-	return true;
+	return closeDialogIfSourceInactive(
+		source,
+		(current) => current.kind === "download" && isSameDialogSource(current.source, source),
+		STALE_DOWNLOAD_SELECTION_STATUS,
+	);
 }
 
 function closeStaleDownloadDialogFor(dialog: DownloadDialogState): boolean {
-	if (isActiveDialogSource(getRendererActiveTab(), dialog.source)) {
-		return false;
-	}
-	closeDownloadDialog(dialog);
-	setObjectPage(staleDownloadSelectionObjectPage);
-	return true;
+	return closeDialogIfSourceInactive(
+		dialog.source,
+		(current) => isSameDownloadDialog(current, dialog),
+		STALE_DOWNLOAD_SELECTION_STATUS,
+	);
 }
 
 /** Also stale when the snapshot a save returned shows the user moved away while it was in flight. */
@@ -266,8 +265,7 @@ function closeStaleDownloadDialogAfterSnapshot(dialog: DownloadDialogState, snap
 	) {
 		return false;
 	}
-	closeDownloadDialog(dialog);
-	setObjectPage(staleDownloadSelectionObjectPage);
+	closeStaleDialog((current) => isSameDownloadDialog(current, dialog), STALE_DOWNLOAD_SELECTION_STATUS);
 	return true;
 }
 
@@ -281,17 +279,6 @@ function showDownloadDialogFailure(dialog: DownloadDialogState, failure: string)
 
 export function closeMatchingDownloadDialog(current: DialogState, downloadDialog: DownloadDialogState): DialogState {
 	return isSameDownloadDialog(current, downloadDialog) ? { kind: "none" } : current;
-}
-
-export function closeDownloadDialogForSource(current: DialogState, source: DialogSource): DialogState {
-	return current.kind === "download" && isSameDialogSource(current.source, source) ? { kind: "none" } : current;
-}
-
-export function staleDownloadSelectionObjectPage(current: ObjectPageState): ObjectPageState {
-	return {
-		...current,
-		status: STALE_DOWNLOAD_SELECTION_STATUS,
-	};
 }
 
 export function downloadFailureStatus(

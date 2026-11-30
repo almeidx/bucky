@@ -11,15 +11,11 @@ import {
 } from "#components/ui/alert-dialog";
 import { Spinner } from "#components/ui/spinner";
 import { confirmRemoveConnection } from "../../app/connections/connectionRemoval.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { RemoveConnectionDialogState } from "../../state/dialogState.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
-interface ConfirmRemoveConnectionDialogProps {
-	dialog: Extract<DialogState, { kind: "confirm-remove-connection" }>;
-}
-
-export function ConfirmRemoveConnectionDialog({ dialog }: ConfirmRemoveConnectionDialogProps): ReactElement {
+export function ConfirmRemoveConnectionDialog({ dialog }: { dialog: RemoveConnectionDialogState }): ReactElement {
 	const { pending, run } = usePendingDialogAction(confirmRemoveConnection);
 
 	function submitRemoval(event: FormEvent<HTMLFormElement>): void {

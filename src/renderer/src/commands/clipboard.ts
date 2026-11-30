@@ -1,9 +1,12 @@
 import { toast } from "sonner";
 import type { ConnectionMetadata, ObjectRow } from "../../../shared/types.js";
 import { userActionErrorMessage } from "../app/state/appErrorState.js";
-import { isActiveCopyContextSource } from "../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../state/dialogSourceFactories.js";
-import type { CopyContextSource, DialogSource } from "../state/dialogSources.js";
+import {
+	type CopyContextSource,
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveCopyContextSource,
+} from "../state/dialogSources.js";
 import { getInspectorDetails } from "../state/objectDetailsStore.js";
 import { setObjectPage } from "../state/objectPageStore.js";
 import { getActiveObjectSelection } from "../state/objectSelectionStoreSelectors.js";

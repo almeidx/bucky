@@ -11,7 +11,8 @@ import type {
 	RendererSnapshot,
 } from "../../../../shared/types.js";
 import { requiresImportHttpWarning } from "../../components/connections/connectionHelpers.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { type ObjectPageState, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";

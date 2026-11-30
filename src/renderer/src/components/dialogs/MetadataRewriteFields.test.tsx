@@ -3,11 +3,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { getDialogState, type MetadataDialogState, setDialog } from "../../state/dialogStore.js";
+import type { MetadataDialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { makeMetadataDialog } from "./metadataDialogStateTestFixtures.js";
-import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
+import { MetadataRewriteFields, useMetadataRewriteForm } from "./MetadataRewriteDialog.js";
 import { metadataDialogUserMetadataWarnings } from "./metadataRewriteValidationState.js";
-import { useMetadataRewriteForm } from "./useMetadataRewriteForm.js";
 
 describe("MetadataRewriteFields", () => {
 	afterEach(() => {

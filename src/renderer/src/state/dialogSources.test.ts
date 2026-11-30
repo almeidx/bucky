@@ -1,68 +1,60 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId } from "../../../shared/types.js";
 import {
-	isActiveBucketSelectionSource,
-	isActiveConnectionDialogSource,
-	isActiveConnectionSelectionSource,
-	isActiveCopyContextSource,
-	isActiveDialogSource,
-} from "./dialogSourceActiveGuards.js";
-import {
-	bucketSummary,
-	connectionId,
-	connectionSource,
-	makeState,
-	rows,
-	source,
-	tab,
-	tabWith,
-} from "./dialogSourceBaseTestFixtures.js";
-import {
-	isSameDeleteBucketDialog,
-	isSameDeleteDialog,
-	isSameDialogSource,
-	isSameDownloadDialog,
-	isSameMetadataDialog,
-	isSameRegionMismatchDialog,
-	isSameRenameDialog,
-	isSameTagsDialog,
-	isSameUploadDialog,
-} from "./dialogSourceComparisons.js";
-import {
-	deleteBucketDialog,
-	deleteDialog,
-	downloadDialog,
-	metadataDialog,
-	regionDialog,
-	renameDialog,
-	uploadDialog,
-} from "./dialogSourceDialogTestFixtures.js";
-import {
+	areBrowseTabsSameLocation,
 	bucketSelectionSourceFromTab,
 	connectionDialogSourceFromTab,
 	connectionSelectionSourceFromTab,
 	dialogSourceFromTab,
-} from "./dialogSourceFactories.js";
-import {
+	isActiveConnectionDialogSource,
 	isActiveConnectionDialogSourceInState,
+	isActiveCopyContextSource,
+	isActiveDialogSource,
 	isActiveDialogSourceInState,
 	isConnectionSelectionTargetInState,
+	isSameDialogSource,
 	isTabActivationTargetInState,
-} from "./dialogSourceStateGuards.js";
-import type { MetadataDialogValues } from "./dialogState.js";
+} from "./dialogSources.js";
 import {
-	areBrowseTabsSameLocation,
 	areMetadataDialogValuesEqual,
 	areObjectRowsEqual,
 	areStringArraysEqual,
 	areStringRecordsEqual,
-} from "./dialogValueComparisons.js";
+	isSameDeleteBucketDialog,
+	isSameDeleteDialog,
+	isSameDownloadDialog,
+	isSameMetadataDialog,
+	isSameRegionMismatchDialog,
+	isSameRenameDialogAttempt,
+	isSameTagsDialog,
+	isSameUploadDialog,
+	type MetadataDialogValues,
+	type TagsDialogState,
+} from "./dialogState.js";
+import {
+	bucketSummary,
+	connectionId,
+	connectionSource,
+	deleteBucketDialog,
+	deleteDialog,
+	downloadDialog,
+	makeState,
+	metadataDialog,
+	regionDialog,
+	renameDialog,
+	rows,
+	source,
+	tab,
+	tabWith,
+	uploadDialog,
+} from "./dialogTestFixtures.js";
 
 const bucket = bucketSummary();
 const download = downloadDialog();
 const upload = uploadDialog();
 const metadata = metadataDialog();
 const region = regionDialog();
+const tags: TagsDialogState = { kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} };
 
 const dialogIdentityCases = [
 	{
@@ -98,42 +90,15 @@ const dialogIdentityCases = [
 	},
 	{
 		name: "rename",
-		matches: [
-			() => isSameRenameDialog(renameDialog(), source, rows, "archive", "logs/", "move", "cancel", "manifest.json"),
-		],
-		differs: [
-			() => isSameRenameDialog(renameDialog(), source, rows, "other", "logs/", "move", "cancel", "manifest.json"),
-		],
+		matches: [() => isSameRenameDialogAttempt(renameDialog(), renameDialog())],
+		differs: [() => isSameRenameDialogAttempt(renameDialog({ destinationBucket: "other" }), renameDialog())],
 	},
 	{
 		name: "tags",
-		matches: [
-			() =>
-				isSameTagsDialog(
-					{ kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} },
-					source,
-					"logs/manifest.json",
-					"a=b",
-					{},
-				),
-		],
+		matches: [() => isSameTagsDialog(tags, tags)],
 		differs: [
-			() =>
-				isSameTagsDialog(
-					{ kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} },
-					source,
-					"logs/manifest.json",
-					"owner=ops",
-					{},
-				),
-			() =>
-				isSameTagsDialog(
-					{ kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} },
-					source,
-					"logs/manifest.json",
-					"a=b",
-					{ owner: "ops" },
-				),
+			() => isSameTagsDialog({ ...tags, tags: "owner=ops" }, tags),
+			() => isSameTagsDialog(tags, { ...tags, original: { owner: "ops" } }),
 		],
 	},
 	{
@@ -158,7 +123,7 @@ const dialogIdentityCases = [
 	},
 ];
 
-describe("dialogSourceActivity", () => {
+describe("dialog sources", () => {
 	it("builds and matches object dialog sources", () => {
 		expect(dialogSourceFromTab(tab)).toEqual(source);
 		expect(dialogSourceFromTab(tabWith({ bucket: undefined }))).toBeUndefined();
@@ -189,8 +154,8 @@ describe("dialogSourceActivity", () => {
 		expect(isActiveConnectionDialogSource(tab, connectionSource)).toBe(true);
 		expect(isActiveConnectionDialogSource(undefined, connectionSource)).toBe(false);
 		expect(isActiveConnectionDialogSourceInState(makeState(tab), connectionSource)).toBe(true);
-		expect(isActiveConnectionSelectionSource(tab, selectionSource!)).toBe(true);
-		expect(isActiveBucketSelectionSource(tab, bucketSource!)).toBe(true);
+		expect(isActiveDialogSource(tab, selectionSource!)).toBe(true);
+		expect(isActiveDialogSource(tab, bucketSource!)).toBe(true);
 		expect(isActiveCopyContextSource(tab, source)).toBe(true);
 		expect(isActiveCopyContextSource(tabWith({ bucket: "archive" }), source)).toBe(false);
 		expect(isActiveCopyContextSource(tab, connectionSource)).toBe(true);
@@ -233,14 +198,14 @@ describe("dialogSourceActivity", () => {
 	});
 });
 
-describe("dialogSourceComparisons", () => {
+describe("dialog identity", () => {
 	it.each(dialogIdentityCases)("matches $name dialog identity by source and changed fields", ({ differs, matches }) => {
 		expect(matches.map((check) => check())).toEqual(matches.map(() => true));
 		expect(differs.map((check) => check())).toEqual(differs.map(() => false));
 	});
 });
 
-describe("dialogValueComparisons", () => {
+describe("dialog value comparisons", () => {
 	it("compares order-sensitive string arrays", () => {
 		expect(areStringArraysEqual(["a", "b"], ["a", "b"])).toBe(true);
 		expect(areStringArraysEqual(["a", "b"], ["b", "a"])).toBe(false);

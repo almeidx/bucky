@@ -3,10 +3,12 @@ import { clearInspectorDetails } from "../../components/browser/cleanup/browserC
 import { loadObjectDetailsForLocation } from "../../components/browser/details/objectDetails.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { setOpeningBucket } from "../../state/appUiStore.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../state/dialogSources.js";
 import { setPreview } from "../../state/objectDetailsStore.js";
 import { setFocusedRowId, setNavigationRowId } from "../../state/objectListFocusStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";

@@ -1,94 +1,77 @@
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { type ComponentType, type ReactElement, type ReactNode, type RefObject, useRef, useState } from "react";
 import { cn } from "#lib/utils";
+import type { OpenDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
-import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
+import { AlertDialog, AlertDialogContent } from "../ui/alert-dialog.js";
 import { Dialog, DialogContent } from "../ui/dialog.js";
-import type { StandardDialogState } from "./DialogRenderer.types.js";
-import { captureActiveElement, takeObjectOperationReturnFocus } from "./dialogReturnFocus.js";
+import { captureActiveElement, type ReturnFocusHandoff, takeReturnFocus } from "./returnFocus.js";
+
+/** The elements a dialog may return focus to, captured when its frame opened. */
+interface DialogReturnFocusCandidates {
+	/** What the launching surface left behind, in the order the declaration claims it. */
+	claimed: readonly (HTMLElement | null)[];
+	/** The element that had focus when the frame opened. */
+	opener: HTMLElement | null;
+}
+
+/** How one dialog kind takes focus when it opens and gives it back when it closes. */
+export interface DialogFocus<Dialog extends OpenDialogState> {
+	/** Selector, within the dialog, of the element focused when it opens; default: the frame's choice. */
+	initial?: string | ((dialog: Dialog) => string | undefined);
+	/** What the dialog claims from the surface that launched it when its frame opens. */
+	claims?: (dialog: Dialog) => readonly ReturnFocusHandoff[];
+	/**
+	 * Returns how to find the element focused when the dialog closes, or undefined to
+	 * leave that to the dialog primitive. The two differ: with a finder focus is always
+	 * moved (a finder returning null: to where the primitive would have put it); without
+	 * one, the primitive leaves focus alone if an action moved it elsewhere meanwhile.
+	 */
+	final?: (dialog: Dialog, candidates: DialogReturnFocusCandidates) => (() => HTMLElement | null) | undefined;
+}
+
+/** Everything the frame needs to know about one dialog kind. */
+export interface DialogDeclaration<Dialog extends OpenDialogState> {
+	Content: ComponentType<{ dialog: Dialog }>;
+	/**
+	 * - `confirmation`: an alert dialog, which opens on its cancel button.
+	 * - `form`: a dialog whose form brings its own cancel button.
+	 * - `compact-form`: a form at the narrow width.
+	 * - `plain`: a dialog with the corner close button.
+	 */
+	frame: "confirmation" | "form" | "compact-form" | "plain";
+	/** Tells one opening of the kind from the next, which starts with fresh contents; default: every opening is the same one. */
+	instance?: (dialog: Dialog) => string | number;
+	className?: (dialog: Dialog) => string;
+	focus?: DialogFocus<Dialog>;
+}
 
 interface DialogFrameProps {
 	children: ReactNode;
-	dialog: StandardDialogState;
+	declaration: DialogDeclaration<OpenDialogState>;
+	dialog: OpenDialogState;
 }
 
-export function DialogFrame({ children, dialog }: DialogFrameProps): ReactElement {
-	const contentRef = useRef<HTMLDivElement>(null);
-	const newConnection = isNewConnectionDialog(dialog);
-	const importMode = dialog.kind === "connection" && dialog.importMode === true;
-	const [returnFocusTarget] = useState(captureActiveElement);
-	const [returnFocusMarker] = useState(() => returnFocusTarget?.dataset.connectionDialogOpener ?? null);
-	const [commandPaletteReturnFocusTarget] = useState(() =>
-		(dialog.kind === "manual-bucket" && dialog.origin === "command-palette") || dialog.kind === "rename"
-			? takeCommandPaletteReturnFocus()
-			: null,
-	);
-	const [objectOperationReturnFocusTarget] = useState(() =>
-		dialog.kind === "rename" ? takeObjectOperationReturnFocus() : null,
-	);
-	const importedDisplayName =
-		dialog.kind === "connection" && dialog.importMode && dialog.importingCandidateId
-			? dialog.importCandidates?.find((candidate) => candidate.id === dialog.importingCandidateId)?.displayName
-			: undefined;
-	const initialFocusSelector = importMode
-		? connectionImportInitialFocusSelector(dialog)
-		: newConnection
-			? "#connection-display-name"
-			: dialog.kind === "download"
-				? "#download-destination"
-				: dialog.kind === "create-object"
-					? "#create-object-name"
-					: dialog.kind === "rename"
-						? dialog.singleObjectName === undefined
-							? "#batch-rename-destination-prefix:not(:disabled)"
-							: "#single-object-rename-name"
-						: dialog.kind === "manual-bucket"
-							? "#manual-bucket-name"
-							: dialog.kind === "upload"
-								? "#upload-remote-conflict-policy:not(:disabled), [data-slot='dialog-close']:not(:disabled)"
-								: undefined;
+export function DialogFrame({ children, declaration, dialog }: DialogFrameProps): ReactElement {
+	const frame = useDialogFrame(declaration, dialog);
+	const initialFocus = declaration.focus?.initial;
+	const initialFocusSelector = typeof initialFocus === "function" ? initialFocus(dialog) : initialFocus;
 
 	return (
-		<Dialog
-			key={dialog.kind === "rename" ? dialog.attemptId : dialog.kind}
-			open
-			onOpenChange={(open, eventDetails) => {
-				if (!open && contentRef.current?.querySelector('[aria-busy="true"]')) {
-					eventDetails.cancel();
-					return;
-				}
-				if (!open) {
-					setDialog({ kind: "none" });
-				}
-			}}
-		>
+		<Dialog key={frame.key} open onOpenChange={frame.onOpenChange}>
 			<DialogContent
-				ref={contentRef}
+				ref={frame.contentRef}
 				className={cn(
 					"max-h-[82vh] overflow-hidden",
-					dialog.kind === "connection" && (importMode ? "sm:max-w-xl" : "sm:max-w-2xl"),
-					isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
+					declaration.className?.(dialog),
+					declaration.frame === "compact-form" && "sm:max-w-lg",
 				)}
-				finalFocus={
-					dialog.kind === "rename"
-						? () =>
-								resolveRenameDialogFinalFocus(
-									returnFocusTarget,
-									commandPaletteReturnFocusTarget,
-									objectOperationReturnFocusTarget,
-								)
-						: dialog.kind === "manual-bucket"
-							? () =>
-									resolveManualBucketDialogFinalFocus(dialog.origin, returnFocusTarget, commandPaletteReturnFocusTarget)
-							: returnFocusMarker || importedDisplayName
-								? () => resolveConnectionDialogFinalFocus(returnFocusTarget, returnFocusMarker, importedDisplayName)
-								: undefined
-				}
+				finalFocus={frame.finalFocus}
 				initialFocus={
 					initialFocusSelector
-						? () => contentRef.current?.querySelector<HTMLElement>(initialFocusSelector) ?? null
+						? () => frame.contentRef.current?.querySelector<HTMLElement>(initialFocusSelector) ?? null
 						: undefined
 				}
-				showCloseButton={!isFormDialog(dialog.kind)}
+				showCloseButton={declaration.frame === "plain"}
 			>
 				{children}
 			</DialogContent>
@@ -96,103 +79,53 @@ export function DialogFrame({ children, dialog }: DialogFrameProps): ReactElemen
 	);
 }
 
-function resolveRenameDialogFinalFocus(
-	initialTarget: HTMLElement | null,
-	commandPaletteTarget: HTMLElement | null,
-	objectOperationTarget: HTMLElement | null,
-): HTMLElement | null {
-	if (commandPaletteTarget?.isConnected) {
-		return commandPaletteTarget;
-	}
-	if (objectOperationTarget?.isConnected) {
-		return objectOperationTarget;
-	}
-	if (initialTarget?.isConnected) {
-		return initialTarget;
-	}
+export function ConfirmationDialogFrame({ children, declaration, dialog }: DialogFrameProps): ReactElement {
+	const frame = useDialogFrame(declaration, dialog);
+
 	return (
-		document.querySelector<HTMLElement>("[data-slot='object-table-scroll']") ??
-		document.querySelector<HTMLElement>("[aria-label='Path or S3 URI']")
+		<AlertDialog key={frame.key} open onOpenChange={frame.onOpenChange}>
+			<AlertDialogContent
+				ref={frame.contentRef}
+				className={declaration.className?.(dialog)}
+				finalFocus={frame.finalFocus}
+				initialFocus={() => frame.contentRef.current?.querySelector<HTMLElement>("[data-slot='alert-dialog-cancel']")}
+			>
+				{children}
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 }
 
-function resolveManualBucketDialogFinalFocus(
-	origin: Extract<StandardDialogState, { kind: "manual-bucket" }>["origin"],
-	initialTarget: HTMLElement | null,
-	commandPaletteTarget: HTMLElement | null,
-): HTMLElement | null {
-	if (origin === "command-palette") {
-		if (commandPaletteTarget?.isConnected) {
-			return commandPaletteTarget;
-		}
-		if (initialTarget?.isConnected) {
-			return initialTarget;
-		}
-	}
-	const bucketActions = document.querySelector<HTMLElement>("[data-manual-bucket-dialog-opener]");
-	if (bucketActions) {
-		return bucketActions;
-	}
-	return document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']");
+interface DialogFrameState {
+	contentRef: RefObject<HTMLDivElement | null>;
+	finalFocus: (() => HTMLElement | null) | undefined;
+	key: string;
+	onOpenChange: (open: boolean, eventDetails: { cancel: () => void }) => void;
 }
 
-function resolveConnectionDialogFinalFocus(
-	initialTarget: HTMLElement | null,
-	openerMarker: string | null,
-	importedDisplayName: string | undefined,
-): HTMLElement | null {
-	if (importedDisplayName) {
-		const importedTarget = Array.from(document.querySelectorAll<HTMLElement>("[data-connection-display-name]")).find(
-			(element) => element.dataset.connectionDisplayName === importedDisplayName,
-		);
-		if (importedTarget) {
-			return importedTarget;
-		}
-		const sidebarTrigger = document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']");
-		if (sidebarTrigger) {
-			return sidebarTrigger;
-		}
-	}
-	if (initialTarget?.isConnected) {
-		return initialTarget;
-	}
-	if (!openerMarker) {
-		return null;
-	}
-	return (
-		Array.from(document.querySelectorAll<HTMLElement>("[data-connection-dialog-opener]")).find(
-			(element) => element.dataset.connectionDialogOpener === openerMarker,
-		) ?? null
-	);
-}
+function useDialogFrame(declaration: DialogDeclaration<OpenDialogState>, dialog: OpenDialogState): DialogFrameState {
+	const contentRef = useRef<HTMLDivElement>(null);
+	// Captured once per frame: a dialog that replaces another of the same frame
+	// returns focus to where the first one was opened from.
+	const [returnFocusCandidates] = useState<DialogReturnFocusCandidates>(() => ({
+		opener: captureActiveElement(),
+		claimed: (declaration.focus?.claims?.(dialog) ?? []).map(takeReturnFocus),
+	}));
 
-function connectionImportInitialFocusSelector(dialog: StandardDialogState): string {
-	if (dialog.kind !== "connection" || dialog.importLoading) {
-		return "#connection-import-dialog";
-	}
-	return dialog.importCandidates?.some((candidate) => candidate.hasSecret && candidate.unavailableReason === undefined)
-		? "[aria-pressed='true']"
-		: "#connection-import-scan";
-}
-
-function isNewConnectionDialog(dialog: StandardDialogState): boolean {
-	return dialog.kind === "connection" && !dialog.connection;
-}
-
-function isFormDialog(kind: StandardDialogState["kind"]): boolean {
-	return kind === "connection" || isCompactFormDialog(kind);
-}
-
-function isCompactFormDialog(kind: StandardDialogState["kind"]): boolean {
-	return [
-		"download",
-		"create-object",
-		"manual-bucket",
-		"metadata",
-		"presign",
-		"rename",
-		"row-ceiling",
-		"tags",
-		"upload",
-	].includes(kind);
+	return {
+		contentRef,
+		finalFocus: declaration.focus?.final?.(dialog, returnFocusCandidates),
+		key: declaration.instance ? `${dialog.kind}:${declaration.instance(dialog)}` : dialog.kind,
+		onOpenChange: (open, eventDetails) => {
+			if (open) {
+				return;
+			}
+			// A dialog whose submission is in flight stays open until it settles.
+			if (contentRef.current?.querySelector('[aria-busy="true"]')) {
+				eventDetails.cancel();
+				return;
+			}
+			setDialog({ kind: "none" });
+		},
+	};
 }

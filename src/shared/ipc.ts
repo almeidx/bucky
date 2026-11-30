@@ -1,3 +1,4 @@
+import type { NativeMenuCommand } from "./commands.js";
 import type {
 	AppState,
 	BrowseTabState,
@@ -17,7 +18,6 @@ import type {
 	ListPrefixResult,
 	LocalUploadEntry,
 	MetadataRewriteInput,
-	NativeMenuCommand,
 	NormalizedIpcResult,
 	ObjectRow,
 	OperationId,

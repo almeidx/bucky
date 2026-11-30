@@ -19,21 +19,36 @@ import { Spinner } from "#components/ui/spinner";
 import { Textarea } from "#components/ui/textarea";
 import { cn } from "#lib/utils";
 import { formatCount } from "../../../../shared/modelFormatting.js";
-import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import type { ConfirmDeleteDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { confirmDelete } from "../browser/object-actions/delete/objectDelete.js";
-import { isConfirmDeleteDisabled } from "./deleteDialogState.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
+import type { DialogFocus } from "./DialogFrame.js";
+import { firstConnected } from "./returnFocus.js";
 import { typedConfirmationErrorMessage } from "./typedConfirmationValidation.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
 const TYPED_DELETE_CONFIRMATION_ERROR_ID = "typed-delete-confirmation-error";
 const TYPED_DELETE_CONFIRMATION_DESCRIPTION_ID = "typed-delete-confirmation-description";
 
-interface ConfirmDeleteDialogProps {
-	dialog: Extract<DialogState, { kind: "confirm-delete" }>;
+export const CONFIRM_DELETE_DIALOG_CLASS_NAME =
+	"max-h-[calc(100dvh-2rem)] min-h-0 w-[calc(100dvw-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden";
+
+export const confirmDeleteDialogFocus: DialogFocus<ConfirmDeleteDialogState> = {
+	claims: () => ["command-palette"],
+	final:
+		(_dialog, { claimed, opener }) =>
+		() =>
+			firstConnected([...claimed, opener]) ?? document.querySelector<HTMLElement>("[aria-label='Object list']"),
+};
+
+export function isConfirmDeleteDisabled(dialog: ConfirmDeleteDialogState): boolean {
+	return (
+		dialog.versioningStatus === "checking" || (dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue)
+	);
 }
 
-export function ConfirmDeleteDialog({ dialog }: ConfirmDeleteDialogProps): ReactElement {
+export function ConfirmDeleteDialog({ dialog }: { dialog: ConfirmDeleteDialogState }): ReactElement {
 	const deleteDisabled = isConfirmDeleteDisabled(dialog);
 	const confirmationError = typedConfirmationErrorMessage(dialog.typed, dialog.plan.typedValue);
 	const confirmationMismatch = dialog.typed.length > 0 && Boolean(confirmationError);
@@ -188,7 +203,7 @@ export function ConfirmDeleteDialog({ dialog }: ConfirmDeleteDialogProps): React
 	);
 }
 
-function DeletePreview({ dialog }: { dialog: Extract<DialogState, { kind: "confirm-delete" }> }): ReactElement {
+function DeletePreview({ dialog }: { dialog: ConfirmDeleteDialogState }): ReactElement {
 	return (
 		<ItemGroup aria-label="Captured items">
 			{dialog.plan.preview.map((item, index) => (

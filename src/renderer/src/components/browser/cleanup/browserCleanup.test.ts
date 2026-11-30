@@ -20,8 +20,8 @@ import {
 	showBucketContextMenu,
 	showContextMenu,
 } from "../../../state/contextMenuStore.js";
-import { downloadDialog } from "../../../state/dialogSourceDialogTestFixtures.js";
 import { resetDialog, setDialog } from "../../../state/dialogStore.js";
+import { downloadDialog } from "../../../state/dialogTestFixtures.js";
 import { objectDetailsStore, setInspector, setPreview } from "../../../state/objectDetailsStore.js";
 import { objectListFocusStore, setFocusedRowId, setSelectionAnchorRowId } from "../../../state/objectListFocusStore.js";
 import {

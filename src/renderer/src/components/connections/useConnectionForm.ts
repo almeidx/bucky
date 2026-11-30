@@ -3,13 +3,13 @@ import { useState } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import {
 	connectionFormDefaultValues,
+	type ConnectionFormSecurityOptions,
+	type ConnectionFormValues,
 	initialConnectionFormEditedFields,
 	providerTemplateFieldUpdates,
 	type ProviderTemplateFieldUpdates,
-} from "./connectionFormInitialState.js";
-import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
-import type { ConnectionFormValues } from "./connectionFormTypes.js";
-import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js";
+	validateConnectionFormSubmit,
+} from "./connectionFormState.js";
 
 interface UseConnectionFormOptions {
 	connection?: ConnectionMetadata;
@@ -18,16 +18,17 @@ interface UseConnectionFormOptions {
 	securityOptions: ConnectionFormSecurityOptions;
 }
 
+/**
+ * The connection form together with the provider-template behaviour of its
+ * endpoint fields: a provider switch fills the ones the user has not typed in.
+ */
 export function useConnectionForm({
 	connection,
 	onSubmit,
 	onSubmitInvalid,
 	securityOptions,
 }: UseConnectionFormOptions) {
-	const initialEditedFields = initialConnectionFormEditedFields(connection);
-	const [endpointEdited, setEndpointEdited] = useState(initialEditedFields.endpoint);
-	const [regionEdited, setRegionEdited] = useState(initialEditedFields.region);
-	const [addressingEdited, setAddressingEdited] = useState(initialEditedFields.addressing);
+	const [editedFields, setEditedFields] = useState(() => initialConnectionFormEditedFields(connection));
 	const form = useForm({
 		defaultValues: connectionFormDefaultValues(connection),
 		onSubmit: async ({ value }) => {
@@ -39,31 +40,28 @@ export function useConnectionForm({
 		},
 	});
 
-	function applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates {
-		const updates = providerTemplateFieldUpdates(provider, {
-			addressing: addressingEdited,
-			endpoint: endpointEdited,
-			region: regionEdited,
-		});
-		if (updates.endpoint !== undefined) {
-			form.setFieldValue("endpoint", updates.endpoint);
-		}
-		if (updates.region !== undefined) {
-			form.setFieldValue("region", updates.region);
-		}
-		if (updates.addressing !== undefined) {
-			form.setFieldValue("addressing", updates.addressing);
-		}
-		return updates;
-	}
-
 	return {
 		form,
-		applyProviderTemplate,
-		markAddressingEdited: () => setAddressingEdited(true),
-		markEndpointEdited: () => setEndpointEdited(true),
-		markRegionEdited: () => setRegionEdited(true),
+		/** Fills the untouched endpoint fields from `provider`'s template; returns what it filled. */
+		applyProviderTemplate: (provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates => {
+			const updates = providerTemplateFieldUpdates(provider, editedFields);
+			if (updates.endpoint !== undefined) {
+				form.setFieldValue("endpoint", updates.endpoint);
+			}
+			if (updates.region !== undefined) {
+				form.setFieldValue("region", updates.region);
+			}
+			if (updates.addressing !== undefined) {
+				form.setFieldValue("addressing", updates.addressing);
+			}
+			return updates;
+		},
+		/** Records that the user typed in a template-filled field, so a later provider switch leaves it alone. */
+		markEdited: (field: keyof ProviderTemplateFieldUpdates): void => {
+			setEditedFields((current) => ({ ...current, [field]: true }));
+		},
 	};
 }
 
-export type ConnectionFormApi = ReturnType<typeof useConnectionForm>["form"];
+export type ConnectionFormEditor = ReturnType<typeof useConnectionForm>;
+export type ConnectionFormApi = ConnectionFormEditor["form"];

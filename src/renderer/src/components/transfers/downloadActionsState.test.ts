@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import type { DialogState, DownloadDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import type { DialogState, DownloadDialogState } from "../../state/dialogState.js";
 import {
-	STALE_DOWNLOAD_SELECTION_STATUS,
-	closeDownloadDialogForSource,
 	closeMatchingDownloadDialog,
 	defaultDownloadStartRequest,
 	downloadConfirmationDestinationIntent,
@@ -19,7 +16,6 @@ import {
 	downloadSelectionFromRows,
 	initialDownloadRequestIntent,
 	selectedDownloadDestinationDialog,
-	staleDownloadSelectionObjectPage,
 	type DownloadSelection,
 } from "./downloadActions.js";
 
@@ -379,23 +375,6 @@ describe("download stale guard state", () => {
 			alwaysAsk: true,
 		});
 	});
-
-	it("closes download dialogs by source without touching unrelated dialogs", () => {
-		const dialog = downloadDialog();
-
-		expect(closeDownloadDialogForSource(dialog, source)).toEqual({ kind: "none" });
-		expect(
-			closeDownloadDialogForSource(downloadDialog({ source: { ...source, bucket: "logs" } }), source),
-		).toMatchObject({ kind: "download", source: { bucket: "logs" } });
-		expect(closeDownloadDialogForSource({ kind: "none" }, source)).toEqual({ kind: "none" });
-	});
-
-	it("builds stale download object-page status", () => {
-		expect(staleDownloadSelectionObjectPage(objectPage())).toEqual({
-			...objectPage(),
-			status: STALE_DOWNLOAD_SELECTION_STATUS,
-		});
-	});
 });
 
 describe("download failure status", () => {
@@ -425,15 +404,5 @@ function downloadDialog(overrides: Partial<DownloadDialogState> = {}): DownloadD
 		rememberDefault: true,
 		alwaysAsk: false,
 		...overrides,
-	};
-}
-
-function objectPage(): ObjectPageState {
-	return {
-		rows: [],
-		isTruncated: false,
-		loading: false,
-		status: "Ready.",
-		fullyLoaded: false,
 	};
 }

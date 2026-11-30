@@ -1,8 +1,9 @@
 import { FilePlus2, FolderPlus } from "lucide-react";
 import { useState, type ReactElement } from "react";
 import { createObjectNameError } from "../../../../shared/modelCreateObject.js";
-import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
-import { type CreateObjectDialogState, setDialog } from "../../state/dialogStore.js";
+import { isSameDialogSource } from "../../state/dialogSources.js";
+import type { CreateObjectDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { confirmCreateObject } from "../browser/object-actions/create/objectCreation.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
@@ -12,11 +13,14 @@ import { Spinner } from "../ui/spinner.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
+import type { DialogFocus } from "./DialogFrame.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
 const CREATE_OBJECT_NAME_ERROR_ID = "create-object-name-error";
 const CREATE_OBJECT_NAME_DESCRIPTION_ID = "create-object-name-description";
+
+export const createObjectDialogFocus: DialogFocus<CreateObjectDialogState> = { initial: "#create-object-name" };
 
 export function CreateObjectDialog({ dialog }: { dialog: CreateObjectDialogState }): ReactElement {
 	const [touched, setTouched] = useState(false);

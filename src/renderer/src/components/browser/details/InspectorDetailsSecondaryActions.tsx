@@ -11,8 +11,8 @@ import {
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
 import { copyBucketName } from "../../../commands/clipboard.js";
-import { rememberObjectOperationReturnFocus } from "../../dialogs/dialogReturnFocus.js";
 import { openRenameDialog } from "../../dialogs/objectRename.js";
+import { rememberReturnFocus } from "../../dialogs/returnFocus.js";
 import { requestDelete } from "../object-actions/delete/objectDelete.js";
 import {
 	openShownObjectMetadataDialog,
@@ -45,7 +45,7 @@ export function InspectorDetailsSecondaryActions(): ReactElement {
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						onClick={() => {
-							rememberObjectOperationReturnFocus(moreActionsRef.current);
+							rememberReturnFocus("object-operation", moreActionsRef.current);
 							openRenameDialog();
 						}}
 					>

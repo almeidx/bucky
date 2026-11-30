@@ -13,10 +13,11 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#components/ui/field";
 import { Spinner } from "#components/ui/spinner";
 import { confirmDeleteBucket } from "../../app/buckets/bucketDelete.js";
-import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import type { DeleteBucketDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
-import { isDeleteBucketDisabled } from "./deleteDialogState.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
+import type { DialogFocus } from "./DialogFrame.js";
 import { isLocalPinnedBucketRemoval } from "./dialogHelpers.js";
 import { typedConfirmationErrorMessage } from "./typedConfirmationValidation.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
@@ -24,11 +25,32 @@ import { usePendingDialogAction } from "./usePendingDialogAction.js";
 const TYPED_BUCKET_DELETE_CONFIRMATION_ERROR_ID = "typed-bucket-delete-confirmation-error";
 const TYPED_BUCKET_DELETE_CONFIRMATION_DESCRIPTION_ID = "typed-bucket-delete-confirmation-description";
 
-interface ConfirmDeleteBucketDialogProps {
-	dialog: Extract<DialogState, { kind: "confirm-delete-bucket" }>;
+export const confirmDeleteBucketDialogFocus: DialogFocus<DeleteBucketDialogState> = {
+	// The row or menu the dialog was opened from may be gone with the bucket;
+	// focus then moves to what remains of the sidebar's bucket list.
+	final:
+		(dialog, { opener }) =>
+		() =>
+			(opener?.isConnected ? opener : null) ??
+			findBucketTarget("[data-bucket-action-name]", dialog.bucket.name) ??
+			findBucketTarget("[data-bucket-name]", dialog.bucket.name) ??
+			document.querySelector<HTMLElement>("[data-bucket-action-name]") ??
+			document.querySelector<HTMLElement>("[data-bucket-name]") ??
+			document.querySelector<HTMLElement>("[data-bucket-actions-trigger]") ??
+			document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']"),
+};
+
+function findBucketTarget(selector: string, bucketName: string): HTMLElement | undefined {
+	return Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+		(element) => element.dataset.bucketActionName === bucketName || element.dataset.bucketName === bucketName,
+	);
 }
 
-export function ConfirmDeleteBucketDialog({ dialog }: ConfirmDeleteBucketDialogProps): ReactElement {
+export function isDeleteBucketDisabled(dialog: DeleteBucketDialogState): boolean {
+	return dialog.typed !== dialog.bucket.name;
+}
+
+export function ConfirmDeleteBucketDialog({ dialog }: { dialog: DeleteBucketDialogState }): ReactElement {
 	const localPinRemoval = isLocalPinnedBucketRemoval(dialog.bucket);
 	const deleteDisabled = isDeleteBucketDisabled(dialog);
 	const confirmationError = dialog.typed ? typedConfirmationErrorMessage(dialog.typed, dialog.bucket.name) : undefined;

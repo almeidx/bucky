@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PresignDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { activeDialogSource, renderDialog } from "./dialogTestHarness.js";
-import { PresignDialogResult } from "./PresignDialogResult.js";
+import { PresignDialogResult } from "./PresignDialog.js";
 
 describe("PresignDialog", () => {
 	it("announces each generated URL without exposing it and copies the latest result", async () => {

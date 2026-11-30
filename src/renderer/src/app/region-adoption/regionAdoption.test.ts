@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, NormalizedError, RendererSnapshot } from "../../../../shared/types.js";
 import { bucketListStore } from "../../state/bucketListStore.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererConnections, getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
@@ -14,7 +15,6 @@ import {
 	regionAdoptionRetryTarget,
 	regionAdoptionSaveFailureObjectPage,
 	STALE_REGION_ADOPTION_STATUS,
-	staleRegionAdoptionObjectPage,
 } from "./regionAdoption.js";
 
 type RegionMismatchDialog = Extract<DialogState, { kind: "region-mismatch" }>;
@@ -274,10 +274,6 @@ describe("region adoption status state", () => {
 		expect(regionAdoptionSaveFailureObjectPage(page, "Config store unavailable.")).toEqual({
 			...page,
 			status: "Bucket region save failed: Config store unavailable.",
-		});
-		expect(staleRegionAdoptionObjectPage(page)).toEqual({
-			...page,
-			status: STALE_REGION_ADOPTION_STATUS,
 		});
 	});
 });

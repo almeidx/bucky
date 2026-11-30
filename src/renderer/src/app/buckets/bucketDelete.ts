@@ -11,10 +11,9 @@ import { clearInspectorDetails } from "../../components/browser/cleanup/browserC
 import { isLocalPinnedBucketRemoval } from "../../components/dialogs/dialogHelpers.js";
 import { setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
-import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { isSameDeleteBucketDialog } from "../../state/dialogSourceComparisons.js";
-import type { ConnectionDialogSource } from "../../state/dialogSources.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import { type ConnectionDialogSource, isActiveConnectionDialogSource } from "../../state/dialogSources.js";
+import { type DialogState, isSameDeleteBucketDialog } from "../../state/dialogState.js";
+import { closeStaleDialog, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setPreview } from "../../state/objectDetailsStore.js";
 import { setFocusedRowId, setNavigationRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
@@ -202,11 +201,10 @@ async function completeBucketDelete(plan: ConfirmedBucketDeletePlan): Promise<vo
 }
 
 function closeDeleteBucketDialogAsStale(bucket: BucketSummary, source: ConnectionDialogSource): void {
-	setDialog((current) => (isSameDeleteBucketDialog(current, bucket, source) ? { kind: "none" } : current));
-	setObjectPage((current) => ({
-		...current,
-		status: "Bucket context changed. Open the bucket menu again to continue.",
-	}));
+	closeStaleDialog(
+		(current) => isSameDeleteBucketDialog(current, bucket, source),
+		"Bucket context changed. Open the bucket menu again to continue.",
+	);
 }
 
 function pinRemovalUpdate(connection: RendererConnectionMetadata, bucketName: string): UpdateConnectionInput {

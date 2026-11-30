@@ -6,7 +6,7 @@ import type {
 	TabId,
 } from "../../../../shared/types.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
 
 export const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;

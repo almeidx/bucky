@@ -5,12 +5,13 @@ import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
-import { type DialogState, type RenameDialogState, setDialog } from "../../state/dialogStore.js";
-import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
+import type { DialogState, RenameDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
+import { BatchRenameTypedConfirmation } from "./BatchRenameDialog.js";
 import { renderDialog } from "./dialogTestHarness.js";
+import { useRenameDialogForm } from "./RenameDialog.js";
 import { renameDialog, renameDialogSource } from "./renameDialogStateTestFixtures.js";
-import { SingleObjectRenameNameField } from "./SingleObjectRenameNameField.js";
-import { useRenameDialogForm } from "./useRenameDialogForm.js";
+import { SingleObjectRenameNameField } from "./SingleObjectRenameDialog.js";
 
 describe("safety-gate field validation", () => {
 	it("associates required and mismatch errors with batch rename confirmation", async () => {
@@ -120,12 +121,12 @@ describe("safety-gate field validation", () => {
 
 function BatchRenameConfirmationProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
 	const form = useRenameDialogForm(dialog);
-	return <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={() => {}} />;
+	return <BatchRenameTypedConfirmation dialog={dialog} form={form} />;
 }
 
 function SingleObjectRenameNameProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
 	const form = useRenameDialogForm(dialog);
-	return <SingleObjectRenameNameField disabled={false} dialog={dialog} form={form} onFieldChange={() => {}} />;
+	return <SingleObjectRenameNameField disabled={false} dialog={dialog} form={form} />;
 }
 
 type ConfirmDeleteState = Extract<DialogState, { kind: "confirm-delete" }>;

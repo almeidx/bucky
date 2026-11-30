@@ -1,8 +1,10 @@
 import type { BucketSummary, ConnectionId, ConnectionMetadata, NormalizedError } from "../../../../shared/types.js";
 import { type BucketListNotice, setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
-import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { ConnectionDialogSource } from "../../state/dialogSources.js";
+import {
+	type ConnectionDialogSource,
+	connectionDialogSourceFromTab,
+	isActiveConnectionDialogSource,
+} from "../../state/dialogSources.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { buckyApi } from "../buckyApi.js";
 import {

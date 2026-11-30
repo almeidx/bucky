@@ -1,26 +1,20 @@
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { confirmLoadAll } from "../../app/load-all/loadAll.js";
+import type { LoadAllDialogState } from "../../state/dialogState.js";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 
-export type LoadAllReason = "filter" | "manual" | "sort";
+type LoadAllReason = LoadAllDialogState["reason"];
 
-export function LoadAllDialog({
-	estimateMessage,
-	filterText,
-	reason,
-}: {
-	estimateMessage: string;
-	filterText: string;
-	reason: LoadAllReason;
-}): ReactElement {
+export function LoadAllDialog({ dialog }: { dialog: LoadAllDialogState }): ReactElement {
+	const { filterText, reason } = dialog;
 	const confirmLabel = loadAllConfirmLabel(reason);
 	return (
 		<>
 			<DialogHeader>
 				<DialogTitle>{loadAllDialogTitle(reason)}</DialogTitle>
 				<DialogDescription>
-					{estimateMessage}
+					{dialog.estimate.message}
 					{filterText && (
 						<>
 							{" "}

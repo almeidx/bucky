@@ -3,15 +3,9 @@ import type { CreateObjectKind, CreateObjectRequest, ObjectRow } from "../../../
 import { buckyApi } from "../../../../app/buckyApi.js";
 import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
 import { closeContextMenus } from "../../../../state/contextMenuStore.js";
-import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
-import { isSameDialogSource } from "../../../../state/dialogSourceBaseComparisons.js";
-import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
-import {
-	type CreateObjectDialogState,
-	type DialogState,
-	getDialogState,
-	setDialog,
-} from "../../../../state/dialogStore.js";
+import { dialogSourceFromTab, isActiveDialogSource, isSameDialogSource } from "../../../../state/dialogSources.js";
+import type { CreateObjectDialogState, DialogState } from "../../../../state/dialogState.js";
+import { closeDialogIfSourceInactive, getDialogState, setDialog } from "../../../../state/dialogStore.js";
 import { getObjectPage, setObjectPage } from "../../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../../state/rendererSnapshotStore.js";
 
@@ -32,12 +26,13 @@ export async function confirmCreateObject(): Promise<void> {
 	if (dialog.kind !== "create-object") {
 		return;
 	}
-	if (!isActiveDialogSource(getRendererActiveTab(), dialog.source)) {
-		closeMatchingCreationDialog(dialog);
-		setObjectPage((current) => ({
-			...current,
-			status: "Creation location changed. Open the action again in the current folder.",
-		}));
+	if (
+		closeDialogIfSourceInactive(
+			dialog.source,
+			(current) => isSameCreationDialog(current, dialog),
+			"Creation location changed. Open the action again in the current folder.",
+		)
+	) {
 		return;
 	}
 	let key: string;

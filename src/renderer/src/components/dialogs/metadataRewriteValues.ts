@@ -1,7 +1,7 @@
 import { normalizeUserMetadataKey, normalizeUserMetadataRecord } from "../../../../shared/modelMetadata.js";
 import type { HeadObjectDetails } from "../../../../shared/types.js";
-import type { MetadataDialogState, MetadataDialogValues } from "../../state/dialogStore.js";
-import { keyValueRecordsEqual, parseKeyValueLines } from "./keyValueDialogState.js";
+import type { MetadataDialogState, MetadataDialogValues } from "../../state/dialogState.js";
+import { parseKeyValueLines } from "./keyValueDialogState.js";
 
 export function metadataValuesFromDetails(details: HeadObjectDetails): MetadataDialogValues {
 	return {
@@ -25,17 +25,39 @@ export function metadataValuesFromDialog(dialog: MetadataDialogState): MetadataD
 	};
 }
 
-export function metadataDialogValuesEqual(left: MetadataDialogValues, right: MetadataDialogValues): boolean {
-	return (
-		left.contentType === right.contentType &&
-		left.contentDisposition === right.contentDisposition &&
-		left.contentEncoding === right.contentEncoding &&
-		left.cacheControl === right.cacheControl &&
-		keyValueRecordsEqual(left.userMetadata, right.userMetadata)
-	);
-}
-
 function normalizeOptionalMetadataValue(value: string | undefined): string | undefined {
 	const trimmed = value?.trim() ?? "";
 	return trimmed ? trimmed : undefined;
+}
+
+export interface MetadataRewriteFormValues {
+	cacheControl: string;
+	contentDisposition: string;
+	contentEncoding: string;
+	contentType: string;
+	userMetadata: string;
+}
+
+export function metadataRewriteFormValues(dialog: MetadataDialogState): MetadataRewriteFormValues {
+	return {
+		cacheControl: dialog.cacheControl,
+		contentDisposition: dialog.contentDisposition,
+		contentEncoding: dialog.contentEncoding,
+		contentType: dialog.contentType,
+		userMetadata: dialog.userMetadata,
+	};
+}
+
+export function metadataDialogWithFormValues(
+	dialog: MetadataDialogState,
+	values: MetadataRewriteFormValues,
+): MetadataDialogState {
+	return {
+		...dialog,
+		cacheControl: values.cacheControl,
+		contentDisposition: values.contentDisposition,
+		contentEncoding: values.contentEncoding,
+		contentType: values.contentType,
+		userMetadata: values.userMetadata,
+	};
 }

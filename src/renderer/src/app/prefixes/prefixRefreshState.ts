@@ -1,7 +1,6 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { BrowseTabState, ListPrefixResult, NormalizedError, ObjectRow } from "../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
+import { type DialogSource, dialogSourceFromTab } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { selectedRowsForTab, uniqueStrings } from "../state/appCollectionState.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";

@@ -13,7 +13,8 @@ import type {
 import { bucketListStore, setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
 import { isBucketContextMenuOpen, showBucketContextMenu } from "../../state/contextMenuStore.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getInspectorDetails, isObjectPreviewOpen, setInspector, setPreview } from "../../state/objectDetailsStore.js";
 import {
 	getFocusedRowId,

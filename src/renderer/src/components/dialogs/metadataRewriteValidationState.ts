@@ -5,9 +5,9 @@ import {
 	validateMetadataRewrite,
 } from "../../../../shared/modelMetadata.js";
 import type { ConnectionId } from "../../../../shared/types.js";
-import type { MetadataDialogState } from "../../state/dialogStore.js";
+import { areMetadataDialogValuesEqual, type MetadataDialogState } from "../../state/dialogState.js";
 import { hasDuplicateKeyValueKeys, uniqueTrimmedStrings } from "./keyValueDialogState.js";
-import { metadataDialogValuesEqual, metadataValuesFromDialog } from "./metadataRewriteValues.js";
+import { metadataValuesFromDialog } from "./metadataRewriteValues.js";
 
 const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
 const DUPLICATE_USER_METADATA_KEYS_WARNING = "User metadata keys are case-insensitive and must be unique.";
@@ -50,7 +50,7 @@ export function metadataDialogUserMetadataWarnings(dialog: MetadataDialogState):
 }
 
 export function metadataDialogHasChanges(dialog: MetadataDialogState): boolean {
-	return !metadataDialogValuesEqual(metadataValuesFromDialog(dialog), dialog.original);
+	return !areMetadataDialogValuesEqual(metadataValuesFromDialog(dialog), dialog.original);
 }
 
 export function metadataDialogHasInvalidUserMetadata(dialog: MetadataDialogState): boolean {

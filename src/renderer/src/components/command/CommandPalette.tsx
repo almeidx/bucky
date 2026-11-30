@@ -2,14 +2,17 @@ import { useCommandState } from "cmdk";
 import { SearchXIcon } from "lucide-react";
 import { Fragment, useEffect, useId, useRef } from "react";
 import type { ReactElement, RefObject } from "react";
+import { useCommandContext } from "../../commands/commands.js";
 import {
+	buildPaletteActions,
+	type PaletteAction,
 	paletteActionDescription,
 	paletteActionGroup,
 	paletteActionShortcut,
 	paletteActionThemeMode,
 	PALETTE_ACTION_GROUPS,
-} from "../../commands/paletteActionPresentation.js";
-import { buildPaletteActions, type PaletteAction, runPaletteAction } from "../../commands/paletteActions.js";
+	runPaletteAction,
+} from "../../commands/palette.js";
 import { useOpeningBucket, useSwitchingConnectionId } from "../../state/appUiStore.js";
 import { useBuckets } from "../../state/bucketListStore.js";
 import {
@@ -19,14 +22,9 @@ import {
 	useCommandPaletteQuery,
 	useCommandPaletteQuerySeeded,
 } from "../../state/commandPaletteStore.js";
-import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
-import {
-	useRendererActiveTab,
-	useRendererImportAvailable,
-	useRendererSnapshot,
-} from "../../state/rendererSnapshotStore.js";
-import { useDownloadAttempt, useFolderSizeRequestLifecycle } from "../../state/requestLifecycleStore.js";
+import { useRendererConnections } from "../../state/rendererSnapshotStore.js";
 import { useThemeMode, type ThemeMode } from "../../state/themeModeStore.js";
+import { rememberReturnFocus, takeReturnFocus } from "../dialogs/returnFocus.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import {
 	Command,
@@ -43,7 +41,6 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import { ItemContent, ItemDescription, ItemTitle } from "../ui/item.js";
 import { Separator } from "../ui/separator.js";
 import { Spinner } from "../ui/spinner.js";
-import { rememberCommandPaletteReturnFocus, restoreCommandPaletteReturnFocus } from "./commandPaletteFocusTarget.js";
 
 function CommandActiveDescendantSync({
 	inputRef,
@@ -159,37 +156,30 @@ function CommandPaletteFooter({ resultCount }: { resultCount: number }): ReactEl
  */
 export function CommandPalette(): ReactElement | null {
 	const buckets = useBuckets();
+	const connections = useRendererConnections();
+	const context = useCommandContext();
 	const open = useCommandPaletteOpen();
 	const query = useCommandPaletteQuery();
 	const querySeeded = useCommandPaletteQuerySeeded();
-	const selectedRows = useSelectedObjectRows();
-	const tab = useRendererActiveTab();
-	const importAvailable = useRendererImportAvailable();
-	const snapshot = useRendererSnapshot();
 	const switchingConnectionId = useSwitchingConnectionId();
 	const openingBucket = useOpeningBucket();
-	const folderSizeLifecycle = useFolderSizeRequestLifecycle();
-	const downloadPending = Boolean(useDownloadAttempt());
+	const { tab } = context;
 
-	if (!open || !snapshot) {
+	if (!open || !context.layout) {
 		return null;
 	}
 
 	const actions = buildPaletteActions({
 		buckets,
-		downloadPending,
-		folderSizePrefixRequests: folderSizeLifecycle.folderSizePrefixRequests,
+		connections,
+		context,
 		includeJumpAction: !querySeeded,
-		importAvailable,
 		openingBucket:
 			openingBucket && tab && openingBucket.tabId === tab.id && openingBucket.connectionId === tab.connectionId
 				? openingBucket.bucket
 				: undefined,
 		query,
-		selectedRows,
-		snapshot,
 		switchingConnectionId,
-		tab,
 	});
 
 	return <CommandPaletteDialog actions={actions} query={query} />;
@@ -206,7 +196,8 @@ function CommandPaletteDialog({ actions, query }: { actions: PaletteAction[]; qu
 
 	useEffect(() => {
 		const activeElement = document.activeElement;
-		rememberCommandPaletteReturnFocus(
+		rememberReturnFocus(
+			"command-palette",
 			activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null,
 		);
 		const timeoutId = window.setTimeout(() => inputRef.current?.focus());
@@ -219,7 +210,7 @@ function CommandPaletteDialog({ actions, query }: { actions: PaletteAction[]; qu
 			if (document.querySelector("[role='dialog'][data-open], [role='alertdialog'][data-open]")) {
 				return;
 			}
-			restoreCommandPaletteReturnFocus();
+			takeReturnFocus("command-palette")?.focus();
 		});
 	};
 

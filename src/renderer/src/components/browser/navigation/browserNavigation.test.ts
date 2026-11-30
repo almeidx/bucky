@@ -15,8 +15,8 @@ import type {
 import { resetAppSession } from "../../../state/appSession.js";
 import { bucketListStore } from "../../../state/bucketListStore.js";
 import { closeContextMenus, isContextMenuOpen, showContextMenu } from "../../../state/contextMenuStore.js";
-import { downloadDialog } from "../../../state/dialogSourceDialogTestFixtures.js";
 import { resetDialog, setDialog } from "../../../state/dialogStore.js";
+import { downloadDialog } from "../../../state/dialogTestFixtures.js";
 import { getInspectorDetails, setInspector } from "../../../state/objectDetailsStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";

@@ -41,8 +41,14 @@ import {
 	showBucketContextMenu,
 	showContextMenu,
 } from "./contextMenuStore.js";
-import { INITIAL_DIALOG_STATE } from "./dialogState.js";
-import { dialogStore, resetDialog, setDialog } from "./dialogStore.js";
+import {
+	closeDialogIfSourceInactive,
+	closeStaleDialog,
+	dialogStore,
+	INITIAL_DIALOG_STATE,
+	resetDialog,
+	setDialog,
+} from "./dialogStore.js";
 import { clearFilterDraft, filterDraftStore, setFilterDraft, useFilterDraftValue } from "./filterDraftStore.js";
 import { objectDetailsStore, resetObjectDetails, setInspector, setPreview } from "./objectDetailsStore.js";
 import {
@@ -367,6 +373,37 @@ describe("renderer state stores", () => {
 		resetDialog();
 
 		expect(dialogStore.state).toEqual(INITIAL_DIALOG_STATE);
+	});
+
+	it("closes a stale dialog only when it is still the submitted one, and reports why either way", () => {
+		seedDialog();
+
+		closeStaleDialog((current) => current.kind === "download", "Selection changed.");
+
+		expect(dialogStore.state.kind).toBe("row-ceiling");
+		expect(objectPageStore.state.status).toBe("Selection changed.");
+
+		closeStaleDialog((current) => current.kind === "row-ceiling", "Row limit changed.");
+
+		expect(dialogStore.state).toEqual(INITIAL_DIALOG_STATE);
+		expect(objectPageStore.state.status).toBe("Row limit changed.");
+	});
+
+	it("treats a dialog as stale once the active tab has left its source", () => {
+		const connection = makeConnection();
+		const tab = makeTab(connection.id);
+		const source = { tabId: tab.id, connectionId: connection.id, bucket: "demo-bucket", prefix: "" };
+		setRendererSnapshot(makeSnapshot(connection, tab));
+		setObjectPage((current) => ({ ...current, status: "Ready." }));
+		seedDialog();
+
+		expect(closeDialogIfSourceInactive(source, () => true, "Selection changed.")).toBe(false);
+		expect(dialogStore.state.kind).toBe("row-ceiling");
+		expect(objectPageStore.state.status).toBe("Ready.");
+
+		expect(closeDialogIfSourceInactive({ ...source, prefix: "logs/" }, () => true, "Selection changed.")).toBe(true);
+		expect(dialogStore.state).toEqual(INITIAL_DIALOG_STATE);
+		expect(objectPageStore.state.status).toBe("Selection changed.");
 	});
 
 	it("updates and resets object detail state", () => {

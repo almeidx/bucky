@@ -4,22 +4,25 @@ import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
+import { commandApplies, commandBlock, commandLabel } from "../../../../../shared/commands.js";
 import { copyBucketName, copySelection } from "../../../commands/clipboard.js";
-import type { SelectionActionAvailability } from "../../../commands/selectionActionAvailability.js";
+import { commandFacts, useCommandContext } from "../../../commands/commands.js";
 import { calculateSelectedFolderSize } from "../details/inspectorActions.js";
 
-interface SelectionInspectorCopyActionsProps {
-	availability: SelectionActionAvailability;
-	bucket?: string;
-}
-
-export function SelectionInspectorCopyActions({
-	availability,
-	bucket,
-}: SelectionInspectorCopyActionsProps): ReactElement {
+export function SelectionInspectorCopyActions({ bucket }: { bucket?: string }): ReactElement {
 	const uriReasonId = useId();
 	const folderSizeReasonId = useId();
-	const folderSize = availability.folderSize;
+	const facts = commandFacts(useCommandContext());
+	const copyUrisLabel = commandLabel("copy-uri", facts);
+	const copyUrisDisabledReason = commandBlock("copy-uri", facts)?.reason;
+	const folderSizeBlock = commandBlock("calculate-folder-size", facts);
+	const folderSize = commandApplies("calculate-folder-size", facts)
+		? {
+				disabledReason: folderSizeBlock?.reason,
+				label: commandLabel("calculate-folder-size", facts),
+				pending: Boolean(folderSizeBlock?.busy),
+			}
+		: undefined;
 
 	return (
 		<>
@@ -58,16 +61,16 @@ export function SelectionInspectorCopyActions({
 					>
 						<KeyRound data-icon="inline-start" />
 					</TooltipTrigger>
-					<TooltipContent>{availability.copyKeys.label}</TooltipContent>
+					<TooltipContent>{commandLabel("copy-key", facts)}</TooltipContent>
 				</Tooltip>
 				<Tooltip>
 					<TooltipTrigger
 						render={
 							<Button
-								aria-describedby={availability.copyUris.disabledReason ? uriReasonId : undefined}
+								aria-describedby={copyUrisDisabledReason ? uriReasonId : undefined}
 								aria-label="Copy selected S3 URIs"
 								className="flex-1 aria-disabled:opacity-50"
-								disabled={Boolean(availability.copyUris.disabledReason)}
+								disabled={Boolean(copyUrisDisabledReason)}
 								focusableWhenDisabled
 								onClick={() => void copySelection("uri")}
 								size="icon"
@@ -78,7 +81,7 @@ export function SelectionInspectorCopyActions({
 					>
 						<Link data-icon="inline-start" />
 					</TooltipTrigger>
-					<TooltipContent>{availability.copyUris.disabledReason ?? availability.copyUris.label}</TooltipContent>
+					<TooltipContent>{copyUrisDisabledReason ?? copyUrisLabel}</TooltipContent>
 				</Tooltip>
 				{folderSize && (
 					<Tooltip>
@@ -104,9 +107,9 @@ export function SelectionInspectorCopyActions({
 					</Tooltip>
 				)}
 			</ButtonGroup>
-			{availability.copyUris.disabledReason && (
+			{copyUrisDisabledReason && (
 				<span id={uriReasonId} className="sr-only">
-					{availability.copyUris.disabledReason}
+					{copyUrisDisabledReason}
 				</span>
 			)}
 			{folderSize?.disabledReason && (

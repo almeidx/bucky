@@ -4,7 +4,7 @@ import { Button } from "#components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "#components/ui/empty";
 import { ScrollArea } from "#components/ui/scroll-area";
 import { Spinner } from "#components/ui/spinner";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { isActiveDialogSource } from "../../state/dialogSources.js";
 import { type ObjectPreviewTarget, useObjectPreviewTarget } from "../../state/objectDetailsStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";

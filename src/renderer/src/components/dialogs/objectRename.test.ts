@@ -5,7 +5,8 @@ import type { BrowseTabState, ConnectionId, ObjectRow, OperationReport, TabId } 
 import { resetAppSession } from "../../state/appSession.js";
 import { contextMenuStore } from "../../state/contextMenuStore.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import { type DialogState, getDialogState, type RenameDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState, RenameDialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeOperationReport, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";

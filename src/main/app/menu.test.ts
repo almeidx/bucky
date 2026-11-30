@@ -1,8 +1,7 @@
 import type { IpcMainEvent, MenuItemConstructorOptions } from "electron";
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { NativeMenuState } from "../../shared/types.js";
-import { INITIAL_NATIVE_MENU_STATE, parseNativeMenuState } from "./menu.js";
+import { type CommandFacts, NO_COMMAND_FACTS } from "../../shared/commands.js";
 
 const electronMock = vi.hoisted(() => {
 	const listeners = new Map<string, (event: IpcMainEvent, value: unknown) => void>();
@@ -203,34 +202,9 @@ describe("application menu", () => {
 	});
 });
 
-describe("native menu state", () => {
-	it("accepts a complete renderer state", () => {
-		const state = {
-			...INITIAL_NATIVE_MENU_STATE,
-			ready: true,
-			activeTab: true,
-			selectedRowCount: 2,
-		};
-
-		expect(parseNativeMenuState(state)).toEqual(state);
-	});
-
-	it.each([
-		{ name: "a missing payload", state: undefined },
-		{ name: "a non-boolean flag", state: { ...INITIAL_NATIVE_MENU_STATE, ready: "yes" } },
-		{ name: "a negative row count", state: { ...INITIAL_NATIVE_MENU_STATE, selectedRowCount: -1 } },
-		{
-			name: "a fractional row count",
-			state: { ...INITIAL_NATIVE_MENU_STATE, loadedRowCount: 1.5 },
-		},
-	])("rejects renderer state with $name", ({ state }) => {
-		expect(parseNativeMenuState(state)).toBeUndefined();
-	});
-});
-
-function activeMenuState(): NativeMenuState {
+function activeMenuState(): CommandFacts {
 	return {
-		...INITIAL_NATIVE_MENU_STATE,
+		...NO_COMMAND_FACTS,
 		ready: true,
 		activeConnection: true,
 		activeTab: true,

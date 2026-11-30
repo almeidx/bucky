@@ -12,7 +12,8 @@ import type {
 import { resetAppSession } from "../../../../state/appSession.js";
 import { contextMenuStore, showBucketContextMenu } from "../../../../state/contextMenuStore.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
-import { type DialogState, getDialogState, setDialog } from "../../../../state/dialogStore.js";
+import type { DialogState } from "../../../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../../../state/dialogStore.js";
 import {
 	getInspectorDetails,
 	objectDetailsStore,

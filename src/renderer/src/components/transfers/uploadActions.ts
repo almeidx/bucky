@@ -5,12 +5,14 @@ import { buckyApi } from "../../app/buckyApi.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../state/appSession.js";
 import { setDraggingUpload } from "../../state/appUiStore.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
-import { isSameUploadDialog } from "../../state/dialogSourceComparisons.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { getDialogState, setDialog, type UploadDialogState } from "../../state/dialogStore.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isSameDialogSource,
+} from "../../state/dialogSources.js";
+import { isSameUploadDialog, type UploadDialogState } from "../../state/dialogState.js";
+import { closeDialogIfSourceInactive, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage, type ObjectPageState } from "../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { optimisticUploadRows, uploadDestinationCollisions } from "./uploadPathHelpers.js";
@@ -164,27 +166,19 @@ async function inspectDroppedUpload(payload: UploadDropPayload, source: DialogSo
 export const STALE_UPLOAD_TARGET_STATUS = "Upload target changed. Choose the files or folders again to upload.";
 
 function closeStaleUploadDialog(source: DialogSource): boolean {
-	if (isActiveDialogSource(getRendererActiveTab(), source)) {
-		return false;
-	}
-	setDialog((current) =>
-		current.kind === "upload" && isSameDialogSource(current.source, source) ? { kind: "none" } : current,
+	return closeDialogIfSourceInactive(
+		source,
+		(current) => current.kind === "upload" && isSameDialogSource(current.source, source),
+		STALE_UPLOAD_TARGET_STATUS,
 	);
-	setObjectPage(staleUploadTargetObjectPage);
-	return true;
 }
 
 function closeStaleUploadDialogFor(uploadDialog: UploadDialogState): boolean {
-	if (isActiveDialogSource(getRendererActiveTab(), uploadDialog.source)) {
-		return false;
-	}
-	setDialog((current) => (isSameUploadDialog(current, uploadDialog) ? { kind: "none" } : current));
-	setObjectPage(staleUploadTargetObjectPage);
-	return true;
-}
-
-function staleUploadTargetObjectPage(current: ObjectPageState): ObjectPageState {
-	return { ...current, status: STALE_UPLOAD_TARGET_STATUS };
+	return closeDialogIfSourceInactive(
+		uploadDialog.source,
+		(current) => isSameUploadDialog(current, uploadDialog),
+		STALE_UPLOAD_TARGET_STATUS,
+	);
 }
 
 // Request state: the dialog a selection opens and the request it starts.

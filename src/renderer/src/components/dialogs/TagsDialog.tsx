@@ -1,6 +1,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
-import { type ReactElement, useEffect } from "react";
+import type { ReactElement } from "react";
+import type { TagsDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { Button } from "../ui/button.js";
@@ -11,20 +12,16 @@ import { Textarea } from "../ui/textarea.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
-import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { confirmTags } from "./objectDetailSubmit.js";
 import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
+import { useDialogFormSync } from "./useDialogFormSync.js";
 
 const TAGS_ERROR_ID = "object-tags-error";
 const TAGS_DESCRIPTION_ID = "object-tags-description";
 
-interface TagsDialogProps {
-	dialog: Extract<ActiveDialogState, { kind: "tags" }>;
-}
-
-export function TagsDialog({ dialog }: TagsDialogProps): ReactElement {
-	const form = useTagDialogForm(dialog.tags);
+export function TagsDialog({ dialog }: { dialog: TagsDialogState }): ReactElement {
+	const form = useTagDialogForm(dialog);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
 	return (
@@ -111,27 +108,17 @@ export function TagsDialog({ dialog }: TagsDialogProps): ReactElement {
 	);
 }
 
-interface TagDialogFormValues {
-	tags: string;
-}
-
-function useTagDialogForm(tags: string) {
+function useTagDialogForm(dialog: TagsDialogState) {
 	const form = useForm({
-		defaultValues: tagDialogFormValues(tags),
+		defaultValues: tagDialogFormValues(dialog),
 		onSubmit: async () => {
 			await confirmTags();
 		},
 	});
-
-	useEffect(() => {
-		if (form.state.values.tags !== tags) {
-			form.setFieldValue("tags", tags);
-		}
-	}, [form, tags]);
-
+	useDialogFormSync(form, dialog, tagDialogFormValues);
 	return form;
 }
 
-function tagDialogFormValues(tags: string): TagDialogFormValues {
-	return { tags };
+function tagDialogFormValues(dialog: TagsDialogState) {
+	return { tags: dialog.tags };
 }

@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { ObjectRow } from "../../../../shared/types.js";
-import type { CreateObjectDialogState } from "../../state/dialogStore.js";
+import type { CreateObjectDialogState } from "../../state/dialogState.js";
 import { connectionId } from "../../test/appTestFixtures.js";
 import { activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 

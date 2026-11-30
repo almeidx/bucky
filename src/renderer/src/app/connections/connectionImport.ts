@@ -1,7 +1,8 @@
 import { toast } from "sonner";
 import type { ImportCandidate } from "../../../../shared/types.js";
 import { requiresImportHttpWarning } from "../../components/connections/connectionHelpers.js";
-import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { buckyApi } from "../buckyApi.js";

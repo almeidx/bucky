@@ -1,8 +1,6 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
-import type { DialogState } from "../../state/dialogStore.js";
-
-type RowCeilingDialogState = Extract<DialogState, { kind: "row-ceiling" }>;
+import type { DialogState, RowCeilingDialogState } from "../../state/dialogState.js";
 
 export function isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean, ceiling: number): boolean {
 	return isTruncated && loadedCount >= ceiling;
@@ -17,7 +15,7 @@ export function rowSoftCeilingDialogState(loadedCount: number, ceiling: number):
 	};
 }
 
-export function isValidRowSoftCeiling(dialog: RowCeilingDialogState): boolean {
+function isValidRowSoftCeiling(dialog: RowCeilingDialogState): boolean {
 	return (
 		Number.isFinite(dialog.nextCeiling) &&
 		dialog.nextCeiling > dialog.ceiling &&
@@ -42,4 +40,26 @@ export function rowSoftCeilingSavedStatus(nextCeiling: number): string {
 
 function suggestedRowSoftCeiling(loadedCount: number, ceiling: number): number {
 	return Math.max(loadedCount + 1000, ceiling + 1000, ceiling * 2);
+}
+
+interface RowCeilingDialogFormValues {
+	nextCeiling: number;
+}
+
+export function rowCeilingDialogFormValues(dialog: RowCeilingDialogState): RowCeilingDialogFormValues {
+	return { nextCeiling: dialog.nextCeiling };
+}
+
+export function rowCeilingDialogWithFormValues(
+	dialog: RowCeilingDialogState,
+	values: RowCeilingDialogFormValues,
+): RowCeilingDialogState {
+	return { ...dialog, nextCeiling: values.nextCeiling };
+}
+
+export function isValidRowCeilingDialogFormValues(
+	dialog: RowCeilingDialogState,
+	values: RowCeilingDialogFormValues,
+): boolean {
+	return isValidRowSoftCeiling(rowCeilingDialogWithFormValues(dialog, values));
 }

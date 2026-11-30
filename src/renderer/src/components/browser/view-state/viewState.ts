@@ -3,10 +3,12 @@ import type { BrowseTabState } from "../../../../../shared/types.js";
 import { buckyApi } from "../../../app/buckyApi.js";
 import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
-import { isActiveConnectionSelectionSource } from "../../../state/dialogSourceActiveGuards.js";
-import { connectionSelectionSourceFromTab } from "../../../state/dialogSourceFactories.js";
-import type { ConnectionSelectionSource } from "../../../state/dialogSources.js";
-import { isTabActivationTargetInState } from "../../../state/dialogSourceStateGuards.js";
+import {
+	type ConnectionSelectionSource,
+	connectionSelectionSourceFromTab,
+	isActiveDialogSource,
+	isTabActivationTargetInState,
+} from "../../../state/dialogSources.js";
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 
@@ -40,14 +42,14 @@ export function updateActiveTab(
 	const { source, staleStatus } = options;
 	return enqueueTabWrite(async () => {
 		const current = getRendererActiveTab();
-		if (source && !isActiveConnectionSelectionSource(current, source)) {
+		if (source && !isActiveDialogSource(current, source)) {
 			return false;
 		}
 		const next = { ...(current ?? createDefaultTab()), ...patch };
 		const state = await buckyApi().updateTab(next);
 		if (
 			source &&
-			(!isActiveConnectionSelectionSource(getRendererActiveTab(), source) || !isTabActivationTargetInState(state, next))
+			(!isActiveDialogSource(getRendererActiveTab(), source) || !isTabActivationTargetInState(state, next))
 		) {
 			setObjectPage((page) => ({ ...page, loading: false, status: staleStatus ?? STALE_VIEW_STATE_STATUS }));
 			return false;
@@ -63,7 +65,7 @@ export async function updateViewState(patch: Partial<BrowseTabState>, failureLab
 	try {
 		return await updateActiveTab(patch, source ? { source } : {});
 	} catch (error) {
-		if (source && !isActiveConnectionSelectionSource(getRendererActiveTab(), source)) {
+		if (source && !isActiveDialogSource(getRendererActiveTab(), source)) {
 			setObjectPage((page) => ({ ...page, loading: false, status: STALE_VIEW_STATE_STATUS }));
 			return false;
 		}

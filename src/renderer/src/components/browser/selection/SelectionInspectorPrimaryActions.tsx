@@ -4,21 +4,26 @@ import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
-import { useDownloadAttempt } from "../../../state/requestLifecycleStore.js";
-import { rememberObjectOperationReturnFocus } from "../../dialogs/dialogReturnFocus.js";
+import { commandBlock, commandLabel } from "../../../../../shared/commands.js";
+import { commandFacts, useCommandContext } from "../../../commands/commands.js";
 import { openRenameDialog } from "../../dialogs/objectRename.js";
+import { rememberReturnFocus } from "../../dialogs/returnFocus.js";
 import { requestDownload } from "../../transfers/downloadActions.js";
 import { requestDelete } from "../object-actions/delete/objectDelete.js";
 
 export function SelectionInspectorPrimaryActions(): ReactElement {
-	const downloadPending = Boolean(useDownloadAttempt());
+	const facts = commandFacts(useCommandContext());
+	const downloadPending = Boolean(commandBlock("download", facts));
+	const downloadLabel = downloadPending ? "Preparing download" : commandLabel("download", facts, "short");
+	const moveLabel = commandLabel("move-selection", facts);
+	const deleteLabel = commandLabel("delete-selection", facts, "short");
 	return (
 		<ButtonGroup aria-label="Selection actions" className="w-full">
 			<Tooltip>
 				<TooltipTrigger
 					render={
 						<Button
-							aria-label={downloadPending ? "Preparing download" : "Download"}
+							aria-label={downloadLabel}
 							className="flex-1"
 							disabled={downloadPending}
 							onClick={() => void requestDownload()}
@@ -33,16 +38,16 @@ export function SelectionInspectorPrimaryActions(): ReactElement {
 						<Download data-icon="inline-start" />
 					)}
 				</TooltipTrigger>
-				<TooltipContent>{downloadPending ? "Preparing download" : "Download"}</TooltipContent>
+				<TooltipContent>{downloadLabel}</TooltipContent>
 			</Tooltip>
 			<Tooltip>
 				<TooltipTrigger
 					render={
 						<Button
-							aria-label="Move selection"
+							aria-label={moveLabel}
 							className="flex-1"
 							onClick={(event) => {
-								rememberObjectOperationReturnFocus(event.currentTarget);
+								rememberReturnFocus("object-operation", event.currentTarget);
 								openRenameDialog();
 							}}
 							size="icon"
@@ -53,13 +58,13 @@ export function SelectionInspectorPrimaryActions(): ReactElement {
 				>
 					<Edit3 data-icon="inline-start" />
 				</TooltipTrigger>
-				<TooltipContent>Move selection</TooltipContent>
+				<TooltipContent>{moveLabel}</TooltipContent>
 			</Tooltip>
 			<Tooltip>
 				<TooltipTrigger
 					render={
 						<Button
-							aria-label="Delete"
+							aria-label={deleteLabel}
 							className="flex-1"
 							onClick={() => void requestDelete()}
 							size="icon"
@@ -70,7 +75,7 @@ export function SelectionInspectorPrimaryActions(): ReactElement {
 				>
 					<Trash2 data-icon="inline-start" />
 				</TooltipTrigger>
-				<TooltipContent>Delete</TooltipContent>
+				<TooltipContent>{deleteLabel}</TooltipContent>
 			</Tooltip>
 		</ButtonGroup>
 	);

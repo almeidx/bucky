@@ -1,5 +1,6 @@
 import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
-import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererConnections } from "../../state/rendererSnapshotStore.js";
 import { normalizedProviderError } from "../state/appErrorState.js";

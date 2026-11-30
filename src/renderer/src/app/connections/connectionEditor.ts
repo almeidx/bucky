@@ -11,11 +11,11 @@ import type {
 	UpdateConnectionInput,
 	ValidationResult,
 } from "../../../../shared/types.js";
-import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
+import type { ConnectionFormValues } from "../../components/connections/connectionFormState.js";
 import { setTestingConnectionId } from "../../state/appUiStore.js";
-import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import { connectionDialogSourceFromTab, isActiveConnectionDialogSource } from "../../state/dialogSources.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { loadBuckets } from "../buckets/bucketList.js";

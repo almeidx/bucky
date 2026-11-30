@@ -1,7 +1,7 @@
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { refreshPrefix } from "../../../app/prefixes/prefixListing.js";
 import { showWorkspaceContextMenu } from "../../../state/contextMenuStore.js";
-import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import { dialogSourceFromTab } from "../../../state/dialogSources.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { openFolderInNewTab } from "../navigation/browserNavigation.js";
 

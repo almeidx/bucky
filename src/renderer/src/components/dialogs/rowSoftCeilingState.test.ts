@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
 import {
 	isRowSoftCeilingReached,
 	rowSoftCeilingConfirmValue,

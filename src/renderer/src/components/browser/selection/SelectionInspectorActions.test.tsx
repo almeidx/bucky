@@ -1,13 +1,15 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "#components/ui/tooltip";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { buildSelectionActionAvailability } from "../../../commands/selectionActionAvailability.js";
+import { dialogSourceFromTab } from "../../../state/dialogSources.js";
 import { getDialogState, resetDialog } from "../../../state/dialogStore.js";
+import { getRendererActiveTab, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { setFolderSizePrefixRequests } from "../../../state/requestLifecycleStore.js";
 import { seedSelection } from "../details/inspectorTestHelpers.js";
 import { SelectionInspectorCopyActions } from "./SelectionInspectorCopyActions.js";
 import { SelectionInspectorPrimaryActions } from "./SelectionInspectorPrimaryActions.js";
@@ -68,12 +70,11 @@ describe("SelectionInspectorActions", () => {
 
 	it("preserves bucket-dependent copy action states and callbacks", async () => {
 		seedSelection(undefined, ...rows);
+		setActiveTabBucket(undefined);
 		const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
 		vi.spyOn(toast, "success").mockImplementation(() => "toast-id");
 		const user = userEvent.setup();
-		const { rerender } = render(
-			<SelectionInspectorCopyActions availability={buildSelectionActionAvailability({ rows })} />,
-		);
+		const { rerender } = render(<SelectionInspectorCopyActions />);
 
 		const unavailableBucket = screen.getByRole("button", { name: "Copy bucket name" });
 		expect(unavailableBucket).toHaveAttribute("aria-disabled", "true");
@@ -83,12 +84,8 @@ describe("SelectionInspectorActions", () => {
 		expect(unavailableBucket).toHaveFocus();
 		expect(await screen.findByText("Bucket required.", { selector: '[data-slot="tooltip-content"]' })).toBeVisible();
 
-		rerender(
-			<SelectionInspectorCopyActions
-				availability={buildSelectionActionAvailability({ bucket: "example-backups", rows })}
-				bucket="example-backups"
-			/>,
-		);
+		act(() => setActiveTabBucket("example-backups"));
+		rerender(<SelectionInspectorCopyActions bucket="example-backups" />);
 
 		for (const button of screen.getAllByRole("button")) {
 			expect(button).toHaveAttribute("data-slot", "tooltip-trigger");
@@ -108,30 +105,14 @@ describe("SelectionInspectorActions", () => {
 	});
 
 	it("announces and disables folder-size work already in progress", () => {
-		const source = {
-			tabId: "tab-1" as import("../../../../../shared/types.js").TabId,
-			connectionId: "connection-1" as import("../../../../../shared/types.js").ConnectionId,
-			bucket: "example-backups",
-			prefix: "",
-		};
-		const rows = [
-			{
-				id: "prefix:archives/",
-				type: "prefix" as const,
-				key: "archives/",
-				displayName: "archives",
-			},
-		];
-		const availability = buildSelectionActionAvailability({
-			bucket: source.bucket,
-			prefixRequests: [{ batchId: 1, key: rows[0]!.key, requestId: 2, rowId: rows[0]!.id, source }],
-			rows,
-			source,
-		});
+		const folder: ObjectRow = { id: "prefix:archives/", type: "prefix", key: "archives/", displayName: "archives" };
+		seedSelection(undefined, folder);
+		const source = dialogSourceFromTab(getRendererActiveTab())!;
+		setFolderSizePrefixRequests(() => [{ batchId: 1, key: folder.key, requestId: 2, rowId: folder.id, source }]);
 
 		render(
 			<TooltipProvider>
-				<SelectionInspectorCopyActions availability={availability} bucket={source.bucket} />
+				<SelectionInspectorCopyActions bucket={source.bucket} />
 			</TooltipProvider>,
 		);
 
@@ -142,3 +123,13 @@ describe("SelectionInspectorActions", () => {
 		expect(calculate).toHaveClass("aria-disabled:opacity-50");
 	});
 });
+
+function setActiveTabBucket(bucket: string | undefined): void {
+	setRendererSnapshot(
+		(current) =>
+			current && {
+				...current,
+				state: { ...current.state, tabs: current.state.tabs.map((tab) => ({ ...tab, bucket })) },
+			},
+	);
+}

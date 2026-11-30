@@ -1,26 +1,14 @@
-import { onAppSessionReset } from "../../state/appSession.js";
-import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
+import { objectTableRef, pathInputRef } from "../../app/focusTargets.js";
+import { captureActiveElement, rememberReturnFocus, takeReturnFocus } from "../dialogs/returnFocus.js";
 
-let returnFocusTarget: HTMLElement | null = null;
-
-onAppSessionReset(() => {
-	returnFocusTarget = null;
-});
-
+/** Called when the panel is asked to open: it returns focus to whatever the command palette was opened from, else to what has focus now. */
 export function rememberDiagnosticsReturnFocus(): void {
-	const activeElement = document.activeElement;
-	const activeTarget = activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null;
-	returnFocusTarget = takeCommandPaletteReturnFocus() ?? activeTarget;
+	rememberReturnFocus("diagnostics", takeReturnFocus("command-palette") ?? captureActiveElement());
 }
 
+/** Puts focus back when the panel failed to open. */
 export function restoreDiagnosticsReturnFocus(): void {
-	resolveDiagnosticsFinalFocus(takeDiagnosticsReturnFocus())?.focus();
-}
-
-export function takeDiagnosticsReturnFocus(): HTMLElement | null {
-	const target = returnFocusTarget;
-	returnFocusTarget = null;
-	return target;
+	resolveDiagnosticsFinalFocus(takeReturnFocus("diagnostics"))?.focus();
 }
 
 export function resolveDiagnosticsFinalFocus(rememberedTarget: HTMLElement | null): HTMLElement | null {
@@ -30,7 +18,7 @@ export function resolveDiagnosticsFinalFocus(rememberedTarget: HTMLElement | nul
 	return (
 		document.querySelector<HTMLElement>("[aria-label='Open diagnostics']") ??
 		document.querySelector<HTMLElement>("[aria-label='More workspace actions']") ??
-		document.querySelector<HTMLElement>("[aria-label='Path or S3 URI']") ??
-		document.querySelector<HTMLElement>("[data-slot='object-table-scroll']")
+		pathInputRef.current ??
+		objectTableRef.current
 	);
 }

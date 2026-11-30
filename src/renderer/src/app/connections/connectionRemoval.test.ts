@@ -12,7 +12,8 @@ import type {
 import { enqueueTabWrite } from "../../components/browser/view-state/viewState.js";
 import { bucketListStore, setBuckets } from "../../state/bucketListStore.js";
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../state/objectListFocusStore.js";
 import { type ObjectPageState, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab, getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";

@@ -1,5 +1,5 @@
 import type { ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
-import type { RenameDialogState } from "../../state/dialogStore.js";
+import type { RenameDialogState } from "../../state/dialogState.js";
 
 export const renameObjectRow: ObjectRow = {
 	id: "object:docs/report.txt",

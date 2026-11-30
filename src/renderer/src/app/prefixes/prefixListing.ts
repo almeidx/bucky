@@ -8,9 +8,7 @@ import type {
 } from "../../../../shared/types.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { setOpeningBucket } from "../../state/appUiStore.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
+import { dialogSourceFromTab, isActiveDialogSource, isActiveDialogSourceInState } from "../../state/dialogSources.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { updateVisibleBucketStatus } from "../buckets/bucketList.js";

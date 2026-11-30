@@ -4,13 +4,16 @@ import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.
 import { buckyApi } from "../../app/buckyApi.js";
 import { normalizedProviderError, userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../state/appSession.js";
-import { isSameMetadataDialog, isSameTagsDialog } from "../../state/dialogObjectComparisons.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { type DialogState, getDialogState, type MetadataDialogState, setDialog } from "../../state/dialogStore.js";
+import { type DialogSource, isSameDialogSource } from "../../state/dialogSources.js";
+import {
+	type DialogState,
+	isSameMetadataDialog,
+	isSameTagsDialog,
+	type MetadataDialogState,
+	type PresignDialogState,
+} from "../../state/dialogState.js";
+import { closeDialogIfSourceInactive, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
-import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { parseKeyValueLines } from "./keyValueDialogState.js";
 import {
 	metadataDialogHasChanges,
@@ -26,7 +29,6 @@ import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
 
 type MetadataRewriteRequest = Parameters<BuckyApi["startMetadataRewrite"]>[0];
 type PresignRequest = Parameters<BuckyApi["presign"]>[0];
-type PresignDialogState = Extract<DialogState, { kind: "presign" }>;
 
 interface SubmittedDialog {
 	source: DialogSource;
@@ -70,7 +72,7 @@ export async function confirmTags(): Promise<void> {
 	await startObjectEdit({
 		kind: "tags",
 		source,
-		isSubmittedDialog: (current) => isSameTagsDialog(current, source, key, tags, original),
+		isSubmittedDialog: (current) => isSameTagsDialog(current, dialog),
 		staleStatus: "Tag edit selection changed. Select the object again to edit tags.",
 		request: submittable
 			? { connectionId: source.connectionId, bucket: source.bucket, key, tags: parseKeyValueLines(tags) }
@@ -150,12 +152,7 @@ async function startObjectEdit<Request>(edit: ObjectEdit<Request>): Promise<void
 }
 
 function abandonIfSourceInactive({ source, isSubmittedDialog, staleStatus }: SubmittedDialog): boolean {
-	if (isActiveDialogSource(getRendererActiveTab(), source)) {
-		return false;
-	}
-	setDialog((current) => (isSubmittedDialog(current) ? { kind: "none" } : current));
-	setObjectPage((current) => ({ ...current, status: staleStatus }));
-	return true;
+	return closeDialogIfSourceInactive(source, isSubmittedDialog, staleStatus);
 }
 
 function metadataRewriteRequest(dialog: MetadataDialogState): MetadataRewriteRequest | undefined {

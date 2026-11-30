@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
 import {
 	connectionFormDefaultValues,
+	type ConnectionFormValues,
+	connectionFormViewState,
 	initialConnectionFormEditedFields,
 	providerTemplateFieldUpdates,
-} from "./connectionFormInitialState.js";
-import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
-import type { ConnectionFormValues } from "./connectionFormTypes.js";
-import { connectionFormViewState } from "./connectionFormViewState.js";
+	validateConnectionFormSubmit,
+} from "./connectionFormState.js";
 
-describe("connectionFormInitialState", () => {
+describe("connection form defaults and provider templates", () => {
 	it("builds default values for new custom connections", () => {
 		expect(connectionFormDefaultValues()).toEqual({
 			displayName: "",
@@ -91,7 +91,7 @@ describe("connectionFormInitialState", () => {
 	});
 });
 
-describe("connectionFormViewState", () => {
+describe("connection form view state", () => {
 	it("requires full credentials for new connections", () => {
 		expect(connectionFormViewState(formValues())).toEqual({
 			missingCredentialPair: false,
@@ -203,7 +203,7 @@ describe("connectionFormViewState", () => {
 	});
 });
 
-describe("connectionFormSubmitValidation", () => {
+describe("connection form submit validation", () => {
 	it("returns TanStack field errors for required new connection fields", () => {
 		expect(validateConnectionFormSubmit(formValues({ displayName: "", endpoint: "", region: "" }))).toEqual({
 			fields: {

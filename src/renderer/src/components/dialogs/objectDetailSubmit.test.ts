@@ -10,7 +10,8 @@ import type {
 	PresignResult,
 } from "../../../../shared/types.js";
 import { resetAppSession } from "../../state/appSession.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeOperationReport, makeSnapshot, makeState } from "../../test/appTestFixtures.js";

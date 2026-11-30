@@ -1,10 +1,12 @@
 import { chooseBucket } from "../../components/chrome/sidebarNavigation.js";
 import { normalizeManualBucketName } from "../../components/dialogs/dialogHelpers.js";
 import { setBucketListNotice } from "../../state/bucketListStore.js";
-import type { ManualBucketDialogOrigin } from "../../state/dialogConnectionState.js";
-import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import { isActiveConnectionDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
+import {
+	connectionDialogSourceFromTab,
+	isActiveConnectionDialogSource,
+	isActiveConnectionDialogSourceInState,
+} from "../../state/dialogSources.js";
+import type { ManualBucketDialogOrigin } from "../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererActiveTab, getRendererSnapshot } from "../../state/rendererSnapshotStore.js";

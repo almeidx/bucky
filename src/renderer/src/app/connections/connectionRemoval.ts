@@ -3,9 +3,11 @@ import { clearBrowserSelection } from "../../components/browser/cleanup/browserC
 import { updateActiveTab } from "../../components/browser/view-state/viewState.js";
 import { selectConnection } from "../../components/chrome/sidebarNavigation.js";
 import { setBuckets } from "../../state/bucketListStore.js";
-import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
-import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
+import {
+	type ConnectionSelectionSource,
+	connectionSelectionSourceFromTab,
+	isActiveDialogSource,
+} from "../../state/dialogSources.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererActiveTab, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
@@ -67,7 +69,7 @@ export function connectionRemovalFollowUp({
 	source,
 }: ConnectionRemovalFollowUpInput): ConnectionRemovalFollowUp {
 	const shouldReplaceActiveConnection = source
-		? source.connectionId === removedConnectionId && isActiveConnectionSelectionSource(activeTab, source)
+		? source.connectionId === removedConnectionId && isActiveDialogSource(activeTab, source)
 		: activeTab?.connectionId === removedConnectionId;
 	if (!shouldReplaceActiveConnection) {
 		return { kind: "leave-current" };
@@ -123,7 +125,7 @@ async function clearActiveConnectionSelection(): Promise<void> {
 			return;
 		}
 	} catch (error) {
-		if (source && !isActiveConnectionSelectionSource(getRendererActiveTab(), source)) {
+		if (source && !isActiveDialogSource(getRendererActiveTab(), source)) {
 			setObjectPage((current) => ({
 				...current,
 				loading: false,

@@ -1,7 +1,15 @@
 import { ipcMain, Menu, type BrowserWindow, type IpcMainEvent, type MenuItemConstructorOptions } from "electron";
-import { isRecord } from "../../shared/guards.js";
+import {
+	commandApplies,
+	commandBlock,
+	type CommandFacts,
+	type CommandId,
+	commandLabel,
+	COMMANDS,
+	NO_COMMAND_FACTS,
+	parseCommandFacts,
+} from "../../shared/commands.js";
 import { NATIVE_MENU_STATE_CHANNEL, type IpcPushChannels } from "../../shared/ipc.js";
-import type { NativeMenuCommand, NativeMenuState } from "../../shared/types.js";
 import { isMainWindowSender } from "../ipc/ipcContext.js";
 
 export interface ApplicationMenuController {
@@ -10,49 +18,47 @@ export interface ApplicationMenuController {
 }
 
 export function installApplicationMenu(getMainWindow: () => BrowserWindow | undefined): ApplicationMenuController {
-	const sendCommand = (command: NativeMenuCommand): void => {
+	const sendCommand = (command: CommandId): void => {
 		getMainWindow()?.webContents.send("menu:command" satisfies keyof IpcPushChannels, command);
 	};
-	let stateKey = "";
+	let factsKey = "";
 	let disposed = false;
 
-	function render(state: NativeMenuState): void {
+	function render(facts: CommandFacts): void {
 		if (disposed) {
 			return;
 		}
-		const nextStateKey = JSON.stringify(state);
-		if (stateKey === nextStateKey) {
+		const nextFactsKey = JSON.stringify(facts);
+		if (factsKey === nextFactsKey) {
 			return;
 		}
-		stateKey = nextStateKey;
-		Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenuTemplate(sendCommand, state)));
+		factsKey = nextFactsKey;
+		Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenuTemplate(sendCommand, facts)));
 	}
 
-	function handleState(event: IpcMainEvent, value: unknown): void {
+	function handleFacts(event: IpcMainEvent, value: unknown): void {
 		if (!isMainWindowSender(event, getMainWindow)) {
 			return;
 		}
-		const state = parseNativeMenuState(value);
-		if (state) {
-			render(state);
+		const facts = parseCommandFacts(value);
+		if (facts) {
+			render(facts);
 		}
 	}
 
-	ipcMain.on(NATIVE_MENU_STATE_CHANNEL, handleState);
-	render(INITIAL_NATIVE_MENU_STATE);
+	ipcMain.on(NATIVE_MENU_STATE_CHANNEL, handleFacts);
+	render(NO_COMMAND_FACTS);
 	return {
-		reset: () => render(INITIAL_NATIVE_MENU_STATE),
+		reset: () => render(NO_COMMAND_FACTS),
 		dispose: () => {
 			if (disposed) {
 				return;
 			}
 			disposed = true;
-			ipcMain.off(NATIVE_MENU_STATE_CHANNEL, handleState);
+			ipcMain.off(NATIVE_MENU_STATE_CHANNEL, handleFacts);
 		},
 	};
 }
-
-type NativeMenuSender = (command: NativeMenuCommand) => void;
 
 type MenuSectionSpec = {
 	label: string;
@@ -61,29 +67,28 @@ type MenuSectionSpec = {
 
 type MenuEntrySpec =
 	| {
-			label: string | ((state: NativeMenuState) => string);
-			command: NativeMenuCommand;
-			accelerator?: string;
+			command: CommandId;
+			/** Set on a repeat of a command another section already lists with its key. */
+			accelerator?: false;
 	  }
 	| {
 			role: NonNullable<MenuItemConstructorOptions["role"]>;
 			label?: string;
 			accelerator?: string;
-			enabled?: (state: NativeMenuState) => boolean;
+			enabled?: (facts: CommandFacts) => boolean;
 	  }
 	| {
 			type: "separator";
 	  };
 
 export function createApplicationMenuTemplate(
-	sendCommand: NativeMenuSender,
-	state: NativeMenuState = INITIAL_NATIVE_MENU_STATE,
+	sendCommand: (command: CommandId) => void,
+	facts: CommandFacts = NO_COMMAND_FACTS,
 	platform: NodeJS.Platform = process.platform,
 ): MenuItemConstructorOptions[] {
-	const sections = menuSections(platform);
-	const sectionItems: MenuItemConstructorOptions[] = sections.map((section) => ({
+	const sectionItems: MenuItemConstructorOptions[] = menuSections(platform).map((section) => ({
 		label: section.label,
-		submenu: section.items.map((item) => menuEntryToMenuItem(section.label, item, sendCommand, state)),
+		submenu: section.items.map((item) => menuEntryToMenuItem(section.label, item, sendCommand, facts)),
 	}));
 
 	if (platform !== "darwin") {
@@ -95,74 +100,36 @@ export function createApplicationMenuTemplate(
 	return [{ role: "appMenu" }, ...sectionItems];
 }
 
-export function nativeMenuCommandId(sectionLabel: string, command: NativeMenuCommand): string {
+export function nativeMenuCommandId(sectionLabel: string, command: CommandId): string {
 	return `native-menu-${sectionLabel.toLowerCase()}-${command}`;
 }
 
-function isNativeMenuCommandEnabled(command: NativeMenuCommand, state: NativeMenuState): boolean {
-	if (!state.ready || state.transientSurfaceOpen) {
-		return false;
-	}
+// The native Copy and Select All yield their keys to the object commands
+// while those are in scope.
+const outsideObjectContext = (facts: CommandFacts): boolean => !facts.objectContextFocused;
 
-	switch (command) {
-		case "command-palette":
-		case "new-connection":
-		case "new-tab":
-		case "toggle-inspector":
-		case "toggle-transfers":
-		case "toggle-diagnostics":
-			return true;
-		case "edit-connection":
-			return state.activeConnection;
-		case "import-connections":
-			return state.importAvailable;
-		case "close-tab":
-			return state.activeTab;
-		case "download":
-			return !state.downloadPending && state.objectContextFocused && state.selectedRowCount > 0;
-		case "copy-key":
-		case "rename-selection":
-		case "delete-selection":
-			return state.objectContextFocused && state.selectedRowCount > 0;
-		case "copy-uri":
-			return state.objectContextFocused && state.selectedRowCount > 0 && state.bucketOpen;
-		case "upload":
-			return state.objectContextFocused && state.bucketOpen;
-		case "select-all":
-			return state.objectContextFocused && state.loadedRowCount > 0;
-		case "back":
-			return state.canGoBack;
-		case "forward":
-			return state.canGoForward;
-		case "up":
-			return state.canGoUp;
-		case "focus-path":
-			return state.activeTab && state.activeConnection;
-		case "refresh":
-			return state.bucketOpen;
-	}
-}
-
+// The commands the native menu offers. Labels, accelerators and enablement
+// come from the command catalogue; this is only where each one sits.
 function menuSections(platform: NodeJS.Platform): MenuSectionSpec[] {
 	return [
 		{
 			label: "Providers",
 			items: [
-				{ label: "New Connection…", accelerator: "CmdOrCtrl+N", command: "new-connection" },
-				{ label: "Edit Active Connection…", command: "edit-connection" },
-				{ label: "Import Connections…", command: "import-connections" },
+				{ command: "new-connection" },
+				{ command: "edit-connection" },
+				{ command: "import-connections" },
 				{ type: "separator" },
-				{ label: "Show All Commands…", accelerator: "CmdOrCtrl+K", command: "command-palette" },
+				{ command: "command-palette" },
 			],
 		},
 		{
 			label: "File",
 			items: [
-				{ label: "New Tab", accelerator: "CmdOrCtrl+T", command: "new-tab" },
-				{ label: "Close Tab", accelerator: "CmdOrCtrl+W", command: "close-tab" },
+				{ command: "new-tab" },
+				{ command: "close-tab" },
 				{ type: "separator" },
-				{ label: "Download Selection", accelerator: "CmdOrCtrl+D", command: "download" },
-				{ label: "Upload Files or Folders…", accelerator: "CmdOrCtrl+U", command: "upload" },
+				{ command: "download" },
+				{ command: "upload" },
 				...(platform === "darwin" ? [] : ([{ type: "separator" }, { role: "quit" }] satisfies MenuEntrySpec[])),
 			],
 		},
@@ -173,42 +140,24 @@ function menuSections(platform: NodeJS.Platform): MenuSectionSpec[] {
 				{ role: "redo" },
 				{ type: "separator" },
 				{ role: "cut" },
-				{ role: "copy", enabled: (state) => !state.objectContextFocused },
+				{ role: "copy", enabled: outsideObjectContext },
 				{ role: "paste" },
-				{ role: "selectAll", enabled: (state) => !state.objectContextFocused },
+				{ role: "selectAll", enabled: outsideObjectContext },
 				{ type: "separator" },
-				{ label: "Copy Selected Keys", accelerator: "CmdOrCtrl+C", command: "copy-key" },
-				{
-					label: "Copy Selected S3 URIs",
-					accelerator: "CmdOrCtrl+Shift+C",
-					command: "copy-uri",
-				},
-				{ label: "Rename Selection…", accelerator: "F2", command: "rename-selection" },
-				{ label: "Delete Selection…", accelerator: "Delete", command: "delete-selection" },
+				{ command: "copy-key" },
+				{ command: "copy-uri" },
+				{ command: "rename-selection" },
+				{ command: "delete-selection" },
 				{ type: "separator" },
-				{
-					label: "Select All Loaded Rows",
-					accelerator: "CmdOrCtrl+A",
-					command: "select-all",
-				},
+				{ command: "select-all" },
 			],
 		},
 		{
 			label: "View",
 			items: [
-				{
-					label: (state) => `${state.inspectorOpen ? "Hide" : "Show"} Inspector`,
-					accelerator: "CmdOrCtrl+I",
-					command: "toggle-inspector",
-				},
-				{
-					label: (state) => `${state.transferDrawerOpen ? "Hide" : "Show"} Activity`,
-					command: "toggle-transfers",
-				},
-				{
-					label: (state) => `${state.diagnosticsOpen ? "Hide" : "Show"} Diagnostics`,
-					command: "toggle-diagnostics",
-				},
+				{ command: "toggle-inspector" },
+				{ command: "toggle-transfers" },
+				{ command: "toggle-diagnostics" },
 				{ type: "separator" },
 				{ role: "togglefullscreen" },
 				{ type: "separator" },
@@ -219,22 +168,19 @@ function menuSections(platform: NodeJS.Platform): MenuSectionSpec[] {
 		{
 			label: "Go",
 			items: [
-				{ label: "Back", accelerator: "Alt+Left", command: "back" },
-				{ label: "Forward", accelerator: "Alt+Right", command: "forward" },
-				{ label: "Up One Level", accelerator: "Alt+Up", command: "up" },
+				{ command: "back" },
+				{ command: "forward" },
+				{ command: "up" },
 				{ type: "separator" },
-				{ label: "Focus Location", accelerator: "CmdOrCtrl+L", command: "focus-path" },
-				{ label: "Refresh Objects", accelerator: "CmdOrCtrl+R", command: "refresh" },
+				{ command: "focus-path" },
+				{ command: "refresh" },
 			],
 		},
 		{
 			label: "Help",
 			items: [
-				{ label: "Show All Commands…", command: "command-palette" },
-				{
-					label: (state) => `${state.diagnosticsOpen ? "Hide" : "Show"} Diagnostics`,
-					command: "toggle-diagnostics",
-				},
+				{ command: "command-palette", accelerator: false },
+				{ command: "toggle-diagnostics" },
 				...(platform === "darwin" ? [] : ([{ type: "separator" }, { role: "about" }] satisfies MenuEntrySpec[])),
 			],
 		},
@@ -244,19 +190,26 @@ function menuSections(platform: NodeJS.Platform): MenuSectionSpec[] {
 function menuEntryToMenuItem(
 	sectionLabel: string,
 	item: MenuEntrySpec,
-	sendCommand: NativeMenuSender,
-	state: NativeMenuState,
+	sendCommand: (command: CommandId) => void,
+	facts: CommandFacts,
 ): MenuItemConstructorOptions {
 	if ("command" in item) {
-		const label = typeof item.label === "function" ? item.label(state) : item.label;
+		const { command } = item;
+		const label = commandLabel(command, facts, "menu");
+		const key = COMMANDS[command].key;
 		return {
-			id: nativeMenuCommandId(sectionLabel, item.command),
+			id: nativeMenuCommandId(sectionLabel, command),
 			label,
 			accessibilityLabel: label,
-			enabled: isNativeMenuCommandEnabled(item.command, state),
-			...(item.accelerator ? { accelerator: item.accelerator } : {}),
+			enabled:
+				facts.ready &&
+				!facts.transientSurfaceOpen &&
+				commandApplies(command, facts) &&
+				!commandBlock(command, facts) &&
+				(key?.scope !== "objects" || facts.objectContextFocused),
+			...(key && item.accelerator !== false ? { accelerator: key.chord } : {}),
 			acceleratorWorksWhenHidden: false,
-			click: () => sendCommand(item.command),
+			click: () => sendCommand(command),
 		};
 	}
 	if ("role" in item) {
@@ -264,63 +217,8 @@ function menuEntryToMenuItem(
 			role: item.role,
 			...(item.label ? { label: item.label } : {}),
 			...(item.accelerator ? { accelerator: item.accelerator } : {}),
-			...(item.enabled ? { enabled: item.enabled(state) } : {}),
+			...(item.enabled ? { enabled: item.enabled(facts) } : {}),
 		};
 	}
 	return { type: "separator" };
-}
-
-export const INITIAL_NATIVE_MENU_STATE: NativeMenuState = {
-	ready: false,
-	activeConnection: false,
-	activeTab: false,
-	bucketOpen: false,
-	importAvailable: false,
-	loadedRowCount: 0,
-	selectedRowCount: 0,
-	objectContextFocused: false,
-	transientSurfaceOpen: false,
-	canGoBack: false,
-	canGoForward: false,
-	canGoUp: false,
-	inspectorOpen: false,
-	transferDrawerOpen: false,
-	diagnosticsOpen: false,
-	downloadPending: false,
-};
-
-const BOOLEAN_KEYS = [
-	"ready",
-	"activeConnection",
-	"activeTab",
-	"bucketOpen",
-	"importAvailable",
-	"objectContextFocused",
-	"transientSurfaceOpen",
-	"canGoBack",
-	"canGoForward",
-	"canGoUp",
-	"inspectorOpen",
-	"transferDrawerOpen",
-	"diagnosticsOpen",
-	"downloadPending",
-] as const satisfies readonly (keyof NativeMenuState)[];
-
-export function parseNativeMenuState(value: unknown): NativeMenuState | undefined {
-	if (!isRecord(value)) {
-		return undefined;
-	}
-	for (const key of BOOLEAN_KEYS) {
-		if (typeof value[key] !== "boolean") {
-			return undefined;
-		}
-	}
-	if (!isCount(value.loadedRowCount) || !isCount(value.selectedRowCount)) {
-		return undefined;
-	}
-	return value as unknown as NativeMenuState;
-}
-
-function isCount(value: unknown): value is number {
-	return Number.isSafeInteger(value) && Number(value) >= 0;
 }

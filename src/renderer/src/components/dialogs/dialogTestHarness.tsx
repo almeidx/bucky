@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { ConnectionDialogSource, DialogSource } from "../../state/dialogSources.js";
-import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";

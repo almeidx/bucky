@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BucketSummary, ConnectionId, TabId } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
-import { isConfirmDeleteDisabled, isDeleteBucketDisabled } from "./deleteDialogState.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { isDeleteBucketDisabled } from "./ConfirmDeleteBucketDialog.js";
+import { isConfirmDeleteDisabled } from "./ConfirmDeleteDialog.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;
@@ -11,7 +12,7 @@ const bucket: BucketSummary = {
 	status: "verified",
 };
 
-describe("deleteDialogState", () => {
+describe("delete confirmation gating", () => {
 	it("enables plain delete confirmations and gates typed delete confirmations", () => {
 		expect(isConfirmDeleteDisabled(confirmDeleteDialog({ level: "plain" }))).toBe(false);
 		expect(isConfirmDeleteDisabled(confirmDeleteDialog({ level: "plain", versioningStatus: "checking" }))).toBe(true);

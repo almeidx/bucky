@@ -12,10 +12,12 @@ import {
 	locationFromTab,
 	trimNavigationHistory,
 } from "../../../state/browseTabNavigationHelpers.js";
-import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../../state/dialogSources.js";
-import { isActiveDialogSourceInState } from "../../../state/dialogSourceStateGuards.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../../state/dialogSources.js";
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { clearBrowserSelection, shouldIgnoreHistoryMouseNavigation } from "../cleanup/browserCleanup.js";

@@ -1,7 +1,7 @@
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import { calculateFolderSize } from "../../../app/objects/folderSize.js";
 import { copyInspectorRawKey, copyInspectorS3Uri, copySelection } from "../../../commands/clipboard.js";
-import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import { dialogSourceFromTab } from "../../../state/dialogSources.js";
 import { getInspectorDetails } from "../../../state/objectDetailsStore.js";
 import { getActiveObjectSelection } from "../../../state/objectSelectionStoreSelectors.js";
 import { getObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";

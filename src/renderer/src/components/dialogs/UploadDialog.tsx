@@ -5,8 +5,8 @@ import { type ReactElement, useEffect, useRef } from "react";
 import type { LocalUploadEntry, UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters/countFormatters.js";
 import { formatS3UriForDisplay } from "../../formatters/objectDetailFormatters.js";
-import { isSameUploadDialog } from "../../state/dialogSourceComparisons.js";
-import { setDialog, type UploadDialogState } from "../../state/dialogStore.js";
+import { isSameUploadDialog, type UploadDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { confirmUpload } from "../transfers/uploadActions.js";
 import {
 	normalizedRemoteUploadPrefix,
@@ -24,16 +24,23 @@ import { Spinner } from "../ui/spinner.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
+import type { DialogFocus } from "./DialogFrame.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { useDialogFormSync } from "./useDialogFormSync.js";
 
 const UPLOAD_REVIEW_ITEM_LIMIT = 6;
 const UPLOAD_COLLISION_GROUP_LIMIT = 3;
 const UPLOAD_COLLISION_SOURCE_LIMIT = 3;
 
+export const uploadDialogFocus: DialogFocus<UploadDialogState> = {
+	// The conflict policy is disabled when two local items share a destination; cancel is then the only way on.
+	initial: "#upload-remote-conflict-policy:not(:disabled), [data-slot='dialog-close']:not(:disabled)",
+};
+
 export function UploadDialog({ dialog }: { dialog: UploadDialogState }): ReactElement {
-	const { conflictPolicy, entries, error, prefix } = dialog;
+	const { entries, error, prefix } = dialog;
 	const bucket = dialog.source.bucket;
-	const form = useUploadDialogForm(conflictPolicy);
+	const form = useUploadDialogForm(dialog);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const formRef = useRef<HTMLFormElement>(null);
 	const submitButtonRef = useRef<HTMLButtonElement>(null);
@@ -238,27 +245,17 @@ function conflictPolicyDescription(policy: UploadRequest["conflictPolicy"]): str
 	}
 }
 
-interface UploadDialogFormValues {
-	conflictPolicy: UploadRequest["conflictPolicy"];
-}
-
-function useUploadDialogForm(conflictPolicy: UploadRequest["conflictPolicy"]) {
+function useUploadDialogForm(dialog: UploadDialogState) {
 	const form = useForm({
-		defaultValues: uploadDialogFormValues(conflictPolicy),
+		defaultValues: uploadDialogFormValues(dialog),
 		onSubmit: async () => {
 			await confirmUpload();
 		},
 	});
-
-	useEffect(() => {
-		if (form.state.values.conflictPolicy !== conflictPolicy) {
-			form.setFieldValue("conflictPolicy", conflictPolicy);
-		}
-	}, [conflictPolicy, form]);
-
+	useDialogFormSync(form, dialog, uploadDialogFormValues);
 	return form;
 }
 
-function uploadDialogFormValues(conflictPolicy: UploadRequest["conflictPolicy"]): UploadDialogFormValues {
-	return { conflictPolicy };
+function uploadDialogFormValues(dialog: UploadDialogState) {
+	return { conflictPolicy: dialog.conflictPolicy };
 }

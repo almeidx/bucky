@@ -16,21 +16,16 @@ import { type OpeningBucketTarget, setOpeningBucket, setSwitchingConnectionId } 
 import { setBuckets } from "../../state/bucketListStore.js";
 import { showBucketContextMenu } from "../../state/contextMenuStore.js";
 import {
-	isActiveBucketSelectionSource,
-	isActiveConnectionDialogSource,
-	isActiveConnectionSelectionSource,
-} from "../../state/dialogSourceActiveGuards.js";
-import {
+	areBrowseTabsSameLocation,
 	bucketSelectionSourceFromTab,
 	connectionDialogSourceFromTab,
 	connectionSelectionSourceFromTab,
-} from "../../state/dialogSourceFactories.js";
-import {
+	isActiveConnectionDialogSource,
 	isActiveConnectionDialogSourceInState,
+	isActiveDialogSource,
 	isConnectionSelectionTargetInState,
 	isTabActivationTargetInState,
-} from "../../state/dialogSourceStateGuards.js";
-import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
+} from "../../state/dialogSources.js";
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
@@ -87,7 +82,7 @@ export async function selectConnection(connectionId: ConnectionId): Promise<void
 	if (
 		source &&
 		(!isConnectionSelectionTargetInState(state, source, connectionId) ||
-			(!isActiveConnectionSelectionSource(latestTab, source) &&
+			(!isActiveDialogSource(latestTab, source) &&
 				!isTabAtBucketRoot(latestTab, source.tabId, connectionId, undefined)))
 	) {
 		setObjectPage((current) => ({ ...current, loading: false, status: CONNECTION_SELECTION_CHANGED_STATUS }));
@@ -137,7 +132,7 @@ export async function chooseBucket(bucket: string, options?: BucketSelectionOpti
 	}
 	const latestTab = getRendererActiveTab();
 	if (
-		(!isActiveBucketSelectionSource(latestTab, source) &&
+		(!isActiveDialogSource(latestTab, source) &&
 			!isTabAtBucketRoot(latestTab, source.tabId, source.connectionId, bucket)) ||
 		!isActiveConnectionDialogSourceInState(state, source)
 	) {

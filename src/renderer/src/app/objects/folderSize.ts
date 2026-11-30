@@ -1,8 +1,10 @@
 import type { ObjectRow } from "../../../../shared/types.js";
-import { sameDialogSource } from "../../commands/selectionActionAvailability.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isSameDialogSource,
+} from "../../state/dialogSources.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import {
@@ -127,7 +129,7 @@ function findPrefixRequest(
 	source: DialogSource,
 ): FolderSizePrefixRequestState | undefined {
 	return requests.find(
-		(request) => request.rowId === row.id && request.key === row.key && sameDialogSource(request.source, source),
+		(request) => request.rowId === row.id && request.key === row.key && isSameDialogSource(request.source, source),
 	);
 }
 

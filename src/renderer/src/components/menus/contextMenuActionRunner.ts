@@ -4,7 +4,7 @@ import {
 	closeContextMenu,
 	type ContextMenuState,
 } from "../../state/contextMenuStore.js";
-import { isActiveConnectionDialogSource, isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { isActiveConnectionDialogSource, isActiveDialogSource } from "../../state/dialogSources.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 

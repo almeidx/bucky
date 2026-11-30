@@ -6,12 +6,14 @@ import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
-import { ConnectionCredentialsSection } from "./ConnectionFormFieldGroups.js";
-import { ConnectionEndpointAddressFields } from "./ConnectionFormFieldGroups.js";
-import { ConnectionEndpointIdentityFields } from "./ConnectionFormFieldGroups.js";
-import { connectionFormDefaultValues, type ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
-import type { ConnectionFormValues } from "./connectionFormTypes.js";
-import type { ConnectionFormApi } from "./useConnectionForm.js";
+import { ConnectionCredentialsSection } from "./ConnectionCredentialsSection.js";
+import { ConnectionEndpointSection } from "./ConnectionEndpointSection.js";
+import {
+	connectionFormDefaultValues,
+	type ConnectionFormValues,
+	type ProviderTemplateFieldUpdates,
+} from "./connectionFormState.js";
+import type { ConnectionFormApi, ConnectionFormEditor } from "./useConnectionForm.js";
 
 describe("ConnectionCredentialsSection", () => {
 	afterEach(cleanup);
@@ -168,7 +170,7 @@ describe("Connection endpoint fields", () => {
 
 		render(
 			<ConnectionFieldHarness>
-				{(form) => <ConnectionEndpointIdentityFields form={form} applyProviderTemplate={applyProviderTemplate} />}
+				{(form) => <ConnectionEndpointSection editor={{ form, applyProviderTemplate, markEdited: () => {} }} />}
 			</ConnectionFieldHarness>,
 		);
 
@@ -199,20 +201,11 @@ describe("Connection endpoint fields", () => {
 
 	it("updates endpoint fields and marks edited template-managed values", async () => {
 		const user = userEvent.setup();
-		const markAddressingEdited = vi.fn<() => void>();
-		const markEndpointEdited = vi.fn<() => void>();
-		const markRegionEdited = vi.fn<() => void>();
+		const markEdited = vi.fn<ConnectionFormEditor["markEdited"]>();
 
 		render(
 			<ConnectionFieldHarness>
-				{(form) => (
-					<ConnectionEndpointAddressFields
-						form={form}
-						markAddressingEdited={markAddressingEdited}
-						markEndpointEdited={markEndpointEdited}
-						markRegionEdited={markRegionEdited}
-					/>
-				)}
+				{(form) => <ConnectionEndpointSection editor={{ form, applyProviderTemplate: () => ({}), markEdited }} />}
 			</ConnectionFieldHarness>,
 		);
 
@@ -250,9 +243,9 @@ describe("Connection endpoint fields", () => {
 				region: "eu-custom-1",
 			}),
 		);
-		expect(markEndpointEdited).toHaveBeenCalled();
-		expect(markRegionEdited).toHaveBeenCalled();
-		expect(markAddressingEdited).toHaveBeenCalled();
+		expect(markEdited).toHaveBeenCalledWith("endpoint");
+		expect(markEdited).toHaveBeenCalledWith("region");
+		expect(markEdited).toHaveBeenCalledWith("addressing");
 	});
 
 	it("links endpoint validation errors to the invalid shadcn field", async () => {
@@ -263,12 +256,7 @@ describe("Connection endpoint fields", () => {
 				{(form) => {
 					formApi = form;
 					return (
-						<ConnectionEndpointAddressFields
-							form={form}
-							markAddressingEdited={() => {}}
-							markEndpointEdited={() => {}}
-							markRegionEdited={() => {}}
-						/>
+						<ConnectionEndpointSection editor={{ form, applyProviderTemplate: () => ({}), markEdited: () => {} }} />
 					);
 				}}
 			</ConnectionFieldHarness>,

@@ -1,6 +1,6 @@
 import { useRef, type ReactElement } from "react";
 import { closeContextMenu, useContextMenu } from "../../state/contextMenuStore.js";
-import { rememberObjectOperationReturnFocus } from "../dialogs/dialogReturnFocus.js";
+import { rememberReturnFocus } from "../dialogs/returnFocus.js";
 import { useInAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { ContextMenuTargetFrame } from "./ContextMenuTargetFrame.js";
 import { SelectionContextMenuItems } from "./SelectionContextMenu.js";
@@ -35,7 +35,7 @@ export function SelectionContextMenuTrigger({
 					const pending = afterDismissalActionRef.current;
 					afterDismissalActionRef.current = undefined;
 					if (pending?.rememberReturnFocus) {
-						rememberObjectOperationReturnFocus(returnFocusTarget);
+						rememberReturnFocus("object-operation", returnFocusTarget);
 					}
 					pending?.action();
 				}

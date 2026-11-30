@@ -17,14 +17,19 @@ import {
 } from "../../../../app/state/appCollectionState.js";
 import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
 import { closeContextMenus } from "../../../../state/contextMenuStore.js";
-import { isSameDeleteDialog } from "../../../../state/dialogObjectComparisons.js";
-import type { ConfirmDeleteDialogState } from "../../../../state/dialogObjectState.js";
-import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
-import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../../../state/dialogSources.js";
-import { isActiveDialogSourceInState } from "../../../../state/dialogSourceStateGuards.js";
-import { type DialogState, getDialogState, setDialog } from "../../../../state/dialogStore.js";
-import { areStringArraysEqual } from "../../../../state/dialogValueComparisons.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../../../state/dialogSources.js";
+import {
+	areStringArraysEqual,
+	type ConfirmDeleteDialogState,
+	type DialogState,
+	isSameDeleteDialog,
+} from "../../../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../../../state/dialogStore.js";
 import { setInspector } from "../../../../state/objectDetailsStore.js";
 import { setFocusedRowId, setSelectedIndexAnchor } from "../../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../../state/objectPageStore.js";

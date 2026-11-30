@@ -13,15 +13,15 @@ import { setOpeningBucket } from "../../state/appUiStore.js";
 import { shellStatusForTab } from "../../state/browseTabNavigationHelpers.js";
 import { setBuckets } from "../../state/bucketListStore.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
-import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
 import {
+	areBrowseTabsSameLocation,
 	connectionDialogSourceFromTab,
+	type ConnectionSelectionSource,
 	connectionSelectionSourceFromTab,
 	dialogSourceFromTab,
-} from "../../state/dialogSourceFactories.js";
-import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
-import { isTabActivationTargetInState } from "../../state/dialogSourceStateGuards.js";
-import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
+	isActiveDialogSource,
+	isTabActivationTargetInState,
+} from "../../state/dialogSources.js";
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { clearBrowserSelection, clearTabDetailState } from "../browser/cleanup/browserCleanup.js";
@@ -252,9 +252,8 @@ export function isStaleActivationResponse({
 	target,
 }: StaleActivationResponseOptions): boolean {
 	return (
-		Boolean(
-			source && !isActiveConnectionSelectionSource(activeTab, source) && !areBrowseTabsSameLocation(activeTab, target),
-		) || !isTabActivationTargetInState(state, target)
+		Boolean(source && !isActiveDialogSource(activeTab, source) && !areBrowseTabsSameLocation(activeTab, target)) ||
+		!isTabActivationTargetInState(state, target)
 	);
 }
 
@@ -292,7 +291,7 @@ export function isStaleCloseResponse({
 		if (areBrowseTabsSameLocation(activeAfterClose, responseActiveTab)) {
 			return false;
 		}
-		return Boolean(source && !isActiveConnectionSelectionSource(activeAfterClose, source));
+		return Boolean(source && !isActiveDialogSource(activeAfterClose, source));
 	}
 	return activeAfterClose?.id !== activeBeforeClose?.id;
 }

@@ -5,7 +5,8 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { OperationReport } from "../../../../shared/types.js";
-import { type DownloadDialogState, getDialogState } from "../../state/dialogStore.js";
+import type { DownloadDialogState } from "../../state/dialogState.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import { makeOperationReport } from "../../test/appTestFixtures.js";
 import { activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 

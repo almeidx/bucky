@@ -1,6 +1,6 @@
 import type { BrowseTabState, ConnectionId, PresignResult, TabId } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import type { DialogState, MetadataDialogState } from "../../state/dialogStore.js";
+import type { DialogState, MetadataDialogState } from "../../state/dialogState.js";
 
 const tabId = "tab-1" as TabId;
 export const connectionId = "connection-1" as ConnectionId;

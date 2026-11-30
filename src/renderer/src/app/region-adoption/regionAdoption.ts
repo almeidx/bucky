@@ -1,10 +1,12 @@
 import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { isSameRegionMismatchDialog } from "../../state/dialogSourceComparisons.js";
-import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../state/dialogSources.js";
+import { type DialogState, isSameRegionMismatchDialog } from "../../state/dialogState.js";
+import { closeStaleDialog, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { buckyApi } from "../buckyApi.js";
@@ -74,8 +76,7 @@ function closeStaleRegionMismatchDialog(regionDialog: RegionMismatchDialog): boo
 	if (!isStaleRegionAdoptionDialog(regionDialog, getRendererActiveTab())) {
 		return false;
 	}
-	setDialog((current) => (isSameRegionMismatchDialog(current, regionDialog) ? { kind: "none" } : current));
-	setObjectPage(staleRegionAdoptionObjectPage);
+	closeStaleDialog((current) => isSameRegionMismatchDialog(current, regionDialog), STALE_REGION_ADOPTION_STATUS);
 	return true;
 }
 
@@ -102,8 +103,4 @@ export function regionAdoptionSaveFailureObjectPage(current: ObjectPageState, me
 		...current,
 		status: `Bucket region save failed: ${message}`,
 	};
-}
-
-export function staleRegionAdoptionObjectPage(current: ObjectPageState): ObjectPageState {
-	return { ...current, status: STALE_REGION_ADOPTION_STATUS };
 }

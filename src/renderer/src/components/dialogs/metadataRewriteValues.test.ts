@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { areMetadataDialogValuesEqual } from "../../state/dialogState.js";
 import { makeMetadataDialog, metadataDialogSource } from "./metadataDialogStateTestFixtures.js";
 import {
 	metadataDialogHasChanges,
@@ -8,11 +9,7 @@ import {
 	metadataDialogUserMetadataWarnings,
 	metadataDialogWarnings,
 } from "./metadataRewriteValidationState.js";
-import {
-	metadataDialogValuesEqual,
-	metadataValuesFromDetails,
-	metadataValuesFromDialog,
-} from "./metadataRewriteValues.js";
+import { metadataValuesFromDetails, metadataValuesFromDialog } from "./metadataRewriteValues.js";
 
 describe("metadataRewriteValues", () => {
 	it("normalizes metadata dialog values", () => {
@@ -54,7 +51,7 @@ describe("metadataRewriteValues", () => {
 
 	it("compares metadata values with stable user-metadata key ordering", () => {
 		expect(
-			metadataDialogValuesEqual(
+			areMetadataDialogValuesEqual(
 				{
 					contentType: "application/json",
 					userMetadata: { owner: "ops", project: "bucky" },
@@ -66,7 +63,7 @@ describe("metadataRewriteValues", () => {
 			),
 		).toBe(true);
 		expect(
-			metadataDialogValuesEqual(
+			areMetadataDialogValuesEqual(
 				{ contentType: "application/json", userMetadata: { owner: "ops" } },
 				{ contentType: "text/plain", userMetadata: { owner: "ops" } },
 			),

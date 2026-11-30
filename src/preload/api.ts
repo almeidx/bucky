@@ -1,12 +1,6 @@
+import type { NativeMenuCommand, NativeMenuState } from "../shared/commands.js";
 import type { IpcInvokeApi } from "../shared/ipc.js";
-import type {
-	LocalUploadEntry,
-	NativeMenuCommand,
-	NativeMenuState,
-	OperationReport,
-	RendererSnapshot,
-	TransferItem,
-} from "../shared/types.js";
+import type { LocalUploadEntry, OperationReport, RendererSnapshot, TransferItem } from "../shared/types.js";
 
 /** `window.bucky`: the request/response methods of the IPC contract plus what preload adds itself. */
 export interface BuckyApi extends IpcInvokeApi {

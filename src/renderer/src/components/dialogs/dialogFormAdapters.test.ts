@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
+import { metadataDialogWithFormValues } from "./metadataRewriteValues.js";
 import { metadataDialog } from "./objectDetailSubmitTestFixtures.js";
+import { presignDialogFormValues, presignExpiryDialogValue, presignExpiryFieldValue } from "./PresignDialog.js";
+import { renameDialogWithFormValues } from "./renameDialogState.js";
 import { renameDialog, renameObjectRow } from "./renameDialogStateTestFixtures.js";
-import { metadataDialogWithFormValues } from "./useMetadataRewriteForm.js";
-import { presignDialogFormValues, presignExpiryDialogValue, presignExpiryFieldValue } from "./usePresignDialogForm.js";
-import { renameDialogWithFormValues } from "./useRenameDialogForm.js";
-import { rowCeilingDialogFormValues, rowCeilingDialogWithFormValues } from "./useRowCeilingDialogForm.js";
+import { rowCeilingDialogFormValues, rowCeilingDialogWithFormValues } from "./rowSoftCeilingState.js";
 
 describe("dialog form adapters", () => {
 	it("uses blank field state for non-finite stored expiry values", () => {

@@ -14,10 +14,11 @@ import type {
 	TabId,
 	ValidationResult,
 } from "../../../../shared/types.js";
-import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
+import type { ConnectionFormValues } from "../../components/connections/connectionFormState.js";
 import { appUiStore, setTestingConnectionId } from "../../state/appUiStore.js";
 import { bucketListStore } from "../../state/bucketListStore.js";
-import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import type { DialogState } from "../../state/dialogState.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { type ObjectPageState, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";

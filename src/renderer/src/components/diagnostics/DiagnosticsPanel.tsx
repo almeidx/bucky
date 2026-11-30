@@ -11,13 +11,14 @@ import {
 	useRendererVerboseLogging,
 } from "../../state/rendererSnapshotStore.js";
 import { setDiagnosticsOpen } from "../chrome/workspaceLayout.js";
+import { takeReturnFocus } from "../dialogs/returnFocus.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "../ui/field.js";
 import { Separator } from "../ui/separator.js";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet.js";
 import { Switch } from "../ui/switch.js";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
-import { resolveDiagnosticsFinalFocus, takeDiagnosticsReturnFocus } from "./diagnosticsFocusTarget.js";
+import { resolveDiagnosticsFinalFocus } from "./diagnosticsFocusTarget.js";
 import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
 
 const VERBOSE_LOGGING_DESCRIPTION_ID = "diagnostics-verbose-logging-description";
@@ -111,7 +112,7 @@ export function DiagnosticsPanel(): ReactElement {
 				className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
 				finalFocus={() => resolveDiagnosticsFinalFocus(returnFocusRef.current)}
 				initialFocus={() => {
-					returnFocusRef.current = takeDiagnosticsReturnFocus();
+					returnFocusRef.current = takeReturnFocus("diagnostics");
 					if (
 						switchRef.current &&
 						switchRef.current.getAttribute("aria-disabled") !== "true" &&

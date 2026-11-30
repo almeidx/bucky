@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import type { UploadDialogState } from "../../state/dialogStore.js";
+import type { UploadDialogState } from "../../state/dialogState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import {
 	DROPPED_UPLOAD_NO_PATHS_STATUS,

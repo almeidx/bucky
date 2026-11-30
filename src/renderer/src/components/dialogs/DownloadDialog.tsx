@@ -1,21 +1,32 @@
-import { useStore } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Download } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
 import { Spinner } from "#components/ui/spinner";
-import type { DownloadDialogState } from "../../state/dialogStore.js";
-import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
-import { downloadAttemptStatus, DOWNLOAD_START_BUTTON_ID } from "../transfers/downloadAttemptLifecycle.js";
+import type { DownloadPathLayout } from "../../../../shared/types.js";
+import type { DownloadDialogState } from "../../state/dialogState.js";
+import { type DownloadAttemptPhase, useDownloadAttempt } from "../../state/requestLifecycleStore.js";
+import { chooseDownloadDestination, confirmDownload } from "../transfers/downloadActions.js";
+import { DOWNLOAD_START_BUTTON_ID, downloadAttemptStatus } from "../transfers/downloadAttemptLifecycle.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
-import { FieldGroup } from "../ui/field.js";
-import { downloadDialogModel } from "./dialogContentState.js";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../ui/input-group.js";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
+import type { DialogFocus } from "./DialogFrame.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
-import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
-import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
-import { useDownloadDialogForm } from "./useDownloadDialogForm.js";
+import {
+	type DownloadConflictPolicy,
+	downloadDialogModel,
+	type DownloadDialogModel,
+	updateDownloadDialogField,
+} from "./downloadDialogState.js";
+import { useDialogFormSync } from "./useDialogFormSync.js";
+
+export const downloadDialogFocus: DialogFocus<DownloadDialogState> = { initial: "#download-destination" };
 
 export function DownloadDialog({ dialog }: { dialog: DownloadDialogState }): ReactElement {
 	const model = downloadDialogModel(dialog);
@@ -97,4 +108,278 @@ export function DownloadDialog({ dialog }: { dialog: DownloadDialogState }): Rea
 			</form.Subscribe>
 		</form>
 	);
+}
+
+const DOWNLOAD_DESTINATION_DESCRIPTION_ID = "download-destination-description";
+
+interface DownloadDestinationControlsProps {
+	disabled?: boolean;
+	pendingPhase?: DownloadAttemptPhase;
+	dialog: DownloadDialogState;
+	form: DownloadDialogFormApi;
+	model: Pick<DownloadDialogModel, "destinationDescription" | "destinationPlaceholder" | "showSaveAsFileButton">;
+}
+
+function DownloadDestinationControls({
+	disabled = false,
+	pendingPhase,
+	dialog,
+	form,
+	model,
+}: DownloadDestinationControlsProps): ReactElement {
+	return (
+		<form.Field name="destination">
+			{(field) => (
+				<Field data-disabled={disabled || undefined}>
+					<FieldLabel htmlFor="download-destination">Download destination</FieldLabel>
+					<InputGroup data-disabled={disabled || undefined}>
+						<InputGroupInput
+							aria-describedby={model.destinationDescription ? DOWNLOAD_DESTINATION_DESCRIPTION_ID : undefined}
+							id="download-destination"
+							disabled={disabled}
+							name={field.name}
+							value={field.state.value}
+							onBlur={field.handleBlur}
+							onChange={(event) => {
+								const destination = event.currentTarget.value;
+								field.handleChange(destination);
+								updateDownloadDialogField(dialog, "destination", destination);
+							}}
+							placeholder={model.destinationPlaceholder}
+						/>
+						<InputGroupAddon align="block-end" className="flex-wrap">
+							<InputGroupButton
+								disabled={disabled}
+								id="download-browse-directory"
+								onClick={() => void chooseDownloadDestination("directory")}
+								type="button"
+							>
+								{pendingPhase === "choosing-directory" && <Spinner aria-hidden="true" data-icon="inline-start" />}
+								{pendingPhase === "choosing-directory" ? "Choosing folder" : "Browse"}
+							</InputGroupButton>
+							{model.showSaveAsFileButton && (
+								<InputGroupButton
+									disabled={disabled}
+									id="download-save-as-file"
+									onClick={() => void chooseDownloadDestination("file")}
+									type="button"
+								>
+									{pendingPhase === "choosing-file" && <Spinner aria-hidden="true" data-icon="inline-start" />}
+									{pendingPhase === "choosing-file" ? "Choosing file" : "Save as file"}
+								</InputGroupButton>
+							)}
+						</InputGroupAddon>
+					</InputGroup>
+					{model.destinationDescription && (
+						<FieldDescription id={DOWNLOAD_DESTINATION_DESCRIPTION_ID}>{model.destinationDescription}</FieldDescription>
+					)}
+				</Field>
+			)}
+		</form.Field>
+	);
+}
+
+const DOWNLOAD_PATH_LAYOUT_ID = "download-keep-bucket-path";
+const DOWNLOAD_PATH_LAYOUT_DESCRIPTION_ID = "download-keep-bucket-path-description";
+
+interface DownloadOptionsControlsProps {
+	disabled?: boolean;
+	dialog: DownloadDialogState;
+	form: DownloadDialogFormApi;
+	model: Pick<DownloadDialogModel, "conflictPolicyOptions" | "pathLayoutOption" | "showRememberDefault">;
+}
+
+function DownloadOptionsControls({
+	disabled = false,
+	dialog,
+	form,
+	model,
+}: DownloadOptionsControlsProps): ReactElement {
+	return (
+		<>
+			{model.pathLayoutOption && (
+				<DownloadPathLayoutControl disabled={disabled} dialog={dialog} form={form} option={model.pathLayoutOption} />
+			)}
+			<DownloadConflictPolicyControl
+				disabled={disabled}
+				dialog={dialog}
+				form={form}
+				options={model.conflictPolicyOptions}
+			/>
+			<DownloadPreferenceControls
+				disabled={disabled}
+				dialog={dialog}
+				form={form}
+				showRememberDefault={model.showRememberDefault}
+			/>
+		</>
+	);
+}
+
+interface DownloadPathLayoutControlProps {
+	disabled?: boolean;
+	dialog: DownloadDialogState;
+	form: DownloadDialogFormApi;
+	option: NonNullable<DownloadDialogModel["pathLayoutOption"]>;
+}
+
+function DownloadPathLayoutControl({
+	disabled = false,
+	dialog,
+	form,
+	option,
+}: DownloadPathLayoutControlProps): ReactElement {
+	return (
+		<form.Field name="pathLayout">
+			{(field) => (
+				<Field data-disabled={disabled || undefined} orientation="horizontal">
+					<Checkbox
+						aria-describedby={DOWNLOAD_PATH_LAYOUT_DESCRIPTION_ID}
+						checked={field.state.value === "bucket"}
+						disabled={disabled}
+						id={DOWNLOAD_PATH_LAYOUT_ID}
+						name={field.name}
+						onBlur={field.handleBlur}
+						onCheckedChange={(checked) => {
+							const pathLayout: DownloadPathLayout = checked ? "bucket" : "selection";
+							field.handleChange(pathLayout);
+							updateDownloadDialogField(dialog, "pathLayout", pathLayout);
+						}}
+					/>
+					<FieldContent>
+						<FieldLabel htmlFor={DOWNLOAD_PATH_LAYOUT_ID}>{option.label}</FieldLabel>
+						<FieldDescription id={DOWNLOAD_PATH_LAYOUT_DESCRIPTION_ID}>{option.description}</FieldDescription>
+					</FieldContent>
+				</Field>
+			)}
+		</form.Field>
+	);
+}
+
+interface DownloadConflictPolicyControlProps {
+	disabled?: boolean;
+	dialog: DownloadDialogState;
+	form: DownloadDialogFormApi;
+	options: DownloadDialogModel["conflictPolicyOptions"];
+}
+
+function DownloadConflictPolicyControl({
+	disabled = false,
+	dialog,
+	form,
+	options,
+}: DownloadConflictPolicyControlProps): ReactElement {
+	return (
+		<form.Field name="conflictPolicy">
+			{(field) => (
+				<Field data-disabled={disabled || undefined}>
+					<FieldLabel htmlFor="download-conflict-policy">If a file already exists</FieldLabel>
+					<NativeSelect
+						aria-label="If a file already exists"
+						id="download-conflict-policy"
+						disabled={disabled}
+						name={field.name}
+						value={field.state.value}
+						onBlur={field.handleBlur}
+						onChange={(event) => {
+							const policy = event.currentTarget.value as DownloadConflictPolicy;
+							field.handleChange(policy);
+							updateDownloadDialogField(dialog, "conflictPolicy", policy);
+						}}
+					>
+						{options.map((option) => (
+							<NativeSelectOption key={option.value} value={option.value}>
+								{option.label}
+							</NativeSelectOption>
+						))}
+					</NativeSelect>
+				</Field>
+			)}
+		</form.Field>
+	);
+}
+
+interface DownloadPreferenceControlsProps {
+	disabled?: boolean;
+	dialog: DownloadDialogState;
+	form: DownloadDialogFormApi;
+	showRememberDefault: boolean;
+}
+
+function DownloadPreferenceControls({
+	disabled = false,
+	dialog,
+	form,
+	showRememberDefault,
+}: DownloadPreferenceControlsProps): ReactElement {
+	return (
+		<FieldSet data-disabled={disabled || undefined} disabled={disabled}>
+			<FieldLegend variant="label">Download preferences</FieldLegend>
+			<FieldGroup>
+				{showRememberDefault && (
+					<form.Field name="rememberDefault">
+						{(field) => (
+							<Field data-disabled={disabled || undefined} orientation="horizontal">
+								<Checkbox
+									checked={field.state.value}
+									disabled={disabled}
+									id="remember-default-download-directory"
+									name={field.name}
+									onBlur={field.handleBlur}
+									onCheckedChange={(rememberDefault) => {
+										field.handleChange(rememberDefault);
+										updateDownloadDialogField(dialog, "rememberDefault", rememberDefault);
+									}}
+								/>
+								<FieldLabel htmlFor="remember-default-download-directory">
+									Remember as default download directory
+								</FieldLabel>
+							</Field>
+						)}
+					</form.Field>
+				)}
+				<form.Field name="alwaysAsk">
+					{(field) => (
+						<Field data-disabled={disabled || undefined} orientation="horizontal">
+							<Checkbox
+								checked={field.state.value}
+								disabled={disabled}
+								id="always-ask-download-destination"
+								name={field.name}
+								onBlur={field.handleBlur}
+								onCheckedChange={(alwaysAsk) => {
+									field.handleChange(alwaysAsk);
+									updateDownloadDialogField(dialog, "alwaysAsk", alwaysAsk);
+								}}
+							/>
+							<FieldLabel htmlFor="always-ask-download-destination">Always ask before downloads</FieldLabel>
+						</Field>
+					)}
+				</form.Field>
+			</FieldGroup>
+		</FieldSet>
+	);
+}
+
+function useDownloadDialogForm(dialog: DownloadDialogState) {
+	const form = useForm({
+		defaultValues: downloadDialogFormValues(dialog),
+		onSubmit: async () => {
+			await confirmDownload();
+		},
+	});
+	useDialogFormSync(form, dialog, downloadDialogFormValues);
+	return form;
+}
+
+type DownloadDialogFormApi = ReturnType<typeof useDownloadDialogForm>;
+
+function downloadDialogFormValues(dialog: DownloadDialogState) {
+	return {
+		alwaysAsk: dialog.alwaysAsk,
+		conflictPolicy: dialog.conflictPolicy,
+		destination: dialog.destination,
+		pathLayout: dialog.pathLayout,
+		rememberDefault: dialog.rememberDefault,
+	};
 }

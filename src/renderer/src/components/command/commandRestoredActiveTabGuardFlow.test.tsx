@@ -3,7 +3,8 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { NativeMenuCommand, TabId } from "../../../../shared/types.js";
+import type { NativeMenuCommand } from "../../../../shared/commands.js";
+import type { TabId } from "../../../../shared/types.js";
 import { emitNativeMenuCommand, installAppTestHooks, makeState, renderWithMockApi } from "../../test/appTestHarness.js";
 
 describe("command restored active tab guard flow", () => {

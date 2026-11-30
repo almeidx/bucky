@@ -3,9 +3,12 @@ import { objectTableRef } from "../../../app/focusTargets.js";
 import { objectRowsForIds, selectedRowIdsForTab } from "../../../app/state/appCollectionState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import { closeContextMenus, showContextMenu } from "../../../state/contextMenuStore.js";
-import { isActiveConnectionSelectionSource } from "../../../state/dialogSourceActiveGuards.js";
-import { connectionSelectionSourceFromTab, dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
-import type { ConnectionSelectionSource } from "../../../state/dialogSources.js";
+import {
+	type ConnectionSelectionSource,
+	connectionSelectionSourceFromTab,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+} from "../../../state/dialogSources.js";
 import { setPreview } from "../../../state/objectDetailsStore.js";
 import {
 	getFocusedRowId,
@@ -290,7 +293,7 @@ function dispatchKeyboardContextMenu(row: ObjectRow, position: { x: number; y: n
 
 function currentSelectionRowIds(tab: BrowseTabState, rows: ObjectRow[]): string[] {
 	const { intent } = selectionMutations;
-	if (intent && isActiveConnectionSelectionSource(tab, intent.source)) {
+	if (intent && isActiveDialogSource(tab, intent.source)) {
 		return [...intent.rowIds];
 	}
 	return selectedRowIdsForTab(tab, rows);
@@ -317,7 +320,7 @@ function persistSelectedRowIds(
 	};
 
 	const mutation = mutations.queue.then(async () => {
-		if (!isActiveConnectionSelectionSource(getRendererActiveTab(), source)) {
+		if (!isActiveDialogSource(getRendererActiveTab(), source)) {
 			settleIntent();
 			return { isLatest: false, updated: false };
 		}
@@ -330,7 +333,7 @@ function persistSelectedRowIds(
 				isLatest &&
 				mutations.committed &&
 				!mutations.committed.effectsApplied &&
-				isActiveConnectionSelectionSource(getRendererActiveTab(), mutations.committed.source)
+				isActiveDialogSource(getRendererActiveTab(), mutations.committed.source)
 			) {
 				applySelectionEffects(mutations.committed.rowIds, getObjectPageRows());
 				mutations.committed.effectsApplied = true;

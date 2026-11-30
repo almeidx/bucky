@@ -3,10 +3,13 @@ import type { BrowseTabState, ObjectRow, RendererSnapshot } from "../../../../sh
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { onAppSessionReset } from "../../state/appSession.js";
 import { setStartupError } from "../../state/appUiStore.js";
-import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
-import { connectionDialogSourceFromTab, dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
+import {
+	connectionDialogSourceFromTab,
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../state/dialogSources.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
