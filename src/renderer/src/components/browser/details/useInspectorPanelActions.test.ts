@@ -1,5 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
-import type { HeadObjectDetails } from "../../../../../shared/types.js";
+/* @vitest-environment happy-dom */
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../../preload/api.js";
+import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import { getDialogState } from "../../../state/dialogStore.js";
+import { setInspector } from "../../../state/objectDetailsStore.js";
+import { setObjectPage } from "../../../state/objectPageStore.js";
+import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { connectionId, makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
+import { installMockApi } from "../../../test/appTestRender.js";
 import {
 	type InspectorPanelActions,
 	type InspectorPanelActionsOptions,
@@ -14,100 +23,113 @@ const objectDetails: HeadObjectDetails = {
 	metadata: {},
 };
 
+const selectedRow: ObjectRow = {
+	id: "object:docs/report.txt",
+	type: "object",
+	key: objectDetails.key,
+	displayName: "report.txt",
+};
+
 const guardedActions: Array<{
 	name: keyof InspectorPanelActions;
 	dispatch: (actions: InspectorPanelActions) => void;
-	target: (options: InspectorPanelActionsOptions) => unknown;
-	expectedArgs: unknown[];
+	expectEffect: (api: BuckyApi) => void;
 }> = [
 	{
 		name: "onMetadata",
 		dispatch: (actions) => actions.onMetadata(),
-		target: (options) => options.openMetadataDialog,
-		expectedArgs: [objectDetails.key],
+		expectEffect: () => expect(getDialogState()).toMatchObject({ kind: "metadata", key: objectDetails.key }),
 	},
 	{
 		name: "onPresign",
 		dispatch: (actions) => actions.onPresign(),
-		target: (options) => options.openPresignDialog,
-		expectedArgs: [objectDetails.key],
+		expectEffect: () => expect(getDialogState()).toMatchObject({ kind: "presign", key: objectDetails.key }),
 	},
 	{
 		name: "onPreview",
 		dispatch: (actions) => actions.onPreview(),
-		target: (options) => options.previewObject,
-		expectedArgs: [objectDetails.key],
+		expectEffect: (api) =>
+			expect(api.preview).toHaveBeenCalledWith(
+				expect.objectContaining({ bucket: objectDetails.bucket, key: objectDetails.key }),
+			),
 	},
 	{
 		name: "onTags",
 		dispatch: (actions) => actions.onTags(),
-		target: (options) => options.openTagsDialog,
-		expectedArgs: [objectDetails.key],
+		expectEffect: () => expect(getDialogState()).toMatchObject({ kind: "tags", key: objectDetails.key }),
 	},
 	{
 		name: "onCopyRawKey",
 		dispatch: (actions) => actions.onCopyRawKey(),
-		target: (options) => options.copyInspectorRawKey,
-		expectedArgs: [],
+		expectEffect: () => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(objectDetails.key),
 	},
 	{
 		name: "onCopyS3Uri",
 		dispatch: (actions) => actions.onCopyS3Uri(),
-		target: (options) => options.copyInspectorS3Uri,
-		expectedArgs: [],
+		expectEffect: () => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(objectDetails.s3Uri),
 	},
 ];
 
+beforeEach(() => {
+	vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+	vi.spyOn(toast, "success").mockImplementation(() => "toast-id");
+	return () => {
+		vi.restoreAllMocks();
+	};
+});
+
 describe("useInspectorPanelActions", () => {
-	it.each(guardedActions)("$name runs only once inspector details are loaded", ({ dispatch, target, expectedArgs }) => {
-		const loaded = inspectorOptions({ inspector: objectDetails });
-		dispatch(useInspectorPanelActions(loaded));
+	it.each(guardedActions)("$name runs only once inspector details are loaded", async ({ dispatch, expectEffect }) => {
+		const absent = seedSelection();
+		dispatch(useInspectorPanelActions(operationOptions()));
 
-		expect(target(loaded)).toHaveBeenCalledWith(...expectedArgs);
+		expect(absent.headObject).not.toHaveBeenCalled();
+		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
 
-		const absent = inspectorOptions();
-		dispatch(useInspectorPanelActions(absent));
+		const loaded = seedSelection(objectDetails);
+		dispatch(useInspectorPanelActions(operationOptions()));
 
-		expect(target(absent)).not.toHaveBeenCalled();
+		await vi.waitFor(() => expectEffect(loaded));
 	});
 
 	it("retries detail loading for the requested key without loaded details", () => {
-		const options = inspectorOptions();
+		const api = seedSelection();
 
-		useInspectorPanelActions(options).onRetryDetails(objectDetails.key);
+		useInspectorPanelActions(operationOptions()).onRetryDetails(objectDetails.key);
 
-		expect(options.loadInspector).toHaveBeenCalledWith(objectDetails.key);
+		expect(api.headObject).toHaveBeenCalledWith(connectionId, objectDetails.bucket, objectDetails.key, false);
 	});
 
-	it("copies inspector fields with the label and value bound at dispatch", () => {
-		const options = inspectorOptions();
+	it("copies inspector fields with the label and value bound at dispatch", async () => {
+		seedSelection();
 
-		useInspectorPanelActions(options).onCopyField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+		useInspectorPanelActions(operationOptions()).onCopyField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
 
-		expect(options.copyInspectorField).toHaveBeenCalledWith("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+		expect(navigator.clipboard.writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"');
+		await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("ETag copied"));
 	});
 });
 
-function inspectorOptions({
-	inspector,
-}: {
-	inspector?: HeadObjectDetails;
-} = {}): InspectorPanelActionsOptions {
+/** Selects the report object in the active tab; with `inspector`, the inspector is showing its details. */
+function seedSelection(inspector?: HeadObjectDetails): BuckyApi {
+	const snapshot = makeSnapshot(
+		makeState({
+			prefix: "docs/",
+			loaded: true,
+			selectedKeys: [selectedRow.key],
+			selectedRowIds: [selectedRow.id],
+		}),
+	);
+	setRendererSnapshot(snapshot);
+	setObjectPage({ rows: [selectedRow], isTruncated: false, loading: false, status: "Ready.", fullyLoaded: true });
+	setInspector(inspector);
+	return installMockApi(snapshot, { headObject: vi.fn<BuckyApi["headObject"]>(async () => objectDetails) });
+}
+
+function operationOptions(): InspectorPanelActionsOptions {
 	return {
-		inspector: () => inspector,
 		calculateFolderSize: vi.fn<InspectorPanelActionsOptions["calculateFolderSize"]>(),
-		copyBucketName: vi.fn<() => void>(),
-		copyInspectorField: vi.fn<InspectorPanelActionsOptions["copyInspectorField"]>(),
-		copyInspectorRawKey: vi.fn<() => void>(),
-		copyInspectorS3Uri: vi.fn<() => void>(),
-		copySelection: vi.fn<InspectorPanelActionsOptions["copySelection"]>(),
-		loadInspector: vi.fn<(key: string) => void>(),
-		openMetadataDialog: vi.fn<(key: string) => void>(),
-		openPresignDialog: vi.fn<(key: string) => void>(),
 		openRenameDialog: vi.fn<() => void>(),
-		openTagsDialog: vi.fn<(key: string) => void>(),
-		previewObject: vi.fn<(key: string) => void>(),
 		requestDelete: vi.fn<() => void>(),
-		requestDownload: vi.fn<() => void>(),
 	};
 }

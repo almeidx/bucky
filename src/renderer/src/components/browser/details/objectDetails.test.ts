@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type {
 	BrowseTabState,
@@ -9,6 +9,8 @@ import type {
 	ObjectRow,
 	PreviewResult,
 } from "../../../../../shared/types.js";
+import { invalidateObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
+import { bucketListStore } from "../../../state/bucketListStore.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
 import { getDialogState } from "../../../state/dialogStore.js";
 import { getInspectorDetails, objectDetailsStore, setPreview } from "../../../state/objectDetailsStore.js";
@@ -20,7 +22,6 @@ import { installMockApi } from "../../../test/appTestRender.js";
 import {
 	loadInspector,
 	loadObjectDetailsForLocation,
-	type ObjectDetailsDeps,
 	openMetadataDialog,
 	openPresignDialog,
 	openTagsDialog,
@@ -45,15 +46,20 @@ describe("loadObjectDetailsForLocation", () => {
 			}),
 		});
 		const page = seedBrowser();
-		const deps = detailsDeps();
 
-		await expect(loadObjectDetailsForLocation(deps, connectionId, bucket, key, true)).resolves.toBe(details);
+		await expect(loadObjectDetailsForLocation(connectionId, bucket, key, true)).resolves.toBe(details);
 
 		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, key, true);
 		expect(getInspectorDetails()).toBe(details);
-		expect(requestWhileLoading).toEqual({ bucket, connectionId, key, requestId: 1, status: "loading" });
+		expect(requestWhileLoading).toEqual({
+			bucket,
+			connectionId,
+			key,
+			requestId: expect.any(Number),
+			status: "loading",
+		});
 		expect(getObjectDetailsRequest()).toBeUndefined();
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith(bucket, "verified");
+		expect(bucketStatuses()).toEqual([{ name: bucket, status: "verified", error: undefined }]);
 		expect(getObjectPage()).toBe(page);
 	});
 
@@ -61,7 +67,7 @@ describe("loadObjectDetailsForLocation", () => {
 		const details = objectDetails();
 		installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => details) });
 
-		await expect(loadObjectDetailsForLocation(detailsDeps(), connectionId, bucket, key)).resolves.toBe(details);
+		await expect(loadObjectDetailsForLocation(connectionId, bucket, key)).resolves.toBe(details);
 
 		expect(getInspectorDetails()).toBe(details);
 	});
@@ -71,32 +77,31 @@ describe("loadObjectDetailsForLocation", () => {
 			label: "marks provider-wide object detail failures on the bucket and object page",
 			thrown: providerOffline as unknown,
 			message: "The provider is offline.",
-			bucketStatusCalls: [[bucket, "error", providerOffline]],
+			expectedBucketStatuses: [{ name: bucket, status: "error", error: providerOffline }],
 		},
 		{
 			label: "surfaces generic object detail failures without marking bucket status",
 			thrown: "provider closed stream" as unknown,
 			message: "Object details failed.",
-			bucketStatusCalls: [],
+			expectedBucketStatuses: [],
 		},
 		{
 			label: "surfaces object-local normalized failures without marking bucket status",
 			thrown: objectPrivate as unknown,
 			message: "The object is private.",
-			bucketStatusCalls: [],
+			expectedBucketStatuses: [],
 		},
 		{
 			label: "surfaces thrown Error messages without marking bucket status",
 			thrown: new Error("Head request failed.") as unknown,
 			message: "Head request failed.",
-			bucketStatusCalls: [],
+			expectedBucketStatuses: [],
 		},
-	])("$label", async ({ thrown, message, bucketStatusCalls }) => {
+	])("$label", async ({ thrown, message, expectedBucketStatuses }) => {
 		installMockApi(undefined, { headObject: throwingHeadObject(thrown) });
 		const page = seedBrowser();
-		const deps = detailsDeps();
 
-		await expect(loadObjectDetailsForLocation(deps, connectionId, bucket, key)).resolves.toBeUndefined();
+		await expect(loadObjectDetailsForLocation(connectionId, bucket, key)).resolves.toBeUndefined();
 
 		expect(getInspectorDetails()).toBeUndefined();
 		expect(getObjectDetailsRequest()).toEqual({
@@ -104,10 +109,10 @@ describe("loadObjectDetailsForLocation", () => {
 			connectionId,
 			key,
 			message,
-			requestId: 1,
+			requestId: expect.any(Number),
 			status: "error",
 		});
-		expect(deps.updateVisibleBucketStatus.mock.calls).toEqual(bucketStatusCalls);
+		expect(bucketStatuses()).toEqual(expectedBucketStatuses);
 		expect(getObjectPage()).toEqual({ ...page, loading: false, status: message });
 	});
 
@@ -121,7 +126,7 @@ describe("loadObjectDetailsForLocation", () => {
 		};
 		const page = seedBrowser({}, { rows: [row], continuationToken: "page-2", isTruncated: true });
 
-		await loadObjectDetailsForLocation(detailsDeps(), connectionId, bucket, key);
+		await loadObjectDetailsForLocation(connectionId, bucket, key);
 
 		expect(getObjectPage()).toEqual({ ...page, loading: false, status: "Head failed." });
 	});
@@ -129,54 +134,47 @@ describe("loadObjectDetailsForLocation", () => {
 	it.each([
 		{
 			label: "ignores stale detail load responses",
-			headObject: () => vi.fn<HeadObject>(async () => objectDetails()),
-			deps: () => detailsDeps(() => false),
+			headObject: () => superseded(async () => objectDetails()),
 			tab: {},
 			expectedSource: undefined,
 		},
 		{
 			label: "ignores responses after the expected source changes",
 			headObject: () => vi.fn<HeadObject>(async () => objectDetails()),
-			deps: () => detailsDeps(),
 			tab: { prefix: "archive/" },
 			expectedSource: source(),
 		},
 		{
 			label: "ignores stale detail load failures",
-			headObject: () => throwingHeadObject(providerOffline),
-			deps: () => detailsDeps(() => false),
+			headObject: () => superseded(throwingHeadObject(providerOffline)),
 			tab: {},
 			expectedSource: undefined,
 		},
 		{
 			label: "ignores failures after the expected source changes",
 			headObject: () => throwingHeadObject(providerOffline),
-			deps: () => detailsDeps(),
 			tab: { prefix: "archive/" },
 			expectedSource: source(),
 		},
-	])("$label", async ({ headObject, deps: makeDeps, tab, expectedSource }) => {
+	])("$label", async ({ headObject, tab, expectedSource }) => {
 		const api = installMockApi(undefined, { headObject: headObject() });
 		const page = seedBrowser(tab);
-		const deps = makeDeps();
 
 		await expect(
-			loadObjectDetailsForLocation(deps, connectionId, bucket, key, false, expectedSource),
+			loadObjectDetailsForLocation(connectionId, bucket, key, false, expectedSource),
 		).resolves.toBeUndefined();
 
 		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, key, false);
 		expect(getInspectorDetails()).toBeUndefined();
 		expect(getObjectDetailsRequest()).toBeUndefined();
-		expect(deps.updateVisibleBucketStatus).not.toHaveBeenCalled();
+		expect(bucketStatuses()).toEqual([]);
 		expect(getObjectPage()).toBe(page);
 	});
 
 	it("ignores responses for an expected source once no tab is active", async () => {
 		installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => objectDetails()) });
 
-		await expect(
-			loadObjectDetailsForLocation(detailsDeps(), connectionId, bucket, key, false, source()),
-		).resolves.toBeUndefined();
+		await expect(loadObjectDetailsForLocation(connectionId, bucket, key, false, source())).resolves.toBeUndefined();
 
 		expect(getInspectorDetails()).toBeUndefined();
 		expect(getObjectDetailsRequest()).toBeUndefined();
@@ -193,10 +191,14 @@ describe("loadObjectDetailsForLocation", () => {
 			),
 		});
 		const page = seedBrowser();
-		const deps = detailsDeps();
+		let bucketStatusUpdates = 0;
+		const subscription = bucketListStore.subscribe(() => {
+			bucketStatusUpdates += 1;
+		});
+		onTestFinished(() => subscription.unsubscribe());
 
-		const staleLoad = loadObjectDetailsForLocation(deps, connectionId, bucket, "stale.json");
-		const currentLoad = loadObjectDetailsForLocation(deps, connectionId, bucket, "current.json");
+		const staleLoad = loadObjectDetailsForLocation(connectionId, bucket, "stale.json");
+		const currentLoad = loadObjectDetailsForLocation(connectionId, bucket, "current.json");
 
 		current.resolve(currentDetails);
 		await expect(currentLoad).resolves.toBe(currentDetails);
@@ -205,8 +207,8 @@ describe("loadObjectDetailsForLocation", () => {
 
 		expect(getInspectorDetails()).toBe(currentDetails);
 		expect(getObjectDetailsRequest()).toBeUndefined();
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledTimes(1);
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith(bucket, "verified");
+		expect(bucketStatusUpdates).toBe(1);
+		expect(bucketStatuses()).toEqual([{ name: bucket, status: "verified", error: undefined }]);
 		expect(getObjectPage()).toBe(page);
 	});
 });
@@ -219,7 +221,7 @@ describe("loadInspector", () => {
 		const api = installMockApi();
 		seedBrowser();
 
-		await loadInspector(detailsDeps(), key, withTags);
+		await loadInspector(key, withTags);
 
 		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, key, withTags ?? false);
 	});
@@ -234,20 +236,19 @@ describe("loadInspector", () => {
 		});
 		seedBrowser();
 
-		await loadInspector(detailsDeps(), key);
+		await loadInspector(key);
 
 		expect(getInspectorDetails()).toBe(details);
 	});
 
 	it("ignores non-bucket active tabs", async () => {
 		const api = installMockApi();
-		const deps = detailsDeps();
 
-		await loadInspector(deps, key);
+		await loadInspector(key);
 		seedTab({ bucket: undefined });
-		await loadInspector(deps, key);
+		await loadInspector(key);
 		seedTab({ connectionId: undefined });
-		await loadInspector(deps, key);
+		await loadInspector(key);
 
 		expect(api.headObject).not.toHaveBeenCalled();
 	});
@@ -284,7 +285,7 @@ describe("object detail dialogs", () => {
 			const api = installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => dialogDetails()) });
 			const page = seedDialogBrowser();
 
-			await openDialog(detailsDeps(), dialogKey);
+			await openDialog(dialogKey);
 
 			expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, dialogKey, includesTags);
 			expect(getObjectPage()).toBe(page);
@@ -299,7 +300,7 @@ describe("object detail dialogs", () => {
 		});
 		seedDialogBrowser();
 
-		await openTagsDialog(detailsDeps(), dialogKey);
+		await openTagsDialog(dialogKey);
 
 		expect(getDialogState()).toEqual({
 			kind: "tags",
@@ -314,7 +315,7 @@ describe("object detail dialogs", () => {
 		installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => dialogDetails({ tags: undefined })) });
 		seedDialogBrowser();
 
-		await openTagsDialog(detailsDeps(), dialogKey);
+		await openTagsDialog(dialogKey);
 
 		expect(getDialogState()).toEqual({
 			kind: "tags",
@@ -340,7 +341,7 @@ describe("object detail dialogs", () => {
 		});
 		seedDialogBrowser();
 
-		await openMetadataDialog(detailsDeps(), dialogKey);
+		await openMetadataDialog(dialogKey);
 
 		expect(getDialogState()).toEqual({
 			kind: "metadata",
@@ -366,7 +367,7 @@ describe("object detail dialogs", () => {
 		installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => dialogDetails()) });
 		seedDialogBrowser();
 
-		await openPresignDialog(detailsDeps(), dialogKey);
+		await openPresignDialog(dialogKey);
 
 		expect(getDialogState()).toEqual({
 			kind: "presign",
@@ -381,7 +382,7 @@ describe("object detail dialogs", () => {
 		const api = installMockApi();
 		const page = seedDialogBrowser({ bucket: undefined });
 
-		await openTagsDialog(detailsDeps(), dialogKey);
+		await openTagsDialog(dialogKey);
 
 		expect(api.headObject).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
@@ -390,13 +391,10 @@ describe("object detail dialogs", () => {
 	});
 
 	it("keeps active preflight misses quiet", async () => {
-		const api = installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => dialogDetails()) });
+		const api = installMockApi(undefined, { headObject: superseded(async () => dialogDetails()) });
 		const page = seedDialogBrowser();
 
-		await openMetadataDialog(
-			detailsDeps(() => false),
-			dialogKey,
-		);
+		await openMetadataDialog(dialogKey);
 
 		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, dialogKey, false);
 		expect(getDialogState()).toEqual({ kind: "none" });
@@ -408,12 +406,12 @@ describe("object detail dialogs", () => {
 	it("keeps successful opens active even if the latest tab changes after preflight", async () => {
 		installMockApi(undefined, { headObject: vi.fn<HeadObject>(async () => dialogDetails()) });
 		const page = seedDialogBrowser();
-		const deps = detailsDeps();
 		// The bucket status update runs after the load accepted its response, so
 		// moving the tab there is a navigation that lands once preflight is over.
-		deps.updateVisibleBucketStatus.mockImplementation(() => seedTab({ prefix: "archive/" }));
+		const subscription = bucketListStore.subscribe(() => seedTab({ prefix: "archive/" }));
+		onTestFinished(() => subscription.unsubscribe());
 
-		await openTagsDialog(deps, dialogKey);
+		await openTagsDialog(dialogKey);
 
 		expect(getObjectPage()).toBe(page);
 		expect(getDialogState()).toMatchObject({ kind: "tags", source: dialogSource, key: dialogKey });
@@ -429,7 +427,7 @@ describe("object detail dialogs", () => {
 		});
 		const page = seedDialogBrowser();
 
-		await openDialog(detailsDeps(), dialogKey);
+		await openDialog(dialogKey);
 
 		expect(api.headObject).toHaveBeenCalledOnce();
 		expect(getDialogState()).toEqual({ kind: "none" });
@@ -446,7 +444,7 @@ describe("object detail dialogs", () => {
 		});
 		const page = seedDialogBrowser({}, { continuationToken: "page-2", isTruncated: true, fullyLoaded: false });
 
-		await openPresignDialog(detailsDeps(), dialogKey);
+		await openPresignDialog(dialogKey);
 
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage()).toEqual({
@@ -457,19 +455,16 @@ describe("object detail dialogs", () => {
 	});
 });
 
-// Stands in for the browser cleanup and bucket features, which hand these in
-// until they are module functions: request ids count up and the latest one is
-// current unless a test says otherwise.
-function detailsDeps(isCurrentObjectDetailsLoad?: ObjectDetailsDeps["isCurrentObjectDetailsLoad"]) {
-	let latestRequestId = 0;
-	return {
-		beginObjectDetailsLoad: () => {
-			latestRequestId += 1;
-			return latestRequestId;
-		},
-		isCurrentObjectDetailsLoad: isCurrentObjectDetailsLoad ?? ((requestId) => requestId === latestRequestId),
-		updateVisibleBucketStatus: vi.fn<ObjectDetailsDeps["updateVisibleBucketStatus"]>(),
-	} satisfies ObjectDetailsDeps;
+function bucketStatuses() {
+	return bucketListStore.state.buckets.map(({ name, status, error }) => ({ name, status, error }));
+}
+
+/** A head request during which a newer details load or an inspector reset supersedes this one. */
+function superseded(headObject: HeadObject) {
+	return vi.fn<HeadObject>((...args) => {
+		invalidateObjectDetailsRequest();
+		return headObject(...args);
+	});
 }
 
 function seedTab(patch: Partial<BrowseTabState> = {}): void {

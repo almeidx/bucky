@@ -1,6 +1,8 @@
 import { DEFAULT_PRESIGN_SECONDS } from "../../../../../shared/constants.js";
-import type { BucketSummary, ConnectionId, HeadObjectDetails, NormalizedError } from "../../../../../shared/types.js";
+import type { ConnectionId, HeadObjectDetails } from "../../../../../shared/types.js";
+import { updateVisibleBucketStatus } from "../../../app/buckets/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
+import { isCurrentObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
 import { normalizedProviderError, objectDetailsErrorMarksBucketError } from "../../../app/state/appErrorState.js";
 import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
@@ -12,17 +14,7 @@ import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { type ObjectDetailsRequestState, setObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
 import { formatKeyValueLines } from "../../dialogs/keyValueDialogState.js";
 import { metadataValuesFromDetails } from "../../dialogs/metadataRewriteValues.js";
-
-/**
- * What object details still receive from features that are not module functions
- * yet: the inspector load guards (browser cleanup) and the bucket status update
- * (buckets).
- */
-export interface ObjectDetailsDeps {
-	beginObjectDetailsLoad: () => number;
-	isCurrentObjectDetailsLoad: (requestId: number) => boolean;
-	updateVisibleBucketStatus: (bucketName: string, status: BucketSummary["status"], error?: NormalizedError) => void;
-}
+import { beginObjectDetailsLoad } from "../cleanup/browserCleanup.js";
 
 type ObjectDetailDialogKind = "metadata" | "presign" | "tags";
 
@@ -32,20 +24,19 @@ type ObjectDetailDialogKind = "metadata" | "presign" | "tags";
  * longer the active tab location.
  */
 export async function loadObjectDetailsForLocation(
-	deps: ObjectDetailsDeps,
 	connectionId: ConnectionId,
 	bucket: string,
 	key: string,
 	includeTags = false,
 	expectedSource?: DialogSource,
 ): Promise<HeadObjectDetails | undefined> {
-	const requestId = deps.beginObjectDetailsLoad();
+	const requestId = beginObjectDetailsLoad();
 	const requestTarget = { bucket, connectionId, key, requestId };
 	const clearRequestIfOwned = (current: ObjectDetailsRequestState | undefined) =>
 		current?.requestId === requestId ? undefined : current;
 	setObjectDetailsRequest({ ...requestTarget, status: "loading" });
 	const isCurrentLoadForSource = () =>
-		deps.isCurrentObjectDetailsLoad(requestId) &&
+		isCurrentObjectDetailsRequest(requestId) &&
 		(!expectedSource || isActiveDialogSource(getRendererActiveTab(), expectedSource));
 
 	try {
@@ -56,7 +47,7 @@ export async function loadObjectDetailsForLocation(
 		}
 		setInspector(details);
 		setObjectDetailsRequest(clearRequestIfOwned);
-		deps.updateVisibleBucketStatus(bucket, "verified");
+		updateVisibleBucketStatus(bucket, "verified");
 		return details;
 	} catch (error) {
 		if (!isCurrentLoadForSource()) {
@@ -66,7 +57,7 @@ export async function loadObjectDetailsForLocation(
 		const normalized = normalizedProviderError(error);
 		const message = normalized?.message ?? (error instanceof Error ? error.message : "Object details failed.");
 		if (normalized && objectDetailsErrorMarksBucketError(normalized)) {
-			deps.updateVisibleBucketStatus(bucket, "error", normalized);
+			updateVisibleBucketStatus(bucket, "error", normalized);
 		}
 		setObjectDetailsRequest({ ...requestTarget, message, status: "error" });
 		setObjectPage((current) => ({ ...current, loading: false, status: message }));
@@ -74,43 +65,32 @@ export async function loadObjectDetailsForLocation(
 	}
 }
 
-export async function loadInspector(deps: ObjectDetailsDeps, key: string, includeTags = false): Promise<void> {
+export async function loadInspector(key: string, includeTags = false): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab?.connectionId || !tab.bucket) {
 		return;
 	}
-	await loadObjectDetailsForLocation(deps, tab.connectionId, tab.bucket, key, includeTags);
+	await loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key, includeTags);
 }
 
-export function openMetadataDialog(deps: ObjectDetailsDeps, key: string): Promise<void> {
-	return openObjectDetailDialog(deps, "metadata", key);
+export function openMetadataDialog(key: string): Promise<void> {
+	return openObjectDetailDialog("metadata", key);
 }
 
-export function openPresignDialog(deps: ObjectDetailsDeps, key: string): Promise<void> {
-	return openObjectDetailDialog(deps, "presign", key);
+export function openPresignDialog(key: string): Promise<void> {
+	return openObjectDetailDialog("presign", key);
 }
 
-export function openTagsDialog(deps: ObjectDetailsDeps, key: string): Promise<void> {
-	return openObjectDetailDialog(deps, "tags", key);
+export function openTagsDialog(key: string): Promise<void> {
+	return openObjectDetailDialog("tags", key);
 }
 
-async function openObjectDetailDialog(
-	deps: ObjectDetailsDeps,
-	kind: ObjectDetailDialogKind,
-	key: string,
-): Promise<void> {
+async function openObjectDetailDialog(kind: ObjectDetailDialogKind, key: string): Promise<void> {
 	const source = dialogSourceFromTab(getRendererActiveTab());
 	if (!source) {
 		return;
 	}
-	const details = await loadObjectDetailsForLocation(
-		deps,
-		source.connectionId,
-		source.bucket,
-		key,
-		kind === "tags",
-		source,
-	);
+	const details = await loadObjectDetailsForLocation(source.connectionId, source.bucket, key, kind === "tags", source);
 	if (!details) {
 		if (!isActiveDialogSource(getRendererActiveTab(), source)) {
 			setObjectPage((current) => ({ ...current, status: objectDetailDialogStaleStatus(kind) }));

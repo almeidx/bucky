@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, NormalizedError, RendererSnapshot } from "../../../../shared/types.js";
+import { bucketListStore } from "../../state/bucketListStore.js";
 import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererConnections, getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
@@ -10,7 +11,6 @@ import { installMockApi } from "../../test/appTestRender.js";
 import {
 	confirmRegionAdoption,
 	isStaleRegionAdoptionDialog,
-	type RegionAdoptionDeps,
 	regionAdoptionRetryTarget,
 	regionAdoptionSaveFailureObjectPage,
 	STALE_REGION_ADOPTION_STATUS,
@@ -92,22 +92,14 @@ function setup(options: { activeTab?: BrowseTabState; api?: Partial<BuckyApi>; d
 		rememberBucketRegion: vi.fn<RememberBucketRegion>(async () => adoptedSnapshot()),
 		...options.api,
 	});
-	const deps: RegionAdoptionDeps = {
-		cleanupActions: { clearInspectorDetails: vi.fn<() => void>() },
-		isRowSoftCeilingReached: vi.fn<RegionAdoptionDeps["isRowSoftCeilingReached"]>(() => false),
-		loadBucketsWithVisibleBucket: vi.fn<RegionAdoptionDeps["loadBucketsWithVisibleBucket"]>(async () => undefined),
-		loadObjectDetailsForLocation: vi.fn<RegionAdoptionDeps["loadObjectDetailsForLocation"]>(async () => undefined),
-		openRowSoftCeilingDialog: vi.fn<RegionAdoptionDeps["openRowSoftCeilingDialog"]>(),
-		updateVisibleBucketStatus: vi.fn<RegionAdoptionDeps["updateVisibleBucketStatus"]>(),
-	};
-	return { api, deps, snapshot };
+	return { api, snapshot };
 }
 
 describe("confirmRegionAdoption", () => {
 	it("ignores confirmation when no region mismatch dialog is active", async () => {
-		const { api, deps, snapshot } = setup();
+		const { api, snapshot } = setup();
 
-		await confirmRegionAdoption(deps);
+		await confirmRegionAdoption();
 
 		expect(api.rememberBucketRegion).not.toHaveBeenCalled();
 		expect(getRendererSnapshot()).toBe(snapshot);
@@ -116,9 +108,9 @@ describe("confirmRegionAdoption", () => {
 	});
 
 	it("remembers the bucket region, closes the dialog, and refreshes the active prefix", async () => {
-		const { api, deps } = setup({ dialog: regionDialog() });
+		const { api } = setup({ dialog: regionDialog() });
 
-		await confirmRegionAdoption(deps);
+		await confirmRegionAdoption();
 
 		expect(api.rememberBucketRegion).toHaveBeenCalledWith(connectionId, "example-backups", "eu-west-1");
 		expect(getRendererConnections()[0]?.bucketRegions).toEqual({ "example-backups": "eu-west-1" });
@@ -134,7 +126,7 @@ describe("confirmRegionAdoption", () => {
 
 	it("does not offer adoption again when the refreshed prefix still reports a region mismatch", async () => {
 		const mismatch = otherRegionMismatch();
-		const { deps } = setup({
+		setup({
 			api: {
 				listPrefix: vi.fn<BuckyApi["listPrefix"]>(async () => {
 					throw mismatch;
@@ -143,17 +135,19 @@ describe("confirmRegionAdoption", () => {
 			dialog: regionDialog(),
 		});
 
-		await confirmRegionAdoption(deps);
+		await confirmRegionAdoption();
 
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "error", mismatch);
+		expect(bucketListStore.state.buckets).toMatchObject([
+			{ name: "example-backups", status: "error", error: mismatch },
+		]);
 		expect(getObjectPage()).toMatchObject({ loading: false, status: mismatch.message });
 	});
 
 	it("retries the original direct path after successful region adoption", async () => {
 		const mismatch = otherRegionMismatch();
 		let pageWhileResolving: ObjectPageState | undefined;
-		const { api, deps } = setup({
+		const { api } = setup({
 			api: {
 				directJump: vi.fn<BuckyApi["directJump"]>(async () => {
 					pageWhileResolving = getObjectPage();
@@ -166,7 +160,7 @@ describe("confirmRegionAdoption", () => {
 			}),
 		});
 
-		await confirmRegionAdoption(deps);
+		await confirmRegionAdoption();
 
 		expect(api.directJump).toHaveBeenCalledWith(connectionId, "example-backups", "s3://example-backups/logs/");
 		expect(api.listPrefix).not.toHaveBeenCalled();
@@ -186,7 +180,7 @@ describe("confirmRegionAdoption", () => {
 		const staleTab = () => activeTab({ prefix: "archive/" });
 
 		it("closes stale dialogs when the active source changes while the region is being saved", async () => {
-			const { api, deps } = setup({
+			const { api } = setup({
 				api: {
 					rememberBucketRegion: vi.fn<RememberBucketRegion>(async () => {
 						setRendererSnapshot(makeSnapshot(makeState(staleTab())));
@@ -196,7 +190,7 @@ describe("confirmRegionAdoption", () => {
 				dialog: regionDialog(),
 			});
 
-			await confirmRegionAdoption(deps);
+			await confirmRegionAdoption();
 
 			expect(getRendererConnections()[0]?.bucketRegions).toEqual({ "example-backups": "eu-west-1" });
 			expect(getDialogState()).toEqual({ kind: "none" });
@@ -206,12 +200,12 @@ describe("confirmRegionAdoption", () => {
 		});
 
 		it("does not retry when the remembered snapshot reports another active location", async () => {
-			const { api, deps } = setup({
+			const { api } = setup({
 				api: { rememberBucketRegion: vi.fn<RememberBucketRegion>(async () => adoptedSnapshot(staleTab())) },
 				dialog: regionDialog(),
 			});
 
-			await confirmRegionAdoption(deps);
+			await confirmRegionAdoption();
 
 			expect(getDialogState()).toEqual({ kind: "none" });
 			expect(api.listPrefix).not.toHaveBeenCalled();
@@ -220,12 +214,12 @@ describe("confirmRegionAdoption", () => {
 
 		it("keeps active dialogs open when saving the remembered region fails", async () => {
 			const dialog = regionDialog();
-			const { api, deps, snapshot } = setup({
+			const { api, snapshot } = setup({
 				api: { rememberBucketRegion: failingRememberBucketRegion() },
 				dialog,
 			});
 
-			await confirmRegionAdoption(deps);
+			await confirmRegionAdoption();
 
 			expect(getRendererSnapshot()).toBe(snapshot);
 			expect(getDialogState()).toEqual({ ...dialog, error: "Config store unavailable." });
@@ -235,13 +229,13 @@ describe("confirmRegionAdoption", () => {
 		});
 
 		it("closes stale dialogs instead of writing save failures", async () => {
-			const { api, deps, snapshot } = setup({
+			const { api, snapshot } = setup({
 				activeTab: staleTab(),
 				api: { rememberBucketRegion: failingRememberBucketRegion() },
 				dialog: regionDialog(),
 			});
 
-			await confirmRegionAdoption(deps);
+			await confirmRegionAdoption();
 
 			expect(getRendererSnapshot()).toBe(snapshot);
 			expect(getDialogState()).toEqual({ kind: "none" });

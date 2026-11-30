@@ -1,6 +1,8 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import { estimateLoadAll } from "../../../../shared/modelPlans.js";
-import type { BrowseTabState, BucketSummary, NormalizedError, ObjectRow } from "../../../../shared/types.js";
+import type { ObjectRow } from "../../../../shared/types.js";
+import { updateViewState } from "../../components/browser/view-state/viewState.js";
+import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { DialogSource } from "../../state/dialogSources.js";
@@ -8,6 +10,7 @@ import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getFilterDraftValue } from "../../state/filterDraftStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+import { updateVisibleBucketStatus } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
 import {
 	beginLoadAllRequest,
@@ -21,18 +24,6 @@ import {
 import { mergeRows } from "../state/appCollectionState.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 import type { LoadAllReason, LoadAllSort } from "./loadAllTypes.js";
-
-/**
- * What load-all still receives from features that are not module functions
- * yet: the row soft ceiling (components/dialogs), the bucket status update
- * (buckets) and the tab view-state write (view state).
- */
-export interface LoadAllDeps {
-	isRowSoftCeilingReached: (loadedCount: number, isTruncated: boolean) => boolean;
-	openRowSoftCeilingDialog: (loadedCount: number) => void;
-	updateViewState: (patch: Partial<BrowseTabState>, failureLabel: string) => Promise<boolean>;
-	updateVisibleBucketStatus: (bucketName: string, status: BucketSummary["status"], error?: NormalizedError) => void;
-}
 
 interface LoadAllPageSnapshot {
 	continuationToken: string | undefined;
@@ -65,7 +56,7 @@ export function requestLoadAll(reason: LoadAllReason = "manual", sort?: LoadAllS
 	});
 }
 
-export async function confirmLoadAll(deps: LoadAllDeps): Promise<void> {
+export async function confirmLoadAll(): Promise<void> {
 	const intent = getDialogState();
 	if (intent.kind !== "load-all") {
 		return;
@@ -75,10 +66,9 @@ export async function confirmLoadAll(deps: LoadAllDeps): Promise<void> {
 		return;
 	}
 	const page = getObjectPage();
-	const loaded =
-		!page.continuationToken || page.loading ? !page.isTruncated : await loadRemainingRows(deps, intent.source);
+	const loaded = !page.continuationToken || page.loading ? !page.isTruncated : await loadRemainingRows(intent.source);
 	if (loaded && intent.sort && !stopForStaleLoadAllSource(intent.source)) {
-		await deps.updateViewState({ sort: { ...intent.sort, complete: true } }, "Sort update failed");
+		await updateViewState({ sort: { ...intent.sort, complete: true } }, "Sort update failed");
 	}
 }
 
@@ -104,7 +94,7 @@ async function cancelListPrefixRequest(requestId: string): Promise<void> {
 }
 
 /** Pages through the rest of `source`'s prefix. Resolves to whether every row is now loaded. */
-async function loadRemainingRows(deps: LoadAllDeps, source: DialogSource): Promise<boolean> {
+async function loadRemainingRows(source: DialogSource): Promise<boolean> {
 	const page = getObjectPage();
 	let progress: LoadAllProgress = {
 		rows: page.rows,
@@ -119,7 +109,7 @@ async function loadRemainingRows(deps: LoadAllDeps, source: DialogSource): Promi
 			if (
 				!isCurrentLoadAllRequest(cancelState) ||
 				stopForCanceledLoadAllRequest(progress, cancelState) ||
-				stopForRowSoftCeiling(deps, progress)
+				stopForRowSoftCeiling(progress)
 			) {
 				return false;
 			}
@@ -145,8 +135,8 @@ async function loadRemainingRows(deps: LoadAllDeps, source: DialogSource): Promi
 				isTruncated: result.isTruncated,
 				status: result.statusMessage,
 			};
-			deps.updateVisibleBucketStatus(source.bucket, "verified");
-			if (stopForRowSoftCeiling(deps, progress)) {
+			updateVisibleBucketStatus(source.bucket, "verified");
+			if (stopForRowSoftCeiling(progress)) {
 				return false;
 			}
 			setObjectPage(loadAllProgressObjectPage({ ...progress, statusMessage: progress.status ?? "" }));
@@ -161,7 +151,7 @@ async function loadRemainingRows(deps: LoadAllDeps, source: DialogSource): Promi
 			return false;
 		}
 		const normalized = normalizedProviderError(error);
-		deps.updateVisibleBucketStatus(source.bucket, "error", normalized);
+		updateVisibleBucketStatus(source.bucket, "error", normalized);
 		setObjectPage(
 			failedLoadAllObjectPage({
 				...progress,
@@ -182,12 +172,12 @@ function stopForCanceledLoadAllRequest(progress: LoadAllProgress, cancelState: L
 	return true;
 }
 
-function stopForRowSoftCeiling(deps: LoadAllDeps, progress: LoadAllProgress): boolean {
-	if (!deps.isRowSoftCeilingReached(progress.rows.length, progress.isTruncated)) {
+function stopForRowSoftCeiling(progress: LoadAllProgress): boolean {
+	if (!isRowSoftCeilingReached(progress.rows.length, progress.isTruncated)) {
 		return false;
 	}
 	setObjectPage(loadAllSoftCeilingObjectPage(progress));
-	deps.openRowSoftCeilingDialog(progress.rows.length);
+	openRowSoftCeilingDialog(progress.rows.length);
 	return true;
 }
 

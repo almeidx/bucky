@@ -5,6 +5,7 @@ import type {
 	BrowseTabState,
 	BucketSummary,
 	ConnectionId,
+	HeadObjectDetails,
 	NormalizedError,
 	RendererSnapshot,
 	TabId,
@@ -13,7 +14,7 @@ import { bucketListStore, setBucketListNotice, setBuckets } from "../../state/bu
 import { isBucketContextMenuOpen, showBucketContextMenu } from "../../state/contextMenuStore.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
-import { isObjectPreviewOpen, setPreview } from "../../state/objectDetailsStore.js";
+import { getInspectorDetails, isObjectPreviewOpen, setInspector, setPreview } from "../../state/objectDetailsStore.js";
 import {
 	getFocusedRowId,
 	getNavigationRowId,
@@ -118,7 +119,18 @@ function activateTab(id: TabId): void {
 	setRendererSnapshot((current) => current && { ...current, state: { ...current.state, activeTabId: id } });
 }
 
-/** Seeds a loaded workspace with an open delete confirmation, a preview, a focused row and a bucket menu. */
+const inspected: HeadObjectDetails = {
+	bucket: "example-backups",
+	key: "manifest.json",
+	escapedKey: "manifest.json",
+	s3Uri: "s3://example-backups/manifest.json",
+	metadata: {},
+};
+
+/**
+ * Seeds a loaded workspace with an open delete confirmation, inspector details, a preview, a focused row
+ * and a bucket menu.
+ */
 function setup(
 	options: {
 		api?: Partial<BuckyApi>;
@@ -135,20 +147,18 @@ function setup(
 	setBucketListNotice(loadingNotice);
 	setDialog(options.dialog ?? deleteDialog());
 	setObjectPage(page);
+	setInspector(inspected);
 	setPreview({ kind: "json", title: "manifest.json", bytesFetched: 2 });
 	setFocusedRowId(focusedRowId);
 	setSelectionAnchorRowId(focusedRowId);
 	showBucketContextMenu({ x: 0, y: 0, bucket: bucket(), source });
 	// The mock api edits the snapshot it is given, so it gets its own copy.
 	const api = installMockApi(structuredClone(initial), options.api);
-	const clearInspectorDetails = vi.fn<() => void>();
-
 	return {
 		api,
 		buckets,
 		bucketListRequestId: beginBucketListRequest(),
-		clearInspectorDetails,
-		confirm: () => confirmDeleteBucket(clearInspectorDetails),
+		confirm: confirmDeleteBucket,
 		page,
 	};
 }
@@ -191,7 +201,7 @@ describe("confirming a bucket deletion", () => {
 	});
 
 	it("deletes inactive buckets without clearing the active tab", async () => {
-		const { api, clearInspectorDetails, confirm } = setup({
+		const { api, confirm } = setup({
 			dialog: deleteDialog({ bucket: bucket({ name: "logs" }), typed: "logs" }),
 			buckets: [bucket(), bucket({ name: "logs" })],
 		});
@@ -205,12 +215,12 @@ describe("confirming a bucket deletion", () => {
 		expect(bucketListStore.state.buckets).toEqual([bucket()]);
 		expect(bucketListStore.state.bucketListNotice).toBeUndefined();
 		expect(getObjectPage()).toEqual({ ...loadedPage(), status: "Deleted bucket logs." });
-		expect(clearInspectorDetails).not.toHaveBeenCalled();
+		expect(getInspectorDetails()).toBe(inspected);
 		expect(isObjectPreviewOpen()).toBe(true);
 	});
 
 	it("clears active deleted buckets and browser detail state", async () => {
-		const { api, clearInspectorDetails, confirm } = setup();
+		const { api, confirm } = setup();
 
 		await confirm();
 
@@ -226,7 +236,7 @@ describe("confirming a bucket deletion", () => {
 			}),
 		);
 		expect(getRendererSnapshot()?.state).toBe(await lastSavedTabState(api));
-		expect(clearInspectorDetails).toHaveBeenCalledOnce();
+		expect(getInspectorDetails()).toBeUndefined();
 		expect(isBucketContextMenuOpen()).toBe(false);
 		expect(isObjectPreviewOpen()).toBe(false);
 		expect(getFocusedRowId()).toBeUndefined();
@@ -261,14 +271,14 @@ describe("confirming a bucket deletion", () => {
 
 	it("clears the workspace after removing the active pinned bucket", async () => {
 		const pinnedTab = tab({ bucket: "missing-archive", loaded: false });
-		const { clearInspectorDetails, confirm } = setup({
+		const { confirm } = setup({
 			dialog: deleteDialog({ bucket: missingPinnedBucket(), typed: "missing-archive" }),
 			snapshot: snapshot({ tabs: [pinnedTab] }),
 		});
 
 		await confirm();
 
-		expect(clearInspectorDetails).toHaveBeenCalledOnce();
+		expect(getInspectorDetails()).toBeUndefined();
 		expect(getObjectPage()).toEqual({
 			rows: [],
 			isTruncated: false,
@@ -378,7 +388,7 @@ describe("confirming a bucket deletion", () => {
 	});
 
 	it("reports active tab cleanup failures after deleting the bucket", async () => {
-		const { api, clearInspectorDetails, confirm } = setup({
+		const { api, confirm } = setup({
 			api: { updateTab: rejecting(new Error("State store unavailable.")) },
 		});
 
@@ -387,12 +397,12 @@ describe("confirming a bucket deletion", () => {
 		expect(api.deleteBucket).toHaveBeenCalledOnce();
 		expect(getObjectPage().status).toContain("local cleanup is incomplete");
 		expect(getObjectPage().status).toContain("The remote deletion succeeded");
-		expect(clearInspectorDetails).toHaveBeenCalledOnce();
+		expect(getInspectorDetails()).toBeUndefined();
 	});
 
 	it("reports active tab cleanup failures after removing an active pinned bucket", async () => {
 		const pinnedTab = tab({ bucket: "missing-archive", loaded: false });
-		const { api, clearInspectorDetails, confirm } = setup({
+		const { api, confirm } = setup({
 			api: { updateTab: rejecting(new Error("State store unavailable.")) },
 			dialog: deleteDialog({ bucket: missingPinnedBucket(), typed: "missing-archive" }),
 			snapshot: snapshot({ tabs: [pinnedTab] }),
@@ -404,7 +414,7 @@ describe("confirming a bucket deletion", () => {
 		expect(api.updateConnection).toHaveBeenCalledOnce();
 		expect(getObjectPage().status).toContain("local cleanup is incomplete");
 		expect(getObjectPage().status).toContain("Reopen or repoint the affected saved tabs.");
-		expect(clearInspectorDetails).toHaveBeenCalledOnce();
+		expect(getInspectorDetails()).toBeUndefined();
 	});
 
 	it("reconciles the verified pin and every matching persisted tab", async () => {
@@ -412,7 +422,7 @@ describe("confirming a bucket deletion", () => {
 		const matchingInactive = tab({ id: "tab-2" as TabId });
 		const otherBucket = tab({ id: "tab-3" as TabId, bucket: "logs" });
 		const otherConnection = tab({ id: "tab-4" as TabId, connectionId: otherConnectionId });
-		const { api, bucketListRequestId, clearInspectorDetails, confirm } = setup({
+		const { api, bucketListRequestId, confirm } = setup({
 			dialog: deleteDialog({ bucket: bucket({ manuallyPinned: true }) }),
 			snapshot: snapshot({
 				pinnedBuckets: ["example-backups"],
@@ -445,7 +455,7 @@ describe("confirming a bucket deletion", () => {
 		);
 		expect(getRendererSnapshot()?.state).toBe(await lastSavedTabState(api));
 		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(false);
-		expect(clearInspectorDetails).toHaveBeenCalledOnce();
+		expect(getInspectorDetails()).toBeUndefined();
 		expect(isBucketContextMenuOpen()).toBe(false);
 		expect(isObjectPreviewOpen()).toBe(false);
 		expect(getObjectPage().status).toBe("Deleted bucket example-backups. Choose a bucket.");
@@ -473,7 +483,7 @@ describe("confirming a bucket deletion", () => {
 	it("reconciles saved source tabs without mutating an unrelated active connection", async () => {
 		const sourceTab = tab();
 		const unrelatedActive = tab({ id: "tab-other-connection" as TabId, connectionId: otherConnectionId });
-		const { api, bucketListRequestId, buckets, clearInspectorDetails, confirm, page } = setup({
+		const { api, bucketListRequestId, buckets, confirm, page } = setup({
 			api: {
 				deleteBucket: vi.fn<BuckyApi["deleteBucket"]>(async () => activateTab(unrelatedActive.id)),
 			},
@@ -488,7 +498,7 @@ describe("confirming a bucket deletion", () => {
 		);
 		expect(bucketListStore.state.buckets).toBe(buckets);
 		expect(getObjectPage()).toBe(page);
-		expect(clearInspectorDetails).not.toHaveBeenCalled();
+		expect(getInspectorDetails()).toBe(inspected);
 		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(true);
 		expect(bucketListStore.state.bucketListNotice).toBe(loadingNotice);
 	});

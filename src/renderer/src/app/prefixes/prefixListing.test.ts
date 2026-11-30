@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, ListPrefixResult, NormalizedError, ObjectRow } from "../../../../shared/types.js";
 import { appUiStore, setOpeningBucket } from "../../state/appUiStore.js";
+import { bucketListStore } from "../../state/bucketListStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { type PageListRequestState, requestLifecycleStore } from "../../state/requestLifecycleStore.js";
@@ -14,7 +16,6 @@ import {
 	setPrefetchContinuation,
 } from "../request-guards/requestGuards.js";
 import { cancelPageListRequest, prefetchNextPage, refreshPrefix } from "./prefixListing.js";
-import type { PrefixListingDeps } from "./prefixPageListTypes.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
 
@@ -70,35 +71,39 @@ function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
 	};
 }
 
-/** Seeds the stores with a listed prefix; `activeTab: undefined` leaves the app without a snapshot. */
+/**
+ * Seeds the stores with a listed prefix; `activeTab: undefined` leaves the app without a snapshot,
+ * and so without a row soft ceiling.
+ */
 function setup(
 	options: {
 		activeTab?: BrowseTabState;
-		isRowSoftCeilingReached?: PrefixListingDeps["isRowSoftCeilingReached"];
+		rowSoftCeiling?: number;
 		listPrefix?: ListPrefix;
 		page?: ObjectPageState;
 	} = {},
 ) {
 	const activeTab = "activeTab" in options ? options.activeTab : tab();
 	if (activeTab) {
-		setRendererSnapshot(makeSnapshot(makeState(activeTab)));
+		const snapshot = makeSnapshot(makeState(activeTab));
+		setRendererSnapshot({
+			...snapshot,
+			config: { ...snapshot.config, rowSoftCeiling: options.rowSoftCeiling ?? snapshot.config.rowSoftCeiling },
+		});
 	}
 	setObjectPage(options.page ?? objectPage());
 	const api = installMockApi(undefined, {
 		listPrefix: options.listPrefix ?? vi.fn<ListPrefix>(async () => listResult()),
 	});
-	const deps = {
-		isRowSoftCeilingReached: vi.fn<PrefixListingDeps["isRowSoftCeilingReached"]>(
-			options.isRowSoftCeilingReached ?? (() => false),
-		),
-		openRowSoftCeilingDialog: vi.fn<PrefixListingDeps["openRowSoftCeilingDialog"]>(),
-		updateVisibleBucketStatus: vi.fn<PrefixListingDeps["updateVisibleBucketStatus"]>(),
-	};
-	return { api, deps };
+	return { api };
 }
 
 function pageListRequest() {
 	return requestLifecycleStore.state.pageListRequest;
+}
+
+function bucketStatuses() {
+	return bucketListStore.state.buckets.map(({ name, status, error }) => ({ name, status, error }));
 }
 
 describe("prefetchNextPage guards", () => {
@@ -121,19 +126,19 @@ describe("prefetchNextPage guards", () => {
 			options: { activeTab: tab({ bucket: undefined }) },
 		},
 	])("does not prefetch $name", async ({ options }) => {
-		const { api, deps } = setup(options);
+		const { api } = setup(options);
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
 		expect(api.listPrefix).not.toHaveBeenCalled();
 		expect(pageListRequest()).toBeUndefined();
 	});
 
 	it("does not duplicate active continuation prefetches", async () => {
-		const { api, deps } = setup();
+		const { api } = setup();
 		setPrefetchContinuation("page-2");
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
 		expect(api.listPrefix).not.toHaveBeenCalled();
 		expect(pageListRequest()).toBeUndefined();
@@ -141,11 +146,11 @@ describe("prefetchNextPage guards", () => {
 	});
 
 	it("opens the row soft-ceiling dialog before starting requests", async () => {
-		const { api, deps } = setup({ isRowSoftCeilingReached: () => true });
+		const { api } = setup({ rowSoftCeiling: 1 });
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
-		expect(deps.openRowSoftCeilingDialog).toHaveBeenCalledWith(1);
+		expect(getDialogState()).toMatchObject({ kind: "row-ceiling", loadedCount: 1 });
 		expect(api.listPrefix).not.toHaveBeenCalled();
 		expect(pageListRequest()).toBeUndefined();
 		expect(isPrefetchContinuationActive("page-2")).toBe(false);
@@ -158,14 +163,16 @@ describe("prefetchNextPage guards", () => {
 	});
 
 	it("cleans up when the prefix context is stale before loading", async () => {
-		const { api, deps } = setup({
-			isRowSoftCeilingReached: () => {
+		const { api } = setup();
+		// Nothing is awaited before the request starts, so the tab can only move under a store subscriber.
+		const subscription = requestLifecycleStore.subscribe(() => {
+			if (pageListRequest()) {
 				setRendererSnapshot(makeSnapshot(makeState(tab({ prefix: "archive/" }))));
-				return false;
-			},
+			}
 		});
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
+		subscription.unsubscribe();
 
 		expect(api.listPrefix).not.toHaveBeenCalled();
 		expect(isPrefetchContinuationActive("page-2")).toBe(false);
@@ -181,7 +188,7 @@ describe("prefetchNextPage responses", () => {
 	it("loads and merges the next page while marking the bucket verified", async () => {
 		let requestDuringListing: PageListRequestState | undefined;
 		let continuationActiveDuringListing = false;
-		const { api, deps } = setup({
+		const { api } = setup({
 			listPrefix: vi.fn<ListPrefix>(async () => {
 				requestDuringListing = pageListRequest();
 				continuationActiveDuringListing = isPrefetchContinuationActive("page-2");
@@ -189,7 +196,7 @@ describe("prefetchNextPage responses", () => {
 			}),
 		});
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
 		expect(requestDuringListing).toEqual({ requestId: "prefetch-1", kind: "prefetch", canceling: false });
 		expect(continuationActiveDuringListing).toBe(true);
@@ -210,7 +217,7 @@ describe("prefetchNextPage responses", () => {
 			status: "Loaded 2 rows. End of prefix.",
 			fullyLoaded: true,
 		});
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "verified");
+		expect(bucketStatuses()).toEqual([{ name: "example-backups", status: "verified", error: undefined }]);
 		expect(isPrefetchContinuationActive("page-2")).toBe(false);
 		expect(pageListRequest()).toBeUndefined();
 	});
@@ -224,17 +231,17 @@ describe("prefetchNextPage responses", () => {
 			},
 		},
 	])("reports canceled prefetch $name without appending rows", async ({ settle }) => {
-		const { api, deps } = setup({
+		const { api } = setup({
 			listPrefix: vi.fn<ListPrefix>(() => {
 				cancelPageListRequest();
 				return settle();
 			}),
 		});
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
 		expect(api.cancelListPrefixRequest).toHaveBeenCalledWith("prefetch-1");
-		expect(deps.updateVisibleBucketStatus).not.toHaveBeenCalled();
+		expect(bucketStatuses()).toEqual([]);
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			continuationMessage: undefined,
@@ -245,17 +252,17 @@ describe("prefetchNextPage responses", () => {
 	});
 
 	it("ignores superseded prefetch responses while still cleaning up", async () => {
-		const { deps } = setup({
+		setup({
 			listPrefix: vi.fn<ListPrefix>(async () => {
 				beginPageListRequest("refresh");
 				return listResult();
 			}),
 		});
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
-		expect(deps.updateVisibleBucketStatus).not.toHaveBeenCalled();
-		expect(deps.openRowSoftCeilingDialog).not.toHaveBeenCalled();
+		expect(bucketStatuses()).toEqual([]);
+		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			continuationMessage: undefined,
@@ -268,8 +275,8 @@ describe("prefetchNextPage responses", () => {
 	});
 
 	it("opens the row soft-ceiling dialog after merged rows reach the ceiling", async () => {
-		const { deps } = setup({
-			isRowSoftCeilingReached: (loadedCount) => loadedCount === 2,
+		setup({
+			rowSoftCeiling: 2,
 			listPrefix: vi.fn<ListPrefix>(async () =>
 				listResult({
 					continuationToken: "page-3",
@@ -279,7 +286,7 @@ describe("prefetchNextPage responses", () => {
 			),
 		});
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
 		expect(getObjectPage()).toEqual({
 			rows: [existingRow, nextRow],
@@ -291,8 +298,8 @@ describe("prefetchNextPage responses", () => {
 			status: "Loaded 2 rows; row soft ceiling reached.",
 			fullyLoaded: false,
 		});
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "verified");
-		expect(deps.openRowSoftCeilingDialog).toHaveBeenCalledWith(2);
+		expect(bucketStatuses()).toEqual([{ name: "example-backups", status: "verified", error: undefined }]);
+		expect(getDialogState()).toMatchObject({ kind: "row-ceiling", loadedCount: 2 });
 	});
 
 	it("marks the bucket erroring and clears page loading after prefetch failures", async () => {
@@ -302,15 +309,15 @@ describe("prefetchNextPage responses", () => {
 			message: "The provider is offline.",
 			hint: "Check the endpoint.",
 		};
-		const { deps } = setup({
+		setup({
 			listPrefix: vi.fn<ListPrefix>(async () => {
 				throw error;
 			}),
 		});
 
-		await prefetchNextPage(deps);
+		await prefetchNextPage();
 
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "error", error);
+		expect(bucketStatuses()).toEqual([{ name: "example-backups", status: "error", error }]);
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			continuationMessage: "Couldn't load more objects: The provider is offline.",
@@ -324,10 +331,10 @@ describe("prefetchNextPage responses", () => {
 describe("refreshPrefix supersession", () => {
 	it("clears a bucket pending marker before starting a refresh request", async () => {
 		const listing = Promise.withResolvers<never>();
-		const { deps } = setup({ listPrefix: vi.fn<ListPrefix>(() => listing.promise) });
+		setup({ listPrefix: vi.fn<ListPrefix>(() => listing.promise) });
 		setOpeningBucket({ bucket: "example-backups", connectionId, tabId });
 
-		const refresh = refreshPrefix(deps, tab());
+		const refresh = refreshPrefix(tab());
 
 		expect(appUiStore.state.openingBucket).toBeUndefined();
 		listing.reject(new Error("Stopped after supersession assertion."));

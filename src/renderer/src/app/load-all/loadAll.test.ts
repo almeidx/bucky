@@ -2,6 +2,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, ListPrefixResult, NormalizedError, ObjectRow } from "../../../../shared/types.js";
+import { bucketListStore } from "../../state/bucketListStore.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getObjectPage, objectPageStore, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
@@ -23,7 +24,6 @@ import {
 	confirmLoadAll,
 	failedLoadAllObjectPage,
 	loadAllCancelFailureObjectPage,
-	type LoadAllDeps,
 	loadAllProgressObjectPage,
 	loadAllSoftCeilingObjectPage,
 	loadingLoadAllObjectPage,
@@ -149,19 +149,35 @@ function onLoadAllStarted(react: () => void): void {
 	onTestFinished(() => subscription.unsubscribe());
 }
 
+/** Runs `react` when load-all reports the bucket's status, which it does once a page has been merged. */
+function onBucketStatusReported(react: () => void): void {
+	const subscription = bucketListStore.subscribe(() => {
+		subscription.unsubscribe();
+		react();
+	});
+	onTestFinished(() => subscription.unsubscribe());
+}
+
+function bucketStatuses() {
+	return bucketListStore.state.buckets.map(({ name, status, error }) => ({ name, status, error }));
+}
+
 function setup(
 	options: {
 		activeTab?: BrowseTabState;
 		api?: Partial<BuckyApi>;
 		dialog?: DialogState;
-		isRowSoftCeilingReached?: LoadAllDeps["isRowSoftCeilingReached"];
 		page?: ObjectPageState;
-		updateVisibleBucketStatus?: LoadAllDeps["updateVisibleBucketStatus"];
+		rowSoftCeiling?: number;
 	} = {},
 ) {
 	const tab = "activeTab" in options ? options.activeTab : activeTab();
 	if (tab) {
-		setRendererSnapshot(makeSnapshot(makeState(tab)));
+		const snapshot = makeSnapshot(makeState(tab));
+		setRendererSnapshot({
+			...snapshot,
+			config: { ...snapshot.config, rowSoftCeiling: options.rowSoftCeiling ?? snapshot.config.rowSoftCeiling },
+		});
 	}
 	setObjectPage(options.page ?? objectPage());
 	if (options.dialog) {
@@ -171,15 +187,7 @@ function setup(
 		listPrefix: vi.fn<ListPrefix>(async () => finalPage()),
 		...options.api,
 	});
-	const deps = {
-		isRowSoftCeilingReached: vi.fn<LoadAllDeps["isRowSoftCeilingReached"]>(
-			options.isRowSoftCeilingReached ?? (() => false),
-		),
-		openRowSoftCeilingDialog: vi.fn<LoadAllDeps["openRowSoftCeilingDialog"]>(),
-		updateViewState: vi.fn<LoadAllDeps["updateViewState"]>(async () => true),
-		updateVisibleBucketStatus: vi.fn<LoadAllDeps["updateVisibleBucketStatus"]>(options.updateVisibleBucketStatus),
-	};
-	return { api, deps };
+	return { api };
 }
 
 /** A confirmed load-all for a sort: the sort is completed only when every row got loaded. */
@@ -232,9 +240,9 @@ describe("requestLoadAll", () => {
 
 describe("confirmLoadAll", () => {
 	it("ignores confirmation when no load-all dialog is open", async () => {
-		const { api, deps } = setup({ page: objectPage({ continuationToken: "next", isTruncated: true }) });
+		const { api } = setup({ page: objectPage({ continuationToken: "next", isTruncated: true }) });
 
-		await confirmLoadAll(deps);
+		await confirmLoadAll();
 
 		expect(api.listPrefix).not.toHaveBeenCalled();
 		expect(getObjectPage().status).toBe("Ready.");
@@ -247,8 +255,10 @@ describe("confirmLoadAll", () => {
 				dialog: loadAllDialog({ sort }),
 				page: objectPage({ fullyLoaded: true, isTruncated: false }),
 			},
+			whenBucketStatusReported: undefined,
 			listPrefixCalls: 0,
-			viewStateCalls: [[{ sort: { ...sort, complete: true } }, "Sort update failed"]],
+			tabUpdates: [[expect.objectContaining({ sort: { ...sort, complete: true } })]],
+			expectedDialog: { kind: "none" },
 			expectedStatus: "Ready.",
 		},
 		{
@@ -258,19 +268,24 @@ describe("confirmLoadAll", () => {
 				dialog: loadAllDialog(),
 				page: objectPage({ continuationToken: "next", isTruncated: true }),
 			},
+			whenBucketStatusReported: undefined,
 			listPrefixCalls: 0,
-			viewStateCalls: [],
+			tabUpdates: [],
+			expectedDialog: { kind: "none" },
 			expectedStatus: STALE_LOAD_ALL_STATUS,
 		},
 		{
 			name: "does not mark sort complete when load-all stops before finishing",
 			options: {
 				dialog: loadAllDialog({ sort }),
-				isRowSoftCeilingReached: () => true,
 				page: objectPage({ continuationToken: "next", fullyLoaded: false, isTruncated: true }),
+				rowSoftCeiling: 1,
 			},
+			whenBucketStatusReported: undefined,
 			listPrefixCalls: 0,
-			viewStateCalls: [],
+			tabUpdates: [],
+			// The row soft-ceiling prompt takes the place of the closed load-all dialog.
+			expectedDialog: expect.objectContaining({ kind: "row-ceiling", loadedCount: 1 }),
 			expectedStatus: "Loaded 1 rows; row soft ceiling reached.",
 		},
 		{
@@ -278,21 +293,43 @@ describe("confirmLoadAll", () => {
 			options: {
 				dialog: loadAllDialog({ sort }),
 				page: objectPage({ continuationToken: "next", fullyLoaded: false, isTruncated: true }),
-				updateVisibleBucketStatus: switchToAnotherPrefix,
 			},
+			whenBucketStatusReported: switchToAnotherPrefix,
 			listPrefixCalls: 1,
-			viewStateCalls: [],
+			tabUpdates: [],
+			expectedDialog: { kind: "none" },
 			expectedStatus: STALE_LOAD_ALL_STATUS,
 		},
-	])("$name", async ({ options, listPrefixCalls, viewStateCalls, expectedStatus }) => {
-		const { api, deps } = setup(options);
+	])(
+		"$name",
+		async ({ options, whenBucketStatusReported, listPrefixCalls, tabUpdates, expectedDialog, expectedStatus }) => {
+			const { api } = setup(options);
+			if (whenBucketStatusReported) {
+				onBucketStatusReported(whenBucketStatusReported);
+			}
 
-		await confirmLoadAll(deps);
+			await confirmLoadAll();
 
-		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(api.listPrefix).toHaveBeenCalledTimes(listPrefixCalls);
-		expect(deps.updateViewState.mock.calls).toEqual(viewStateCalls);
-		expect(getObjectPage().status).toBe(expectedStatus);
+			expect(getDialogState()).toEqual(expectedDialog);
+			expect(api.listPrefix).toHaveBeenCalledTimes(listPrefixCalls);
+			expect(vi.mocked(api.updateTab).mock.calls).toEqual(tabUpdates);
+			expect(getObjectPage().status).toBe(expectedStatus);
+		},
+	);
+
+	it("reports a refused sort completion in the page status", async () => {
+		setup({
+			api: {
+				updateTab: vi.fn<BuckyApi["updateTab"]>(async () => {
+					throw new Error("Disk full.");
+				}),
+			},
+			dialog: loadAllDialog({ sort }),
+		});
+
+		await confirmLoadAll();
+
+		expect(getObjectPage().status).toBe("Sort update failed: Disk full.");
 	});
 
 	it.each([
@@ -309,15 +346,15 @@ describe("confirmLoadAll", () => {
 			expectedStatus: "Ready.",
 		},
 	])("does not start the request lifecycle when $name", async ({ options, expectedStatus }) => {
-		const { api, deps } = setupLoadForSort(options);
+		const { api } = setupLoadForSort(options);
 		let started = false;
 		onLoadAllStarted(() => {
 			started = true;
 		});
 
-		await confirmLoadAll(deps);
+		await confirmLoadAll();
 
-		expect(deps.updateViewState).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(started).toBe(false);
 		expect(api.listPrefix).not.toHaveBeenCalled();
 		expect(getObjectPage().status).toBe(expectedStatus);
@@ -325,7 +362,7 @@ describe("confirmLoadAll", () => {
 
 	it("loads remaining pages into the object page and verifies the bucket", async () => {
 		let requestDuringListing: LoadAllRequestState | undefined;
-		const { api, deps } = setupLoadForSort({
+		const { api } = setupLoadForSort({
 			api: {
 				listPrefix: respondWithFinalPage(() => {
 					requestDuringListing = requestLifecycleStore.state.loadAllRequest;
@@ -333,9 +370,9 @@ describe("confirmLoadAll", () => {
 			},
 		});
 
-		await confirmLoadAll(deps);
+		await confirmLoadAll();
 
-		expect(deps.updateViewState).toHaveBeenCalledOnce();
+		expect(api.updateTab).toHaveBeenCalledOnce();
 		expect(api.listPrefix).toHaveBeenCalledWith({
 			connectionId,
 			bucket: "example-backups",
@@ -343,7 +380,7 @@ describe("confirmLoadAll", () => {
 			continuationToken: "next",
 			requestId: "load-all-1",
 		});
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "verified");
+		expect(bucketStatuses()).toEqual([{ name: "example-backups", status: "verified", error: undefined }]);
 		expect(requestDuringListing).toEqual({ requestId: "load-all-1", loadedCount: 1, canceling: false });
 		expect(requestLifecycleStore.state.loadAllRequest).toBeUndefined();
 		expect(getObjectPage()).toMatchObject({
@@ -361,7 +398,7 @@ describe("confirmLoadAll", () => {
 			name: "cancellation is already requested",
 			options: {},
 			whenStarted: cancelLoadAllRequest,
-			softCeilingCalls: [] as number[][],
+			expectedDialog: { kind: "none" },
 			expectedPage: {
 				...inFlightPage,
 				loading: false,
@@ -370,9 +407,9 @@ describe("confirmLoadAll", () => {
 		},
 		{
 			name: "the row soft ceiling is reached",
-			options: { isRowSoftCeilingReached: () => true },
+			options: { rowSoftCeiling: 1 },
 			whenStarted: undefined,
-			softCeilingCalls: [[1]],
+			expectedDialog: { kind: "row-ceiling", loadedCount: 1 },
 			expectedPage: {
 				...inFlightPage,
 				loading: false,
@@ -384,44 +421,51 @@ describe("confirmLoadAll", () => {
 			name: "the load-all request is superseded",
 			options: {},
 			whenStarted: invalidateLoadAllRequest,
-			softCeilingCalls: [] as number[][],
+			expectedDialog: { kind: "none" },
 			expectedPage: { ...inFlightPage, loading: true, status: "Loading all rows." },
 		},
 	])(
 		"stops before requesting another page when $name",
-		async ({ options, whenStarted, softCeilingCalls, expectedPage }) => {
-			const { api, deps } = setupLoadForSort(options);
+		async ({ options, whenStarted, expectedDialog, expectedPage }) => {
+			const { api } = setupLoadForSort(options);
 			if (whenStarted) {
 				onLoadAllStarted(whenStarted);
 			}
 
-			await confirmLoadAll(deps);
+			await confirmLoadAll();
 
-			expect(deps.updateViewState).not.toHaveBeenCalled();
+			expect(api.updateTab).not.toHaveBeenCalled();
 			expect(api.listPrefix).not.toHaveBeenCalled();
-			expect(deps.openRowSoftCeilingDialog.mock.calls).toEqual(softCeilingCalls);
+			expect(getDialogState()).toMatchObject(expectedDialog);
 			expect(getObjectPage()).toMatchObject(expectedPage);
 		},
 	);
 
 	it("stops after merging a page when the row soft ceiling is reached", async () => {
-		const { api, deps } = setupLoadForSort({
-			isRowSoftCeilingReached: (loadedCount) => loadedCount >= 2,
+		const { api } = setupLoadForSort({
+			api: {
+				listPrefix: vi.fn<ListPrefix>(async () => ({
+					...finalPage(),
+					continuationToken: "after",
+					isTruncated: true,
+				})),
+			},
+			rowSoftCeiling: 2,
 		});
 
-		await confirmLoadAll(deps);
+		await confirmLoadAll();
 
-		expect(deps.updateViewState).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(api.listPrefix).toHaveBeenCalledOnce();
-		expect(deps.openRowSoftCeilingDialog).toHaveBeenCalledWith(2);
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "verified");
+		expect(getDialogState()).toMatchObject({ kind: "row-ceiling", loadedCount: 2 });
+		expect(bucketStatuses()).toEqual([{ name: "example-backups", status: "verified", error: undefined }]);
 		expect(getObjectPage()).toMatchObject({
 			rows: [objectRow("logs/a.txt"), objectRow("logs/b.txt")],
-			continuationToken: undefined,
-			isTruncated: false,
+			continuationToken: "after",
+			isTruncated: true,
 			loading: false,
 			status: "Loaded 2 rows; row soft ceiling reached.",
-			fullyLoaded: true,
+			fullyLoaded: false,
 		});
 	});
 
@@ -446,12 +490,12 @@ describe("confirmLoadAll", () => {
 			expectedPage: { ...inFlightPage, loading: false, status: STALE_LOAD_ALL_STATUS },
 		},
 	])("ignores a late continuation response when $name", async ({ duringListing, expectedPage }) => {
-		const { deps } = setupLoadForSort({ api: { listPrefix: respondWithFinalPage(duringListing) } });
+		const { api } = setupLoadForSort({ api: { listPrefix: respondWithFinalPage(duringListing) } });
 
-		await confirmLoadAll(deps);
+		await confirmLoadAll();
 
-		expect(deps.updateViewState).not.toHaveBeenCalled();
-		expect(deps.updateVisibleBucketStatus).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
+		expect(bucketStatuses()).toEqual([]);
 		expect(getObjectPage()).toMatchObject(expectedPage);
 	});
 
@@ -462,7 +506,7 @@ describe("confirmLoadAll", () => {
 			message: "The provider is offline.",
 			hint: "Check the endpoint.",
 		} satisfies NormalizedError;
-		const { deps } = setupLoadForSort({
+		const { api } = setupLoadForSort({
 			api: {
 				listPrefix: vi.fn<ListPrefix>(async () => {
 					throw normalized;
@@ -470,10 +514,10 @@ describe("confirmLoadAll", () => {
 			},
 		});
 
-		await confirmLoadAll(deps);
+		await confirmLoadAll();
 
-		expect(deps.updateViewState).not.toHaveBeenCalled();
-		expect(deps.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "error", normalized);
+		expect(api.updateTab).not.toHaveBeenCalled();
+		expect(bucketStatuses()).toEqual([{ name: "example-backups", status: "error", error: normalized }]);
 		expect(getObjectPage()).toMatchObject({
 			...inFlightPage,
 			loading: false,

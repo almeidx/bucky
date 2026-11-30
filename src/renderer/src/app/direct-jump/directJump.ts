@@ -1,20 +1,17 @@
-import type {
-	AppState,
-	BrowseTabState,
-	BucketSummary,
-	ConnectionId,
-	DirectJumpResult,
-	NormalizedError,
-} from "../../../../shared/types.js";
+import type { AppState, BrowseTabState, ConnectionId, DirectJumpResult } from "../../../../shared/types.js";
+import { clearInspectorDetails } from "../../components/browser/cleanup/browserCleanup.js";
+import { loadObjectDetailsForLocation } from "../../components/browser/details/objectDetails.js";
+import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { setOpeningBucket } from "../../state/appUiStore.js";
 import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
-import type { ConnectionDialogSource, DialogSource } from "../../state/dialogSources.js";
+import type { DialogSource } from "../../state/dialogSources.js";
 import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import { setPreview } from "../../state/objectDetailsStore.js";
 import { setFocusedRowId, setNavigationRowId } from "../../state/objectListFocusStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+import { loadBucketsWithVisibleBucket, updateVisibleBucketStatus } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
 import { promptForRegionAdoption } from "../region-adoption/regionAdoptionPromptState.js";
 import { beginDirectJumpRequest, isCurrentDirectJumpRequest } from "../request-guards/requestGuards.js";
@@ -35,43 +32,11 @@ export interface DirectJumpRetryOptions {
 	regionAdoptionAttempted?: boolean;
 }
 
-/**
- * What direct jump still receives from features that are not module functions
- * yet: the row soft ceiling (components/dialogs), the bucket list and bucket
- * status (buckets), the inspector load (object details) and the inspector reset
- * (browser cleanup).
- */
-export interface DirectJumpDeps {
-	cleanupActions: {
-		clearInspectorDetails: () => void;
-	};
-	isRowSoftCeilingReached: (loadedCount: number, isTruncated: boolean) => boolean;
-	loadBucketsWithVisibleBucket: (
-		connectionId: ConnectionId,
-		bucket: string,
-		status?: BucketSummary["status"],
-		options?: { source?: ConnectionDialogSource },
-	) => Promise<void>;
-	loadObjectDetailsForLocation: (
-		connectionId: ConnectionId,
-		bucket: string,
-		key: string,
-		includeTags?: boolean,
-		expectedSource?: DialogSource,
-	) => Promise<unknown>;
-	openRowSoftCeilingDialog: (loadedCount: number) => void;
-	updateVisibleBucketStatus: (bucketName: string, status: BucketSummary["status"], error?: NormalizedError) => void;
-}
-
 /** Resolves a typed path or S3 URI against the active tab and shows where it leads. */
-export async function jumpPath(
-	deps: DirectJumpDeps,
-	path: string,
-	options: DirectJumpRetryOptions = {},
-): Promise<void> {
+export async function jumpPath(path: string, options: DirectJumpRetryOptions = {}): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (tab) {
-		await jumpPathFromTab(deps, tab, path, options);
+		await jumpPathFromTab(tab, path, options);
 	}
 }
 
@@ -80,7 +45,6 @@ export async function jumpPath(
  * only while this is the latest jump and `tab`'s location is still the active one.
  */
 export async function jumpPathFromTab(
-	deps: DirectJumpDeps,
 	tab: BrowseTabState,
 	path: string,
 	options: DirectJumpRetryOptions = {},
@@ -111,7 +75,7 @@ export async function jumpPathFromTab(
 		) {
 			return;
 		}
-		deps.updateVisibleBucketStatus(failure.failedBucket, "error", failure.normalizedError);
+		updateVisibleBucketStatus(failure.failedBucket, "error", failure.normalizedError);
 		setObjectPage(failedDirectJumpObjectPage(failure.status, fieldLocal));
 		return;
 	}
@@ -119,7 +83,7 @@ export async function jumpPathFromTab(
 		return;
 	}
 	if (result.bucket !== source.bucket) {
-		await deps.loadBucketsWithVisibleBucket(source.connectionId, result.bucket, "unverified", {
+		await loadBucketsWithVisibleBucket(source.connectionId, result.bucket, "unverified", {
 			source: { tabId: source.tabId, connectionId: source.connectionId },
 		});
 		if (!isFreshDirectJump(requestId, source)) {
@@ -144,21 +108,20 @@ export async function jumpPathFromTab(
 		return;
 	}
 	applyTabState(state);
-	await showResolvedDirectJump(deps, source.connectionId, result, plan);
+	await showResolvedDirectJump(source.connectionId, result, plan);
 }
 
 async function showResolvedDirectJump(
-	deps: DirectJumpDeps,
 	connectionId: ConnectionId,
 	result: DirectJumpResult,
 	plan: DirectJumpResultPlan,
 ): Promise<void> {
-	deps.updateVisibleBucketStatus(result.bucket, "verified");
+	updateVisibleBucketStatus(result.bucket, "verified");
 	if (result.rows) {
-		const reachedCeiling = deps.isRowSoftCeilingReached(result.rows.rows.length, result.rows.isTruncated);
+		const reachedCeiling = isRowSoftCeilingReached(result.rows.rows.length, result.rows.isTruncated);
 		setObjectPage(directJumpObjectPageForRows(result.rows, reachedCeiling));
 		if (reachedCeiling) {
-			deps.openRowSoftCeilingDialog(result.rows.rows.length);
+			openRowSoftCeilingDialog(result.rows.rows.length);
 		}
 	} else {
 		setObjectPage(resolvedDirectJumpObjectPage);
@@ -167,9 +130,9 @@ async function showResolvedDirectJump(
 	setNavigationRowId(plan.selectedRow?.id);
 	if (result.selectedKey) {
 		setPreview(undefined);
-		await deps.loadObjectDetailsForLocation(connectionId, result.bucket, result.selectedKey, false, plan.targetSource);
+		await loadObjectDetailsForLocation(connectionId, result.bucket, result.selectedKey, false, plan.targetSource);
 	} else {
-		deps.cleanupActions.clearInspectorDetails();
+		clearInspectorDetails();
 		setPreview(undefined);
 	}
 }

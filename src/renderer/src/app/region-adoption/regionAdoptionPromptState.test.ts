@@ -5,7 +5,11 @@ import { getDialogState } from "../../state/dialogStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
-import { promptForRegionAdoption, regionAdoptionPromptState } from "./regionAdoptionPromptState.js";
+import {
+	promptForRegionAdoption,
+	regionAdoptionPromptState,
+	shouldOfferRegionAdoption,
+} from "./regionAdoptionPromptState.js";
 
 const loadingPage: ObjectPageState = {
 	rows: [],
@@ -112,6 +116,15 @@ describe("regionAdoptionPromptState", () => {
 				options,
 			}),
 		).toBeUndefined();
+	});
+});
+
+describe("shouldOfferRegionAdoption", () => {
+	it("suppresses adoption for missing inputs, regions that differ only in case, and MinIO", () => {
+		expect(shouldOfferRegionAdoption(undefined, "reports", "eu-west-1")).toBe(false);
+		expect(shouldOfferRegionAdoption(connection(), "", "eu-west-1")).toBe(false);
+		expect(shouldOfferRegionAdoption(connection({ region: "EU-WEST-1" }), "reports", "eu-west-1")).toBe(false);
+		expect(shouldOfferRegionAdoption(connection({ provider: "minio" }), "reports", "eu-west-1")).toBe(false);
 	});
 });
 

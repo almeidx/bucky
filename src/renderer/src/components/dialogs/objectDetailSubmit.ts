@@ -1,4 +1,5 @@
 import type { BuckyApi } from "../../../../preload/api.js";
+import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
 import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { normalizedProviderError, userActionErrorMessage } from "../../app/state/appErrorState.js";
@@ -17,7 +18,6 @@ import {
 	metadataDialogHasInvalidUserMetadata,
 } from "./metadataRewriteValidationState.js";
 import { metadataValuesFromDialog } from "./metadataRewriteValues.js";
-import { boundedPresignExpiry } from "./presignSubmitPlanning.js";
 import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
 
 // Submit actions of the dialogs opened on one object of a tab's listing: metadata
@@ -189,6 +189,13 @@ function presignRequest(dialog: PresignDialogState): PresignRequest {
 		expiresInSeconds: boundedPresignExpiry(dialog.expires),
 		filename: dialog.filename.trim() || undefined,
 	};
+}
+
+function boundedPresignExpiry(value: number): number {
+	if (!Number.isFinite(value)) {
+		return DEFAULT_PRESIGN_SECONDS;
+	}
+	return Math.max(1, Math.min(Math.floor(value), MAX_SIGV4_PRESIGN_SECONDS));
 }
 
 /** Whether `current` is a presign dialog for `source` whose fields still produce `request`. */

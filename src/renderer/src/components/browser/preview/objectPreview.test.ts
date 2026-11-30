@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { BrowseTabState, HeadObjectDetails, NormalizedError, PreviewResult } from "../../../../../shared/types.js";
+import { invalidateObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
 import { resetAppSession } from "../../../state/appSession.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
 import { objectDetailsStore, setPreview } from "../../../state/objectDetailsStore.js";
@@ -11,7 +12,6 @@ import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { requestLifecycleStore } from "../../../state/requestLifecycleStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import type { ObjectDetailsDeps } from "../details/objectDetails.js";
 import { cancelPreview, clearDeletedPreviewState, closePreviewOverlay, previewObject } from "./objectPreview.js";
 
 type Preview = BuckyApi["preview"];
@@ -27,7 +27,7 @@ describe("previewObject", () => {
 		seedBrowser();
 		setPreview(textPreview({ title: "earlier.txt" }));
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		const requestId = await startedPreviewRequestId(api);
 
 		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, "manifest.json", false);
@@ -49,7 +49,7 @@ describe("previewObject", () => {
 		const api = installMockApi();
 		seedBrowser({ bucket: undefined });
 
-		await previewObject(detailsDeps(), "manifest.json");
+		await previewObject("manifest.json");
 
 		expect(api.headObject).not.toHaveBeenCalled();
 		expect(api.preview).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe("previewObject", () => {
 		});
 		const page = seedBrowser();
 
-		await previewObject(detailsDeps(), "manifest.json");
+		await previewObject("manifest.json");
 
 		expect(api.preview).not.toHaveBeenCalled();
 		expect(getObjectPage()).toEqual({
@@ -74,13 +74,15 @@ describe("previewObject", () => {
 	});
 
 	it("keeps preflight misses quiet while the selection is still active", async () => {
-		const api = installMockApi();
+		const api = installMockApi(undefined, {
+			headObject: vi.fn<BuckyApi["headObject"]>(async () => {
+				invalidateObjectDetailsRequest();
+				return manifestDetails();
+			}),
+		});
 		const page = seedBrowser();
 
-		await previewObject(
-			detailsDeps(() => false),
-			"manifest.json",
-		);
+		await previewObject("manifest.json");
 
 		expect(api.preview).not.toHaveBeenCalled();
 		expect(getObjectPage()).toBe(page);
@@ -106,7 +108,7 @@ describe("previewObject", () => {
 		});
 		seedBrowser();
 
-		await previewObject(detailsDeps(), "manifest.json");
+		await previewObject("manifest.json");
 
 		expect(objectDetailsStore.state.preview).toEqual({
 			kind: "error",
@@ -124,11 +126,10 @@ describe("previewObject", () => {
 			preview: vi.fn<Preview>().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise),
 		});
 		seedBrowser();
-		const deps = detailsDeps();
 
-		const firstDone = previewObject(deps, "manifest.json");
+		const firstDone = previewObject("manifest.json");
 		await startedPreviewRequestId(api);
-		const secondDone = previewObject(deps, "manifest.json");
+		const secondDone = previewObject("manifest.json");
 		await vi.waitFor(() => expect(api.preview).toHaveBeenCalledTimes(2));
 		const secondRequestId = vi.mocked(api.preview).mock.calls[1]![0].requestId;
 
@@ -158,7 +159,7 @@ describe("previewObject", () => {
 		const api = installMockApi(undefined, { preview: vi.fn<Preview>(() => fetch.promise) });
 		seedBrowser();
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		await startedPreviewRequestId(api);
 		seedTab({ bucket: "archive" });
 		settle(fetch);
@@ -175,7 +176,7 @@ describe("cancelPreview", () => {
 		const api = installMockApi(undefined, { preview: vi.fn<Preview>(() => fetch.promise) });
 		seedBrowser();
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		const requestId = await startedPreviewRequestId(api);
 		cancelPreview();
 
@@ -193,7 +194,7 @@ describe("cancelPreview", () => {
 	it("does nothing when no preview is loading", async () => {
 		const api = installMockApi();
 		seedBrowser();
-		await previewObject(detailsDeps(), "manifest.json");
+		await previewObject("manifest.json");
 		const shown = objectDetailsStore.state.preview;
 
 		cancelPreview();
@@ -212,7 +213,7 @@ describe("cancelPreview", () => {
 		});
 		const page = seedBrowser();
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		await startedPreviewRequestId(api);
 		cancelPreview();
 		fetch.resolve(textPreview());
@@ -228,7 +229,7 @@ describe("cancelPreview", () => {
 		const api = installMockApi(undefined, { preview: vi.fn<Preview>(() => fetch.promise) });
 		seedBrowser();
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		await startedPreviewRequestId(api);
 		resetAppSession();
 		seedBrowser();
@@ -247,7 +248,7 @@ describe("closePreviewOverlay", () => {
 		const api = installMockApi(undefined, { preview: vi.fn<Preview>(() => fetch.promise) });
 		seedBrowser();
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		const requestId = await startedPreviewRequestId(api);
 		closePreviewOverlay();
 
@@ -264,7 +265,7 @@ describe("closePreviewOverlay", () => {
 	it("closes a finished preview without canceling anything", async () => {
 		const api = installMockApi();
 		seedBrowser();
-		await previewObject(detailsDeps(), "manifest.json");
+		await previewObject("manifest.json");
 
 		closePreviewOverlay();
 
@@ -280,7 +281,7 @@ describe("clearDeletedPreviewState", () => {
 		const api = installMockApi(undefined, { preview: vi.fn<Preview>(() => fetch.promise) });
 		seedBrowser();
 
-		const done = previewObject(detailsDeps(), "manifest.json");
+		const done = previewObject("manifest.json");
 		const requestId = await startedPreviewRequestId(api);
 		clearDeletedPreviewState(new Set(["manifest.json"]), []);
 
@@ -302,7 +303,7 @@ describe("clearDeletedPreviewState", () => {
 			preview: vi.fn<Preview>(async () => textPreview({ title: "logs/manifest.json", text: "deleted preview" })),
 		});
 		seedBrowser();
-		await previewObject(detailsDeps(), "logs/manifest.json");
+		await previewObject("logs/manifest.json");
 		expect(objectDetailsStore.state.preview).toMatchObject({ text: "deleted preview" });
 		expect(objectDetailsStore.state.previewTarget).toMatchObject({ key: "logs/manifest.json" });
 
@@ -319,7 +320,7 @@ describe("clearDeletedPreviewState", () => {
 			preview: vi.fn<Preview>(() => fetch.promise),
 		});
 		seedBrowser();
-		const done = previewObject(detailsDeps(), "README.md");
+		const done = previewObject("README.md");
 		const requestId = await startedPreviewRequestId(api);
 		const currentPreview = textPreview({ title: "README.md", bytesFetched: 12, text: "keep preview" });
 		setPreview(currentPreview);
@@ -338,20 +339,6 @@ describe("clearDeletedPreviewState", () => {
 		expect(objectDetailsStore.state.preview).toBe(result);
 	});
 });
-
-// Stands in for the browser cleanup and bucket features, which hand these in
-// until they are module functions.
-function detailsDeps(isCurrentObjectDetailsLoad: ObjectDetailsDeps["isCurrentObjectDetailsLoad"] = () => true) {
-	let latestRequestId = 0;
-	return {
-		beginObjectDetailsLoad: () => {
-			latestRequestId += 1;
-			return latestRequestId;
-		},
-		isCurrentObjectDetailsLoad,
-		updateVisibleBucketStatus: vi.fn<ObjectDetailsDeps["updateVisibleBucketStatus"]>(),
-	} satisfies ObjectDetailsDeps;
-}
 
 async function startedPreviewRequestId(api: BuckyApi): Promise<string> {
 	await vi.waitFor(() => expect(api.preview).toHaveBeenCalled());

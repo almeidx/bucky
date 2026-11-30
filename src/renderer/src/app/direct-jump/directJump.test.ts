@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, DirectJumpResult, NormalizedError } from "../../../../shared/types.js";
+import { bucketListStore } from "../../state/bucketListStore.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import {
 	getFocusedRowId,
@@ -14,10 +15,11 @@ import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { invalidateDirectJumpRequest } from "../request-guards/requestGuards.js";
-import { type DirectJumpDeps, jumpPathFromTab } from "./directJump.js";
+import { jumpPathFromTab } from "./directJump.js";
 import { STALE_DIRECT_JUMP_STATUS } from "./directJumpState.js";
 
 type DirectJump = BuckyApi["directJump"];
+type ListBuckets = BuckyApi["listBuckets"];
 
 function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
 	return {
@@ -62,57 +64,54 @@ function bucketSwitchResult(): DirectJumpResult {
 function setup(
 	options: {
 		directJump?: DirectJump;
-		isRowSoftCeilingReached?: DirectJumpDeps["isRowSoftCeilingReached"];
-		loadBucketsWithVisibleBucket?: DirectJumpDeps["loadBucketsWithVisibleBucket"];
+		listBuckets?: ListBuckets;
+		rowSoftCeiling?: number;
 	} = {},
 ) {
-	const snapshot = makeSnapshot(makeState(tab()));
+	const base = makeSnapshot(makeState(tab()));
+	const snapshot = {
+		...base,
+		config: { ...base.config, rowSoftCeiling: options.rowSoftCeiling ?? base.config.rowSoftCeiling },
+	};
 	setRendererSnapshot(snapshot);
 	setObjectPage({ rows: [], isTruncated: false, loading: false, status: "Ready.", fullyLoaded: true });
 	const api = installMockApi(snapshot, {
 		directJump: options.directJump ?? vi.fn<DirectJump>(async () => bucketSwitchResult()),
+		listBuckets: options.listBuckets ?? vi.fn<ListBuckets>(async () => []),
 	});
-	const deps = {
-		cleanupActions: { clearInspectorDetails: vi.fn<() => void>() },
-		isRowSoftCeilingReached: vi.fn<DirectJumpDeps["isRowSoftCeilingReached"]>(
-			options.isRowSoftCeilingReached ?? (() => false),
-		),
-		loadBucketsWithVisibleBucket: vi.fn<DirectJumpDeps["loadBucketsWithVisibleBucket"]>(
-			options.loadBucketsWithVisibleBucket ?? (async () => undefined),
-		),
-		loadObjectDetailsForLocation: vi.fn<DirectJumpDeps["loadObjectDetailsForLocation"]>(async () => undefined),
-		openRowSoftCeilingDialog: vi.fn<DirectJumpDeps["openRowSoftCeilingDialog"]>(),
-		updateVisibleBucketStatus: vi.fn<DirectJumpDeps["updateVisibleBucketStatus"]>(),
-	};
-	return { api, deps, run: () => jumpPathFromTab(deps, tab(), "s3://logs/") };
+	return { api, run: () => jumpPathFromTab(tab(), "s3://logs/") };
 }
 
 describe("jumpPathFromTab", () => {
 	describe("staleness guards", () => {
 		it("does not update the tab when a bucket-switch result becomes stale after loading the visible bucket", async () => {
-			const { api, deps, run } = setup({
-				loadBucketsWithVisibleBucket: async () => invalidateDirectJumpRequest(),
+			const { api, run } = setup({
+				listBuckets: vi.fn<ListBuckets>(async () => {
+					invalidateDirectJumpRequest();
+					return [];
+				}),
 			});
 
 			await run();
 
-			expect(deps.loadBucketsWithVisibleBucket).toHaveBeenCalledWith(connectionId, "logs", "unverified", {
-				source: { tabId, connectionId },
-			});
+			expect(api.listBuckets).toHaveBeenCalledWith(connectionId);
+			expect(bucketListStore.state.buckets).toMatchObject([{ name: "logs", status: "unverified" }]);
 			expect(api.updateTab).not.toHaveBeenCalled();
 			expect(getObjectPage().status).toBe("Resolving path.");
 			expect(getDialogState()).toEqual({ kind: "none" });
 		});
 
 		it("writes stale status when the active tab changes after visible bucket loading", async () => {
-			const { api, deps, run } = setup({
-				loadBucketsWithVisibleBucket: async () =>
-					setRendererSnapshot(makeSnapshot(makeState(tab({ prefix: "archive/" })))),
+			const { api, run } = setup({
+				listBuckets: vi.fn<ListBuckets>(async () => {
+					setRendererSnapshot(makeSnapshot(makeState(tab({ prefix: "archive/" }))));
+					return [];
+				}),
 			});
 
 			await run();
 
-			expect(deps.loadBucketsWithVisibleBucket).toHaveBeenCalledOnce();
+			expect(api.listBuckets).toHaveBeenCalledOnce();
 			expect(api.updateTab).not.toHaveBeenCalled();
 			expect(getObjectPage().status).toBe(STALE_DIRECT_JUMP_STATUS);
 			expect(getDialogState()).toEqual({ kind: "none" });
@@ -126,7 +125,7 @@ describe("jumpPathFromTab", () => {
 				hint: "Remember the detected region.",
 				correctRegion: "eu-west-1",
 			};
-			const { api, deps, run } = setup({
+			const { api, run } = setup({
 				directJump: vi.fn<DirectJump>(async () => {
 					invalidateDirectJumpRequest();
 					throw regionMismatch;
@@ -136,7 +135,7 @@ describe("jumpPathFromTab", () => {
 			await run();
 
 			expect(getDialogState()).toEqual({ kind: "none" });
-			expect(deps.updateVisibleBucketStatus).not.toHaveBeenCalled();
+			expect(bucketListStore.state.buckets).toEqual([]);
 			expect(api.updateTab).not.toHaveBeenCalled();
 			expect(getObjectPage().status).toBe("Resolving path.");
 		});
@@ -160,12 +159,18 @@ describe("jumpPathFromTab", () => {
 		});
 
 		it("opens the row soft-ceiling dialog when direct jump rows reach the configured ceiling", async () => {
-			const { deps, run } = setup({ isRowSoftCeilingReached: () => true });
+			const jumped = bucketSwitchResult();
+			const { run } = setup({
+				directJump: vi.fn<DirectJump>(async () => ({
+					...jumped,
+					rows: jumped.rows && { ...jumped.rows, continuationToken: "page-2", isTruncated: true },
+				})),
+				rowSoftCeiling: 1,
+			});
 
 			await run();
 
-			expect(deps.isRowSoftCeilingReached).toHaveBeenCalledWith(1, false);
-			expect(deps.openRowSoftCeilingDialog).toHaveBeenCalledWith(1);
+			expect(getDialogState()).toMatchObject({ kind: "row-ceiling", loadedCount: 1 });
 			expect(getObjectPage().status).toBe("Loaded 1 rows; row soft ceiling reached.");
 		});
 	});

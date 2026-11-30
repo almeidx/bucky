@@ -3,27 +3,30 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type {
 	AppState,
+	BrowseLocation,
 	BrowseTabState,
+	BucketSummary,
 	ConnectionId,
 	HeadObjectDetails,
+	ListPrefixResult,
 	ObjectRow,
 	TabId,
 } from "../../../../../shared/types.js";
 import { resetAppSession } from "../../../state/appSession.js";
-import { isContextMenuOpen, showContextMenu } from "../../../state/contextMenuStore.js";
+import { bucketListStore } from "../../../state/bucketListStore.js";
+import { closeContextMenus, isContextMenuOpen, showContextMenu } from "../../../state/contextMenuStore.js";
 import { downloadDialog } from "../../../state/dialogSourceDialogTestFixtures.js";
-import type { DialogSource } from "../../../state/dialogSources.js";
 import { resetDialog, setDialog } from "../../../state/dialogStore.js";
 import { getInspectorDetails, setInspector } from "../../../state/objectDetailsStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { requestLifecycleStore } from "../../../state/requestLifecycleStore.js";
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
 import { objectMenu } from "../../menus/contextMenuTestFixtures.js";
 import { enqueueTabWrite } from "../view-state/viewState.js";
 import {
-	type BrowserNavigationInjected,
 	type HistoryMouseEvent,
 	navigateFromMouseButton,
 	navigateHistory,
@@ -34,6 +37,7 @@ import {
 	suppressNativeHistoryNavigation,
 } from "./browserNavigation.js";
 
+type ListPrefix = BuckyApi["listPrefix"];
 type UpdateTab = BuckyApi["updateTab"];
 
 const connectionId = "connection-1" as ConnectionId;
@@ -58,15 +62,6 @@ function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
 		selectedRowIds: [],
 		loaded: true,
 		...overrides,
-	};
-}
-
-function source(prefix: string): DialogSource {
-	return {
-		tabId,
-		connectionId,
-		bucket: "example-backups",
-		prefix,
 	};
 }
 
@@ -102,11 +97,23 @@ function stateWithTab(activeTab: BrowseTabState): AppState {
 	return { ...makeState(), activeTabId: activeTab.id, tabs: [activeTab] };
 }
 
+function listing(overrides: Partial<ListPrefixResult> = {}): ListPrefixResult {
+	return {
+		bucket: "example-backups",
+		prefix: "configs/",
+		rows: [],
+		isTruncated: false,
+		loadedCount: 0,
+		statusMessage: "End of prefix.",
+		...overrides,
+	};
+}
+
 /**
  * Seeds the stores with `activeTab` (or no active tab) plus a selection to be
  * cleared, and installs an api whose `updateTab` activates the written tab.
  */
-function setup(options: { activeTab?: BrowseTabState; updateTab?: UpdateTab } = {}) {
+function setup(options: { activeTab?: BrowseTabState; listPrefix?: ListPrefix; updateTab?: UpdateTab } = {}) {
 	const activeTab = "activeTab" in options ? options.activeTab : tab();
 	const initialState = activeTab ? stateWithTab(activeTab) : { ...makeState(), tabs: [] };
 	setRendererSnapshot(makeSnapshot(initialState));
@@ -115,16 +122,24 @@ function setup(options: { activeTab?: BrowseTabState; updateTab?: UpdateTab } = 
 	setFocusedRowId("object:configs/manifest.json");
 	showContextMenu(objectMenu());
 	const api = installMockApi(undefined, {
+		listBuckets: vi.fn<BuckyApi["listBuckets"]>(async () => []),
+		listPrefix: vi.fn<ListPrefix>(options.listPrefix ?? (async () => listing())),
 		updateTab: vi.fn<UpdateTab>(options.updateTab ?? (async (written) => stateWithTab(written))),
 	});
-	const injected = {
-		loadBucketsWithVisibleBucket: vi.fn<BrowserNavigationInjected["loadBucketsWithVisibleBucket"]>(
-			async () => undefined,
-		),
-		previewObject: vi.fn<BrowserNavigationInjected["previewObject"]>(async () => undefined),
-		refreshPrefix: vi.fn<BrowserNavigationInjected["refreshPrefix"]>(async () => undefined),
-	};
-	return { api, initialState, injected };
+	return { api, initialState };
+}
+
+/** The request that lists a navigation's destination; its id comes from a sequence shared by every request. */
+function listRequest(prefix: string, bucket = "example-backups") {
+	return { connectionId, bucket, prefix, requestId: expect.any(String) };
+}
+
+/** The tabs navigation persisted. Listing the destination writes the tab once more, as loaded. */
+function navigationWrites(api: BuckyApi): BrowseTabState[] {
+	return vi
+		.mocked(api.updateTab)
+		.mock.calls.map(([written]) => written)
+		.filter((written) => !written.loaded);
 }
 
 function expectSelectionKept(): void {
@@ -141,64 +156,66 @@ function expectSelectionCleared(): void {
 
 describe("browser navigation guards", () => {
 	it("does not navigate without an active loaded bucket tab", async () => {
-		const { api, injected } = setup({ activeTab: undefined });
+		const { api } = setup({ activeTab: undefined });
 
-		await navigateHistory("back", injected);
-		await navigateUp(injected);
-		await openRow(objectRow(), injected);
+		await navigateHistory("back");
+		await navigateUp();
+		await openRow(objectRow());
 
 		expect(api.updateTab).not.toHaveBeenCalled();
 		expectSelectionKept();
-		expect(injected.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
-		expect(injected.previewObject).not.toHaveBeenCalled();
+		expect(api.listBuckets).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
+		expect(api.headObject).not.toHaveBeenCalled();
 	});
 
 	it("does not navigate when no history target or parent prefix is available", async () => {
-		const { api, injected } = setup({ activeTab: tab({ prefix: "" }) });
+		const { api } = setup({ activeTab: tab({ prefix: "" }) });
 
-		await navigateHistory("back", injected);
-		await navigateHistory("forward", injected);
-		await navigateUp(injected);
+		await navigateHistory("back");
+		await navigateHistory("forward");
+		await navigateUp();
 
 		expect(api.updateTab).not.toHaveBeenCalled();
 		expectSelectionKept();
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
-		expect(injected.previewObject).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
+		expect(api.headObject).not.toHaveBeenCalled();
 	});
 
 	it("does not navigate when a bucket source cannot be built", async () => {
-		const { api, injected } = setup({
+		const { api } = setup({
 			activeTab: tab({
 				bucket: undefined,
 				historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
 			}),
 		});
 
-		await navigateHistory("back", injected);
-		await navigateUp(injected);
-		await openRow(objectRow(), injected);
+		await navigateHistory("back");
+		await navigateUp();
+		await openRow(objectRow());
 
 		expect(api.updateTab).not.toHaveBeenCalled();
 		expectSelectionKept();
-		expect(injected.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
-		expect(injected.previewObject.mock.calls).toEqual([["configs/manifest.json"]]);
+		expect(api.listBuckets).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
+		// The object row went to the preview, which has nothing to load without a bucket.
+		expect(api.headObject).not.toHaveBeenCalled();
+		expect(api.preview).not.toHaveBeenCalled();
 	});
 
 	it("does not navigate when navigation persistence is not current", async () => {
-		const { initialState, injected } = setup({
+		const { api, initialState } = setup({
 			activeTab: tab({ prefix: "configs/database/" }),
 			updateTab: async () => stateWithTab(tab({ prefix: "archive/" })),
 		});
 
-		await navigateUp(injected);
+		await navigateUp();
 
 		expect(getRendererSnapshot()?.state).toBe(initialState);
 		expectSelectionKept();
-		expect(injected.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
-		expect(injected.previewObject).not.toHaveBeenCalled();
+		expect(api.listBuckets).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
+		expect(api.headObject).not.toHaveBeenCalled();
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			loading: false,
@@ -209,7 +226,7 @@ describe("browser navigation guards", () => {
 
 describe("browser history navigation", () => {
 	it("navigates same-bucket history without visible-bucket loading", async () => {
-		const { api, injected } = setup({
+		const { api } = setup({
 			activeTab: tab({
 				prefix: "",
 				historyBack: [],
@@ -217,7 +234,7 @@ describe("browser history navigation", () => {
 			}),
 		});
 
-		await navigateHistory("forward", injected);
+		await navigateHistory("forward");
 
 		expect(api.updateTab).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -227,27 +244,26 @@ describe("browser history navigation", () => {
 			}),
 		);
 		expectSelectionCleared();
-		expect(injected.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
-		expect(injected.refreshPrefix).toHaveBeenCalledWith(
-			expect.objectContaining({ bucket: "example-backups", prefix: "configs/" }),
-			{
-				source: source("configs/"),
-				staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
-			},
-		);
+		expect(api.listBuckets).not.toHaveBeenCalled();
+		expect(api.listPrefix).toHaveBeenCalledExactlyOnceWith(listRequest("configs/"));
 	});
 
 	it("navigates history across buckets and loads the visible target bucket", async () => {
-		const { api, injected } = setup({
+		let bucketsWhileListing: BucketSummary[] | undefined;
+		const { api } = setup({
 			activeTab: tab({
 				bucket: "example-backups",
 				prefix: "configs/",
 				historyBack: [{ connectionId, bucket: "reports", prefix: "archive/" }],
 				historyForward: [],
 			}),
+			listPrefix: async () => {
+				bucketsWhileListing = bucketListStore.state.buckets;
+				return listing({ bucket: "reports", prefix: "archive/" });
+			},
 		});
 
-		await navigateHistory("back", injected);
+		await navigateHistory("back");
 
 		expect(api.updateTab).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -258,22 +274,15 @@ describe("browser history navigation", () => {
 			}),
 		);
 		expectSelectionCleared();
-		expect(injected.loadBucketsWithVisibleBucket).toHaveBeenCalledWith(connectionId, "reports", "unverified", {
-			source: { tabId, connectionId },
-		});
-		expect(injected.refreshPrefix).toHaveBeenCalledWith(
-			expect.objectContaining({ bucket: "reports", prefix: "archive/" }),
-			{
-				source: { ...source("archive/"), bucket: "reports" },
-				staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
-			},
-		);
+		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(connectionId);
+		expect(bucketsWhileListing).toMatchObject([{ name: "reports", status: "unverified" }]);
+		expect(api.listPrefix).toHaveBeenCalledExactlyOnceWith(listRequest("archive/", "reports"));
 	});
 });
 
 describe("browser parent navigation", () => {
 	it("navigates to the parent prefix after persisting tab state", async () => {
-		const { api, injected } = setup({
+		const { api } = setup({
 			activeTab: tab({
 				prefix: "configs/database/",
 				selectedKeys: ["configs/database/manifest.json"],
@@ -281,7 +290,7 @@ describe("browser parent navigation", () => {
 			}),
 		});
 
-		await navigateUp(injected);
+		await navigateUp();
 
 		expect(api.updateTab).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -300,29 +309,28 @@ describe("browser parent navigation", () => {
 			}),
 		);
 		expectSelectionCleared();
-		expect(injected.refreshPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" }), {
-			source: source("configs/"),
-			staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
-		});
+		expect(api.listPrefix).toHaveBeenCalledExactlyOnceWith(listRequest("configs/"));
 	});
 });
 
 describe("browser row opening", () => {
 	it("opens prefix rows through navigation and object rows through preview loading", async () => {
-		const { api, injected } = setup({ activeTab: tab({ prefix: "" }) });
+		const { api } = setup({ activeTab: tab({ prefix: "" }) });
 
-		await openRow(prefixRow("configs/"), injected);
+		await openRow(prefixRow("configs/"));
 		expectSelectionCleared();
-		await openRow(objectRow("configs/manifest.json"), injected);
+		await openRow(objectRow("configs/manifest.json"));
 
 		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/", loaded: false }));
-		expect(api.updateTab).toHaveBeenCalledTimes(1);
-		expect(injected.refreshPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" }), {
-			source: source("configs/"),
-			staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
-		});
-		expect(injected.refreshPrefix).toHaveBeenCalledTimes(1);
-		expect(injected.previewObject).toHaveBeenCalledWith("configs/manifest.json");
+		expect(navigationWrites(api)).toHaveLength(1);
+		expect(api.listPrefix).toHaveBeenCalledExactlyOnceWith(listRequest("configs/"));
+		expect(api.headObject).toHaveBeenCalledExactlyOnceWith(
+			connectionId,
+			"example-backups",
+			"configs/manifest.json",
+			false,
+		);
+		expect(api.preview).toHaveBeenCalledOnce();
 	});
 
 	it("opens prefix rows in fresh tabs without carrying the source view state", async () => {
@@ -333,9 +341,9 @@ describe("browser row opening", () => {
 			selectedRowIds: ["object:manifest.json"],
 			historyBack: [{ connectionId, bucket: "archive", prefix: "old/" }],
 		});
-		const { api, injected } = setup({ activeTab: currentTab });
+		const { api } = setup({ activeTab: currentTab });
 
-		await openFolderInNewTab(prefixRow("configs/"), injected);
+		await openFolderInNewTab(prefixRow("configs/"));
 
 		expect(api.updateTab).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -352,31 +360,37 @@ describe("browser row opening", () => {
 		);
 		const target = vi.mocked(api.updateTab).mock.calls[0]?.[0];
 		expect(target?.id).not.toBe(currentTab.id);
-		expect(injected.refreshPrefix).toHaveBeenCalledWith(target, {
-			source: expect.objectContaining({ prefix: "configs/" }),
-			staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
-		});
+		expect(api.listPrefix).toHaveBeenCalledExactlyOnceWith(listRequest("configs/"));
+		// Listing the destination persists the new tab, not the one it was opened from, as loaded.
+		expect(api.updateTab).toHaveBeenLastCalledWith({ ...target, loaded: true });
 		expectSelectionCleared();
 	});
 
 	it("ignores new-tab requests for object rows", async () => {
-		const { api, injected } = setup();
+		const { api } = setup();
 
-		await openFolderInNewTab(objectRow(), injected);
+		await openFolderInNewTab(objectRow());
 
 		expect(api.updateTab).not.toHaveBeenCalled();
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
 		expectSelectionKept();
 	});
 });
 
 describe("browser navigation persistence", () => {
 	it("waits for earlier tab writes before persisting the navigation", async () => {
-		const { api, injected } = setup({ activeTab: tab({ prefix: "" }) });
+		let whenListingStarted: { page: ObjectPageState; state: AppState | undefined } | undefined;
+		const { api } = setup({
+			activeTab: tab({ prefix: "" }),
+			listPrefix: async () => {
+				whenListingStarted = { page: getObjectPage(), state: getRendererSnapshot()?.state };
+				return listing();
+			},
+		});
 		const selection = Promise.withResolvers<void>();
 		void enqueueTabWrite(() => selection.promise);
 
-		const navigated = openRow(prefixRow("configs/"), injected);
+		const navigated = openRow(prefixRow("configs/"));
 		await Promise.resolve();
 		expect(api.updateTab).not.toHaveBeenCalled();
 
@@ -385,8 +399,8 @@ describe("browser navigation persistence", () => {
 
 		const target = vi.mocked(api.updateTab).mock.calls[0]?.[0];
 		expect(target).toMatchObject({ id: tabId, prefix: "configs/", loaded: false });
-		expect(getRendererSnapshot()?.state).toEqual(stateWithTab(target!));
-		expect(getObjectPage()).toEqual({
+		expect(whenListingStarted?.state).toEqual(stateWithTab(target!));
+		expect(whenListingStarted?.page).toEqual({
 			rows: [],
 			isTruncated: false,
 			loading: true,
@@ -397,11 +411,11 @@ describe("browser navigation persistence", () => {
 	});
 
 	it("reports a stale navigation when the active tab changed while it waited", async () => {
-		const { api, injected } = setup({ activeTab: tab({ prefix: "" }) });
+		const { api } = setup({ activeTab: tab({ prefix: "" }) });
 		const earlier = Promise.withResolvers<void>();
 		void enqueueTabWrite(() => earlier.promise);
 
-		const navigated = openRow(prefixRow("configs/"), injected);
+		const navigated = openRow(prefixRow("configs/"));
 		const movedState = stateWithTab(tab({ prefix: "archive/" }));
 		setRendererSnapshot(makeSnapshot(movedState));
 		earlier.resolve();
@@ -409,7 +423,7 @@ describe("browser navigation persistence", () => {
 
 		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getRendererSnapshot()?.state).toBe(movedState);
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
 		expectSelectionKept();
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
@@ -418,33 +432,49 @@ describe("browser navigation persistence", () => {
 		});
 	});
 
+	it("reports a stale navigation when the active tab changes while the destination is listed", async () => {
+		const { api } = setup({
+			activeTab: tab({ prefix: "" }),
+			listPrefix: async () => {
+				setRendererSnapshot(makeSnapshot(stateWithTab(tab({ prefix: "archive/" }))));
+				return listing();
+			},
+		});
+
+		await openRow(prefixRow("configs/"));
+
+		// Only the navigation wrote the tab: the listing it no longer belongs to does not mark it loaded.
+		expect(api.updateTab).toHaveBeenCalledOnce();
+		expect(getObjectPage()).toMatchObject({ loading: false, status: STALE_PREFIX_NAVIGATION_STATUS });
+	});
+
 	it("labels still-active navigation failures", async () => {
-		const { initialState, injected } = setup({
+		const { api, initialState } = setup({
 			activeTab: tab({ prefix: "" }),
 			updateTab: async () => {
 				throw new Error("State store unavailable.");
 			},
 		});
 
-		await openRow(prefixRow("configs/"), injected);
+		await openRow(prefixRow("configs/"));
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			status: "Navigation update failed: State store unavailable.",
 		});
 
-		await openFolderInNewTab(prefixRow("configs/"), injected);
+		await openFolderInNewTab(prefixRow("configs/"));
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			status: "Open folder in new tab failed: State store unavailable.",
 		});
 
 		expect(getRendererSnapshot()?.state).toBe(initialState);
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
 		expectSelectionKept();
 	});
 
 	it("reports a failed navigation as stale when the active tab changed meanwhile", async () => {
-		const { injected } = setup({
+		const { api } = setup({
 			activeTab: tab({ prefix: "" }),
 			updateTab: async () => {
 				setRendererSnapshot(makeSnapshot(stateWithTab(tab({ prefix: "archive/" }))));
@@ -452,20 +482,18 @@ describe("browser navigation persistence", () => {
 			},
 		});
 
-		await openRow(prefixRow("configs/"), injected);
+		await openRow(prefixRow("configs/"));
 
 		expect(getObjectPage()).toEqual({
 			...objectPage(),
 			loading: false,
 			status: STALE_PREFIX_NAVIGATION_STATUS,
 		});
-		expect(injected.refreshPrefix).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
 	});
 });
 
 describe("browser history mouse navigation", () => {
-	type Navigate = Parameters<typeof navigateFromMouseButton>[1];
-
 	function mouseEvent({
 		button,
 		onPreventDefault,
@@ -484,6 +512,38 @@ describe("browser history mouse navigation", () => {
 		};
 	}
 
+	function location(prefix: string): BrowseLocation {
+		return { connectionId, bucket: "example-backups", prefix };
+	}
+
+	/** Seeds a tab with history in both directions and nothing open that would gate the mouse buttons. */
+	function setupHistory(): BuckyApi {
+		const { api } = setup({
+			activeTab: tab({
+				prefix: "current/",
+				historyBack: [location("back-3/"), location("back-2/"), location("back-1/")],
+				historyForward: [location("forward-1/")],
+			}),
+		});
+		closeContextMenus();
+		return api;
+	}
+
+	/**
+	 * Presses a history mouse button and lets the navigation it may have started finish: the button
+	 * handler does not wait for it, and the next press navigates from the tab the previous one left.
+	 */
+	async function press(event: HistoryMouseEvent): Promise<void> {
+		navigateFromMouseButton(event);
+		await enqueueTabWrite(async () => undefined);
+		await vi.waitFor(() => expect(requestLifecycleStore.state.pageListRequest).toBeUndefined(), { interval: 1 });
+	}
+
+	/** Where the mouse buttons navigated to, in order. */
+	function navigatedPrefixes(api: BuckyApi): string[] {
+		return navigationWrites(api).map((written) => written.prefix);
+	}
+
 	it("suppresses native browser history navigation for back and forward mouse buttons", () => {
 		const backEvent = mouseEvent({ button: 3 });
 		const forwardEvent = mouseEvent({ button: 4 });
@@ -498,17 +558,18 @@ describe("browser history mouse navigation", () => {
 		expect(middleEvent.preventDefault).not.toHaveBeenCalled();
 	});
 
-	it("ignores non-history mouse buttons without preventing default navigation", () => {
-		const navigate = vi.fn<Navigate>();
+	it("ignores non-history mouse buttons without preventing default navigation", async () => {
+		const api = setupHistory();
 		const event = mouseEvent({ button: 1 });
 
-		navigateFromMouseButton(event, navigate);
+		await press(event);
 
 		expect(event.preventDefault).not.toHaveBeenCalled();
-		expect(navigate).not.toHaveBeenCalled();
+		expect(navigatedPrefixes(api)).toEqual([]);
 	});
 
-	it("prevents default before cleanup gating history mouse navigation", () => {
+	it("prevents default before cleanup gating history mouse navigation", async () => {
+		const api = setupHistory();
 		const order: string[] = [];
 		const overlay = document.createElement("div");
 		overlay.setAttribute("data-preview-overlay", "");
@@ -519,104 +580,103 @@ describe("browser history mouse navigation", () => {
 			order.push("ignore-check");
 			return querySelector(selectors);
 		});
-		const navigate = vi.fn<Navigate>();
 
-		navigateFromMouseButton(
-			mouseEvent({ button: 3, timeStamp: 1_000, onPreventDefault: () => order.push("prevent") }),
-			navigate,
-		);
+		await press(mouseEvent({ button: 3, timeStamp: 1_000, onPreventDefault: () => order.push("prevent") }));
 
 		expect(order).toEqual(["prevent", "ignore-check"]);
-		expect(navigate).not.toHaveBeenCalled();
+		expect(navigatedPrefixes(api)).toEqual([]);
 
 		overlayCheck.mockRestore();
 		overlay.remove();
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_005 }), navigate);
+		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
 
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("back");
+		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
 	});
 
-	it("does not record history mouse events ignored behind a dialog", () => {
-		const navigate = vi.fn<Navigate>();
+	it("does not record history mouse events ignored behind a dialog", async () => {
+		const api = setupHistory();
 		setDialog(downloadDialog());
 		const ignored = mouseEvent({ button: 3, timeStamp: 1_000 });
 
-		navigateFromMouseButton(ignored, navigate);
+		await press(ignored);
 
 		expect(ignored.preventDefault).toHaveBeenCalledOnce();
-		expect(navigate).not.toHaveBeenCalled();
+		expect(navigatedPrefixes(api)).toEqual([]);
 
 		resetDialog();
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_005 }), navigate);
+		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
 
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("back");
+		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
 	});
 
-	it("navigates back for the back history mouse button", () => {
-		const navigate = vi.fn<Navigate>();
+	it("navigates back for the back history mouse button", async () => {
+		const api = setupHistory();
 		const event = mouseEvent({ button: 3, timeStamp: 1_000 });
 
-		navigateFromMouseButton(event, navigate);
+		await press(event);
 
 		expect(event.preventDefault).toHaveBeenCalledOnce();
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("back");
+		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
 	});
 
-	it("navigates forward for the forward history mouse button", () => {
-		const navigate = vi.fn<Navigate>();
+	it("navigates forward for the forward history mouse button", async () => {
+		const api = setupHistory();
 
-		navigateFromMouseButton(mouseEvent({ button: 4, timeStamp: 1_000 }), navigate);
+		await press(mouseEvent({ button: 4, timeStamp: 1_000 }));
 
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("forward");
+		expect(navigatedPrefixes(api)).toEqual(["forward-1/"]);
 	});
 
-	it("suppresses duplicate mouseup and auxclick events from the same button", () => {
-		const navigate = vi.fn<Navigate>();
+	it("suppresses duplicate mouseup and auxclick events from the same button", async () => {
+		const api = setupHistory();
 		const mouseUp = mouseEvent({ button: 3, timeStamp: 1_000 });
 		const duplicateAuxClick = mouseEvent({ button: 3, timeStamp: 1_005 });
 
-		navigateFromMouseButton(mouseUp, navigate);
-		navigateFromMouseButton(duplicateAuxClick, navigate);
+		await press(mouseUp);
+		await press(duplicateAuxClick);
 
 		expect(mouseUp.preventDefault).toHaveBeenCalledOnce();
 		expect(duplicateAuxClick.preventDefault).toHaveBeenCalledOnce();
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("back");
+		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
 
 		// The dropped duplicate did not restart the window, which is measured from the first event.
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_250 }), navigate);
+		await press(mouseEvent({ button: 3, timeStamp: 1_250 }));
 
-		expect(navigate).toHaveBeenCalledTimes(2);
+		expect(navigatedPrefixes(api)).toEqual(["back-1/", "back-2/"]);
 	});
 
-	it("records a later same-button event outside the duplicate window", () => {
-		const navigate = vi.fn<Navigate>();
+	it("records a later same-button event outside the duplicate window", async () => {
+		const api = setupHistory();
 
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_000 }), navigate);
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_250 }), navigate);
+		await press(mouseEvent({ button: 3, timeStamp: 1_000 }));
+		await press(mouseEvent({ button: 3, timeStamp: 1_250 }));
 
-		expect(navigate).toHaveBeenCalledTimes(2);
+		expect(navigatedPrefixes(api)).toEqual(["back-1/", "back-2/"]);
 
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_499 }), navigate);
+		await press(mouseEvent({ button: 3, timeStamp: 1_499 }));
 
-		expect(navigate).toHaveBeenCalledTimes(2);
+		expect(navigatedPrefixes(api)).toEqual(["back-1/", "back-2/"]);
 	});
 
-	it("navigates for different history buttons inside the duplicate window", () => {
-		const navigate = vi.fn<Navigate>();
+	it("navigates for different history buttons inside the duplicate window", async () => {
+		const api = setupHistory();
 
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_000 }), navigate);
-		navigateFromMouseButton(mouseEvent({ button: 4, timeStamp: 1_005 }), navigate);
+		await press(mouseEvent({ button: 3, timeStamp: 1_000 }));
+		await press(mouseEvent({ button: 4, timeStamp: 1_005 }));
 
-		expect(navigate.mock.calls).toEqual([["back"], ["forward"]]);
+		// Forward from the back destination returns to where the first press left.
+		expect(navigatedPrefixes(api)).toEqual(["back-1/", "current/"]);
 	});
 
-	it("forgets the last history mouse event when the app session resets", () => {
-		const navigate = vi.fn<Navigate>();
+	it("forgets the last history mouse event when the app session resets", async () => {
+		const before = setupHistory();
+		await press(mouseEvent({ button: 3, timeStamp: 1_000 }));
+		expect(navigatedPrefixes(before)).toEqual(["back-1/"]);
 
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_000 }), navigate);
 		resetAppSession();
-		navigateFromMouseButton(mouseEvent({ button: 3, timeStamp: 1_005 }), navigate);
+		const after = setupHistory();
+		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
 
-		expect(navigate).toHaveBeenCalledTimes(2);
+		expect(navigatedPrefixes(after)).toEqual(["back-1/"]);
 	});
 });

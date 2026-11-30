@@ -9,7 +9,7 @@ import { setPreview, setPreviewTarget } from "../../../state/objectDetailsStore.
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { setPreviewRequest } from "../../../state/requestLifecycleStore.js";
-import { loadObjectDetailsForLocation, type ObjectDetailsDeps } from "../details/objectDetails.js";
+import { loadObjectDetailsForLocation } from "../details/objectDetails.js";
 
 interface PreviewFetch {
 	requestId: string;
@@ -25,12 +25,12 @@ onAppSessionReset(() => {
 	currentFetch = undefined;
 });
 
-export async function previewObject(deps: ObjectDetailsDeps, key: string): Promise<void> {
+export async function previewObject(key: string): Promise<void> {
 	const source = dialogSourceFromTab(getRendererActiveTab());
 	if (!source) {
 		return;
 	}
-	const details = await loadObjectDetailsForLocation(deps, source.connectionId, source.bucket, key, false, source);
+	const details = await loadObjectDetailsForLocation(source.connectionId, source.bucket, key, false, source);
 	if (!details) {
 		if (!isActiveDialogSource(getRendererActiveTab(), source)) {
 			setObjectPage((current) => ({

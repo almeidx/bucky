@@ -8,15 +8,11 @@ import { type DialogState, getDialogState, setDialog } from "../../state/dialogS
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { buckyApi } from "../buckyApi.js";
-import { type DirectJumpDeps, jumpPathFromTab } from "../direct-jump/directJump.js";
+import { jumpPathFromTab } from "../direct-jump/directJump.js";
 import { refreshPrefix } from "../prefixes/prefixListing.js";
-import type { PrefixListingDeps } from "../prefixes/prefixPageListTypes.js";
 import { userActionErrorMessage } from "../state/appErrorState.js";
 
 type RegionMismatchDialog = Extract<DialogState, { kind: "region-mismatch" }>;
-
-/** The retry after adoption goes through direct jump or prefix listing, so it needs what those still receive. */
-export type RegionAdoptionDeps = DirectJumpDeps & PrefixListingDeps;
 
 interface RegionAdoptionRetryTarget {
 	retryPath?: string;
@@ -31,7 +27,7 @@ export const STALE_REGION_ADOPTION_STATUS = "The original location changed, so t
  * retries the path jump or prefix listing that failed, provided its location is
  * still the active one.
  */
-export async function confirmRegionAdoption(deps: RegionAdoptionDeps): Promise<void> {
+export async function confirmRegionAdoption(): Promise<void> {
 	const regionDialog = getDialogState();
 	if (regionDialog.kind !== "region-mismatch") {
 		return;
@@ -68,10 +64,10 @@ export async function confirmRegionAdoption(deps: RegionAdoptionDeps): Promise<v
 	}
 	const retryOptions = { feedbackTarget: regionDialog.feedbackTarget, regionAdoptionAttempted: true };
 	if (retryTarget.retryPath !== undefined) {
-		await jumpPathFromTab(deps, retryTarget.retryTab, retryTarget.retryPath, retryOptions);
+		await jumpPathFromTab(retryTarget.retryTab, retryTarget.retryPath, retryOptions);
 		return;
 	}
-	await refreshPrefix(deps, retryTarget.retryTab, retryOptions);
+	await refreshPrefix(retryTarget.retryTab, retryOptions);
 }
 
 function closeStaleRegionMismatchDialog(regionDialog: RegionMismatchDialog): boolean {

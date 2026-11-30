@@ -6,12 +6,14 @@ import type {
 	NormalizedError,
 	ObjectRow,
 } from "../../../../shared/types.js";
+import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { setOpeningBucket } from "../../state/appUiStore.js";
 import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+import { updateVisibleBucketStatus } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
 import { promptForRegionAdoption } from "../region-adoption/regionAdoptionPromptState.js";
 import {
@@ -26,7 +28,7 @@ import {
 } from "../request-guards/requestGuards.js";
 import { mergeRows } from "../state/appCollectionState.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
-import type { PrefixListingDeps, RegionRetryOptions } from "./prefixPageListTypes.js";
+import type { RegionRetryOptions } from "./prefixPageListTypes.js";
 import {
 	loadingPrefixObjectPage,
 	prefixRefreshFailureState,
@@ -38,11 +40,7 @@ import {
 } from "./prefixRefreshState.js";
 
 /** Lists the first page of `tab`'s prefix into the object page and persists the tab as loaded. */
-export async function refreshPrefix(
-	deps: PrefixListingDeps,
-	tab: BrowseTabState,
-	retryOptions: RegionRetryOptions = {},
-): Promise<void> {
+export async function refreshPrefix(tab: BrowseTabState, retryOptions: RegionRetryOptions = {}): Promise<void> {
 	const { bucket, connectionId } = tab;
 	if (!connectionId || !bucket) {
 		return;
@@ -63,7 +61,7 @@ export async function refreshPrefix(
 			prefix: tab.prefix,
 			requestId: cancelState.requestId,
 		});
-		await applyRefreshedPrefix(deps, tab, bucket, options, cancelState, result);
+		await applyRefreshedPrefix(tab, bucket, options, cancelState, result);
 	} catch (error) {
 		if (stopForSettledPageListRequest(cancelState, options)) {
 			return;
@@ -72,7 +70,7 @@ export async function refreshPrefix(
 			return;
 		}
 		const failure = prefixRefreshFailureState(error);
-		deps.updateVisibleBucketStatus(bucket, "error", failure.normalized);
+		updateVisibleBucketStatus(bucket, "error", failure.normalized);
 		setObjectPage((current) => ({ ...current, loading: false, status: failure.status }));
 	} finally {
 		finishPageListRequest(cancelState);
@@ -80,7 +78,6 @@ export async function refreshPrefix(
 }
 
 async function applyRefreshedPrefix(
-	deps: PrefixListingDeps,
 	tab: BrowseTabState,
 	bucket: string,
 	options: RegionRetryOptions,
@@ -90,11 +87,11 @@ async function applyRefreshedPrefix(
 	if (stopForSettledPageListRequest(cancelState, options)) {
 		return;
 	}
-	const reachedCeiling = deps.isRowSoftCeilingReached(result.rows.length, result.isTruncated);
+	const reachedCeiling = isRowSoftCeilingReached(result.rows.length, result.isTruncated);
 	setObjectPage(refreshedPrefixObjectPage(result, reachedCeiling));
-	deps.updateVisibleBucketStatus(bucket, "verified");
+	updateVisibleBucketStatus(bucket, "verified");
 	if (reachedCeiling) {
-		deps.openRowSoftCeilingDialog(result.rows.length);
+		openRowSoftCeilingDialog(result.rows.length);
 	}
 	const nextTab = options.restoreSelection ? restoredPrefixTab(tab, result.rows) : refreshedPrefixTab(tab);
 	if (!isCurrentPageListRequest(cancelState) || showStalePrefixRefreshStatus(options)) {
@@ -120,7 +117,7 @@ async function applyRefreshedPrefix(
 }
 
 /** Appends the next page of the active tab's prefix, unless that page is already being fetched. */
-export async function prefetchNextPage(deps: PrefixListingDeps): Promise<void> {
+export async function prefetchNextPage(): Promise<void> {
 	const tab = getRendererActiveTab();
 	const page = getObjectPage();
 	const { continuationToken } = page;
@@ -132,9 +129,9 @@ export async function prefetchNextPage(deps: PrefixListingDeps): Promise<void> {
 	if (isPrefetchContinuationActive(continuationToken)) {
 		return;
 	}
-	if (deps.isRowSoftCeilingReached(page.rows.length, page.isTruncated)) {
+	if (isRowSoftCeilingReached(page.rows.length, page.isTruncated)) {
 		setObjectPage(prefetchRowSoftCeilingObjectPage);
-		deps.openRowSoftCeilingDialog(page.rows.length);
+		openRowSoftCeilingDialog(page.rows.length);
 		return;
 	}
 	setPrefetchContinuation(continuationToken);
@@ -157,18 +154,18 @@ export async function prefetchNextPage(deps: PrefixListingDeps): Promise<void> {
 			return;
 		}
 		const rows = mergeRows(getObjectPage().rows, result.rows);
-		const reachedCeiling = deps.isRowSoftCeilingReached(rows.length, result.isTruncated);
+		const reachedCeiling = isRowSoftCeilingReached(rows.length, result.isTruncated);
 		setObjectPage(prefetchedNextPageObjectPage(rows, result, reachedCeiling));
-		deps.updateVisibleBucketStatus(bucket, "verified");
+		updateVisibleBucketStatus(bucket, "verified");
 		if (reachedCeiling) {
-			deps.openRowSoftCeilingDialog(rows.length);
+			openRowSoftCeilingDialog(rows.length);
 		}
 	} catch (error) {
 		if (stopForSettledPageListRequest(cancelState, options)) {
 			return;
 		}
 		const failure = prefixPrefetchFailureState(error);
-		deps.updateVisibleBucketStatus(bucket, "error", failure.normalized);
+		updateVisibleBucketStatus(bucket, "error", failure.normalized);
 		setObjectPage((current) => ({
 			...current,
 			continuationMessage: failure.status,

@@ -1,24 +1,26 @@
 import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import {
+	copyBucketName,
+	copyInspectorField,
+	copyInspectorRawKey,
+	copyInspectorS3Uri,
+	copySelection,
+} from "../../../commands/clipboard.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
+import { getInspectorDetails } from "../../../state/objectDetailsStore.js";
 import { getActiveObjectSelection } from "../../../state/objectSelectionStoreSelectors.js";
+import { getObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
+import { requestDownload } from "../../transfers/downloadActions.js";
+import { previewObject } from "../preview/objectPreview.js";
+import { matchingInspectorDetails } from "./inspectorSelectionModel.js";
+import { loadInspector, openMetadataDialog, openPresignDialog, openTagsDialog } from "./objectDetails.js";
 
+/** What the inspector panel still receives from object operations, which are not module functions yet. */
 export interface InspectorPanelActionsOptions {
-	inspector: () => HeadObjectDetails | undefined;
 	calculateFolderSize: (rows: readonly ObjectRow[], source?: DialogSource) => void | Promise<void>;
-	copyBucketName: () => void | Promise<void>;
-	copyInspectorField: (label: string, value: string) => void | Promise<void>;
-	copyInspectorRawKey: () => void | Promise<void>;
-	copyInspectorS3Uri: () => void | Promise<void>;
-	copySelection: (kind: "key" | "uri" | "public-url") => void | Promise<void>;
-	loadInspector: (key: string) => void | Promise<void>;
-	openMetadataDialog: (key: string) => void | Promise<void>;
-	openPresignDialog: (key: string) => void | Promise<void>;
 	openRenameDialog: () => void;
-	openTagsDialog: (key: string) => void | Promise<void>;
-	previewObject: (key: string) => void | Promise<void>;
 	requestDelete: () => void | Promise<void>;
-	requestDownload: () => void | Promise<void>;
 }
 
 export interface InspectorPanelActions {
@@ -40,26 +42,11 @@ export interface InspectorPanelActions {
 	onTags: () => void;
 }
 
-// TRANSITIONAL(untangle): remove with app/controller. Every option is still
-// handed in: clipboard, object operations and downloads are not module
-// functions yet, and the object details actions arrive bound to their own
-// injected dependencies.
+// TRANSITIONAL(untangle): remove with app/controller
 export function useInspectorPanelActions({
-	inspector,
 	calculateFolderSize,
-	copyBucketName,
-	copyInspectorField,
-	copyInspectorRawKey,
-	copyInspectorS3Uri,
-	copySelection,
-	loadInspector,
-	openMetadataDialog,
-	openPresignDialog,
 	openRenameDialog,
-	openTagsDialog,
-	previewObject,
 	requestDelete,
-	requestDownload,
 }: InspectorPanelActionsOptions): InspectorPanelActions {
 	return {
 		onCalculateSize: () => {
@@ -73,12 +60,12 @@ export function useInspectorPanelActions({
 		onCopyField: (label, value) => void copyInspectorField(label, value),
 		onCopyKeys: () => void copySelection("key"),
 		onCopyRawKey: () => {
-			if (inspector()) {
+			if (shownInspectorDetails()) {
 				void copyInspectorRawKey();
 			}
 		},
 		onCopyPublicUrl: () => {
-			const details = inspector();
+			const details = shownInspectorDetails();
 			const { activeTab, selectedRows } = getActiveObjectSelection();
 			if (
 				details &&
@@ -90,7 +77,7 @@ export function useInspectorPanelActions({
 			}
 		},
 		onCopyS3Uri: () => {
-			if (inspector()) {
+			if (shownInspectorDetails()) {
 				void copyInspectorS3Uri();
 			}
 		},
@@ -98,19 +85,19 @@ export function useInspectorPanelActions({
 		onDelete: () => void requestDelete(),
 		onDownload: () => void requestDownload(),
 		onMetadata: () => {
-			const details = inspector();
+			const details = shownInspectorDetails();
 			if (details) {
 				void openMetadataDialog(details.key);
 			}
 		},
 		onPresign: () => {
-			const details = inspector();
+			const details = shownInspectorDetails();
 			if (details) {
 				void openPresignDialog(details.key);
 			}
 		},
 		onPreview: () => {
-			const details = inspector();
+			const details = shownInspectorDetails();
 			if (details) {
 				void previewObject(details.key);
 			}
@@ -118,10 +105,17 @@ export function useInspectorPanelActions({
 		onRename: () => openRenameDialog(),
 		onRetryDetails: (key) => void loadInspector(key),
 		onTags: () => {
-			const details = inspector();
+			const details = shownInspectorDetails();
 			if (details) {
 				void openTagsDialog(details.key);
 			}
 		},
 	};
+}
+
+// Which object the inspector is showing is a question about now, so it is read
+// when an action fires rather than captured at render.
+function shownInspectorDetails(): HeadObjectDetails | undefined {
+	const { activeTab, selectedRows } = getActiveObjectSelection();
+	return matchingInspectorDetails(activeTab, selectedRows, getInspectorDetails(), getObjectDetailsRequest());
 }

@@ -1,14 +1,9 @@
 import { createDefaultTab } from "../../../../../shared/modelDefaults.js";
 import { parentPrefixFor } from "../../../../../shared/modelPathHelpers.js";
-import type {
-	AppState,
-	BrowseLocation,
-	BrowseTabState,
-	BucketSummary,
-	ConnectionId,
-	ObjectRow,
-} from "../../../../../shared/types.js";
+import type { AppState, BrowseLocation, BrowseTabState, ConnectionId, ObjectRow } from "../../../../../shared/types.js";
+import { loadBucketsWithVisibleBucket } from "../../../app/buckets/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
+import { refreshPrefix } from "../../../app/prefixes/prefixListing.js";
 import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import {
@@ -19,41 +14,21 @@ import {
 } from "../../../state/browseTabNavigationHelpers.js";
 import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
-import type { ConnectionDialogSource, DialogSource } from "../../../state/dialogSources.js";
+import type { DialogSource } from "../../../state/dialogSources.js";
 import { isActiveDialogSourceInState } from "../../../state/dialogSourceStateGuards.js";
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { clearBrowserSelection, shouldIgnoreHistoryMouseNavigation } from "../cleanup/browserCleanup.js";
+import { previewObject } from "../preview/objectPreview.js";
 import { enqueueTabWrite } from "../view-state/viewState.js";
 
 export const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
 
 export type BrowserNavigationDirection = "back" | "forward";
 
-/**
- * Actions owned by the listing, bucket-list and preview features, passed in by
- * the caller until those features export them as module functions.
- */
-export interface BrowserNavigationInjected {
-	loadBucketsWithVisibleBucket: (
-		connectionId: ConnectionId,
-		bucket: string,
-		status: BucketSummary["status"],
-		options: { source: ConnectionDialogSource },
-	) => Promise<void>;
-	previewObject: (key: string) => Promise<void>;
-	refreshPrefix: (tab: BrowseTabState, options: { source?: DialogSource; staleStatus: string }) => Promise<void>;
-}
-
 const NAVIGATION_FAILURE_LABEL = "Navigation update failed";
 
-export async function navigateHistory(
-	direction: BrowserNavigationDirection,
-	{
-		loadBucketsWithVisibleBucket,
-		refreshPrefix,
-	}: Pick<BrowserNavigationInjected, "loadBucketsWithVisibleBucket" | "refreshPrefix">,
-): Promise<void> {
+export async function navigateHistory(direction: BrowserNavigationDirection): Promise<void> {
 	const tab = getRendererActiveTab();
 	const source = dialogSourceFromTab(tab);
 	const target = tab && historyNavigationTarget(tab, direction);
@@ -76,34 +51,28 @@ export async function navigateHistory(
 	});
 }
 
-export async function navigateUp(injected: Pick<BrowserNavigationInjected, "refreshPrefix">): Promise<void> {
+export async function navigateUp(): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab?.prefix) {
 		return;
 	}
-	await navigateFromTab(tab, prefixNavigationTab(tab, parentPrefixFor(tab.prefix)), injected);
+	await navigateFromTab(tab, prefixNavigationTab(tab, parentPrefixFor(tab.prefix)));
 }
 
 /** Opens a folder row in the active tab, or previews an object row. */
-export async function openRow(
-	row: ObjectRow,
-	{ previewObject, refreshPrefix }: Pick<BrowserNavigationInjected, "previewObject" | "refreshPrefix">,
-): Promise<void> {
+export async function openRow(row: ObjectRow): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab) {
 		return;
 	}
 	if (row.type === "prefix") {
-		await navigateFromTab(tab, prefixNavigationTab(tab, row.key), { refreshPrefix });
+		await navigateFromTab(tab, prefixNavigationTab(tab, row.key));
 		return;
 	}
 	await previewObject(row.key);
 }
 
-export async function openFolderInNewTab(
-	row: ObjectRow,
-	injected: Pick<BrowserNavigationInjected, "refreshPrefix">,
-): Promise<void> {
+export async function openFolderInNewTab(row: ObjectRow): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab || row.type !== "prefix") {
 		return;
@@ -111,7 +80,6 @@ export async function openFolderInNewTab(
 	await navigateFromTab(
 		tab,
 		{ ...createDefaultTab(), connectionId: tab.connectionId, bucket: tab.bucket, prefix: row.key },
-		injected,
 		"Open folder in new tab failed",
 	);
 }
@@ -119,7 +87,6 @@ export async function openFolderInNewTab(
 async function navigateFromTab(
 	tab: BrowseTabState,
 	nextTab: BrowseTabState,
-	{ refreshPrefix }: Pick<BrowserNavigationInjected, "refreshPrefix">,
 	failureLabel = NAVIGATION_FAILURE_LABEL,
 ): Promise<void> {
 	const source = dialogSourceFromTab(tab);
@@ -252,14 +219,8 @@ export function suppressNativeHistoryNavigation(event: HistoryMouseEvent): void 
 	}
 }
 
-/**
- * Navigates tab history for a back/forward mouse button event.
- * `navigate` is `navigateHistory` with its injected actions already supplied.
- */
-export function navigateFromMouseButton(
-	event: HistoryMouseEvent,
-	navigate: (direction: BrowserNavigationDirection) => void | Promise<void>,
-): void {
+/** Navigates tab history for a back/forward mouse button event. */
+export function navigateFromMouseButton(event: HistoryMouseEvent): void {
 	const direction = historyMouseDirection(event.button);
 	if (!direction) {
 		return;
@@ -275,5 +236,5 @@ export function navigateFromMouseButton(
 		return;
 	}
 	lastHistoryMouseEvent = { button: event.button, timeStamp: event.timeStamp };
-	void navigate(direction);
+	void navigateHistory(direction);
 }

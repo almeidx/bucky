@@ -7,6 +7,7 @@ import type {
 	RendererSnapshot,
 	UpdateConnectionInput,
 } from "../../../../shared/types.js";
+import { clearInspectorDetails } from "../../components/browser/cleanup/browserCleanup.js";
 import { isLocalPinnedBucketRemoval } from "../../components/dialogs/dialogHelpers.js";
 import { setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
@@ -54,10 +55,8 @@ export function requestDeleteBucket(bucket: BucketSummary, source: ConnectionDia
  * Carries out the open delete-bucket confirmation: deletes the bucket at the
  * provider, or only unpins one that is pinned locally and not verified, then
  * clears every saved tab that pointed at it.
- *
- * `clearInspectorDetails` is passed in until browser cleanup is a module.
  */
-export async function confirmDeleteBucket(clearInspectorDetails: () => void): Promise<void> {
+export async function confirmDeleteBucket(): Promise<void> {
 	const plan = planBucketDeleteConfirmation(getDialogState(), getRendererActiveTab(), getRendererSnapshot());
 	if (plan.kind === "noop") {
 		return;
@@ -67,7 +66,7 @@ export async function confirmDeleteBucket(clearInspectorDetails: () => void): Pr
 		return;
 	}
 	if (await executeBucketDelete(plan)) {
-		await completeBucketDelete(plan, clearInspectorDetails);
+		await completeBucketDelete(plan);
 	}
 }
 
@@ -120,7 +119,7 @@ async function executeBucketDelete(plan: ConfirmedBucketDeletePlan): Promise<boo
 	return true;
 }
 
-async function completeBucketDelete(plan: ConfirmedBucketDeletePlan, clearInspectorDetails: () => void): Promise<void> {
+async function completeBucketDelete(plan: ConfirmedBucketDeletePlan): Promise<void> {
 	const { bucket, source } = plan;
 	const api = buckyApi();
 	const completionSnapshot = getRendererSnapshot();

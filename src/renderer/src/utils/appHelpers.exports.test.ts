@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../../shared/constants.js";
-import type { ConnectionId, ConnectionMetadata, NormalizedError } from "../../../shared/types.js";
+import type { NormalizedError } from "../../../shared/types.js";
 import { stringOrUndefined } from "../app/connections/connectionEditorInputState.js";
-import { shouldOfferRegionAdoption } from "../app/region-adoption/regionAdoptionPromptState.js";
 import {
 	bucketDiscoveryErrorMessage,
 	normalizedProviderError,
@@ -14,10 +12,6 @@ import {
 	isSecretStorageCapabilityWarning,
 	isSetupOnlyCapabilityWarning,
 } from "../components/chrome/statusWarningModel.js";
-import { boundedPresignExpiry } from "../components/dialogs/presignSubmitPlanning.js";
-import { suggestedRowSoftCeiling } from "../components/dialogs/rowSoftCeilingState.js";
-
-const connectionId = "connection-1" as ConnectionId;
 
 function normalized(category: NormalizedError["category"], message = "Provider failed."): NormalizedError {
 	return {
@@ -25,28 +19,6 @@ function normalized(category: NormalizedError["category"], message = "Provider f
 		title: "Provider failed",
 		message,
 		hint: "Try again.",
-	};
-}
-
-function connection(patch: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
-	return {
-		acceptedHttpWarning: false,
-		acceptedTlsWarning: false,
-		addressing: "virtual",
-		bucketRegions: {},
-		createdAt: "2026-06-25T00:00:00.000Z",
-		displayName: "AWS",
-		endpoint: "https://s3.amazonaws.com",
-		id: connectionId,
-		maskedAccessKeyId: "AKIA...TEST",
-		pinnedBuckets: [],
-		provider: "aws-s3",
-		region: "us-east-1",
-		secretStorage: "keyring",
-		skipTlsVerify: false,
-		status: "verified",
-		updatedAt: "2026-06-25T00:00:00.000Z",
-		...patch,
 	};
 }
 
@@ -110,37 +82,7 @@ describe("appHelpers error message exports", () => {
 	});
 });
 
-describe("appHelpers region adoption export", () => {
-	it("offers region adoption when the reported region differs from effective config", () => {
-		expect(shouldOfferRegionAdoption(connection(), "reports", "eu-west-1")).toBe(true);
-		expect(
-			shouldOfferRegionAdoption(connection({ bucketRegions: { reports: "ap-south-1" } }), "reports", "eu-west-1"),
-		).toBe(true);
-	});
-
-	it("suppresses adoption for missing inputs, same regions, and local providers", () => {
-		expect(shouldOfferRegionAdoption(undefined, "reports", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection(), "", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection(), "reports", " ")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection({ region: "EU-WEST-1" }), "reports", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection({ provider: "cloudflare-r2" }), "reports", "eu-west-1")).toBe(false);
-		expect(shouldOfferRegionAdoption(connection({ provider: "minio" }), "reports", "eu-west-1")).toBe(false);
-	});
-});
-
 describe("appHelpers value normalizer exports", () => {
-	it("bounds presign expiry to valid SigV4 seconds", () => {
-		expect(boundedPresignExpiry(Number.NaN)).toBe(DEFAULT_PRESIGN_SECONDS);
-		expect(boundedPresignExpiry(0)).toBe(1);
-		expect(boundedPresignExpiry(90.8)).toBe(90);
-		expect(boundedPresignExpiry(MAX_SIGV4_PRESIGN_SECONDS + 1)).toBe(MAX_SIGV4_PRESIGN_SECONDS);
-	});
-
-	it("suggests a larger row soft ceiling from loaded count and current ceiling", () => {
-		expect(suggestedRowSoftCeiling(2_000, 3_000)).toBe(6_000);
-		expect(suggestedRowSoftCeiling(10_000, 2_000)).toBe(11_000);
-	});
-
 	it("trims optional strings to undefined when empty", () => {
 		expect(stringOrUndefined(" value ")).toBe("value");
 		expect(stringOrUndefined(" \n ")).toBeUndefined();

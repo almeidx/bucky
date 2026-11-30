@@ -1,27 +1,16 @@
 import { confirmDeleteBucket, requestDeleteBucket } from "./bucketDelete.js";
 
-interface AppBucketActionsOptions {
-	browserRequests: {
-		cleanup: {
-			clearInspectorDetails: () => void;
-		};
-	};
-}
-
 // TRANSITIONAL(untangle): remove with app/controller
 export interface AppBucketActions {
 	deleteActions: {
-		confirmDeleteBucket: () => Promise<void>;
+		confirmDeleteBucket: typeof confirmDeleteBucket;
 		requestDeleteBucket: typeof requestDeleteBucket;
 	};
 }
 
+const appBucketActions: AppBucketActions = { deleteActions: { confirmDeleteBucket, requestDeleteBucket } };
+
 // TRANSITIONAL(untangle): remove with app/controller
-export function useAppBucketActions({ browserRequests }: AppBucketActionsOptions): AppBucketActions {
-	return {
-		deleteActions: {
-			confirmDeleteBucket: () => confirmDeleteBucket(browserRequests.cleanup.clearInspectorDetails),
-			requestDeleteBucket,
-		},
-	};
+export function useAppBucketActions(_options?: unknown): AppBucketActions {
+	return appBucketActions;
 }
