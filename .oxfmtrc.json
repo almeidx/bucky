@@ -2,7 +2,19 @@
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
 	"useTabs": true,
 	"printWidth": 120,
-	"sortImports": { "newlinesBetween": false },
-	"sortPackageJson": { "sortScripts": true },
-	"ignorePatterns": ["dist", "release", "node_modules", "coverage", ".agents"]
+	"sortImports": {
+		"newlinesBetween": false
+	},
+	"sortPackageJson": {
+		"sortScripts": true
+	},
+	"ignorePatterns": [
+		".agents/skills/",
+		"coverage/",
+		"dist/",
+		"release/",
+		"node_modules/",
+		"test-results/",
+		"skills-lock.json"
+	]
 }

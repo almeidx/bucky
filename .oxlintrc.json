@@ -7,7 +7,7 @@
 	"categories": {
 		"correctness": "error"
 	},
-	"ignorePatterns": ["dist", "release", "node_modules", "coverage"],
+	"ignorePatterns": [".agents/skills/", "coverage/", "dist/", "node_modules/", "release/"],
 	"rules": {
 		// Advice for React Compiler memoization; this app is not built with the compiler.
 		"react/incompatible-library": "off",
@@ -20,7 +20,12 @@
 		"typescript/require-array-sort-compare": "warn",
 		"typescript/unbound-method": "warn",
 		"react/jsx-no-useless-fragment": "warn",
-		"vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect*"] }]
+		"vitest/expect-expect": [
+			"error",
+			{
+				"assertFunctionNames": ["expect", "expect*"]
+			}
+		]
 	},
 	"overrides": [
 		{
