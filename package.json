@@ -180,6 +180,10 @@
 				"at-spi2-core",
 				"libuuid",
 				"libsecret"
+			],
+			"fpm": [
+				"--rpm-rpmbuild-define",
+				"_rpmformat 4"
 			]
 		},
 		"pacman": {
