@@ -13,6 +13,7 @@ import type {
 	PreviewResult,
 	TabId,
 } from "../../../../../shared/types.js";
+import { enqueueTabWrite } from "../../../app/viewState.js";
 import { resetAppSession } from "../../../state/appSession.js";
 import { bucketListStore } from "../../../state/bucketListStore.js";
 import { closeCommandPalette, openCommandPalette } from "../../../state/commandPaletteStore.js";
@@ -32,7 +33,6 @@ import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendere
 import { requestLifecycleStore, setPreviewRequest } from "../../../state/requestLifecycleStore.js";
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { enqueueTabWrite } from "../view-state/viewState.js";
 import {
 	type HistoryMouseEvent,
 	navigateFromMouseButton,

@@ -2,6 +2,9 @@ import { useCommandState } from "cmdk";
 import { SearchXIcon } from "lucide-react";
 import { Fragment, useEffect, useId, useRef } from "react";
 import type { ReactElement, RefObject } from "react";
+import { useCommandContext } from "../../app/commandContext.js";
+import { rememberReturnFocus, takeReturnFocus } from "../../app/returnFocus.js";
+import { ThemeModeIcon } from "../../components/ThemeModeIcon.js";
 import {
 	Command,
 	CommandDialog,
@@ -28,9 +31,6 @@ import {
 } from "../../state/commandPaletteStore.js";
 import { useRendererConnections } from "../../state/rendererSnapshotStore.js";
 import { useThemeMode, type ThemeMode } from "../../state/themeModeStore.js";
-import { rememberReturnFocus, takeReturnFocus } from "../dialogs/returnFocus.js";
-import { ThemeModeIcon } from "../workspace/ThemeModeIcon.js";
-import { useCommandContext } from "./commands.js";
 import {
 	buildPaletteActions,
 	type PaletteAction,

@@ -1,6 +1,8 @@
 import type { MouseEvent } from "react";
 import { createDefaultTab } from "../../../../shared/modelDefaults.js";
 import type { AppState, BrowseTabState, BucketSummary, ConnectionId } from "../../../../shared/types.js";
+import { clearTabDetailState } from "../../app/browserCleanup.js";
+import { invalidateBucketListLoad, loadBuckets } from "../../app/bucketList.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import {
 	beginTabActivationRequest,
@@ -28,8 +30,6 @@ import {
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import { invalidateBucketListLoad, loadBuckets } from "../buckets/bucketList.js";
-import { clearTabDetailState } from "../listing/cleanup/browserCleanup.js";
 import { refreshPrefix } from "../listing/prefixes/prefixListing.js";
 import {
 	activatingTabObjectPageState,

@@ -3,6 +3,8 @@ import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { createDefaultTab } from "../../../../shared/modelDefaults.js";
 import type { AppState, BrowseTabState, TabId } from "../../../../shared/types.js";
+import { clearBrowserSelection, clearTabDetailState } from "../../app/browserCleanup.js";
+import { invalidateBucketListLoad, loadBuckets } from "../../app/bucketList.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { beginTabActivationRequest, isCurrentTabActivationRequest } from "../../app/request-guards/requestGuards.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
@@ -22,8 +24,6 @@ import {
 } from "../../state/dialogSources.js";
 import { emptyObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import { invalidateBucketListLoad, loadBuckets } from "../buckets/bucketList.js";
-import { clearBrowserSelection, clearTabDetailState } from "../listing/cleanup/browserCleanup.js";
 import { LOADING_PREFIX_STATUS, refreshPrefix } from "../listing/prefixes/prefixListing.js";
 
 export const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";

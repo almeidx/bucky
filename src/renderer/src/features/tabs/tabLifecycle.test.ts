@@ -2,17 +2,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, BrowseTabState, BucketSummary, ObjectRow, TabId } from "../../../../shared/types.js";
+import {
+	CLEARED_TAB_DETAIL_STATE,
+	readTabDetailState,
+	seedTabDetailState,
+} from "../../app/tabDetailStateTestFixtures.js";
 import { appUiStore, setOpeningBucket } from "../../state/appUiStore.js";
 import { bucketListStore, setBuckets } from "../../state/bucketListStore.js";
 import { getObjectPage, INITIAL_OBJECT_PAGE_STATE, setObjectPage } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import {
-	CLEARED_TAB_DETAIL_STATE,
-	readTabDetailState,
-	seedTabDetailState,
-} from "../listing/cleanup/tabDetailStateTestFixtures.js";
 import {
 	activateTab,
 	activateTabFailureStatus,

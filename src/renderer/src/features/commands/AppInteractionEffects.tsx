@@ -8,7 +8,17 @@ import {
 } from "../../../../shared/commands.js";
 import type { ObjectRow } from "../../../../shared/types.js";
 import { buckyApi } from "../../app/buckyApi.js";
+import {
+	type CommandContext,
+	commandFacts,
+	currentCommandContext,
+	hasActiveObjectSelection,
+	isEditableTarget,
+	isObjectContextKeyboardFocus,
+	useCommandContext,
+} from "../../app/commandContext.js";
 import { objectTableRef } from "../../app/focusTargets.js";
+import { useControlOrMetaHotkeys } from "../../hooks/useControlOrMetaHotkeys.js";
 import { isCommandPaletteOpen, useCommandPaletteOpen } from "../../state/commandPaletteStore.js";
 import {
 	isBucketContextMenuOpen,
@@ -24,17 +34,7 @@ import { navigateFromMouseButton, suppressNativeHistoryNavigation } from "../lis
 import { useBrowserViewModel } from "../listing/panel/useBrowserViewModel.js";
 import { currentKeyboardRowIndex } from "../listing/row-selection/objectSelection.js";
 import { isPreviewOverlayOpen } from "../preview/objectPreview.js";
-import {
-	type CommandContext,
-	commandFacts,
-	currentCommandContext,
-	hasActiveObjectSelection,
-	isEditableTarget,
-	isObjectContextKeyboardFocus,
-	runCommand,
-	useCommandContext,
-} from "./commands.js";
-import { useControlOrMetaHotkeys } from "./useControlOrMetaHotkeys.js";
+import { runCommand } from "./commands.js";
 
 // The app's window-level input: keyboard shortcuts, native menu commands and
 // the mouse back/forward buttons. It is mounted beside the shell rather than in

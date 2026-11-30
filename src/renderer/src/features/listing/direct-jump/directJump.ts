@@ -7,7 +7,10 @@ import type {
 	NormalizedError,
 	ObjectRow,
 } from "../../../../../shared/types.js";
+import { clearInspectorDetails } from "../../../app/browserCleanup.js";
+import { loadBucketsWithVisibleBucket, updateVisibleBucketStatus } from "../../../app/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
+import { normalizeManualBucketName } from "../../../app/manualBucketInput.js";
 import { beginDirectJumpRequest, isCurrentDirectJumpRequest } from "../../../app/request-guards/requestGuards.js";
 import { normalizedProviderError, userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { setOpeningBucket } from "../../../state/appUiStore.js";
@@ -22,10 +25,7 @@ import { setPreview } from "../../../state/objectDetailsStore.js";
 import { setFocusedRowId, setNavigationRowId } from "../../../state/objectListFocusStore.js";
 import { DIRECT_JUMP_RESOLVING_STATUS, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { loadBucketsWithVisibleBucket, updateVisibleBucketStatus } from "../../buckets/bucketList.js";
-import { normalizeManualBucketName } from "../../buckets/manualBucketInput.js";
 import { loadObjectDetailsForLocation } from "../../object-details/objectDetails.js";
-import { clearInspectorDetails } from "../cleanup/browserCleanup.js";
 import { refreshedPrefixObjectPage } from "../prefixes/prefixListing.js";
 import { promptForRegionAdoption } from "../region-adoption/regionAdoptionPromptState.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../row-ceiling/rowSoftCeiling.js";

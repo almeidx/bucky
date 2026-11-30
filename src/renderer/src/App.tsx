@@ -4,7 +4,7 @@ import { TooltipProvider } from "#components/ui/tooltip";
 import { AppInteractionEffects } from "./features/commands/AppInteractionEffects.js";
 import { BootGate } from "./features/startup/BootScreen.js";
 import { useStartupSnapshotListeners } from "./features/startup/startup.js";
-import { DownloadAttemptAnnouncer } from "./features/transfers/DownloadAttemptAnnouncer.js";
+import { DownloadAttemptAnnouncer } from "./features/transfers/download/DownloadAttemptAnnouncer.js";
 import { AppShell } from "./features/workspace/AppShell.js";
 import { beginAppSession, endAppSession } from "./state/appSession.js";
 import { useThemeMode, useThemeModeSync } from "./state/themeModeStore.js";

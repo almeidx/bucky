@@ -21,6 +21,8 @@ import {
 	type CommandId,
 	commandLabel,
 } from "../../../../shared/commands.js";
+import { commandFacts, currentCommandContext, useCommandContext } from "../../app/commandContext.js";
+import { captureActiveElement, rememberReturnFocus } from "../../app/returnFocus.js";
 import {
 	ContextMenuGroup,
 	ContextMenuItem,
@@ -29,10 +31,9 @@ import {
 } from "../../components/ui/context-menu.js";
 import { Spinner } from "../../components/ui/spinner.js";
 import { closeContextMenu, type ContextMenuState } from "../../state/contextMenuStore.js";
-import { commandFacts, currentCommandContext, runCommand, useCommandContext } from "../commands/commands.js";
-import { runContextMenuAction } from "../commands/contextMenuActionRunner.js";
-import { ContextMenuFrame } from "../commands/ContextMenuFrame.js";
-import { captureActiveElement, rememberReturnFocus } from "../dialogs/returnFocus.js";
+import { runCommand } from "../commands/commands.js";
+import { runContextMenuAction } from "../context-menu/contextMenuActionRunner.js";
+import { ContextMenuFrame } from "../context-menu/ContextMenuFrame.js";
 
 interface SelectionMenuEntry {
 	command: CommandId;

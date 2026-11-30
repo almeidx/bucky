@@ -1,0 +1,123 @@
+import type { AppState, BrowseTabState, ConnectionId, RendererSnapshot } from "../../../../../shared/types.js";
+import { clearBrowserSelection } from "../../../app/browserCleanup.js";
+import { invalidateBucketListLoad } from "../../../app/bucketList.js";
+import { buckyApi } from "../../../app/buckyApi.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import { updateActiveTab } from "../../../app/viewState.js";
+import { clearedTabBrowseState, shellStatusForTab } from "../../../state/browseTabNavigationHelpers.js";
+import { setBuckets } from "../../../state/bucketListStore.js";
+import {
+	type ConnectionSelectionSource,
+	connectionSelectionSourceFromTab,
+	isActiveDialogSource,
+} from "../../../state/dialogSources.js";
+import { getDialogState, setDialog } from "../../../state/dialogStore.js";
+import { emptyObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
+import {
+	applyConfigSnapshot,
+	getRendererActiveTab,
+	setRendererSnapshot,
+} from "../../../state/rendererSnapshotStore.js";
+import { selectConnection } from "../../sidebar/sidebarNavigation.js";
+import { STALE_TAB_LIFECYCLE_STATUS } from "../../tabs/tabLifecycle.js";
+
+export type ConnectionRemovalFollowUp =
+	| { kind: "leave-current" }
+	| { kind: "select-fallback"; connectionId: ConnectionId }
+	| { kind: "clear-active" };
+
+export interface ConnectionRemovalFollowUpInput {
+	activeTab?: BrowseTabState;
+	connections: RendererSnapshot["config"]["connections"];
+	removedConnectionId: ConnectionId;
+	source?: ConnectionSelectionSource;
+}
+
+export async function confirmRemoveConnection(): Promise<void> {
+	const dialog = getDialogState();
+	if (dialog.kind !== "confirm-remove-connection") {
+		return;
+	}
+	const connection = dialog.connection;
+	try {
+		const next = await buckyApi().removeConnection(connection.id);
+		const followUp = connectionRemovalFollowUp({
+			activeTab: getRendererActiveTab(),
+			connections: next.config.connections,
+			removedConnectionId: connection.id,
+			source: dialog.source,
+		});
+		applyConfigSnapshot(next);
+		setDialog({ kind: "none" });
+		if (followUp.kind === "select-fallback") {
+			await selectConnection(followUp.connectionId);
+		} else if (followUp.kind === "clear-active") {
+			await clearActiveConnectionSelection();
+		}
+	} catch (error) {
+		const failure = `Connection removal failed: ${userActionErrorMessage(error)}`;
+		setObjectPage((current) => ({ ...current, status: failure }));
+		setDialog((current) => (current.kind === "confirm-remove-connection" ? { ...current, error: failure } : current));
+	}
+}
+
+export function connectionRemovalFollowUp({
+	activeTab,
+	connections,
+	removedConnectionId,
+	source,
+}: ConnectionRemovalFollowUpInput): ConnectionRemovalFollowUp {
+	const shouldReplaceActiveConnection = source
+		? source.connectionId === removedConnectionId && isActiveDialogSource(activeTab, source)
+		: activeTab?.connectionId === removedConnectionId;
+	if (!shouldReplaceActiveConnection) {
+		return { kind: "leave-current" };
+	}
+	const fallbackConnection = connections[0];
+	return fallbackConnection
+		? { kind: "select-fallback", connectionId: fallbackConnection.id }
+		: { kind: "clear-active" };
+}
+
+export function clearedConnectionSelectionPatch(): Partial<BrowseTabState> {
+	return { connectionId: undefined, bucket: undefined, ...clearedTabBrowseState() };
+}
+
+export function appStateWithClearedActiveTab(state: AppState, patch: Partial<BrowseTabState>): AppState {
+	return {
+		...state,
+		tabs: state.tabs.map((item) => (item.id === state.activeTabId ? { ...item, ...patch } : item)),
+	};
+}
+
+// The last connection is gone: the active tab stops pointing at it. When the
+// main process refuses to persist that, the tab is still emptied locally so the
+// window does not keep browsing a connection that no longer exists.
+async function clearActiveConnectionSelection(): Promise<void> {
+	const reset = clearedConnectionSelectionPatch();
+	let status = shellStatusForTab(undefined);
+	const source = connectionSelectionSourceFromTab(getRendererActiveTab());
+	try {
+		const updated = await updateActiveTab(reset, source ? { source } : {});
+		if (!updated) {
+			return;
+		}
+	} catch (error) {
+		if (source && !isActiveDialogSource(getRendererActiveTab(), source)) {
+			setObjectPage((current) => ({
+				...current,
+				loading: false,
+				status: STALE_TAB_LIFECYCLE_STATUS,
+			}));
+			return;
+		}
+		status = `Connection removal cleanup failed: ${userActionErrorMessage(error)}`;
+		setRendererSnapshot((current) =>
+			current ? { ...current, state: appStateWithClearedActiveTab(current.state, reset) } : current,
+		);
+	}
+	invalidateBucketListLoad();
+	clearBrowserSelection();
+	setBuckets([]);
+	setObjectPage(emptyObjectPage(status));
+}

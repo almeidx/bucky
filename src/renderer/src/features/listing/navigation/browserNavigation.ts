@@ -1,8 +1,11 @@
 import { createDefaultTab } from "../../../../../shared/modelDefaults.js";
 import { parentPrefixFor } from "../../../../../shared/modelPathHelpers.js";
 import type { AppState, BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
+import { clearBrowserSelection } from "../../../app/browserCleanup.js";
+import { loadBucketsWithVisibleBucket } from "../../../app/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
 import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import { enqueueTabWrite } from "../../../app/viewState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import {
 	type HistoryDestination,
@@ -23,11 +26,8 @@ import {
 import { isDialogOpen } from "../../../state/dialogStore.js";
 import { emptyObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { loadBucketsWithVisibleBucket } from "../../buckets/bucketList.js";
 import { isPreviewOverlayOpen, previewObject } from "../../preview/objectPreview.js";
-import { clearBrowserSelection } from "../cleanup/browserCleanup.js";
 import { LOADING_PREFIX_STATUS, refreshPrefix } from "../prefixes/prefixListing.js";
-import { enqueueTabWrite } from "../view-state/viewState.js";
 
 export const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
 

@@ -6,7 +6,7 @@ import { setDialog } from "../../state/dialogStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import { DialogRenderer } from "./DialogRenderer.js";
+import { DialogRenderer } from "../workspace/DialogRenderer.js";
 
 // Dialog actions close a dialog whose source is no longer the active tab, so
 // dialogs under test are opened from the tab `makeState()` makes active.

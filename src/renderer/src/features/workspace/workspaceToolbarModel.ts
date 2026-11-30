@@ -2,10 +2,10 @@ import { useCallback, useRef, useSyncExternalStore } from "react";
 import { type CommandFacts, type CommandId, commandLabel, COMMANDS } from "../../../../shared/commands.js";
 import { parentPrefixFor } from "../../../../shared/modelPathHelpers.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
+import { commandFacts, currentCommandContext } from "../../app/commandContext.js";
 import { objectPageStore } from "../../state/objectPageStore.js";
 import { rendererSnapshotStore } from "../../state/rendererSnapshotStore.js";
 import { type PageListRequestState, requestLifecycleStore } from "../../state/requestLifecycleStore.js";
-import { commandFacts, currentCommandContext } from "../commands/commands.js";
 
 // The toolbar's projection of the command catalogue: which commands it offers,
 // plus what only it shows (where a navigation button leads, a refresh in flight).

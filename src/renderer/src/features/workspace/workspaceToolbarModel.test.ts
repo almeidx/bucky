@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BrowseTabState, ConnectionId, TabId } from "../../../../shared/types.js";
+import { commandFacts } from "../../app/commandContext.js";
 import { dialogSourceFromTab } from "../../state/dialogSources.js";
 import type { PageListRequestState } from "../../state/requestLifecycleStore.js";
-import { commandFacts } from "../commands/commands.js";
 import { buildWorkspaceToolbarModel, type WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 const tab: BrowseTabState = {

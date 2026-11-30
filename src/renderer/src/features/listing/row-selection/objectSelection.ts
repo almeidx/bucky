@@ -1,6 +1,8 @@
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
+import { clearInspectorDetails } from "../../../app/browserCleanup.js";
 import { objectTableRef } from "../../../app/focusTargets.js";
 import { objectRowsForIds, selectedRowIdsForTab } from "../../../app/state/appCollectionState.js";
+import { updateViewState } from "../../../app/viewState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import { closeContextMenus, showContextMenu } from "../../../state/contextMenuStore.js";
 import {
@@ -21,11 +23,9 @@ import { getObjectPageRows } from "../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { loadInspector } from "../../object-details/objectDetails.js";
 import { isPreviewOverlayOpen } from "../../preview/objectPreview.js";
-import { clearInspectorDetails } from "../cleanup/browserCleanup.js";
 import { openRow } from "../navigation/browserNavigation.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import { getVisibleObjectRows } from "../panel/useBrowserViewModel.js";
-import { updateViewState } from "../view-state/viewState.js";
 import {
 	isObjectSelectionKeyboardKey,
 	keyboardRowIndex,

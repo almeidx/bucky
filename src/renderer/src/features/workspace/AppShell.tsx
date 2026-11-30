@@ -3,16 +3,16 @@ import { SidebarInset, SidebarProvider } from "../../components/ui/sidebar.js";
 import { closeContextMenus, isBucketContextMenuOpen } from "../../state/contextMenuStore.js";
 import { setOverlayNavigationOpen, useOverlayNavigationOpen } from "../../state/overlayNavigationStore.js";
 import { useRendererFirstRun } from "../../state/rendererSnapshotStore.js";
-import { AppContextMenuLayer } from "../commands/AppContextMenuLayer.js";
 import { CommandPalette } from "../commands/CommandPalette.js";
 import { DiagnosticsPanel } from "../diagnostics/DiagnosticsPanel.js";
-import { DialogRenderer } from "../dialogs/DialogRenderer.js";
 import { PreviewOverlay } from "../preview/PreviewOverlay.js";
-import { Sidebar } from "../sidebar/Sidebar.js";
-import { handleUploadDragLeave, handleUploadDragOver, handleUploadDrop } from "../transfers/uploadActions.js";
-import { UploadDropHint } from "../transfers/UploadDropHint.js";
+import { handleUploadDragLeave, handleUploadDragOver, handleUploadDrop } from "../transfers/upload/uploadActions.js";
+import { UploadDropHint } from "../transfers/upload/UploadDropHint.js";
+import { AppContextMenuLayer } from "./AppContextMenuLayer.js";
+import { DialogRenderer } from "./DialogRenderer.js";
 import { FirstRunWorkspace } from "./FirstRunWorkspace.js";
 import { APP_SIDEBAR_OVERLAY_MAX_WIDTH } from "./responsiveBreakpoints.js";
+import { Sidebar } from "./Sidebar.js";
 import { Workspace } from "./Workspace.js";
 
 export function AppShell(): ReactElement {

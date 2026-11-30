@@ -1,7 +1,10 @@
 import { AlertCircle } from "lucide-react";
 import { useRef, useState, type ReactElement } from "react";
 import { buckyApi } from "../../app/buckyApi.js";
+import { resolveDiagnosticsFinalFocus } from "../../app/diagnosticsFocusTarget.js";
+import { takeReturnFocus } from "../../app/returnFocus.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { setDiagnosticsOpen } from "../../app/workspaceLayout.js";
 import { Alert, AlertDescription } from "../../components/ui/alert.js";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "../../components/ui/field.js";
 import { Separator } from "../../components/ui/separator.js";
@@ -15,10 +18,7 @@ import {
 	useRendererDiagnosticsOpen,
 	useRendererVerboseLogging,
 } from "../../state/rendererSnapshotStore.js";
-import { takeReturnFocus } from "../dialogs/returnFocus.js";
-import { setDiagnosticsOpen } from "../workspace/workspaceLayout.js";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
-import { resolveDiagnosticsFinalFocus } from "./diagnosticsFocusTarget.js";
 import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
 
 const VERBOSE_LOGGING_DESCRIPTION_ID = "diagnostics-verbose-logging-description";

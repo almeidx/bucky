@@ -2,13 +2,13 @@ import { Plus, X } from "lucide-react";
 import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import { commandLabel, NO_COMMAND_FACTS } from "../../../../shared/commands.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
+import { commandAriaKeyShortcuts, commandKeyHint } from "../../app/commandContext.js";
 import { ButtonGroup } from "../../components/ui/button-group.js";
 import { Button } from "../../components/ui/button.js";
 import { ScrollArea } from "../../components/ui/scroll-area.js";
 import { Spinner } from "../../components/ui/spinner.js";
 import { TabsList, TabsTrigger } from "../../components/ui/tabs.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip.js";
-import { commandAriaKeyShortcuts, commandKeyHint } from "../commands/commands.js";
 import { closeTab, closeTabFromAuxClick, openNewTab, useActivatingTabId, useCreatingNewTab } from "./tabLifecycle.js";
 
 interface WorkspaceTabStripProps {

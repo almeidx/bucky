@@ -1,9 +1,9 @@
 import { useForm } from "@tanstack/react-form";
 import type { ReactElement } from "react";
 import { objectTableRef, pathInputRef } from "../../../app/focusTargets.js";
+import { firstConnected } from "../../../app/returnFocus.js";
 import type { RenameDialogState } from "../../../state/dialogState.js";
 import type { DialogFocus } from "../../dialogs/DialogFrame.js";
-import { firstConnected } from "../../dialogs/returnFocus.js";
 import { useDialogFormSync } from "../../dialogs/useDialogFormSync.js";
 import { BatchRenameDialog } from "./BatchRenameDialog.js";
 import { confirmRename } from "./objectRename.js";

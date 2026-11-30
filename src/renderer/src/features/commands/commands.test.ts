@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vite
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { CommandId } from "../../../../shared/commands.js";
 import type { AppState, BrowseTabState, ConnectionId, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
+import { type CommandContext, currentCommandContext } from "../../app/commandContext.js";
 import { filterInputRef, pathInputRef } from "../../app/focusTargets.js";
 import { isCommandPaletteOpen } from "../../state/commandPaletteStore.js";
 import { dialogSourceFromTab } from "../../state/dialogSources.js";
@@ -12,7 +13,7 @@ import { getRendererActiveTab, setRendererSnapshot } from "../../state/rendererS
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { nativeMenuFacts, runNativeMenuCommand } from "./AppInteractionEffects.js";
-import { type CommandContext, currentCommandContext, runCommand } from "./commands.js";
+import { runCommand } from "./commands.js";
 import { runPaletteAction } from "./palette.js";
 
 type Expectation = (api: BuckyApi) => void;

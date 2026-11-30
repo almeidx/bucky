@@ -1,7 +1,7 @@
+import { updateViewState } from "../../../app/viewState.js";
 import { getObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { requestLoadAll } from "../load-all/loadAll.js";
-import { updateViewState } from "../view-state/viewState.js";
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
 import { getNextObjectTableSort, objectTableSortStateForView } from "./objectTableViewModel.js";
 

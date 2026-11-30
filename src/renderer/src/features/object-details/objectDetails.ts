@@ -1,5 +1,6 @@
 import { DEFAULT_PRESIGN_SECONDS } from "../../../../shared/constants.js";
 import type { ConnectionId, HeadObjectDetails, NormalizedError } from "../../../../shared/types.js";
+import { updateVisibleBucketStatus } from "../../app/bucketList.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { beginObjectDetailsRequest, isCurrentObjectDetailsRequest } from "../../app/request-guards/requestGuards.js";
 import { normalizedProviderError } from "../../app/state/appErrorState.js";
@@ -10,9 +11,8 @@ import { setInspector, setPreview } from "../../state/objectDetailsStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { type ObjectDetailsRequestState, setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
-import { updateVisibleBucketStatus } from "../buckets/bucketList.js";
 import { formatKeyValueLines } from "./keyValueDialogState.js";
-import { metadataValuesFromDetails } from "./metadataRewriteValues.js";
+import { metadataValuesFromDetails } from "./metadata/metadataRewriteValues.js";
 
 type ObjectDetailDialogKind = "metadata" | "presign" | "tags";
 

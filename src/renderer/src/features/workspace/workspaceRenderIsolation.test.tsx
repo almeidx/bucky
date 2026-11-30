@@ -95,8 +95,8 @@ vi.mock("./StatusWarningStack.js", async (importOriginal) => {
 		},
 	};
 });
-vi.mock("../listing/panel/BrowserPanel.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../listing/panel/BrowserPanel.js")>();
+vi.mock("../browser-panel/BrowserPanel.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../browser-panel/BrowserPanel.js")>();
 	return {
 		BrowserPanel: (props: ComponentProps<typeof actual.BrowserPanel>) => {
 			useLayoutEffect(() => {
@@ -106,8 +106,8 @@ vi.mock("../listing/panel/BrowserPanel.js", async (importOriginal) => {
 		},
 	};
 });
-vi.mock("../listing/panel/BrowserStatusBar.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../listing/panel/BrowserStatusBar.js")>();
+vi.mock("../browser-panel/BrowserStatusBar.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../browser-panel/BrowserStatusBar.js")>();
 	return {
 		BrowserStatusBar: (props: ComponentProps<typeof actual.BrowserStatusBar>) => {
 			useLayoutEffect(() => {
@@ -117,8 +117,8 @@ vi.mock("../listing/panel/BrowserStatusBar.js", async (importOriginal) => {
 		},
 	};
 });
-vi.mock("../object-details/InspectorPanel.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../object-details/InspectorPanel.js")>();
+vi.mock("../inspector/InspectorPanel.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../inspector/InspectorPanel.js")>();
 	return {
 		InspectorPanel: (props: ComponentProps<typeof actual.InspectorPanel>) => {
 			useLayoutEffect(() => {

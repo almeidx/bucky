@@ -22,6 +22,11 @@ import {
 	isCurrentPageListRequest,
 	isCurrentTabActivationRequest,
 } from "../../app/request-guards/requestGuards.js";
+import {
+	CLEARED_TAB_DETAIL_STATE,
+	readTabDetailState,
+	seedTabDetailState,
+} from "../../app/tabDetailStateTestFixtures.js";
 import { appUiStore } from "../../state/appUiStore.js";
 import { bucketListStore, setBuckets } from "../../state/bucketListStore.js";
 import { contextMenuStore } from "../../state/contextMenuStore.js";
@@ -29,11 +34,6 @@ import { getObjectPage, objectPageStore, type ObjectPageState, setObjectPage } f
 import { getRendererActiveTab, getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import {
-	CLEARED_TAB_DETAIL_STATE,
-	readTabDetailState,
-	seedTabDetailState,
-} from "../listing/cleanup/tabDetailStateTestFixtures.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "../tabs/tabLifecycle.js";
 import {
 	bucketNewTabFailedObjectPage,

@@ -5,8 +5,8 @@ import { Button } from "#components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
 import { useObjectPageStatus } from "../../state/objectPageStore.js";
 import { useRendererImportAvailable } from "../../state/rendererSnapshotStore.js";
-import { openNewConnectionDialog } from "../connections/connectionEditor.js";
-import { loadImportCandidates } from "../connections/connectionImport.js";
+import { openNewConnectionDialog } from "../connections/form/connectionEditor.js";
+import { loadImportCandidates } from "../connections/import/connectionImport.js";
 
 export function FirstRunWorkspace(): ReactElement {
 	const importAvailable = useRendererImportAvailable();

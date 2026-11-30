@@ -7,11 +7,12 @@ import {
 } from "../../../../shared/commands.js";
 import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { BucketSummary, ConnectionId, RendererConnectionMetadata } from "../../../../shared/types.js";
+import { type CommandContext, commandFacts, commandKeyHint, commandThemeMode } from "../../app/commandContext.js";
 import { completeCommandPaletteAction } from "../../state/commandPaletteStore.js";
 import type { ThemeMode } from "../../state/themeModeStore.js";
 import { jumpPath } from "../listing/direct-jump/directJump.js";
 import { chooseBucket, selectConnection } from "../sidebar/sidebarNavigation.js";
-import { type CommandContext, commandFacts, commandKeyHint, commandThemeMode, runCommand } from "./commands.js";
+import { runCommand } from "./commands.js";
 
 export interface PaletteAction {
 	current?: boolean;

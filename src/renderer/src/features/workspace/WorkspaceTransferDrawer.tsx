@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
 import { useRendererConnections, useRendererTransferDrawerOpen } from "../../state/rendererSnapshotStore.js";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
-import { TransferActivityAnnouncer } from "../transfers/TransferActivityAnnouncer.js";
-import { TRANSFER_DRAWER_REGION_ID, TransferDrawer } from "../transfers/TransferDrawer.js";
+import { TransferActivityAnnouncer } from "../transfers/drawer/TransferActivityAnnouncer.js";
+import { TRANSFER_DRAWER_REGION_ID, TransferDrawer } from "../transfers/drawer/TransferDrawer.js";
 
 export function WorkspaceTransferDrawer(): ReactElement | null {
 	const open = useRendererTransferDrawerOpen();

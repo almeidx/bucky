@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { BrowseTabState, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
+import { loadBuckets, loadBucketsWithVisibleBucket } from "../../app/bucketList.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import {
 	beginPageListRequest,
@@ -22,7 +23,6 @@ import { setDialog } from "../../state/dialogStore.js";
 import { REFRESH_TO_LOAD_STATUS, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setReports, setTransfers } from "../../state/transferActivityStore.js";
-import { loadBuckets, loadBucketsWithVisibleBucket } from "../buckets/bucketList.js";
 import {
 	LOADING_PREFIX_STATUS,
 	prefixStateUpdateFailedObjectPage,

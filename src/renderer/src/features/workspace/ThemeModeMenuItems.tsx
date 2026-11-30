@@ -1,7 +1,7 @@
 import { useId, type ReactElement } from "react";
+import { ThemeModeIcon } from "../../components/ThemeModeIcon.js";
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "../../components/ui/dropdown-menu.js";
 import { setThemeMode, themeModeFromValue, themeModeLabel, type ThemeMode } from "../../state/themeModeStore.js";
-import { ThemeModeIcon } from "./ThemeModeIcon.js";
 
 const THEME_MODE_CHOICES: ReadonlyArray<{
 	description: string;

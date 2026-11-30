@@ -1,9 +1,9 @@
 import { type ReactElement, useCallback, useLayoutEffect, useState } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "#components/ui/resizable";
 import { useRendererActiveTab, useRendererInspectorOpen } from "../../state/rendererSnapshotStore.js";
-import { BrowserPanel } from "../listing/panel/BrowserPanel.js";
+import { BrowserPanel } from "../browser-panel/BrowserPanel.js";
+import { InspectorPanel } from "../inspector/InspectorPanel.js";
 import { useBrowserViewModel } from "../listing/panel/useBrowserViewModel.js";
-import { InspectorPanel } from "../object-details/InspectorPanel.js";
 
 export function WorkspaceContentGrid(): ReactElement {
 	const browser = useBrowserViewModel();

@@ -1,10 +1,10 @@
 import { type ComponentType, type ReactElement, type ReactNode, type RefObject, useRef, useState } from "react";
 import { cn } from "#lib/utils";
+import { captureActiveElement, type ReturnFocusHandoff, takeReturnFocus } from "../../app/returnFocus.js";
 import { AlertDialog, AlertDialogContent } from "../../components/ui/alert-dialog.js";
 import { Dialog, DialogContent } from "../../components/ui/dialog.js";
 import type { OpenDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
-import { captureActiveElement, type ReturnFocusHandoff, takeReturnFocus } from "./returnFocus.js";
 
 /** The elements a dialog may return focus to, captured when its frame opened. */
 interface DialogReturnFocusCandidates {

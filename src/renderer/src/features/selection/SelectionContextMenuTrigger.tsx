@@ -1,8 +1,8 @@
 import { useRef, type ReactElement } from "react";
+import { rememberReturnFocus } from "../../app/returnFocus.js";
 import { closeContextMenu, useContextMenu } from "../../state/contextMenuStore.js";
-import { useInAppContextMenuLayer } from "../commands/AppContextMenuLayer.js";
-import { ContextMenuTargetFrame } from "../commands/ContextMenuTargetFrame.js";
-import { rememberReturnFocus } from "../dialogs/returnFocus.js";
+import { useInAppContextMenuLayer } from "../context-menu/contextMenuLayerContext.js";
+import { ContextMenuTargetFrame } from "../context-menu/ContextMenuTargetFrame.js";
 import { SelectionContextMenuItems } from "./SelectionContextMenu.js";
 
 export function SelectionContextMenuTrigger({

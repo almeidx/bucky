@@ -6,6 +6,7 @@ import type {
 	NormalizedError,
 	ObjectRow,
 } from "../../../../../shared/types.js";
+import { updateVisibleBucketStatus } from "../../../app/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
 import {
 	beginPageListRequest,
@@ -28,7 +29,6 @@ import {
 } from "../../../state/dialogSources.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { updateVisibleBucketStatus } from "../../buckets/bucketList.js";
 import { promptForRegionAdoption } from "../region-adoption/regionAdoptionPromptState.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../row-ceiling/rowSoftCeiling.js";
 

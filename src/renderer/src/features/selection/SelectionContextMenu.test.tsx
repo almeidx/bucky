@@ -7,12 +7,12 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { CommandId } from "../../../../shared/commands.js";
 import type { ObjectRow, RowType } from "../../../../shared/types.js";
+import { type CommandContext, commandFacts, currentCommandContext } from "../../app/commandContext.js";
 import { type ContextMenuState, contextMenuStore, showContextMenu } from "../../state/contextMenuStore.js";
 import { objectMenu, openMenuWorkspace } from "../../state/contextMenuTestFixtures.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import { getObjectPage } from "../../state/objectPageStore.js";
-import { type CommandContext, commandFacts, currentCommandContext } from "../commands/commands.js";
-import { STALE_CONTEXT_MENU_STATUS } from "../commands/contextMenuActionRunner.js";
+import { STALE_CONTEXT_MENU_STATUS } from "../context-menu/contextMenuActionRunner.js";
 import { SelectionContextMenu, selectionContextMenuAction, selectionMenuSections } from "./SelectionContextMenu.js";
 
 describe("selection menu sections", () => {

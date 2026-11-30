@@ -14,9 +14,9 @@ import {
 import { closeDialogIfSourceInactive, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import { parseKeyValueLines } from "./keyValueDialogState.js";
-import { isMetadataRewriteSubmittable, metadataValuesFromDialog } from "./metadataRewriteValues.js";
+import { isMetadataRewriteSubmittable, metadataValuesFromDialog } from "./metadata/metadataRewriteValues.js";
 import { OBJECT_DETAIL_DIALOG_STALE_STATUS } from "./objectDetails.js";
-import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
+import { tagDialogHasChanges, tagDialogWarnings } from "./tags/tagDialogState.js";
 
 type MetadataRewriteRequest = Parameters<BuckyApi["startMetadataRewrite"]>[0];
 type PresignRequest = Parameters<BuckyApi["presign"]>[0];

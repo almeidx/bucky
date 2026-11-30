@@ -8,7 +8,7 @@ import { isActiveDialogSource } from "../../state/dialogSources.js";
 import { type ObjectPreviewTarget, useObjectPreviewTarget } from "../../state/objectDetailsStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
-import { requestDownload } from "../transfers/downloadActions.js";
+import { requestDownload } from "../transfers/download/downloadActions.js";
 import { PreviewFindText, type PreviewFindMatches } from "./previewFind.js";
 import { PREVIEW_UNAVAILABLE_MESSAGE, type PreviewOverlayBodyModel } from "./previewOverlayModel.js";
 

@@ -11,7 +11,6 @@ import {
 	resolvePreviewShortcut,
 	resolveWindowShortcut,
 } from "./AppInteractionEffects.js";
-import { hasActiveObjectSelection, isObjectContextKeyboardFocus } from "./commands.js";
 
 /** A key press as the window listener meets it: the workspace of the last render, and where the keyboard is. */
 interface ShortcutOptions extends AppTransientSurfaceState {
@@ -518,13 +517,6 @@ describe("preview shortcut resolution", () => {
 });
 
 describe("app keyboard shortcut focus scopes", () => {
-	it("identifies persisted active object selection", () => {
-		expect(hasActiveObjectSelection()).toBe(false);
-		expect(hasActiveObjectSelection(makeTab())).toBe(false);
-		expect(hasActiveObjectSelection(makeTab({ selectedKeys: ["manifest.json"] }))).toBe(true);
-		expect(hasActiveObjectSelection(makeTab({ selectedRowIds: ["object:manifest.json"] }))).toBe(true);
-	});
-
 	it("detects when keyboard focus is inside the object table", () => {
 		const table = document.createElement("div");
 		const child = document.createElement("button");
@@ -535,25 +527,6 @@ describe("app keyboard shortcut focus scopes", () => {
 		expect(isTableKeyboardFocus(outside, table)).toBe(false);
 		expect(isTableKeyboardFocus(null, table)).toBe(false);
 		expect(isTableKeyboardFocus(child, null)).toBe(false);
-	});
-
-	it("scopes object actions to the browser and inspector surfaces", () => {
-		const browser = document.createElement("section");
-		const inspector = document.createElement("aside");
-		const browserButton = document.createElement("button");
-		const inspectorButton = document.createElement("button");
-		const sidebarButton = document.createElement("button");
-		const menuItem = document.createElement("div");
-		browser.dataset.objectShortcutScope = "";
-		inspector.dataset.objectShortcutScope = "";
-		browser.append(browserButton);
-		inspector.append(inspectorButton);
-
-		expect(isObjectContextKeyboardFocus(browserButton)).toBe(true);
-		expect(isObjectContextKeyboardFocus(inspectorButton)).toBe(true);
-		expect(isObjectContextKeyboardFocus(sidebarButton)).toBe(false);
-		expect(isObjectContextKeyboardFocus(menuItem)).toBe(false);
-		expect(isObjectContextKeyboardFocus(null)).toBe(false);
 	});
 });
 
