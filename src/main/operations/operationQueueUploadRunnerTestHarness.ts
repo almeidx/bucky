@@ -1,9 +1,8 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { vi } from "vitest";
-import type { OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueueRuntime } from "./operationQueueRuntime.js";
-import { connectionId, drainReadable, makeQueueOptions } from "./operationQueueTestUtils.js";
+import type { OperationQueueRuntime } from "./operationQueueRuntime.js";
+import { connectionId, drainReadable, makeObservedRuntime } from "./operationQueueTestUtils.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 
 type UploadAdapter = Pick<S3Adapter, "headObject" | "putObject">;
@@ -22,27 +21,8 @@ export function makeItem(path: string, key: string, size: number): UploadPlanIte
 	return { path, key, size };
 }
 
-export function makeTransfer(key: string): TransferItem {
-	return {
-		id: "transfer_upload" as TransferId,
-		operationId: "op_upload" as OperationId,
-		kind: "upload",
-		status: "queued",
-		connectionId,
-		bucket: "bucket",
-		key,
-		bytesDone: 0,
-		attempts: 0,
-		message: "Queued.",
-	};
-}
-
-/** A real runtime whose transfer-controller registration can be observed. */
-export function makeRuntime(adapter: UploadAdapter = makeAdapter()): OperationQueueRuntime {
-	const runtime = new OperationQueueRuntime(makeQueueOptions(adapter as S3Adapter));
-	vi.spyOn(runtime, "setAbortController");
-	vi.spyOn(runtime, "deleteAbortController");
-	return runtime;
+export function makeUploadRuntime(adapter: UploadAdapter = makeAdapter()): OperationQueueRuntime {
+	return makeObservedRuntime(adapter as S3Adapter);
 }
 
 export function makeAdapter(overrides: Partial<UploadAdapter> = {}): UploadAdapter {

@@ -1,9 +1,9 @@
 import { DEFAULT_PRESIGN_SECONDS } from "../../../../../shared/constants.js";
-import type { ConnectionId, HeadObjectDetails } from "../../../../../shared/types.js";
+import type { ConnectionId, HeadObjectDetails, NormalizedError } from "../../../../../shared/types.js";
 import { updateVisibleBucketStatus } from "../../../app/buckets/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
 import { beginObjectDetailsRequest, isCurrentObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
-import { normalizedProviderError, objectDetailsErrorMarksBucketError } from "../../../app/state/appErrorState.js";
+import { normalizedProviderError } from "../../../app/state/appErrorState.js";
 import { type DialogSource, dialogSourceFromTab, isActiveDialogSource } from "../../../state/dialogSources.js";
 import type { DialogState } from "../../../state/dialogState.js";
 import { setDialog } from "../../../state/dialogStore.js";
@@ -138,4 +138,17 @@ function objectDetailDialogState(
 				original: details.tags ?? {},
 			};
 	}
+}
+
+export function objectDetailsErrorMarksBucketError(error: NormalizedError): boolean {
+	return [
+		"clock-skew",
+		"credentials-unavailable",
+		"network",
+		"region-mismatch",
+		"session-expired",
+		"signature",
+		"throttling",
+		"tls",
+	].includes(error.category);
 }

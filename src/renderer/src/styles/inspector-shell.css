@@ -5,10 +5,6 @@
 	overflow: hidden;
 }
 
-.inspector.collapsed {
-	display: none;
-}
-
 .inspector-scroll-area {
 	height: 100%;
 }

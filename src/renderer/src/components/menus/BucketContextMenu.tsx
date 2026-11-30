@@ -3,7 +3,12 @@ import type { BucketSummary } from "../../../../shared/types.js";
 import { type BucketContextMenuState, closeBucketContextMenu } from "../../state/contextMenuStore.js";
 import { ContextMenuGroup, ContextMenuItem, ContextMenuSeparator } from "../ui/context-menu.js";
 import { BucketContextMenuItemIcon } from "./BucketContextMenuItemIcon.js";
-import { bucketContextMenuAction, buildBucketContextMenuModel } from "./bucketContextMenuModel.js";
+import {
+	bucketContextMenuAction,
+	bucketMenuItemOpensDialog,
+	buildBucketContextMenuModel,
+	isDestructiveBucketMenuItem,
+} from "./bucketContextMenuModel.js";
 import { ContextMenuFrame } from "./ContextMenuFrame.js";
 
 interface BucketContextMenuItemsProps {
@@ -40,10 +45,10 @@ export function BucketContextMenuItems({
 								key={item.id}
 								className="whitespace-nowrap"
 								{...(dismissBeforeAction ? { closeOnClick: false } : {})}
-								variant={item.id === "delete-provider" ? "destructive" : "default"}
+								variant={isDestructiveBucketMenuItem(item) ? "destructive" : "default"}
 								onClick={() => {
 									const action = bucketContextMenuAction(item, menu, openInCurrentTab);
-									if ((item.id === "delete-provider" || item.id === "remove-pinned") && runAfterDismissal) {
+									if (bucketMenuItemOpensDialog(item) && runAfterDismissal) {
 										runAfterDismissal(action);
 									} else {
 										run(action);

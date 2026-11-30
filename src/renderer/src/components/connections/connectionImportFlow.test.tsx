@@ -177,7 +177,10 @@ describe("connection import flow", () => {
 			capabilities: {
 				importAwsReadable: false,
 				importRcloneReadable: false,
-				warnings: ["AWS CLI import files are unreadable or absent.", "rclone import file is unreadable or absent."],
+				warnings: [
+					{ kind: "import-source", message: "AWS CLI import files are unreadable or absent." },
+					{ kind: "import-source", message: "rclone import file is unreadable or absent." },
+				],
 			},
 		});
 		const user = userEvent.setup();

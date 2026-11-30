@@ -17,8 +17,8 @@ import { Readable } from "node:stream";
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import { makeContext, makeRuntime, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
-import { makePartialRegistry } from "./operationQueueTestUtils.js";
+import { makeContext, makeDownloadRuntime } from "./operationQueueDownloadRunnerTestHarness.js";
+import { makePartialRegistry, makeTransfer } from "./operationQueueTestUtils.js";
 
 let fixture: string;
 let root: string;
@@ -98,8 +98,8 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Object body must not be requested through a replaced ancestor.");
 		});
-		const runtime = makeRuntime({ send });
-		const transfer = makeTransfer("folder/new/child/file.txt");
+		const runtime = makeDownloadRuntime({ send });
+		const transfer = makeTransfer("download", "folder/new/child/file.txt");
 
 		await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 
@@ -134,8 +134,8 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Unexpected provider command.");
 		});
-		const runtime = makeRuntime({ send, partialRegistry: staging.registry });
-		const transfer = makeTransfer("folder/file.txt");
+		const runtime = makeDownloadRuntime({ send, partialRegistry: staging.registry });
+		const transfer = makeTransfer("download", "folder/file.txt");
 
 		await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 
@@ -181,11 +181,11 @@ describe("directory download traversal during transfers", () => {
 				}
 				throw new Error("Unexpected provider command.");
 			});
-			const runtime = makeRuntime({ send, partialRegistry: staging.registry });
+			const runtime = makeDownloadRuntime({ send, partialRegistry: staging.registry });
 			vi.mocked(runtime.setAbortController).mockImplementation((_id, value) => {
 				controller = value;
 			});
-			const transfer = makeTransfer("folder/file.txt");
+			const transfer = makeTransfer("download", "folder/file.txt");
 
 			await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 
@@ -203,7 +203,7 @@ describe("directory download traversal during transfers", () => {
 		const selectedLink = join(fixture, "selected-link");
 		await symlink(root, selectedLink, "dir");
 		const context = makeContext(selectedLink);
-		const transfer = makeTransfer("file.txt");
+		const transfer = makeTransfer("download", "file.txt");
 		let failFirstHead = true;
 		const send = vi.fn<(command: unknown) => Promise<unknown>>(async (command) => {
 			if (command instanceof HeadObjectCommand) {
@@ -218,7 +218,7 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Unexpected provider command.");
 		});
-		const runtime = makeRuntime({ send });
+		const runtime = makeDownloadRuntime({ send });
 		const originalOutside = await outsideSnapshot();
 
 		await runDownloadTransfer(runtime, { transfer, context });

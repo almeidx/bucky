@@ -1,4 +1,5 @@
-import type { BrowseLocation, BrowseTabState } from "../../../shared/types.js";
+import type { BrowseLocation, BrowseTabState, ConnectionId } from "../../../shared/types.js";
+import { REFRESH_TO_LOAD_STATUS } from "./objectPageStore.js";
 
 const HISTORY_MOUSE_BACK_BUTTON = 3;
 const HISTORY_MOUSE_FORWARD_BUTTON = 4;
@@ -22,6 +23,19 @@ export function locationFromTab(tab: BrowseTabState): BrowseLocation {
 	};
 }
 
+export type HistoryDestination = BrowseLocation & { connectionId: ConnectionId; bucket: string };
+
+/** The nearest history entry that way, when it names somewhere to go: a connection and a bucket. */
+export function historyDestination(
+	tab: BrowseTabState | undefined,
+	direction: "back" | "forward",
+): HistoryDestination | undefined {
+	const entry = (direction === "back" ? tab?.historyBack : tab?.historyForward)?.at(-1);
+	return entry?.connectionId && entry.bucket
+		? { connectionId: entry.connectionId, bucket: entry.bucket, prefix: entry.prefix }
+		: undefined;
+}
+
 export function historyForDestination(
 	tab: BrowseTabState,
 	destination: BrowseLocation,
@@ -43,6 +57,23 @@ export function historyForDestination(
 	};
 }
 
+/** What a tab keeps of its browsing once it no longer points at the location it showed. */
+export function clearedTabBrowseState(): Pick<
+	BrowseTabState,
+	"filterText" | "historyBack" | "historyForward" | "loaded" | "prefix" | "selectedKeys" | "selectedRowIds" | "sort"
+> {
+	return {
+		prefix: "",
+		filterText: "",
+		sort: undefined,
+		selectedKeys: [],
+		selectedRowIds: [],
+		loaded: false,
+		historyBack: [],
+		historyForward: [],
+	};
+}
+
 export function shellStatusForTab(tab?: BrowseTabState): string {
 	if (!tab?.connectionId) {
 		return "Choose a connection.";
@@ -50,7 +81,7 @@ export function shellStatusForTab(tab?: BrowseTabState): string {
 	if (!tab.bucket) {
 		return "Choose a bucket.";
 	}
-	return "Refresh to load.";
+	return REFRESH_TO_LOAD_STATUS;
 }
 
 export function trimNavigationHistory(history: BrowseLocation[]): BrowseLocation[] {

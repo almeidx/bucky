@@ -221,59 +221,88 @@ rowSoftCeiling = 9000
 	});
 
 	describe("connection upserts", () => {
-		it("normalizes create and update inputs before persisting connection metadata", async () => {
+		it("writes created and updated connections to the config file in a fixed layout", async () => {
 			const store = await openStore();
 
-			const created = await store.upsertConnection({
-				displayName: "Boundary",
-				provider: "legacy-provider",
-				endpoint: "https://objects.example.test",
-				region: "us-east-1",
-				addressing: "website",
-				customCaBundlePath: 123,
-				skipTlsVerify: 1,
-				acceptedHttpWarning: "yes",
-				acceptedTlsWarning: "yes",
-				pinnedBuckets: [" logs ", 7, "logs", ""],
-				secret: {
-					accessKeyId: "AKIA_BOUNDARY",
-					secretAccessKey: "secret",
-				},
-			} as unknown as Parameters<ConfigStore["upsertConnection"]>[0]);
+			const created = await store.upsertConnection(
+				createConnectionInput({
+					displayName: "Archive",
+					provider: "aws-s3",
+					endpoint: "https://s3.eu-west-1.amazonaws.com",
+					region: "eu-west-1",
+					addressing: "virtual",
+					customCaBundlePath: " /etc/ssl/custom ca.pem",
+					acceptedHttpWarning: false,
+					pinnedBuckets: ["logs", "reports"],
+					secret: { accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "secret" },
+				}),
+			);
+			const connectionToml = (connection: typeof created, lines: string[]): string =>
+				[
+					"schemaVersion = 2",
+					"rowSoftCeiling = 250000",
+					"alwaysAskDownloadDirectory = false",
+					"verboseLogging = false",
+					"",
+					"[[connections]]",
+					`id = "${connection.id}"`,
+					...lines,
+					`createdAt = "${connection.createdAt}"`,
+					`updatedAt = "${connection.updatedAt}"`,
+					"",
+					"[connections.bucketRegions]",
+					"",
+				].join("\n");
 
-			expect(created.provider).toBe("custom");
-			expect(created.addressing).toBe("path");
-			expect(created.customCaBundlePath).toBeUndefined();
-			expect(created.skipTlsVerify).toBe(false);
-			expect(created.acceptedHttpWarning).toBe(false);
-			expect(created.acceptedTlsWarning).toBe(false);
-			expect(created.pinnedBuckets).toEqual(["logs"]);
+			expect(await readFile(temp.paths.configFile, "utf8")).toBe(
+				connectionToml(created, [
+					'displayName = "Archive"',
+					'provider = "aws-s3"',
+					'endpoint = "https://s3.eu-west-1.amazonaws.com"',
+					'region = "eu-west-1"',
+					'addressing = "virtual"',
+					'maskedAccessKeyId = "AKIA...MPLE"',
+					'customCaBundlePath = " /etc/ssl/custom ca.pem"',
+					"skipTlsVerify = false",
+					"acceptedHttpWarning = false",
+					"acceptedTlsWarning = false",
+					'pinnedBuckets = [ "logs", "reports" ]',
+					'status = "unverified"',
+					'secretStorage = "safe-storage"',
+				]),
+			);
 
 			const updated = await store.upsertConnection({
 				id: created.id,
-				provider: "obsolete-provider",
-				addressing: "website",
-				region: "eu-west-1",
-				customCaBundlePath: 0,
-				skipTlsVerify: "",
-				acceptedHttpWarning: 1,
-				acceptedTlsWarning: 1,
-				pinnedBuckets: [" reports ", false, "reports"],
-				secret: {
-					accessKeyId: 99,
-					secretAccessKey: "updated",
-				},
-			} as unknown as Parameters<ConfigStore["upsertConnection"]>[0]);
+				displayName: "Archive (EU)",
+				provider: "minio",
+				endpoint: "https://minio.example.test",
+				region: "us-east-1",
+				addressing: "path",
+				customCaBundlePath: undefined,
+				skipTlsVerify: true,
+				acceptedHttpWarning: true,
+				acceptedTlsWarning: true,
+				pinnedBuckets: ["reports"],
+				secret: { accessKeyId: "ASIAI44QH8DHBEXAMPL9", secretAccessKey: "secret" },
+			});
 
-			expect(updated.provider).toBe("custom");
-			expect(updated.addressing).toBe("path");
-			expect(updated.region).toBe("eu-west-1");
-			expect(updated.customCaBundlePath).toBeUndefined();
-			expect(updated.skipTlsVerify).toBe(false);
-			expect(updated.acceptedHttpWarning).toBe(false);
-			expect(updated.acceptedTlsWarning).toBe(false);
-			expect(updated.pinnedBuckets).toEqual(["reports"]);
-			expect(updated.maskedAccessKeyId).toBe("");
+			expect(await readFile(temp.paths.configFile, "utf8")).toBe(
+				connectionToml(updated, [
+					'displayName = "Archive (EU)"',
+					'provider = "minio"',
+					'endpoint = "https://minio.example.test"',
+					'region = "us-east-1"',
+					'addressing = "path"',
+					'maskedAccessKeyId = "ASIA...MPL9"',
+					"skipTlsVerify = true",
+					"acceptedHttpWarning = true",
+					"acceptedTlsWarning = true",
+					'pinnedBuckets = [ "reports" ]',
+					'status = "unverified"',
+					'secretStorage = "safe-storage"',
+				]),
+			);
 		});
 
 		it("inserts and persists patched connections that are not already tracked", async () => {
@@ -327,7 +356,7 @@ rowSoftCeiling = 9000
 			expect(store.snapshot.connections).toEqual([]);
 		});
 
-		it("clears an existing custom CA bundle path when updates explicitly set it empty", async () => {
+		it("clears an existing custom CA bundle path when updates explicitly unset it", async () => {
 			const store = await openStore();
 
 			const created = await store.upsertConnection(
@@ -355,12 +384,9 @@ rowSoftCeiling = 9000
 			});
 			expect(restored.customCaBundlePath).toBe("/tmp/other-ca.pem");
 
-			const clearedWithEmptyString = await store.upsertConnection({
-				id: created.id,
-				customCaBundlePath: "",
-			});
+			const clearedAgain = await store.upsertConnection({ id: created.id, customCaBundlePath: undefined });
 
-			expect(clearedWithEmptyString.customCaBundlePath).toBeUndefined();
+			expect(clearedAgain.customCaBundlePath).toBeUndefined();
 			expect(store.findConnection(created.id)?.customCaBundlePath).toBeUndefined();
 		});
 	});

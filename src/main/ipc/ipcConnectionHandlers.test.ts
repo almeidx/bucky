@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { AppState, ConnectionId, ConnectionMetadata, CreateConnectionInput } from "../../shared/types.js";
-import { makeConnection, makeIpcConnectionInputHarness } from "./ipcConnectionHandlersTestHarness.js";
+import { makeConnection } from "../config/configStoreTestHarness.js";
+import { makeIpcConnectionInputHarness } from "./ipcConnectionHandlersTestHarness.js";
 import type { IpcContext } from "./ipcContext.js";
 import { getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 

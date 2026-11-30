@@ -49,6 +49,15 @@ export function buildBucketContextMenuModel(bucket: BucketSummary): BucketContex
 	};
 }
 
+export function isDestructiveBucketMenuItem(item: BucketContextMenuItem): boolean {
+	return item.id === "delete-provider";
+}
+
+/** Both removals ask for confirmation, so the dialog must open after the menu has gone. */
+export function bucketMenuItemOpensDialog(item: BucketContextMenuItem): boolean {
+	return item.id === "delete-provider" || item.id === "remove-pinned";
+}
+
 export function runBucketMenuItem(
 	item: BucketContextMenuItem,
 	{ bucket, source }: { bucket: BucketSummary; source: ConnectionDialogSource },

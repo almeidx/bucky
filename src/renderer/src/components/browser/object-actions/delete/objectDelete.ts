@@ -10,7 +10,8 @@ import type {
 import { buckyApi } from "../../../../app/buckyApi.js";
 import {
 	isObjectKeyDeletedByRequest,
-	isRowDeletedByRequest,
+	objectRowKeysAndPrefixes,
+	type ObjectRowKeysAndPrefixes,
 	selectedRowIdsForTab,
 	uniqueStrings,
 } from "../../../../app/state/appCollectionState.js";
@@ -36,11 +37,6 @@ import { getActiveObjectSelection } from "../../../../state/objectSelectionStore
 import { applyTabState, getRendererActiveTab, setRendererSnapshot } from "../../../../state/rendererSnapshotStore.js";
 import { clearDeletedPreviewState } from "../../preview/objectPreview.js";
 
-interface ObjectDeleteRequest {
-	keys: string[];
-	prefixes: string[];
-}
-
 interface TabSelectionPatch {
 	selectedKeys: string[];
 	selectedRowIds: string[];
@@ -64,7 +60,7 @@ export async function requestDelete(rows?: ObjectRow[], source?: DialogSource): 
 	if (!capturedSource) {
 		return;
 	}
-	const request = objectDeleteRequestForRows(capturedRows);
+	const request = objectRowKeysAndPrefixes(capturedRows);
 	if (!request) {
 		return;
 	}
@@ -188,15 +184,13 @@ async function persistSelectionWithoutDeletedRows(
 	}
 }
 
-export function objectDeleteRequestForRows(rows: readonly ObjectRow[]): ObjectDeleteRequest | undefined {
-	const keys = rows.filter((row) => row.type !== "prefix").map((row) => row.key);
-	const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
-	return keys.length > 0 || prefixes.length > 0 ? { keys, prefixes } : undefined;
+export function isRowDeletedByRequest(row: ObjectRow, keys: ReadonlySet<string>, prefixes: readonly string[]): boolean {
+	return prefixes.some((prefix) => row.key.startsWith(prefix)) || (row.type !== "prefix" && keys.has(row.key));
 }
 
 export function confirmDeleteDialogState(
 	source: DialogSource,
-	request: ObjectDeleteRequest,
+	request: ObjectRowKeysAndPrefixes,
 	rows: ObjectRow[],
 	attemptId: number,
 	versioningStatus: DeleteVersioningStatus,

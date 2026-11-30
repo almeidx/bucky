@@ -383,7 +383,7 @@ describe("transfer drawer actions flow", () => {
 				id: "op_failed",
 				kind: "metadata-rewrite",
 				status: "failed",
-				summary: "metadata rewrite finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+				summary: "metadata-rewrite finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
 			}),
 		];
 		const { api } = await renderLiveOperationReports(reports);

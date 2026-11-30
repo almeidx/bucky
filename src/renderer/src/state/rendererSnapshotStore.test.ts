@@ -4,11 +4,7 @@ import { createElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { RendererSnapshot } from "../../../shared/types.js";
 import { makeSnapshot, makeState } from "../test/appTestFixtures.js";
-import {
-	makeConnection,
-	makeSnapshot as makeConnectionSnapshot,
-	makeTab,
-} from "../test/connectionSnapshotTestFixtures.js";
+import { makeConnection, makeConnectionSnapshot, makeTab } from "../test/connectionSnapshotTestFixtures.js";
 import { endAppSession } from "./appSession.js";
 import {
 	applyConfigSnapshot,
@@ -240,7 +236,7 @@ describe("rendererSnapshotStore selectors", () => {
 				...snapshot.capabilities,
 				importAwsReadable: false,
 				importRcloneReadable: true,
-				warnings: ["Desktop integration fallback active."],
+				warnings: [{ kind: "runtime", message: "Desktop integration fallback active." }],
 			},
 			state: {
 				...snapshot.state,
@@ -259,7 +255,7 @@ describe("rendererSnapshotStore selectors", () => {
 			activeConnectionName: "AWS",
 			activeTabBucket: "demo-bucket",
 			activeTabId: snapshotTab.id,
-			capabilityWarnings: ["Desktop integration fallback active."],
+			capabilityWarnings: [{ kind: "runtime", message: "Desktop integration fallback active." }],
 			connectionCount: 1,
 			firstRun: false,
 			importAvailable: true,

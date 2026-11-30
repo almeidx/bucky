@@ -15,27 +15,6 @@ export function makeConfigStore(current?: ConnectionMetadata): ConfigStore {
 	} as unknown as ConfigStore;
 }
 
-export function makeConnection(): ConnectionMetadata {
-	return {
-		id: connectionId,
-		displayName: "Local",
-		provider: "minio",
-		endpoint: "http://127.0.0.1:9000",
-		region: "us-east-1",
-		addressing: "path",
-		maskedAccessKeyId: "mini...dmin",
-		skipTlsVerify: false,
-		acceptedHttpWarning: true,
-		acceptedTlsWarning: false,
-		pinnedBuckets: ["bucket"],
-		bucketRegions: {},
-		status: "unverified",
-		secretStorage: "safe-storage",
-		createdAt: "2026-06-06T00:00:00.000Z",
-		updatedAt: "2026-06-06T00:00:00.000Z",
-	};
-}
-
 export function makeSafeStorage(overrides: Partial<SafeStorage> = {}): SafeStorage {
 	return {
 		isAsyncEncryptionAvailable: vi.fn(async () => true),

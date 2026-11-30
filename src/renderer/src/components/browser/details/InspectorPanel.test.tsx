@@ -33,7 +33,7 @@ afterEach(() => {
 
 describe("InspectorPanel", () => {
 	it("keeps the inspector landmark and composes its empty state inside a scroll area", () => {
-		render(<InspectorPanel inspectorOpen selectedRows={[]} />);
+		render(<InspectorPanel selectedRows={[]} />);
 
 		const inspector = screen.getByRole("complementary");
 		expect(inspector).toHaveClass("inspector");
@@ -47,7 +47,7 @@ describe("InspectorPanel", () => {
 	it("renders the object details it reads from the object details store", () => {
 		setInspector(details);
 
-		render(<InspectorPanel bucket={bucket} inspectorOpen selectedRows={[selectedRow]} />);
+		render(<InspectorPanel bucket={bucket} selectedRows={[selectedRow]} />);
 
 		expect(screen.getByRole("heading", { name: selectedRow.displayName })).toBeInTheDocument();
 	});
@@ -62,7 +62,7 @@ describe("InspectorPanel", () => {
 			message: "Head request failed.",
 		});
 
-		render(<InspectorPanel bucket={bucket} connectionId={connectionId} inspectorOpen selectedRows={[selectedRow]} />);
+		render(<InspectorPanel bucket={bucket} connectionId={connectionId} selectedRows={[selectedRow]} />);
 
 		expect(screen.getByText("Head request failed.")).toBeInTheDocument();
 	});
@@ -78,12 +78,7 @@ describe("InspectorPanel", () => {
 			message: "Head request failed.",
 		});
 		render(
-			<InspectorPanel
-				bucket={objectDetails.bucket}
-				connectionId={fixtureConnectionId}
-				inspectorOpen
-				selectedRows={[seededRow]}
-			/>,
+			<InspectorPanel bucket={objectDetails.bucket} connectionId={fixtureConnectionId} selectedRows={[seededRow]} />,
 		);
 
 		fireEvent.click(screen.getByRole("button", { name: `Retry loading details for ${objectDetails.key}` }));

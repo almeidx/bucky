@@ -1,6 +1,7 @@
 import { downloadSelectionRoot } from "../../../../shared/modelLocalPaths.js";
 import type { DownloadRequest, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
 import { buckyApi } from "../../app/buckyApi.js";
+import { objectRowKeysAndPrefixes, type ObjectRowKeysAndPrefixes } from "../../app/state/appCollectionState.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import {
 	type DialogSource,
@@ -41,7 +42,7 @@ export async function requestDownload(forceOptions = false, rows?: ObjectRow[], 
 	if (!requestedSource) {
 		return;
 	}
-	const selection = downloadSelectionFromRows(rows ?? target.selectedRows);
+	const selection = objectRowKeysAndPrefixes(rows ?? target.selectedRows);
 	if (!selection) {
 		return;
 	}
@@ -267,16 +268,7 @@ export function downloadFailureStatus(
 	return `Download ${step} failed: ${userActionErrorMessage(error)}`;
 }
 
-export interface DownloadSelection {
-	keys: string[];
-	prefixes: string[];
-}
-
-export function downloadSelectionFromRows(rows: readonly ObjectRow[]): DownloadSelection | undefined {
-	const keys = rows.filter((row) => row.type !== "prefix").map((row) => row.key);
-	const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
-	return keys.length === 0 && prefixes.length === 0 ? undefined : { keys, prefixes };
-}
+export type DownloadSelection = ObjectRowKeysAndPrefixes;
 
 type DownloadRequestIntent =
 	| { kind: "open-dialog"; dialog: DownloadDialogState }

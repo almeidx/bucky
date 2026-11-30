@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
-import {
-	buildStatusWarningModel,
-	isImportCapabilityWarning,
-	isSecretStorageCapabilityWarning,
-	isSetupOnlyCapabilityWarning,
-} from "./StatusWarningStack.js";
+import { buildStatusWarningModel } from "./StatusWarningStack.js";
 
 const connectionId = "connection-1" as ConnectionId;
 
@@ -14,10 +9,14 @@ describe("status warnings", () => {
 		expect(
 			buildStatusWarningModel({
 				capabilityWarnings: [
-					"Desktop integration fallback active.",
-					"AWS CLI import files are unreadable or absent.",
-					"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
-					"rclone import file is unreadable or absent.",
+					{ kind: "runtime", message: "Desktop integration fallback active." },
+					{ kind: "import-source", message: "AWS CLI import files are unreadable or absent." },
+					{
+						kind: "secret-storage",
+						message:
+							"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
+					},
+					{ kind: "import-source", message: "rclone import file is unreadable or absent." },
 				],
 				dismissedWarningKeys: new Set(),
 			}),
@@ -86,7 +85,7 @@ describe("status warnings", () => {
 		expect(
 			buildStatusWarningModel({
 				activeConnection: connection({ skipTlsVerify: true }),
-				capabilityWarnings: ["Desktop integration fallback active."],
+				capabilityWarnings: [{ kind: "runtime", message: "Desktop integration fallback active." }],
 				dismissedWarningKeys: new Set([
 					"capability:Desktop integration fallback active.",
 					"connection:connection-1:tls:2026-06-21T00:00:00.000Z",
@@ -136,23 +135,3 @@ function connection(patch: Partial<ConnectionMetadata> = {}): ConnectionMetadata
 		...patch,
 	};
 }
-
-describe("setup-only capability warnings", () => {
-	it("identifies import setup warnings from supported source labels", () => {
-		expect(isImportCapabilityWarning("AWS CLI import files are unreadable or absent.")).toBe(true);
-		expect(isImportCapabilityWarning("rclone import source file unavailable.")).toBe(true);
-		expect(isImportCapabilityWarning("Desktop integration fallback active.")).toBe(false);
-	});
-
-	it("identifies secret-storage setup warnings", () => {
-		expect(isSecretStorageCapabilityWarning("Secure credential storage is unavailable.")).toBe(true);
-		expect(isSecretStorageCapabilityWarning("Using disclosed plaintext fallback for secrets.")).toBe(true);
-		expect(isSecretStorageCapabilityWarning("AWS CLI import files are unreadable.")).toBe(false);
-	});
-
-	it("groups setup-only capability warnings", () => {
-		expect(isSetupOnlyCapabilityWarning("AWS CLI import files are unreadable or absent.")).toBe(true);
-		expect(isSetupOnlyCapabilityWarning("Secure credential storage is unavailable.")).toBe(true);
-		expect(isSetupOnlyCapabilityWarning("Desktop integration fallback active.")).toBe(false);
-	});
-});

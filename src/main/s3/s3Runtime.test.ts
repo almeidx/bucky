@@ -2,6 +2,7 @@ import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionId, ConnectionMetadata, ProviderTemplateId, SecretPayload } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
+import { makeConnection } from "../config/configStoreTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import type { SecretStore } from "../security/secretStore.js";
 import { S3Runtime } from "./s3Runtime.js";
@@ -203,7 +204,7 @@ function createRuntimeHarness(
 	updateConnection: (update: Partial<ConnectionMetadata>) => void;
 	warn: ReturnType<typeof vi.fn<Logger["warn"]>>;
 } {
-	let connection = makeConnection(connectionOverrides);
+	let connection = makeConnection({ id: connectionId, ...connectionOverrides });
 	const configStore = {
 		findConnection: vi.fn<ConfigStore["findConnection"]>((id) => (id === connectionId ? connection : undefined)),
 	} as unknown as ConfigStore;
@@ -228,27 +229,5 @@ function createRuntimeHarness(
 			connection = { ...connection, ...update };
 		},
 		warn,
-	};
-}
-
-function makeConnection(overrides: Partial<ConnectionMetadata>): ConnectionMetadata {
-	return {
-		id: connectionId,
-		displayName: "Primary",
-		provider: "custom",
-		endpoint: "https://s3.example.test",
-		region: "us-east-1",
-		addressing: "path",
-		maskedAccessKeyId: "AKIA...TEST",
-		skipTlsVerify: false,
-		acceptedHttpWarning: true,
-		acceptedTlsWarning: false,
-		pinnedBuckets: [],
-		bucketRegions: {},
-		status: "verified",
-		secretStorage: "plaintext",
-		createdAt: "2026-07-29T00:00:00.000Z",
-		updatedAt: "2026-07-29T00:00:00.000Z",
-		...overrides,
 	};
 }

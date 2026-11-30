@@ -14,7 +14,11 @@ import {
 import { SidebarMenuAction } from "../ui/sidebar.js";
 import { useInAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { BucketContextMenuItemIcon } from "./BucketContextMenuItemIcon.js";
-import { buildBucketContextMenuModel, runBucketMenuItem } from "./bucketContextMenuModel.js";
+import {
+	buildBucketContextMenuModel,
+	isDestructiveBucketMenuItem,
+	runBucketMenuItem,
+} from "./bucketContextMenuModel.js";
 
 export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): ReactElement | null {
 	const activeTab = useRendererActiveTab();
@@ -49,7 +53,7 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
 								<DropdownMenuItem
 									key={item.id}
 									className="whitespace-nowrap"
-									variant={item.id === "delete-provider" ? "destructive" : "default"}
+									variant={isDestructiveBucketMenuItem(item) ? "destructive" : "default"}
 									onClick={() => runBucketMenuItem(item, { bucket, source })}
 								>
 									<BucketContextMenuItemIcon item={item} />

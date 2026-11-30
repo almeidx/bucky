@@ -42,11 +42,19 @@ export async function loadMainCapabilities(loaders: MainCapabilityLoaders): Prom
 		warnings: [
 			...(!keyringAvailable
 				? [
-						"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
+						{
+							kind: "secret-storage" as const,
+							message:
+								"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
+						},
 					]
 				: []),
-			...(!imports.awsReadable ? ["AWS CLI import files are unreadable or absent."] : []),
-			...(!imports.rcloneReadable ? ["rclone import file is unreadable or absent."] : []),
+			...(!imports.awsReadable
+				? [{ kind: "import-source" as const, message: "AWS CLI import files are unreadable or absent." }]
+				: []),
+			...(!imports.rcloneReadable
+				? [{ kind: "import-source" as const, message: "rclone import file is unreadable or absent." }]
+				: []),
 		],
 	};
 }

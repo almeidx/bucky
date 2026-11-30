@@ -102,12 +102,18 @@ describe("transfer drawer operation report item model", () => {
 	});
 
 	it.each([
-		{ kind: "upload" as const, status: "succeeded" as const, summary: "Upload completed." },
-		{ kind: "delete" as const, status: "canceled" as const, summary: "Delete canceled." },
+		{ kind: "upload" as const, status: "queued" as const, summary: "Upload queued." },
+		{ kind: "tag-edit" as const, status: "queued" as const, summary: "Tag edit queued." },
+		{ kind: "delete" as const, status: "canceling" as const, summary: "Cancel requested." },
+		{
+			kind: "delete" as const,
+			status: "canceled" as const,
+			summary: "delete canceled: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+		},
 		{
 			kind: "download" as const,
 			status: "failed" as const,
-			summary: "1 download needs attention.",
+			summary: "download finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
 		},
 	])("omits terse $status $kind summaries that repeat report metadata", (patch) => {
 		expect(buildOperationReportItemModel(report(patch)).summary).toBeUndefined();

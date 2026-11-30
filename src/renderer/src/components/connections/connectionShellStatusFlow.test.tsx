@@ -16,10 +16,14 @@ describe("connection shell status flow", () => {
 		await renderWithMockApi({
 			capabilities: {
 				warnings: [
-					"Desktop integration fallback active.",
-					"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
-					"AWS CLI import files are unreadable or absent.",
-					"rclone import file is unreadable or absent.",
+					{ kind: "runtime", message: "Desktop integration fallback active." },
+					{
+						kind: "secret-storage",
+						message:
+							"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
+					},
+					{ kind: "import-source", message: "AWS CLI import files are unreadable or absent." },
+					{ kind: "import-source", message: "rclone import file is unreadable or absent." },
 				],
 			},
 			config: {

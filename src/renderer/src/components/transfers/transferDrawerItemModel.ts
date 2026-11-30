@@ -1,4 +1,5 @@
 import { formatBytes } from "../../../../shared/modelFormatting.js";
+import { isStatusOnlyOperationSummary, isStatusOnlyTransferMessage } from "../../../../shared/modelOperationText.js";
 import { escapeKeyForDisplay } from "../../../../shared/modelTextEscaping.js";
 import type { OperationDetail, OperationReport, TransferItem, TransferStatus } from "../../../../shared/types.js";
 import { formatTimestamp } from "../../formatters/objectDetailFormatters.js";
@@ -46,7 +47,7 @@ export function buildOperationReportItemModel(report: OperationReport): Operatio
 				: undefined,
 		statusLabel: titleCase(report.status),
 		statusVariant: statusBadgeVariant(report.status),
-		summary: usefulOperationReportSummary(report),
+		summary: isStatusOnlyOperationSummary(report) ? undefined : report.summary.trim() || undefined,
 		title: operationKind,
 	};
 }
@@ -102,33 +103,6 @@ function formatOperationReportMetadata(report: OperationReport): string {
 
 function formatCount(count: number, noun: string): string {
 	return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-function usefulOperationReportSummary(report: OperationReport): string | undefined {
-	const summary = report.summary.trim();
-	if (!summary) {
-		return undefined;
-	}
-	const kind = report.kind.replaceAll("-", " ");
-	const skipped = Math.max(0, report.itemCount - report.succeeded - report.failed - report.canceled);
-	const genericTerminalSummaries = ["finished", "canceled"].map(
-		(verb) =>
-			`${kind} ${verb}: ${report.succeeded} succeeded, ${report.failed} failed, ${report.canceled} canceled, ${skipped} skipped.`,
-	);
-	const genericStateSummaries = [`${kind} queued.`, `${kind} running.`, `${kind} report.`, "Cancel requested."];
-	const genericTerminalStateSummaries = ["completed", "finished", "canceled", "succeeded", "failed"].map(
-		(state) => `${kind} ${state}.`,
-	);
-	const genericAttentionSummary = `${report.failed} ${kind}${report.failed === 1 ? "" : "s"} ${report.failed === 1 ? "needs" : "need"} attention.`;
-	const normalizedSummary = summary.toLocaleLowerCase();
-	return [
-		...genericTerminalSummaries,
-		...genericStateSummaries,
-		...genericTerminalStateSummaries,
-		genericAttentionSummary,
-	].some((generic) => generic.toLocaleLowerCase() === normalizedSummary)
-		? undefined
-		: summary;
 }
 
 export type TransferLocalActionKind = "copy" | "open" | "reveal";
@@ -189,8 +163,9 @@ function transferSummary(transfer: TransferItem): string {
 	if (transfer.attempts > 1) {
 		parts.push(`Attempt ${transfer.attempts}`);
 	}
-	if (meaningfulTransferMessage(transfer.message)) {
-		parts.push(escapeKeyForDisplay(transfer.message.trim()));
+	const message = transfer.message.trim();
+	if (message && !isStatusOnlyTransferMessage(message)) {
+		parts.push(escapeKeyForDisplay(message));
 	}
 	return parts.join(" · ");
 }
@@ -231,28 +206,6 @@ function transferTargetLabel(
 		return s3Uri;
 	}
 	return transfer.kind === "upload" ? `${s3Uri} to ${connectionDisplayName}` : `${s3Uri} from ${connectionDisplayName}`;
-}
-
-const GENERIC_TRANSFER_MESSAGES = new Set([
-	"cancel requested",
-	"canceled",
-	"cancelled",
-	"complete",
-	"completed",
-	"download complete",
-	"downloading",
-	"queued",
-	"retry queued",
-	"upload complete",
-	"uploading",
-]);
-
-function meaningfulTransferMessage(message: string): boolean {
-	const normalized = message
-		.trim()
-		.replace(/[.!]+$/u, "")
-		.toLowerCase();
-	return normalized.length > 0 && !GENERIC_TRANSFER_MESSAGES.has(normalized);
 }
 
 export function formatTransferByteProgress(transfer: TransferItem): string {

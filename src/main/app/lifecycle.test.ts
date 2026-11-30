@@ -2,6 +2,7 @@ import type { App } from "electron";
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
 import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
+import { nextTick } from "../asyncTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import {
 	configureAppMetadata,
@@ -379,10 +380,6 @@ function makeProcess(): CrashProcessLike & {
 			listeners.get(event)?.(error);
 		},
 	};
-}
-
-async function nextTick(): Promise<void> {
-	await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
 const CRASH_TITLE = "Bucky crashed";

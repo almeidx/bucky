@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
+import type { ConnectionId, TabId } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DownloadDialogState } from "../../state/dialogState.js";
 import {
@@ -13,7 +13,6 @@ import {
 	downloadFailureStatus,
 	downloadFilePickerDefault,
 	downloadOptionsDialogState,
-	downloadSelectionFromRows,
 	initialDownloadRequestIntent,
 	selectedDownloadDestinationDialog,
 	type DownloadSelection,
@@ -27,20 +26,6 @@ const source: DialogSource = {
 	prefix: "",
 };
 
-const objectRow: ObjectRow = {
-	id: "object:manifest.json",
-	type: "object",
-	key: "manifest.json",
-	displayName: "manifest.json",
-};
-
-const prefixRow: ObjectRow = {
-	id: "prefix:configs/",
-	type: "prefix",
-	key: "configs/",
-	displayName: "configs",
-};
-
 const defaultDestination = "/tmp/default-downloads";
 
 const manifestSelection: DownloadSelection = {
@@ -52,29 +37,6 @@ const batchSelection: DownloadSelection = {
 	keys: ["manifest.json"],
 	prefixes: ["configs/"],
 };
-
-describe("download request selection state", () => {
-	it.each([
-		{ name: "empty selections", rows: [], expected: undefined },
-		{
-			name: "object-only selections",
-			rows: [objectRow],
-			expected: { keys: ["manifest.json"], prefixes: [] },
-		},
-		{
-			name: "prefix-only selections",
-			rows: [prefixRow],
-			expected: { keys: [], prefixes: ["configs/"] },
-		},
-		{
-			name: "mixed selections",
-			rows: [prefixRow, objectRow],
-			expected: { keys: ["manifest.json"], prefixes: ["configs/"] },
-		},
-	])("splits $name into object keys and prefixes", ({ rows, expected }) => {
-		expect(downloadSelectionFromRows(rows)).toEqual(expected);
-	});
-});
 
 describe("download request dialog state", () => {
 	it("builds an ask-first dialog that can remember a missing default destination", () => {

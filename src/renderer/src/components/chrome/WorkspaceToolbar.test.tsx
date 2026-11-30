@@ -102,7 +102,6 @@ describe("WorkspaceToolbar responsive focus", () => {
 		const compactTrigger = screen.getByRole("button", { name: "More workspace actions" });
 		expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute("data-layout", "compact");
 		expect(compactTrigger).toHaveFocus();
-		expect(compactTrigger).toHaveAttribute("data-workspace-transfer-toggle");
 		expect(screen.queryByRole("button", { name: "New Folder" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "New Text File" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Show activity" })).not.toBeInTheDocument();
@@ -281,7 +280,6 @@ describe("WorkspaceToolbarActionsMenu", () => {
 
 		const trigger = screen.getByRole("button", { name: "More workspace actions" });
 		expect(trigger).toHaveAttribute("data-workspace-activity-control");
-		expect(trigger).toHaveAttribute("data-workspace-transfer-toggle");
 		await openActionsMenu(user, trigger);
 
 		expect(screen.getAllByText(/Workspace (actions|panels)/u)).toHaveLength(2);

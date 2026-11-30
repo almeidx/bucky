@@ -1,4 +1,4 @@
-import type { BrowseTabState, BucketSummary, ObjectRow } from "../../../../shared/types.js";
+import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
 
 export function mergeRows(existing: ObjectRow[], incoming: ObjectRow[]): ObjectRow[] {
 	const byId = new Map(existing.map((row) => [row.id, row]));
@@ -37,29 +37,22 @@ export function uniqueStrings(values: string[]): string[] {
 	return [...new Set(values)];
 }
 
-export function upsertVisibleBucket(
-	buckets: BucketSummary[],
-	name: string,
-	status: BucketSummary["status"] = "unverified",
-): BucketSummary[] {
-	if (buckets.some((bucket) => bucket.name === name)) {
-		return buckets;
-	}
-	return [...buckets, { name, status, manuallyPinned: true }];
-}
-
-export function isPreviewableObjectRow(row: ObjectRow | undefined): row is ObjectRow {
-	return Boolean(row && row.type !== "prefix");
-}
-
-export function isRowDeletedByRequest(row: ObjectRow, keys: ReadonlySet<string>, prefixes: readonly string[]): boolean {
-	return prefixes.some((prefix) => row.key.startsWith(prefix)) || (row.type !== "prefix" && keys.has(row.key));
-}
-
 export function isObjectKeyDeletedByRequest(
 	key: string,
 	keys: ReadonlySet<string>,
 	prefixes: readonly string[],
 ): boolean {
 	return keys.has(key) || prefixes.some((prefix) => key.startsWith(prefix));
+}
+
+export interface ObjectRowKeysAndPrefixes {
+	keys: string[];
+	prefixes: string[];
+}
+
+/** Splits rows into what a delete or download request addresses; undefined when there is nothing to address. */
+export function objectRowKeysAndPrefixes(rows: readonly ObjectRow[]): ObjectRowKeysAndPrefixes | undefined {
+	const keys = rows.filter((row) => row.type !== "prefix").map((row) => row.key);
+	const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
+	return keys.length > 0 || prefixes.length > 0 ? { keys, prefixes } : undefined;
 }

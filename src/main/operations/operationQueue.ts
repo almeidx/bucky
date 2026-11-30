@@ -1,5 +1,6 @@
 import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
 import { validateObjectTags } from "../../shared/modelMetadata.js";
+import { operationQueuedSummary, TRANSFER_STATUS_MESSAGES } from "../../shared/modelOperationText.js";
 import type {
 	ConnectionId,
 	OperationDetail,
@@ -54,14 +55,14 @@ export class OperationQueue {
 
 	async startDownload(request: unknown): Promise<OperationReport> {
 		const normalized = normalizeDownloadInput(request);
-		return this.start("download", "Download queued.", (report) =>
+		return this.start("download", operationQueuedSummary("download"), (report) =>
 			runDownloadOperation(this.runtime, report, normalized),
 		);
 	}
 
 	async startUpload(request: unknown): Promise<OperationReport> {
 		const normalized = normalizeUploadInput(request);
-		return this.start("upload", "Upload queued.", (report) => {
+		return this.start("upload", operationQueuedSummary("upload"), (report) => {
 			const context = this.runtime.history.uploadRetryContext(report.id, normalized);
 			this.runtime.operationContexts.set(report.id, context);
 			return runUploadOperation(this.runtime, report, context);
@@ -70,7 +71,7 @@ export class OperationQueue {
 
 	async startDelete(input: unknown): Promise<OperationReport> {
 		const normalized = normalizeDeleteInput(input);
-		return this.start("delete", "Delete queued.", (report) => {
+		return this.start("delete", operationQueuedSummary("delete"), (report) => {
 			this.runtime.operationContexts.set(report.id, { kind: "delete", input: normalized });
 			return runDeleteOperation(this.runtime, report, normalized);
 		});
@@ -80,7 +81,7 @@ export class OperationQueue {
 		const normalizedConnectionId = normalizeConnectionId(connectionId);
 		const normalizedPlan = normalizeRenamePlan(plan);
 		const copy = normalizedPlan.operation === "copy";
-		return this.start(copy ? "copy" : "rename", copy ? "Copy queued." : "Move queued.", (report) => {
+		return this.start(copy ? "copy" : "rename", copy ? operationQueuedSummary("copy") : "Move queued.", (report) => {
 			const context: RenameRetryContext = {
 				kind: "rename",
 				connectionId: normalizedConnectionId,
@@ -98,7 +99,7 @@ export class OperationQueue {
 		if (warnings.length > 0) {
 			throw new Error(warnings.join(" "));
 		}
-		return this.start("tag-edit", "Tag edit queued.", (report) => {
+		return this.start("tag-edit", operationQueuedSummary("tag-edit"), (report) => {
 			this.runtime.operationContexts.set(report.id, { kind: "tag-edit", input: normalized });
 			return runSingleObjectOperation(this.runtime, report, normalized.connectionId, normalized.key, async (signal) => {
 				await this.runtime.adapter.putTags(
@@ -117,7 +118,7 @@ export class OperationQueue {
 
 	async startMetadataRewrite(input: unknown): Promise<OperationReport> {
 		const normalized = normalizeMetadataRewriteInput(input);
-		return this.start("metadata-rewrite", "Metadata rewrite queued.", (report) => {
+		return this.start("metadata-rewrite", operationQueuedSummary("metadata-rewrite"), (report) => {
 			this.runtime.operationContexts.set(report.id, { kind: "metadata-rewrite", input: normalized });
 			return runSingleObjectOperation(this.runtime, report, normalized.connectionId, normalized.key, async (signal) => {
 				await this.runtime.adapter.rewriteMetadata({ ...normalized, abortSignal: signal });
@@ -158,7 +159,7 @@ export class OperationQueue {
 		return this.start(transfer.kind, "Retry queued.", (report) => {
 			transfer.operationId = report.id;
 			transfer.status = "queued";
-			transfer.message = "Retry queued.";
+			transfer.message = TRANSFER_STATUS_MESSAGES.retryQueued;
 			transfer.error = undefined;
 			transfer.startedAt = undefined;
 			transfer.completedAt = undefined;

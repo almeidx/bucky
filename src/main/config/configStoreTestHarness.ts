@@ -1,6 +1,6 @@
 import { chmod, rm, writeFile } from "node:fs/promises";
 import { afterEach, beforeEach } from "vitest";
-import type { AppConfig, CreateConnectionInput } from "../../shared/types.js";
+import type { AppConfig, ConnectionId, ConnectionMetadata, CreateConnectionInput } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
 import { tempAppPaths } from "../storage/tempAppPathsTestHarness.js";
 import { ConfigStore } from "./configStore.js";
@@ -42,6 +42,28 @@ export function createConnectionInput(overrides: Partial<CreateConnectionInput> 
 		acceptedTlsWarning: false,
 		pinnedBuckets: [],
 		secret: { accessKeyId: "minioadmin", secretAccessKey: "minioadmin" },
+		...overrides,
+	};
+}
+
+export function makeConnection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
+	return {
+		id: "conn" as ConnectionId,
+		displayName: "Object storage",
+		provider: "custom",
+		endpoint: "https://objects.example.test",
+		region: "us-east-1",
+		addressing: "path",
+		maskedAccessKeyId: "AKIA",
+		skipTlsVerify: false,
+		acceptedHttpWarning: false,
+		acceptedTlsWarning: false,
+		pinnedBuckets: [],
+		bucketRegions: {},
+		status: "unverified",
+		secretStorage: "plaintext",
+		createdAt: "2026-06-06T00:00:00.000Z",
+		updatedAt: "2026-06-06T00:00:00.000Z",
 		...overrides,
 	};
 }

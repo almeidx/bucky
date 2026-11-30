@@ -1,6 +1,7 @@
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../shared/constants.js";
 import { createObjectKey } from "../shared/modelCreateObject.js";
 import { makeObjectRow } from "../shared/modelObjectRows.js";
+import { operationQueuedSummary } from "../shared/modelOperationText.js";
 import { maskAccessKey } from "../shared/modelPathHelpers.js";
 import { appStateAfterTabClose } from "../shared/modelTabState.js";
 import { PROVIDER_TEMPLATES } from "../shared/providerTemplates.js";
@@ -72,7 +73,7 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
 			connections: [...snapshot.config.connections, createdConnection(input, connectionSequence)],
 		});
 	};
-	const queueReport = (kind: OperationReport["kind"], summary: string): OperationReport => {
+	const queueReport = (kind: OperationReport["kind"], summary = operationQueuedSummary(kind)): OperationReport => {
 		operationSequence += 1;
 		const report = makeQueuedReport(kind, summary, operationSequence);
 		reports = [report, ...reports];
@@ -214,13 +215,12 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
 		preview: async (request) => makePreviewResult(request),
 		cancelPreviewRequest: async () => undefined,
 		presign: async () => e2ePresignResult,
-		startDownload: async () => queueReport("download", "Download queued."),
-		startUpload: async () => queueReport("upload", "Upload queued."),
-		startDelete: async () => queueReport("delete", "Delete queued."),
-		startRename: async (_connectionId, plan) =>
-			plan.operation === "copy" ? queueReport("copy", "Copy queued.") : queueReport("rename", "Rename queued."),
+		startDownload: async () => queueReport("download"),
+		startUpload: async () => queueReport("upload"),
+		startDelete: async () => queueReport("delete"),
+		startRename: async (_connectionId, plan) => queueReport(plan.operation === "copy" ? "copy" : "rename"),
 		startTagEdit: async () => queueReport("tag-edit", "Tag update queued."),
-		startMetadataRewrite: async () => queueReport("metadata-rewrite", "Metadata rewrite queued."),
+		startMetadataRewrite: async () => queueReport("metadata-rewrite"),
 		cancelTransfer: async () => undefined,
 		retryTransfer: async () => queueReport("download", "Retry queued."),
 		cancelOperation: async () => undefined,

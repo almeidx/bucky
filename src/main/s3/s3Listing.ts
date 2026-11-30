@@ -1,5 +1,5 @@
 import { ListObjectsV2Command } from "@aws-sdk/client-s3";
-import { MAX_LIST_KEYS } from "../../shared/constants.js";
+import { END_OF_PREFIX_STATUS, MAX_LIST_KEYS } from "../../shared/constants.js";
 import { escapeKeyForDisplay } from "../../shared/modelTextEscaping.js";
 import type { FolderSizeResult, ListPrefixInput, ListPrefixResult, ObjectRow } from "../../shared/types.js";
 import { errorDiagnosticFields, normalizeError } from "../errors/errors.js";
@@ -71,7 +71,7 @@ export async function listPrefix(
 				? "More rows available."
 				: response.IsTruncated === true
 					? "Provider did not return a usable continuation token."
-					: "End of prefix.",
+					: END_OF_PREFIX_STATUS,
 		};
 	} catch (error) {
 		const normalized = normalizeError(error, "list prefix");

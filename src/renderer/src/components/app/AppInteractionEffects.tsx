@@ -9,7 +9,6 @@ import {
 import type { ObjectRow } from "../../../../shared/types.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { objectTableRef } from "../../app/focusTargets.js";
-import { isPreviewableObjectRow } from "../../app/state/appCollectionState.js";
 import {
 	type CommandContext,
 	commandFacts,
@@ -390,4 +389,8 @@ function useBrowserHistoryMouseButtons(): void {
 			window.removeEventListener("auxclick", navigateFromMouseButton, { capture: true });
 		};
 	}, []);
+}
+
+function isPreviewableObjectRow(row: ObjectRow | undefined): row is ObjectRow {
+	return Boolean(row && row.type !== "prefix");
 }

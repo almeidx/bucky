@@ -6,15 +6,9 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { connectionId, drainReadable, waitForCondition } from "./operationQueueTestUtils.js";
+import { connectionId, drainReadable, makeTransfer, waitForCondition } from "./operationQueueTestUtils.js";
 import { runUploadTransfer } from "./operationQueueUploadRunner.js";
-import {
-	makeAdapter,
-	makeItem,
-	makeRequest,
-	makeRuntime,
-	makeTransfer,
-} from "./operationQueueUploadRunnerTestHarness.js";
+import { makeAdapter, makeItem, makeRequest, makeUploadRuntime } from "./operationQueueUploadRunnerTestHarness.js";
 
 vi.mock("node:fs", async (importOriginal) => {
 	const original = await importOriginal<typeof import("node:fs")>();
@@ -33,8 +27,8 @@ describe("operationQueueUploadRunner", () => {
 			const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
 				await drainReadable(input.body);
 			}) as S3Adapter["putObject"];
-			const runtime = makeRuntime(makeAdapter({ putObject }));
-			const transfer = makeTransfer("uploads/file.txt");
+			const runtime = makeUploadRuntime(makeAdapter({ putObject }));
+			const transfer = makeTransfer("upload", "uploads/file.txt");
 			const onProgress = vi.fn<() => void>();
 
 			await runUploadTransfer(runtime, {
@@ -73,7 +67,7 @@ describe("operationQueueUploadRunner", () => {
 
 	it("skips an existing remote object without reading the local file", async () => {
 		const putObject = vi.fn<S3Adapter["putObject"]>(async () => undefined) as S3Adapter["putObject"];
-		const runtime = makeRuntime(
+		const runtime = makeUploadRuntime(
 			makeAdapter({
 				headObject: vi.fn<S3Adapter["headObject"]>(async () => ({
 					bucket: "bucket",
@@ -85,7 +79,7 @@ describe("operationQueueUploadRunner", () => {
 				putObject,
 			}),
 		);
-		const transfer = makeTransfer("uploads/existing.txt");
+		const transfer = makeTransfer("upload", "uploads/existing.txt");
 
 		await runUploadTransfer(runtime, {
 			transfer,
@@ -118,14 +112,14 @@ describe("operationQueueUploadRunner", () => {
 		const path = join(root, "blocked.txt");
 		try {
 			await writeFile(path, "blocked");
-			const runtime = makeRuntime(
+			const runtime = makeUploadRuntime(
 				makeAdapter({
 					putObject: vi.fn<S3Adapter["putObject"]>(async () => {
 						throw new Error("provider denied");
 					}) as S3Adapter["putObject"],
 				}),
 			);
-			const transfer = makeTransfer("blocked.txt");
+			const transfer = makeTransfer("upload", "blocked.txt");
 
 			await runUploadTransfer(runtime, {
 				transfer,
@@ -163,7 +157,7 @@ describe("upload stream lifecycle", () => {
 			const sourceError = Object.assign(new Error("local read failed"), { code: "EIO" });
 			const started = Promise.withResolvers<Parameters<S3Adapter["putObject"]>[0]>();
 			const provider = Promise.withResolvers<void>();
-			const runtime = makeRuntime(
+			const runtime = makeUploadRuntime(
 				makeAdapter({
 					putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
 						started.resolve(input);
@@ -171,7 +165,7 @@ describe("upload stream lifecycle", () => {
 					}),
 				}),
 			);
-			const transfer = makeTransfer("file.txt");
+			const transfer = makeTransfer("upload", "file.txt");
 			const operation = new AbortController();
 			const running = runUploadTransfer(runtime, {
 				transfer,
@@ -238,7 +232,7 @@ describe("upload stream lifecycle", () => {
 		const cleanupStarted = Promise.withResolvers<void>();
 		const cleanup = Promise.withResolvers<void>();
 		const sourceError = new Error("initiating source failure");
-		const runtime = makeRuntime(
+		const runtime = makeUploadRuntime(
 			makeAdapter({
 				putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
 					vi.spyOn(input.body, "_destroy").mockImplementation((error, callback) => {
@@ -250,7 +244,7 @@ describe("upload stream lifecycle", () => {
 				}),
 			}),
 		);
-		const transfer = makeTransfer("file.txt");
+		const transfer = makeTransfer("upload", "file.txt");
 		const operation = new AbortController();
 		const running = runUploadTransfer(runtime, {
 			transfer,
@@ -297,8 +291,8 @@ describe("upload stream lifecycle", () => {
 				$metadata: { httpStatusCode: 503, requestId: "upload-request" },
 			});
 		});
-		const runtime = makeRuntime(makeAdapter({ putObject }));
-		const transfer = makeTransfer("file.txt");
+		const runtime = makeUploadRuntime(makeAdapter({ putObject }));
+		const transfer = makeTransfer("upload", "file.txt");
 		try {
 			await runUploadTransfer(runtime, {
 				transfer,
@@ -350,8 +344,8 @@ describe("upload stream lifecycle", () => {
 		const putObject = vi.fn<S3Adapter["putObject"]>(async () => {
 			throw providerError;
 		});
-		const runtime = makeRuntime(makeAdapter({ putObject }));
-		const transfer = makeTransfer("file.txt");
+		const runtime = makeUploadRuntime(makeAdapter({ putObject }));
+		const transfer = makeTransfer("upload", "file.txt");
 		const operation = new AbortController();
 		const running = runUploadTransfer(runtime, {
 			transfer,
@@ -404,7 +398,7 @@ describe("upload stream lifecycle", () => {
 			vi.mocked(createReadStream).mockReturnValueOnce(source as ReadStream);
 			const started = Promise.withResolvers<Parameters<S3Adapter["putObject"]>[0]>();
 			const provider = Promise.withResolvers<void>();
-			const runtime = makeRuntime(
+			const runtime = makeUploadRuntime(
 				makeAdapter({
 					putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
 						started.resolve(input);
@@ -412,7 +406,7 @@ describe("upload stream lifecycle", () => {
 					}),
 				}),
 			);
-			const transfer = makeTransfer("file.txt");
+			const transfer = makeTransfer("upload", "file.txt");
 			const operation = new AbortController();
 			const running = runUploadTransfer(runtime, {
 				transfer,

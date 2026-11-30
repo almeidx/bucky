@@ -202,20 +202,22 @@ function normalizeRestoredConnections(input: unknown[]): ConnectionMetadata[] {
 	});
 }
 
+// Create and update inputs are validated where they enter the main process (`ipc/ipcConnectionHandlers.ts`),
+// so they are stored as given; only what is read back from disk is normalized.
 function buildCreatedConnection(input: CreateConnectionInput, at: string): ConnectionMetadata {
 	return {
 		id: randomUUID() as ConnectionId,
-		displayName: normalizeDisplayName(input.displayName),
-		provider: normalizeProvider(input.provider),
-		endpoint: normalizeEndpoint(input.endpoint),
-		region: normalizeRegion(input.region),
-		addressing: normalizeAddressing(input.addressing),
-		maskedAccessKeyId: maskAccessKey(normalizeOptionalTrimmedString(input.secret.accessKeyId) ?? ""),
-		customCaBundlePath: normalizeOptionalUntrimmedString(input.customCaBundlePath),
-		skipTlsVerify: input.skipTlsVerify === true,
-		acceptedHttpWarning: input.acceptedHttpWarning === true,
-		acceptedTlsWarning: input.acceptedTlsWarning === true,
-		pinnedBuckets: normalizeStringList(input.pinnedBuckets),
+		displayName: input.displayName,
+		provider: input.provider,
+		endpoint: input.endpoint,
+		region: input.region,
+		addressing: input.addressing,
+		maskedAccessKeyId: maskAccessKey(input.secret.accessKeyId),
+		customCaBundlePath: input.customCaBundlePath,
+		skipTlsVerify: input.skipTlsVerify,
+		acceptedHttpWarning: input.acceptedHttpWarning,
+		acceptedTlsWarning: input.acceptedTlsWarning,
+		pinnedBuckets: input.pinnedBuckets,
 		bucketRegions: {},
 		status: "unverified",
 		secretStorage: "safe-storage",
@@ -231,38 +233,38 @@ function buildUpdatedConnection(
 ): ConnectionMetadata {
 	const next: ConnectionMetadata = { ...existing };
 	if (input.displayName !== undefined) {
-		next.displayName = normalizeDisplayName(input.displayName);
+		next.displayName = input.displayName;
 	}
 	if (input.provider !== undefined) {
-		next.provider = normalizeProvider(input.provider);
+		next.provider = input.provider;
 	}
 	if (input.endpoint !== undefined) {
-		next.endpoint = normalizeEndpoint(input.endpoint);
+		next.endpoint = input.endpoint;
 	}
 	if (input.region !== undefined) {
-		next.region = normalizeRegion(input.region);
+		next.region = input.region;
 	}
 	if (input.addressing !== undefined) {
-		next.addressing = normalizeAddressing(input.addressing);
+		next.addressing = input.addressing;
 	}
 	// An explicitly passed undefined clears the bundle path; an absent key keeps it.
 	if (Object.hasOwn(input, "customCaBundlePath")) {
-		next.customCaBundlePath = normalizeOptionalUntrimmedString(input.customCaBundlePath);
+		next.customCaBundlePath = input.customCaBundlePath;
 	}
 	if (input.skipTlsVerify !== undefined) {
-		next.skipTlsVerify = input.skipTlsVerify === true;
+		next.skipTlsVerify = input.skipTlsVerify;
 	}
 	if (input.acceptedHttpWarning !== undefined) {
-		next.acceptedHttpWarning = input.acceptedHttpWarning === true;
+		next.acceptedHttpWarning = input.acceptedHttpWarning;
 	}
 	if (input.acceptedTlsWarning !== undefined) {
-		next.acceptedTlsWarning = input.acceptedTlsWarning === true;
+		next.acceptedTlsWarning = input.acceptedTlsWarning;
 	}
 	if (input.pinnedBuckets !== undefined) {
-		next.pinnedBuckets = normalizeStringList(input.pinnedBuckets);
+		next.pinnedBuckets = input.pinnedBuckets;
 	}
 	if (input.secret) {
-		next.maskedAccessKeyId = maskAccessKey(normalizeOptionalTrimmedString(input.secret.accessKeyId) ?? "");
+		next.maskedAccessKeyId = maskAccessKey(input.secret.accessKeyId);
 	}
 	next.updatedAt = at;
 	return next;

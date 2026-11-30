@@ -80,7 +80,7 @@ export async function jumpPathFromTab(
 		return;
 	}
 	if (result.bucket !== source.bucket) {
-		await loadBucketsWithVisibleBucket(source.connectionId, result.bucket, "unverified", {
+		await loadBucketsWithVisibleBucket(source.connectionId, result.bucket, {
 			source: { tabId: source.tabId, connectionId: source.connectionId },
 		});
 		if (!isFreshDirectJump(requestId, source)) {

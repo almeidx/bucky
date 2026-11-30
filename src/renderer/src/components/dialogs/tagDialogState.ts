@@ -1,8 +1,6 @@
-import { validateObjectTags } from "../../../../shared/modelMetadata.js";
+import { DUPLICATE_TAG_KEYS_WARNING, validateObjectTags } from "../../../../shared/modelMetadata.js";
 import { areStringRecordsEqual } from "../../state/dialogState.js";
 import { hasDuplicateKeyValueKeys, parseKeyValueLines, uniqueTrimmedStrings } from "./keyValueDialogState.js";
-
-const DUPLICATE_TAG_KEYS_WARNING = "Tag keys are case-insensitive and must be unique.";
 
 export function tagDialogWarnings(input: string): string[] {
 	return uniqueTrimmedStrings([

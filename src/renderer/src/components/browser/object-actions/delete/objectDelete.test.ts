@@ -9,6 +9,7 @@ import type {
 	ObjectRow,
 	TabId,
 } from "../../../../../../shared/types.js";
+import { objectRowKeysAndPrefixes } from "../../../../app/state/appCollectionState.js";
 import { resetAppSession } from "../../../../state/appSession.js";
 import { contextMenuStore, showBucketContextMenu } from "../../../../state/contextMenuStore.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
@@ -34,7 +35,7 @@ import {
 	buildOptimisticDeletePlan,
 	confirmDelete,
 	confirmDeleteDialogState,
-	objectDeleteRequestForRows,
+	isRowDeletedByRequest,
 	optimisticDeleteInspectorDetails,
 	optimisticDeleteLoadedRowsStatus,
 	optimisticDeleteObjectPage,
@@ -636,12 +637,14 @@ describe("confirmDelete optimistic removal", () => {
 });
 
 describe("delete confirmation state", () => {
-	it("builds delete requests from object and prefix rows", () => {
-		expect(objectDeleteRequestForRows([objectRow, prefixRow, folderMarkerRow])).toEqual({
-			keys: ["docs/report.txt", "docs/empty-folder/"],
-			prefixes: ["docs/photos/"],
-		});
-		expect(objectDeleteRequestForRows([])).toBeUndefined();
+	it("matches rows against a delete request", () => {
+		const deletedKeys = new Set([objectRow.key]);
+		const deletedPrefixes = [prefixRow.key];
+
+		expect(isRowDeletedByRequest(prefixRow, deletedKeys, deletedPrefixes)).toBe(true);
+		expect(isRowDeletedByRequest({ ...folderMarkerRow, key: prefixRow.key }, deletedKeys, deletedPrefixes)).toBe(true);
+		expect(isRowDeletedByRequest(objectRow, deletedKeys, deletedPrefixes)).toBe(true);
+		expect(isRowDeletedByRequest(folderMarkerRow, deletedKeys, [])).toBe(false);
 	});
 
 	it("builds confirmation dialog state with delete-plan warnings", () => {
@@ -690,10 +693,7 @@ describe("delete confirmation state", () => {
 			{ ...objectRow, id: "object:docs/3", key: "docs/3" },
 			{ ...objectRow, id: "object:docs/4", key: "docs/4" },
 		] satisfies ObjectRow[];
-		const request = objectDeleteRequestForRows(rows);
-		if (!request) {
-			throw new Error("Expected a delete request for preview rows.");
-		}
+		const request = objectRowKeysAndPrefixes(rows)!;
 
 		const dialog = confirmDeleteDialogState(source, request, rows, 12, "unversioned");
 

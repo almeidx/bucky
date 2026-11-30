@@ -192,7 +192,7 @@ describe("loading import candidates", () => {
 		expect(getDialogState()).toEqual({
 			kind: "connection",
 			importCandidates: undefined,
-			importError: "Import discovery failed: Import scan failed.",
+			importError: { kind: "scan", message: "Import scan failed." },
 			importHttpWarningCandidate: undefined,
 			importLoading: false,
 			importMode: true,
@@ -310,7 +310,7 @@ describe("importing a candidate", () => {
 		expect(getDialogState()).toEqual({
 			kind: "connection",
 			importCandidates: [awsCandidate],
-			importError: "Import failed: Import write failed.",
+			importError: { kind: "import", message: "Import write failed." },
 			importHttpWarningCandidate: undefined,
 			importMode: true,
 			importPlaintextCandidate: undefined,
@@ -340,7 +340,7 @@ describe("importing a candidate", () => {
 		expect(getRendererSnapshot()).toBe(initial);
 		expect(getDialogState()).toEqual({
 			kind: "connection",
-			importError: "Import failed: HTTP import failed.",
+			importError: { kind: "import", message: "HTTP import failed." },
 			importHttpWarningCandidate: httpCandidate,
 			importMode: true,
 			importPlaintextCandidate: undefined,
@@ -404,7 +404,7 @@ describe("importing a candidate", () => {
 		expect(api.importConnection).toHaveBeenCalledWith("rclone:local", true, true);
 		expect(getDialogState()).toEqual({
 			kind: "connection",
-			importError: "Import failed: Import write failed.",
+			importError: { kind: "import", message: "Import write failed." },
 			importHttpWarningCandidate: undefined,
 			importMode: true,
 			importPlaintextCandidate: httpCandidate,
@@ -455,7 +455,7 @@ describe("connection import submit dialog state", () => {
 			connectionImportSubmittingDialogState(
 				connectionDialog({
 					importCandidates: [awsCandidate],
-					importError: "Previous failure.",
+					importError: { kind: "import", message: "Previous failure." },
 				}),
 				"aws:prod",
 			),
@@ -558,7 +558,7 @@ describe("connection import HTTP warnings", () => {
 			connectionImportWarningDialogState(
 				connectionDialog({
 					importCandidates: [awsCandidate],
-					importError: "Import failed.",
+					importError: { kind: "import", message: "Import failed." },
 					importLoading: true,
 				}),
 				httpCandidate,

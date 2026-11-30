@@ -17,6 +17,8 @@ export const PLAINTEXT_CONSENT_REQUIRED_ERROR =
 	"Secure credential storage is unavailable or encryption failed. Saving requires explicit acceptance of plaintext credential storage.";
 export const CONNECTION_CREATION_ROLLBACK_FAILED_ERROR =
 	"Failed to remove the new connection after credential saving failed.";
+/** `ListPrefixResult.statusMessage` of a listing with nothing further to load. */
+export const END_OF_PREFIX_STATUS = "End of prefix.";
 export const E2E_BOOT_RELEASE_CHANNEL = "bucky:e2e:release-boot";
 
 /** Activity history excludes active work; complete report results stay on disk. */

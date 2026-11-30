@@ -40,7 +40,7 @@ export function makeConnection(): ConnectionMetadata {
 	};
 }
 
-export function makeSnapshot(connection: ConnectionMetadata, activeTab: BrowseTabState): RendererSnapshot {
+export function makeConnectionSnapshot(connection: ConnectionMetadata, activeTab: BrowseTabState): RendererSnapshot {
 	return {
 		config: {
 			schemaVersion: 1,

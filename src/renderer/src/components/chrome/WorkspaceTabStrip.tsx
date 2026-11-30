@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
+import { commandLabel, NO_COMMAND_FACTS } from "../../../../shared/commands.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import { commandAriaKeyShortcuts, commandKeyHint } from "../../commands/commands.js";
 import { ButtonGroup } from "../ui/button-group.js";
@@ -36,6 +37,7 @@ export function WorkspaceTabStrip({ activeTab, tabs }: WorkspaceTabStripProps): 
 	const activatingTabId = useActivatingTabId();
 	const creatingNewTab = useCreatingNewTab();
 	const tabItems = buildWorkspaceTabStripModel(tabs);
+	const newTabLabel = commandLabel("new-tab", NO_COMMAND_FACTS, "toolbar");
 	const newTabShortcut = commandKeyHint("new-tab", navigator.platform);
 	const newTabAriaShortcut = commandAriaKeyShortcuts("new-tab", navigator.platform);
 	const [pendingCloseTabIds, setPendingCloseTabIds] = useState<ReadonlySet<BrowseTabState["id"]>>(() => new Set());
@@ -238,7 +240,7 @@ export function WorkspaceTabStrip({ activeTab, tabs }: WorkspaceTabStripProps): 
 				<TooltipTrigger
 					render={
 						<Button
-							aria-label="New tab"
+							aria-label={newTabLabel}
 							aria-busy={creatingNewTab || undefined}
 							aria-description="Creates and activates an empty workspace tab."
 							aria-keyshortcuts={newTabAriaShortcut}
@@ -257,9 +259,9 @@ export function WorkspaceTabStrip({ activeTab, tabs }: WorkspaceTabStripProps): 
 					) : (
 						<Plus data-icon="inline-start" />
 					)}
-					<span className="hidden xl:inline">{creatingNewTab ? "Creating…" : "New tab"}</span>
+					<span className="hidden xl:inline">{creatingNewTab ? "Creating…" : newTabLabel}</span>
 				</TooltipTrigger>
-				<TooltipContent>{creatingNewTab ? "Creating new tab…" : `New tab · ${newTabShortcut}`}</TooltipContent>
+				<TooltipContent>{creatingNewTab ? "Creating new tab…" : `${newTabLabel} · ${newTabShortcut}`}</TooltipContent>
 			</Tooltip>
 		</div>
 	);

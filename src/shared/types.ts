@@ -337,7 +337,15 @@ export interface CapabilityStatus {
 	importAwsReadable: boolean;
 	importRcloneReadable: boolean;
 	desktopIntegration: DesktopIntegrationMode;
-	warnings: string[];
+	warnings: CapabilityWarning[];
+}
+
+/** `runtime` warnings concern the running session; the other kinds only matter while setting up a connection. */
+export type CapabilityWarningKind = "import-source" | "runtime" | "secret-storage";
+
+export interface CapabilityWarning {
+	kind: CapabilityWarningKind;
+	message: string;
 }
 
 // ---------------------------------------------------------------------------

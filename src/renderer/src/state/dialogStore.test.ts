@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeConnection, makeSnapshot, makeTab } from "../test/connectionSnapshotTestFixtures.js";
+import { makeConnection, makeConnectionSnapshot, makeTab } from "../test/connectionSnapshotTestFixtures.js";
 import { closeDialogIfSourceInactive, closeStaleDialog, dialogStore, resetDialog, setDialog } from "./dialogStore.js";
 import { objectPageStore, setObjectPage } from "./objectPageStore.js";
 import { setRendererSnapshot } from "./rendererSnapshotStore.js";
@@ -63,7 +63,7 @@ describe("dialogStore", () => {
 		const connection = makeConnection();
 		const tab = makeTab(connection.id);
 		const source = { tabId: tab.id, connectionId: connection.id, bucket: "demo-bucket", prefix: "" };
-		setRendererSnapshot(makeSnapshot(connection, tab));
+		setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 		setObjectPage((current) => ({ ...current, status: "Ready." }));
 		seedDialog();
 

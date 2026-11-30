@@ -32,6 +32,10 @@ export interface CommandFacts {
 	selectionStored: boolean;
 	/** Keyboard focus is in the object workspace and not in a text field. */
 	objectContextFocused: boolean;
+	/**
+	 * The tab holds history that way. Looser than `backDestination`: a tab restored from the state
+	 * file keeps its history even when it names no bucket, and the native menu follows this fact.
+	 */
 	canGoBack: boolean;
 	canGoForward: boolean;
 	/** The nearest history entry that way names a connection and a bucket. */
@@ -170,7 +174,7 @@ const CATALOGUE = {
 		applies: (facts) => facts.importAvailable,
 	},
 
-	"new-tab": { label: "New Tab", key: { chord: "CmdOrCtrl+T" } },
+	"new-tab": { label: "New Tab", toolbarLabel: "New tab", key: { chord: "CmdOrCtrl+T" } },
 	"close-tab": {
 		label: "Close Tab",
 		key: { chord: "CmdOrCtrl+W", scope: "outside-text", alwaysClaimed: true },

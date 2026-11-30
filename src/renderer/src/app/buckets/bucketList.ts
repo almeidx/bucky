@@ -12,8 +12,7 @@ import {
 	invalidateBucketListRequest,
 	isCurrentBucketListRequest,
 } from "../request-guards/requestGuards.js";
-import { upsertVisibleBucket } from "../state/appCollectionState.js";
-import { bucketDiscoveryErrorMessage, normalizedProviderError } from "../state/appErrorState.js";
+import { normalizedProviderError } from "../state/appErrorState.js";
 
 interface BucketListLoadOptions {
 	preserveOnError?: boolean;
@@ -58,7 +57,6 @@ export async function refreshBuckets(connection: ConnectionMetadata): Promise<vo
 export async function loadBucketsWithVisibleBucket(
 	connectionId: ConnectionId,
 	bucket: string,
-	status: BucketSummary["status"] = "verified",
 	{ showErrorNotice, source }: VisibleBucketListLoadOptions = {},
 ): Promise<void> {
 	const requestId = beginBucketListLoad();
@@ -70,17 +68,27 @@ export async function loadBucketsWithVisibleBucket(
 		setBuckets((current) => {
 			const retained = retainDiscoveredBucketHealth(discovered, current);
 			const currentStatus = current.find((candidate) => candidate.name === bucket)?.status;
-			const visibleStatus = currentStatus === "verified" || currentStatus === "error" ? currentStatus : status;
-			return upsertVisibleBucket(retained, bucket, visibleStatus);
+			return withVisibleBucket(
+				retained,
+				bucket,
+				currentStatus === "verified" || currentStatus === "error" ? currentStatus : "unverified",
+			);
 		});
 		setBucketListNotice(undefined);
 	} catch (error) {
 		if (!isCurrentBucketListLoad(requestId, source)) {
 			return;
 		}
-		setBuckets((current) => upsertVisibleBucket(current, bucket, status));
+		setBuckets((current) => withVisibleBucket(current, bucket, "unverified"));
 		setBucketListNotice(showErrorNotice ? bucketDiscoveryFailedNotice(error) : undefined);
 	}
+}
+
+function withVisibleBucket(buckets: BucketSummary[], name: string, status: BucketSummary["status"]): BucketSummary[] {
+	if (buckets.some((bucket) => bucket.name === name)) {
+		return buckets;
+	}
+	return [...buckets, { name, status, manuallyPinned: true }];
 }
 
 export function invalidateBucketListLoad(): void {
@@ -130,7 +138,8 @@ function bucketDiscoveryFailedNotice(error: unknown, refreshing?: boolean): Buck
 	const recovery = normalizedProviderError(error)?.hint;
 	return {
 		kind: "error",
-		message: bucketDiscoveryErrorMessage(error),
+		message:
+			normalizedProviderError(error)?.message ?? (error instanceof Error ? error.message : "Bucket discovery failed."),
 		...(recovery ? { recovery } : {}),
 		title: refreshing ? "Bucket refresh failed" : "Bucket discovery failed",
 	};

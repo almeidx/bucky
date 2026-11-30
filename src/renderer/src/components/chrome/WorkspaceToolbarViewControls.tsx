@@ -68,7 +68,6 @@ export function WorkspaceToolbarViewControls({ model }: WorkspaceToolbarViewCont
 								aria-label={model.transferButton.ariaLabel}
 								data-workspace-activity-control=""
 								data-workspace-toolbar-control="transfers"
-								data-workspace-transfer-toggle=""
 								disabled={model.transferButton.disabled}
 								value="transfers"
 							/>

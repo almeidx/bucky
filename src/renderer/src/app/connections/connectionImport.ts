@@ -15,9 +15,9 @@ export async function loadImportCandidates(): Promise<void> {
 		const candidates = await buckyApi().importCandidates();
 		setDialog((current) => connectionImportScanSucceededDialogState(current, candidates));
 	} catch (error) {
-		const message = `Import discovery failed: ${userActionErrorMessage(error)}`;
+		const message = userActionErrorMessage(error);
 		setDialog((current) => connectionImportScanFailedDialogState(current, message));
-		setObjectPage((current) => ({ ...current, status: message }));
+		setObjectPage((current) => ({ ...current, status: `Import discovery failed: ${message}` }));
 	}
 }
 
@@ -53,9 +53,9 @@ export async function importCandidate(
 			setDialog((current) => connectionImportPlaintextWarningDialogState(current, candidate));
 			return;
 		}
-		const message = `Import failed: ${userActionErrorMessage(error)}`;
+		const message = userActionErrorMessage(error);
 		setDialog((current) => connectionImportSubmitFailedDialogState(current, message));
-		setObjectPage((current) => ({ ...current, status: message }));
+		setObjectPage((current) => ({ ...current, status: `Import failed: ${message}` }));
 	}
 }
 
@@ -97,7 +97,7 @@ export function connectionImportScanFailedDialogState(current: DialogState, mess
 		? {
 				...current,
 				importCandidates: undefined,
-				importError: message,
+				importError: { kind: "scan", message },
 				importMode: true,
 				importLoading: false,
 			}
@@ -121,7 +121,7 @@ export function connectionImportSubmitFailedDialogState(current: DialogState, me
 	return current.kind === "connection"
 		? {
 				...current,
-				importError: message,
+				importError: { kind: "import", message },
 				importingCandidateId: undefined,
 			}
 		: current;

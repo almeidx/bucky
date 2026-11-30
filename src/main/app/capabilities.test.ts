@@ -15,7 +15,7 @@ const fallbackCapabilities: CapabilityStatus = {
 	importAwsReadable: false,
 	importRcloneReadable: false,
 	desktopIntegration: "electron-shell",
-	warnings: ["Optional integrations are unavailable."],
+	warnings: [{ kind: "runtime", message: "Optional integrations are unavailable." }],
 };
 
 function makeLoaders(probe: {
@@ -121,9 +121,13 @@ describe("main capability status", () => {
 				importRcloneReadable: false,
 				desktopIntegration: "electron-shell",
 				warnings: [
-					"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
-					"AWS CLI import files are unreadable or absent.",
-					"rclone import file is unreadable or absent.",
+					{
+						kind: "secret-storage",
+						message:
+							"Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
+					},
+					{ kind: "import-source", message: "AWS CLI import files are unreadable or absent." },
+					{ kind: "import-source", message: "rclone import file is unreadable or absent." },
 				],
 			},
 		},

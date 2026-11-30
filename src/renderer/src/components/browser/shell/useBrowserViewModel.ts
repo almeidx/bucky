@@ -1,11 +1,17 @@
 import { useLayoutEffect, useMemo } from "react";
+import { END_OF_PREFIX_STATUS } from "../../../../../shared/constants.js";
 import type { BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../../../shared/types.js";
 import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJump.js";
 import { REFRESHING_OBJECTS_STATUS } from "../../../app/prefixes/prefixListing.js";
 import { selectedRowsForTab } from "../../../app/state/appCollectionState.js";
 import { getFilterDraftValue, useFilterDraftValue } from "../../../state/filterDraftStore.js";
 import { setNavigationRowId, useNavigationRowId } from "../../../state/objectListFocusStore.js";
-import { getObjectPage, type ObjectPageState, useObjectPageState } from "../../../state/objectPageStore.js";
+import {
+	getObjectPage,
+	type ObjectPageState,
+	REFRESH_TO_LOAD_STATUS,
+	useObjectPageState,
+} from "../../../state/objectPageStore.js";
 import {
 	getRendererActiveTab,
 	useRendererActiveTab,
@@ -130,7 +136,7 @@ export function buildBrowserViewModel(
 		browserStatusLocation: browserStatusLocationForTab(activeConnection, activeTab),
 		canRefreshEmptyState: canRefreshBrowserEmptyState(activeTab, page),
 		emptyState: browserEmptyStateModel(activeTab, page, rowState.visibleRows.length),
-		emptyRefreshLabel: page.status === "Refresh to load." ? "Refresh to load" : "Retry refresh",
+		emptyRefreshLabel: page.status === REFRESH_TO_LOAD_STATUS ? "Refresh to load" : "Retry refresh",
 		navigationRowId: rowState.navigationRowId,
 		selectedRowIdSet: rowState.selectedRowIdSet,
 		selectedRows: rowState.selectedRows,
@@ -227,6 +233,6 @@ function canRefreshBrowserEmptyState(
 		Boolean(activeTab?.connectionId && activeTab.bucket) &&
 		(!page.loading || page.status === REFRESHING_OBJECTS_STATUS) &&
 		page.rows.length === 0 &&
-		page.status !== "End of prefix."
+		page.status !== END_OF_PREFIX_STATUS
 	);
 }

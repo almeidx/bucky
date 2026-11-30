@@ -9,7 +9,7 @@ import type {
 	TransferStatus,
 } from "../../shared/types.js";
 import { markTransferCanceled, OperationQueueRuntime, type OperationQueueChange } from "./operationQueueRuntime.js";
-import { connectionId, makeLogger, makeQueueOptions } from "./operationQueueTestUtils.js";
+import { connectionId, makeLogger, makeQueueOptions, makeTransfer } from "./operationQueueTestUtils.js";
 
 function makeRuntime() {
 	const logger = makeLogger();
@@ -39,25 +39,19 @@ function makeReport(
 	};
 }
 
-function makeTransfer(
+function makeSettledTransfer(
 	status: TransferStatus,
 	operationId: OperationId,
 	key: string,
 	overrides: Partial<TransferItem> = {},
 ): TransferItem {
-	return {
+	return makeTransfer("download", key, {
 		id: `transfer_${status}_${key}` as TransferId,
 		operationId,
-		kind: "download",
 		status,
-		connectionId,
-		bucket: "bucket",
-		key,
-		bytesDone: 0,
 		attempts: 1,
-		message: "Queued.",
 		...overrides,
-	};
+	});
 }
 
 function snapshotReport(report: OperationReport): object {
@@ -187,7 +181,7 @@ describe("operation queue runtime reports and transfers", () => {
 	});
 
 	it("marks non-terminal transfers canceled without rewriting terminal transfers", () => {
-		const transfer = makeTransfer("running", "op_1" as OperationId, "file.txt");
+		const transfer = makeSettledTransfer("running", "op_1" as OperationId, "file.txt");
 		markTransferCanceled(transfer, "Canceled before download started.");
 		expect(transfer).toEqual(
 			expect.objectContaining({
@@ -197,7 +191,7 @@ describe("operation queue runtime reports and transfers", () => {
 			}),
 		);
 
-		const terminal = makeTransfer("succeeded", "op_1" as OperationId, "file.txt", {
+		const terminal = makeSettledTransfer("succeeded", "op_1" as OperationId, "file.txt", {
 			message: "Download complete.",
 		});
 		markTransferCanceled(terminal, "late cancel");
@@ -228,7 +222,7 @@ describe("operation queue runtime reports and transfers", () => {
 		const statuses: TransferStatus[] = ["succeeded", "skipped", "canceled", "failed", "running"];
 
 		for (const status of statuses) {
-			runtime.addTransferDetail(report, makeTransfer(status, report.id, `${status}.txt`, { message: status }));
+			runtime.addTransferDetail(report, makeSettledTransfer(status, report.id, `${status}.txt`, { message: status }));
 		}
 
 		expect(report.details.map((detail) => [detail.key, detail.status, detail.message])).toEqual([
@@ -349,21 +343,21 @@ describe("operation queue runtime cancellation", () => {
 	it("preserves terminal transfers when cancellation arrives late", () => {
 		const { runtime, listener } = makeRuntime();
 		const terminalTransfers = [
-			makeTransfer("succeeded", "op_1" as OperationId, "success.txt", {
+			makeSettledTransfer("succeeded", "op_1" as OperationId, "success.txt", {
 				bytesDone: 5,
 				completedAt: "2026-07-01T00:00:00.000Z",
 				destination: "/tmp/success.txt",
 				message: "Download complete.",
 			}),
-			makeTransfer("failed", "op_1" as OperationId, "broken.txt", {
+			makeSettledTransfer("failed", "op_1" as OperationId, "broken.txt", {
 				completedAt: "2026-07-01T00:00:01.000Z",
 				message: "Download failed.",
 			}),
-			makeTransfer("canceled", "op_1" as OperationId, "canceled.txt", {
+			makeSettledTransfer("canceled", "op_1" as OperationId, "canceled.txt", {
 				completedAt: "2026-07-01T00:00:02.000Z",
 				message: "Canceled.",
 			}),
-			makeTransfer("skipped", "op_1" as OperationId, "skip.txt", {
+			makeSettledTransfer("skipped", "op_1" as OperationId, "skip.txt", {
 				completedAt: "2026-07-01T00:00:03.000Z",
 				message: "Skipped.",
 			}),

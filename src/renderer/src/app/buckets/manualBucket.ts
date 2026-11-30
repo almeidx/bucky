@@ -49,7 +49,7 @@ export async function saveManualBucket(openAfterSave = false): Promise<void> {
 				return;
 			}
 		}
-		await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified", { source });
+		await loadBucketsWithVisibleBucket(connection.id, bucket, { source });
 		if (!isActiveConnectionDialogSource(getRendererActiveTab(), source)) {
 			closeStaleManualBucketDialog();
 			return;
@@ -84,17 +84,28 @@ function closeStaleManualBucketDialog(): void {
 	}));
 }
 
+/** The sidebar control that opens the manual bucket dialog, or the sidebar trigger while the sidebar is closed. */
+export function manualBucketDialogOpener(): HTMLElement | null {
+	return (
+		document.querySelector<HTMLElement>("[data-manual-bucket-dialog-opener]") ??
+		document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']")
+	);
+}
+
 const MANUAL_BUCKET_FOCUS_MAX_FRAMES = 120;
 const MANUAL_BUCKET_FOCUS_SETTLED_FRAMES = 8;
 
+// Not expressible as the dialog's declared `final` focus (`ManualBucketDialog.tsx`), which covers
+// dismissal: a save sends focus to the object list or to the sidebar opener whatever opened the dialog.
+// The closing dialog keeps its content mounted for a while and then returns focus itself, so this waits
+// for the content to go and re-focuses the target until it has kept focus for the settled frame count.
 function focusAfterManualBucketDialogClose(target: "opener" | "workspace"): void {
 	const focusTarget =
 		target === "workspace"
 			? (document.querySelector<HTMLElement>("[aria-label='Object list']") ??
 				document.querySelector<HTMLElement>("#workspace-path") ??
 				document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']"))
-			: (document.querySelector<HTMLElement>("[data-manual-bucket-dialog-opener]") ??
-				document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']"));
+			: manualBucketDialogOpener();
 	if (!focusTarget) {
 		return;
 	}

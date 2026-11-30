@@ -40,7 +40,6 @@ export function WorkspaceToolbarActionsMenu({ model }: WorkspaceToolbarActionsMe
 						aria-label="More workspace actions"
 						data-workspace-activity-control=""
 						data-workspace-toolbar-control="actions-menu"
-						data-workspace-transfer-toggle=""
 						ref={diagnosticsOpenerRef}
 						size="icon-lg"
 						type="button"

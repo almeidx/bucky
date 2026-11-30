@@ -1,29 +1,8 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { vi } from "vitest";
-import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
+import type { ConnectionMetadata } from "../../shared/types.js";
+import { makeConnection } from "../config/configStoreTestHarness.js";
 import type { IpcContext } from "./ipcContext.js";
-
-export function makeConnection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
-	return {
-		id: "conn" as ConnectionId,
-		displayName: "Object storage",
-		provider: "custom",
-		endpoint: "https://objects.example.test",
-		region: "us-east-1",
-		addressing: "path",
-		maskedAccessKeyId: "AKIA",
-		skipTlsVerify: false,
-		acceptedHttpWarning: false,
-		acceptedTlsWarning: false,
-		pinnedBuckets: [],
-		bucketRegions: {},
-		status: "unverified",
-		secretStorage: "plaintext",
-		createdAt: "2026-06-06T00:00:00.000Z",
-		updatedAt: "2026-06-06T00:00:00.000Z",
-		...overrides,
-	};
-}
 
 export function makeIpcConnectionInputHarness({
 	connection = makeConnection(),

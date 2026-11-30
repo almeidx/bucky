@@ -1,6 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { AppPaths } from "../app/paths.js";
+import { nextTick } from "../asyncTestHarness.js";
 import { tempAppPaths } from "../storage/tempAppPathsTestHarness.js";
 
 export async function withLoggerPaths(
@@ -38,8 +39,4 @@ export async function expectLogToContain(root: string, text: string): Promise<vo
 		}
 		await nextTick();
 	}
-}
-
-export async function nextTick(): Promise<void> {
-	await new Promise<void>((resolve) => setImmediate(resolve));
 }

@@ -1,3 +1,5 @@
+import { END_OF_PREFIX_STATUS } from "../shared/constants.js";
+import { operationFinishedSummary } from "../shared/modelOperationText.js";
 import type {
 	BrowseTabState,
 	BucketSummary,
@@ -211,7 +213,11 @@ export function makeInitialSnapshot(): { reports: OperationReport[]; snapshot: R
 				desktopIntegration: "electron-shell",
 				warnings: warningStack
 					? [
-							"The desktop integration provider is unavailable, so file and folder actions will continue through the Electron shell fallback until the system portal responds again. Open operations remain available, but desktop-native dialogs may behave differently.",
+							{
+								kind: "runtime",
+								message:
+									"The desktop integration provider is unavailable, so file and folder actions will continue through the Electron shell fallback until the system portal responds again. Open operations remain available, but desktop-native dialogs may behave differently.",
+							},
 						]
 					: [],
 			},
@@ -254,7 +260,7 @@ export function makeListPrefixResult(input: ListPrefixInput): ListPrefixResult {
 			rows: e2eObjectRows,
 			isTruncated: false,
 			loadedCount: e2eObjectRows.length,
-			statusMessage: "End of prefix.",
+			statusMessage: END_OF_PREFIX_STATUS,
 		};
 	}
 	const paged = largeList === "paged";
@@ -281,7 +287,7 @@ export function makeListPrefixResult(input: ListPrefixInput): ListPrefixResult {
 		continuationToken: isTruncated ? "large-page-2" : undefined,
 		isTruncated,
 		loadedCount: endIndex,
-		statusMessage: isTruncated ? "More rows available." : "End of prefix.",
+		statusMessage: isTruncated ? "More rows available." : END_OF_PREFIX_STATUS,
 	};
 }
 
@@ -385,8 +391,8 @@ function makeTransferStressActivity(large: boolean): { reports: OperationReport[
 	return {
 		reports: [
 			makeStressReport(1, "running", "2 downloads are still running."),
-			makeStressReport(2, "failed", "1 download needs attention."),
-			makeStressReport(3, "succeeded", "Upload completed."),
+			makeStressReport(2, "failed", "1 download needs attention.", true),
+			makeStressReport(3, "succeeded", "Upload completed.", true),
 			makeStressReport(4, "canceled", "Delete canceled."),
 		],
 		transfers: [
@@ -426,14 +432,19 @@ function makeTransfer(sequence: number, status: TransferItem["status"], key: str
 	};
 }
 
-function makeStressReport(sequence: number, status: OperationReport["status"], summary: string): OperationReport {
-	return {
+function makeStressReport(
+	sequence: number,
+	status: OperationReport["status"],
+	message: string,
+	summaryRestatesStatus = false,
+): OperationReport {
+	const report: OperationReport = {
 		id: `op_e2e_stress_report_${sequence}` as OperationId,
 		kind: sequence % 2 === 0 ? "download" : "upload",
 		status,
 		createdAt: e2eTimestamp,
 		updatedAt: e2eTimestamp,
-		summary,
+		summary: message,
 		itemCount: 2,
 		succeeded: status === "succeeded" ? 2 : 0,
 		failed: status === "failed" ? 1 : 0,
@@ -442,14 +453,19 @@ function makeStressReport(sequence: number, status: OperationReport["status"], s
 			{
 				key: `report/item-${sequence}-a.bin`,
 				status: status === "failed" ? "failed" : status === "canceled" ? "canceled" : "succeeded",
-				message: summary,
+				message,
 			},
 			{
 				key: `report/item-${sequence}-b.bin`,
 				status: status === "canceled" ? "canceled" : "succeeded",
-				message: summary,
+				message,
 			},
 		],
 		retryable: status === "failed",
 	};
+	if (summaryRestatesStatus) {
+		const skipped = report.itemCount - report.succeeded - report.failed - report.canceled;
+		report.summary = operationFinishedSummary(report, "finished", skipped);
+	}
+	return report;
 }

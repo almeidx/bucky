@@ -16,7 +16,7 @@ import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../state/objectListFocusStore.js";
-import { type ObjectPageState, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
+import { emptyObjectPage, type ObjectPageState, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab, getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
@@ -25,7 +25,6 @@ import {
 	type ConnectionRemovalFollowUp,
 	type ConnectionRemovalFollowUpInput,
 	appStateWithClearedActiveTab,
-	clearedConnectionObjectPage,
 	clearedConnectionSelectionPatch,
 	confirmRemoveConnection,
 	connectionRemovalFollowUp,
@@ -418,7 +417,7 @@ describe("connection removal cleanup state", () => {
 	});
 
 	it("builds cleared object pages", () => {
-		expect(clearedConnectionObjectPage("Choose a connection.")).toEqual({
+		expect(emptyObjectPage("Choose a connection.")).toEqual({
 			rows: [],
 			isTruncated: false,
 			loading: false,

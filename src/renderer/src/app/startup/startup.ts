@@ -12,7 +12,7 @@ import {
 	isActiveDialogSourceInState,
 } from "../../state/dialogSources.js";
 import { setDialog } from "../../state/dialogStore.js";
-import { setObjectPage } from "../../state/objectPageStore.js";
+import { REFRESH_TO_LOAD_STATUS, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setReports, setTransfers } from "../../state/transferActivityStore.js";
 import { loadBuckets, loadBucketsWithVisibleBucket } from "../buckets/bucketList.js";
@@ -84,7 +84,7 @@ export async function loadInitialSnapshot(): Promise<void> {
 		setReports((current) => (current.length > 0 ? current : next.state.recentReports));
 		const active = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
 		if (active?.connectionId && active.bucket) {
-			void loadBucketsWithVisibleBucket(active.connectionId, active.bucket, "unverified", {
+			void loadBucketsWithVisibleBucket(active.connectionId, active.bucket, {
 				showErrorNotice: true,
 				source: connectionDialogSourceFromTab(active),
 			});
@@ -137,7 +137,7 @@ export async function loadStartupPrefix(active: BrowseTabState, next: RendererSn
 		if (regionPrompt) {
 			setDialog(regionPrompt.dialog);
 		}
-		setObjectPage((current) => ({ ...current, loading: false, status: "Refresh to load." }));
+		setObjectPage((current) => ({ ...current, loading: false, status: REFRESH_TO_LOAD_STATUS }));
 	} finally {
 		finishPageListRequest(cancelState);
 	}

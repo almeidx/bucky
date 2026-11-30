@@ -3,7 +3,7 @@ import { clearBrowserSelection } from "../../components/browser/cleanup/browserC
 import { updateActiveTab } from "../../components/browser/view-state/viewState.js";
 import { selectConnection } from "../../components/chrome/sidebarNavigation.js";
 import { STALE_TAB_LIFECYCLE_STATUS } from "../../components/chrome/tabLifecycle.js";
-import { shellStatusForTab } from "../../state/browseTabNavigationHelpers.js";
+import { clearedTabBrowseState, shellStatusForTab } from "../../state/browseTabNavigationHelpers.js";
 import { setBuckets } from "../../state/bucketListStore.js";
 import {
 	type ConnectionSelectionSource,
@@ -11,7 +11,7 @@ import {
 	isActiveDialogSource,
 } from "../../state/dialogSources.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
-import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
+import { emptyObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import { applyConfigSnapshot, getRendererActiveTab, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { invalidateBucketListLoad } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
@@ -76,34 +76,13 @@ export function connectionRemovalFollowUp({
 }
 
 export function clearedConnectionSelectionPatch(): Partial<BrowseTabState> {
-	return {
-		connectionId: undefined,
-		bucket: undefined,
-		prefix: "",
-		filterText: "",
-		sort: undefined,
-		selectedKeys: [],
-		selectedRowIds: [],
-		loaded: false,
-		historyBack: [],
-		historyForward: [],
-	};
+	return { connectionId: undefined, bucket: undefined, ...clearedTabBrowseState() };
 }
 
 export function appStateWithClearedActiveTab(state: AppState, patch: Partial<BrowseTabState>): AppState {
 	return {
 		...state,
 		tabs: state.tabs.map((item) => (item.id === state.activeTabId ? { ...item, ...patch } : item)),
-	};
-}
-
-export function clearedConnectionObjectPage(status: string): ObjectPageState {
-	return {
-		rows: [],
-		isTruncated: false,
-		loading: false,
-		status,
-		fullyLoaded: false,
 	};
 }
 
@@ -136,5 +115,5 @@ async function clearActiveConnectionSelection(): Promise<void> {
 	invalidateBucketListLoad();
 	clearBrowserSelection();
 	setBuckets([]);
-	setObjectPage(clearedConnectionObjectPage(status));
+	setObjectPage(emptyObjectPage(status));
 }

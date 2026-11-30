@@ -10,25 +10,6 @@ export function normalizedProviderError(error: unknown): NormalizedError | undef
 		: undefined;
 }
 
-export function bucketDiscoveryErrorMessage(error: unknown): string {
-	return (
-		normalizedProviderError(error)?.message ?? (error instanceof Error ? error.message : "Bucket discovery failed.")
-	);
-}
-
-export function objectDetailsErrorMarksBucketError(error: NormalizedError): boolean {
-	return [
-		"clock-skew",
-		"credentials-unavailable",
-		"network",
-		"region-mismatch",
-		"session-expired",
-		"signature",
-		"throttling",
-		"tls",
-	].includes(error.category);
-}
-
 export function userActionErrorMessage(error: unknown): string {
 	const normalizedError = normalizedProviderError(error);
 	if (normalizedError?.message.trim()) {

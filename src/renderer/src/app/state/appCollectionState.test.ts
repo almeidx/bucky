@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { BrowseTabState, BucketSummary, ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
+import type { BrowseTabState, ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 import {
 	isObjectKeyDeletedByRequest,
-	isPreviewableObjectRow,
-	isRowDeletedByRequest,
 	mergeRows,
+	objectRowKeysAndPrefixes,
 	objectRowsForIds,
 	selectedRowIdsForTab,
 	selectedRowsForTab,
 	uniqueStrings,
-	upsertVisibleBucket,
 } from "./appCollectionState.js";
 
 const connectionId = "connection-1" as ConnectionId;
@@ -67,28 +65,25 @@ describe("appCollectionState", () => {
 		expect(uniqueStrings(["a", "b", "a", "c", "b"])).toEqual(["a", "b", "c"]);
 	});
 
-	it("adds manually pinned visible buckets without duplicating existing buckets", () => {
-		const buckets: BucketSummary[] = [{ name: "example-backups", status: "verified", manuallyPinned: false }];
-
-		expect(upsertVisibleBucket(buckets, "example-backups")).toBe(buckets);
-		expect(upsertVisibleBucket(buckets, "logs", "error")).toEqual([
-			...buckets,
-			{ name: "logs", status: "error", manuallyPinned: true },
-		]);
-	});
-
-	it("classifies previewable rows and delete-request matches", () => {
+	it("matches object keys against a delete request", () => {
 		const deletedKeys = new Set(["manifest.json"]);
 		const deletedPrefixes = ["logs/"];
 
-		expect(isPreviewableObjectRow(objectRow)).toBe(true);
-		expect(isPreviewableObjectRow(prefixRow)).toBe(false);
-		expect(isPreviewableObjectRow(undefined)).toBe(false);
-		expect(isRowDeletedByRequest(prefixRow, deletedKeys, deletedPrefixes)).toBe(true);
-		expect(isRowDeletedByRequest(folderMarkerRow, deletedKeys, deletedPrefixes)).toBe(true);
-		expect(isRowDeletedByRequest(objectRow, deletedKeys, deletedPrefixes)).toBe(true);
 		expect(isObjectKeyDeletedByRequest("logs/app.log", deletedKeys, deletedPrefixes)).toBe(true);
 		expect(isObjectKeyDeletedByRequest("README.md", deletedKeys, deletedPrefixes)).toBe(false);
+	});
+
+	it.each([
+		{ name: "empty selections", rows: [], expected: undefined },
+		{ name: "object-only selections", rows: [objectRow], expected: { keys: ["manifest.json"], prefixes: [] } },
+		{ name: "prefix-only selections", rows: [prefixRow], expected: { keys: [], prefixes: ["logs/"] } },
+		{
+			name: "mixed selections with a folder marker",
+			rows: [prefixRow, objectRow, folderMarkerRow],
+			expected: { keys: ["manifest.json", "logs/"], prefixes: ["logs/"] },
+		},
+	])("splits $name into object keys and prefixes", ({ rows, expected }) => {
+		expect(objectRowKeysAndPrefixes(rows)).toEqual(expected);
 	});
 });
 

@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-store";
 import { type CommandFacts, type CommandId, COMMANDS } from "../../../shared/commands.js";
-import type { AppState, BrowseLocation, BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../shared/types.js";
+import type { AppState, BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../shared/types.js";
 import { refreshBuckets } from "../app/buckets/bucketList.js";
 import { openManualBucketDialog } from "../app/buckets/manualBucket.js";
 import {
@@ -23,6 +23,7 @@ import { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer } from "../co
 import { openRenameDialog } from "../components/dialogs/objectRename.js";
 import { requestDownload } from "../components/transfers/downloadActions.js";
 import { requestUpload } from "../components/transfers/uploadActions.js";
+import { historyDestination } from "../state/browseTabNavigationHelpers.js";
 import { openCommandPalette } from "../state/commandPaletteStore.js";
 import { type DialogSource, dialogSourceFromTab, isSameDialogSource } from "../state/dialogSources.js";
 import { getObjectPageRows, useObjectPageRows } from "../state/objectPageStore.js";
@@ -121,8 +122,8 @@ export function commandFacts(context: CommandContext, keyboard = NO_KEYBOARD_STA
 		objectContextFocused: keyboard.objectContextFocused,
 		canGoBack: Boolean(tab?.historyBack?.length),
 		canGoForward: Boolean(tab?.historyForward?.length),
-		backDestination: namesBucket(tab?.historyBack?.at(-1)),
-		forwardDestination: namesBucket(tab?.historyForward?.at(-1)),
+		backDestination: Boolean(historyDestination(tab, "back")),
+		forwardDestination: Boolean(historyDestination(tab, "forward")),
 		canGoUp: Boolean(tab?.bucket && tab.prefix),
 		inspectorOpen: Boolean(layout?.inspectorOpen),
 		transferDrawerOpen: Boolean(layout?.transferDrawerOpen),
@@ -137,10 +138,6 @@ export function commandFacts(context: CommandContext, keyboard = NO_KEYBOARD_STA
 				),
 			),
 	};
-}
-
-function namesBucket(location?: BrowseLocation): boolean {
-	return Boolean(location?.connectionId && location.bucket);
 }
 
 export function hasActiveObjectSelection(tab?: BrowseTabState): boolean {

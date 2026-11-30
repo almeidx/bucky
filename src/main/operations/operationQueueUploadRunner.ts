@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { nowIso } from "../../shared/modelDefaults.js";
+import { TRANSFER_STATUS_MESSAGES } from "../../shared/modelOperationText.js";
 import type { TransferItem, UploadRequest } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import { resolveRemoteUploadTarget } from "./operationQueueRemoteTargets.js";
@@ -45,7 +46,7 @@ export async function runUploadTransfer(
 		transfer.attempts += 1;
 		transfer.bytesDone = 0;
 		transfer.bytesTotal = item.size;
-		transfer.message = "Uploading.";
+		transfer.message = TRANSFER_STATUS_MESSAGES.uploading;
 		runtime.emit();
 		const conflict = await resolveRemoteUploadTarget(runtime.adapter, request, item.key, signal);
 		signal.throwIfAborted();
@@ -106,7 +107,7 @@ export async function runUploadTransfer(
 		signal.throwIfAborted();
 		transfer.status = "succeeded";
 		transfer.bytesDone = item.size;
-		transfer.message = "Upload complete.";
+		transfer.message = TRANSFER_STATUS_MESSAGES.uploadComplete;
 		transfer.completedAt = nowIso();
 		runtime.emit();
 	} catch (error) {

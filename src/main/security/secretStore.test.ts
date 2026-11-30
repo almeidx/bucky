@@ -3,11 +3,11 @@ import type { SafeStorage } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
+import { makeConnection } from "../config/configStoreTestHarness.js";
 import { SecretStore } from "./secretStore.js";
 import {
 	legacyKeytar,
 	makeConfigStore,
-	makeConnection,
 	makeSafeStorage,
 	makeSecret,
 	storedCiphertext,

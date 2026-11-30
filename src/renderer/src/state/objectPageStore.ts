@@ -3,6 +3,7 @@ import type { ObjectRow } from "../../../shared/types.js";
 import { sessionStore, type Update } from "./appSession.js";
 
 export const DIRECT_JUMP_RESOLVING_STATUS = "Resolving path.";
+export const REFRESH_TO_LOAD_STATUS = "Refresh to load.";
 
 export interface ObjectPageState {
 	rows: ObjectRow[];
@@ -20,13 +21,11 @@ export interface ObjectPageState {
 	fullyLoaded: boolean;
 }
 
-export const INITIAL_OBJECT_PAGE_STATE: ObjectPageState = {
-	rows: [],
-	isTruncated: false,
-	loading: false,
-	status: "No prefix loaded.",
-	fullyLoaded: false,
-};
+export function emptyObjectPage(status: string, loading = false): ObjectPageState {
+	return { rows: [], isTruncated: false, loading, status, fullyLoaded: false };
+}
+
+export const INITIAL_OBJECT_PAGE_STATE = emptyObjectPage("No prefix loaded.");
 
 export const objectPageStore = sessionStore(INITIAL_OBJECT_PAGE_STATE, (store) => ({
 	resetObjectPage(): void {

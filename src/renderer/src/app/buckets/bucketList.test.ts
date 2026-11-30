@@ -236,7 +236,7 @@ describe("loading the bucket list with a visible bucket", () => {
 	it("loads bucket lists with a guaranteed visible bucket", async () => {
 		setup({ listBuckets: vi.fn<ListBuckets>(async () => [bucket("example-backups")]) });
 
-		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket", "unverified");
+		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket");
 
 		expect(currentBuckets()).toEqual([
 			bucket("example-backups"),
@@ -255,7 +255,7 @@ describe("loading the bucket list with a visible bucket", () => {
 			listBuckets: vi.fn<ListBuckets>(async () => [bucket("example-backups", { status: "unverified" })]),
 		});
 
-		await loadBucketsWithVisibleBucket(connectionId, "example-backups", "unverified");
+		await loadBucketsWithVisibleBucket(connectionId, "example-backups");
 
 		expect(currentBuckets()).toEqual([bucket("example-backups")]);
 	});
@@ -266,7 +266,7 @@ describe("loading the bucket list with a visible bucket", () => {
 			listBuckets: failingListBuckets(new Error("Bucket discovery denied.")),
 		});
 
-		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket", "error", {
+		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket", {
 			showErrorNotice: true,
 		});
 
@@ -274,7 +274,7 @@ describe("loading the bucket list with a visible bucket", () => {
 			bucket("existing"),
 			{
 				name: "manual-bucket",
-				status: "error",
+				status: "unverified",
 				manuallyPinned: true,
 			},
 		]);
@@ -285,10 +285,22 @@ describe("loading the bucket list with a visible bucket", () => {
 		});
 	});
 
+	it("reports a generic message when discovery fails without an error", async () => {
+		setup({ listBuckets: failingListBuckets("closed") });
+
+		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket", { showErrorNotice: true });
+
+		expect(currentNotice()).toEqual({
+			kind: "error",
+			message: "Bucket discovery failed.",
+			title: "Bucket discovery failed",
+		});
+	});
+
 	it("lists only the visible bucket, without a notice, when discovery fails silently", async () => {
 		setup({ listBuckets: failingListBuckets(normalizedError) });
 
-		await loadBucketsWithVisibleBucket(connectionId, "example-backups", "unverified");
+		await loadBucketsWithVisibleBucket(connectionId, "example-backups");
 
 		expect(currentBuckets()).toEqual([
 			{
@@ -304,7 +316,7 @@ describe("loading the bucket list with a visible bucket", () => {
 		const existing = [bucket("example-backups")];
 		setup({ buckets: existing, listBuckets: failingListBuckets(normalizedError) });
 
-		await loadBucketsWithVisibleBucket(connectionId, "example-backups", "error", { showErrorNotice: true });
+		await loadBucketsWithVisibleBucket(connectionId, "example-backups", { showErrorNotice: true });
 
 		expect(currentBuckets()).toBe(existing);
 		expect(currentNotice()).toEqual({
@@ -322,7 +334,7 @@ describe("loading the bucket list with a visible bucket", () => {
 			listBuckets: failingListBuckets(new Error("Bucket discovery denied.")),
 		});
 
-		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket", "error", {
+		await loadBucketsWithVisibleBucket(connectionId, "manual-bucket", {
 			showErrorNotice: true,
 			source,
 		});

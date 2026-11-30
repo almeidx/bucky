@@ -13,6 +13,7 @@ import {
 } from "../../app/request-guards/requestGuards.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { type OpeningBucketTarget, setOpeningBucket, setSwitchingConnectionId } from "../../state/appUiStore.js";
+import { clearedTabBrowseState } from "../../state/browseTabNavigationHelpers.js";
 import { setBuckets } from "../../state/bucketListStore.js";
 import { showBucketContextMenu } from "../../state/contextMenuStore.js";
 import {
@@ -267,30 +268,12 @@ export function connectionShellTabForSelection(
 		...(currentTab ?? createDefaultTab()),
 		connectionId,
 		bucket: undefined,
-		prefix: "",
-		filterText: "",
-		sort: undefined,
-		selectedKeys: [],
-		selectedRowIds: [],
-		loaded: false,
-		historyBack: [],
-		historyForward: [],
+		...clearedTabBrowseState(),
 	};
 }
 
 export function bucketRootTabForSelection(tab: BrowseTabState, bucket: string): BrowseTabState {
-	return {
-		...tab,
-		bucket,
-		prefix: "",
-		filterText: "",
-		sort: undefined,
-		selectedKeys: [],
-		selectedRowIds: [],
-		loaded: false,
-		historyBack: [],
-		historyForward: [],
-	};
+	return { ...tab, bucket, ...clearedTabBrowseState() };
 }
 
 export function newBucketRootTab(connectionId: ConnectionId, bucket: string): BrowseTabState {

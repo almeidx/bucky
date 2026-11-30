@@ -12,7 +12,7 @@ describe("connectionImportSectionModel", () => {
 		).toEqual({
 			candidateRows: [],
 			emptyMessage: undefined,
-			errorMessage: undefined,
+			error: undefined,
 			httpWarning: undefined,
 			scanButton: {
 				ariaLabel: "Import connections",
@@ -64,7 +64,7 @@ describe("connectionImportSectionModel", () => {
 					candidate({ id: "aws:prod", maskedAccessKeyId: "AKIA...VIEW" }),
 					candidate({ displayName: "Rclone local", id: "rclone:local", source: "rclone" }),
 				],
-				importError: "Import failed.",
+				importError: { kind: "import", message: "Import failed." },
 				importLoading: false,
 				importingCandidateId: "rclone:local",
 			}),
@@ -89,7 +89,7 @@ describe("connectionImportSectionModel", () => {
 					title: "Rclone local",
 				},
 			],
-			errorMessage: "Import failed.",
+			error: { kind: "import", message: "Import failed." },
 		});
 	});
 

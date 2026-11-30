@@ -123,7 +123,6 @@ describe("workspace chrome status flow", () => {
 		expect(screen.queryByRole("button", { name: "Upload files or folders" })).not.toBeInTheDocument();
 
 		const trigger = screen.getByRole("button", { name: "More workspace actions" });
-		expect(trigger).toHaveAttribute("data-workspace-transfer-toggle");
 		trigger.focus();
 		await user.keyboard("{ArrowDown}");
 

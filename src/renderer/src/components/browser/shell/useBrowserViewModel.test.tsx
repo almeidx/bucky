@@ -7,7 +7,7 @@ import { clearFilterDraft, setFilterDraft } from "../../../state/filterDraftStor
 import { resetObjectListFocus, setNavigationRowId } from "../../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
-import { makeSnapshot } from "../../../test/connectionSnapshotTestFixtures.js";
+import { makeConnectionSnapshot } from "../../../test/connectionSnapshotTestFixtures.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import {
 	browserConnection,
@@ -35,7 +35,7 @@ describe("useBrowserViewModel", () => {
 			selectedRowIds: [focusedRowId],
 			sort: { column: "name", direction: "asc", complete: true },
 		});
-		setRendererSnapshot(makeSnapshot(connection, tab));
+		setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 		setObjectPage(browserObjectPage(browserViewObjectRows()));
 		render(<BrowserViewModelProbe />);
 
@@ -55,7 +55,7 @@ describe("useBrowserViewModel", () => {
 		const connection = browserConnection();
 		const tab = browserTab();
 		const models: BrowserViewModel[] = [];
-		setRendererSnapshot(makeSnapshot(connection, tab));
+		setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 		setObjectPage(browserObjectPage(browserViewObjectRows()));
 
 		render(<BrowserViewModelMemoProbe onModel={(model) => models.push(model)} />);
@@ -90,7 +90,7 @@ describe("useBrowserViewModel", () => {
 		});
 		const rows = browserViewObjectRows();
 		const models: BrowserViewModel[] = [];
-		setRendererSnapshot(makeSnapshot(connection, tab));
+		setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 		setObjectPage(browserObjectPage(rows));
 		const sortCalls = vi.spyOn(Array.prototype, "toSorted");
 		render(<BrowserViewModelCapture onModel={(model) => models.push(model)} />);
@@ -105,7 +105,7 @@ describe("useBrowserViewModel", () => {
 
 		act(() =>
 			setRendererSnapshot(
-				makeSnapshot(connection, {
+				makeConnectionSnapshot(connection, {
 					...tab,
 					selectedRowIds: ["object:alpha.txt"],
 					sort: { ...tab.sort!, complete: false },
@@ -132,7 +132,7 @@ describe("useBrowserViewModel", () => {
 			sort: { column: "name", direction: "asc", complete: true },
 		});
 		const models: BrowserViewModel[] = [];
-		setRendererSnapshot(makeSnapshot(connection, tab));
+		setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 		setObjectPage(browserObjectPage(browserViewObjectRows()));
 		render(<BrowserViewModelCapture onModel={(model) => models.push(model)} />);
 		const initial = models.at(-1)!.visibleRows;
@@ -152,7 +152,7 @@ describe("useBrowserViewModel", () => {
 
 		const nextTab = browserTab({ id: "tab-2" as TabId, filterText: "beta", sort: tab.sort });
 		act(() => {
-			setRendererSnapshot(makeSnapshot(connection, nextTab));
+			setRendererSnapshot(makeConnectionSnapshot(connection, nextTab));
 			expect(getVisibleObjectRows().map((row) => row.id)).toEqual(["object:beta.txt"]);
 		});
 		expect(getVisibleObjectRows()).toBe(models.at(-1)?.visibleRows);
@@ -165,7 +165,7 @@ describe("useBrowserViewModel", () => {
 		expect(models.at(-1)?.navigationRowId).toBeUndefined();
 
 		act(() => {
-			setRendererSnapshot(makeSnapshot(connection, tab));
+			setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 			clearFilterDraft();
 			expect(getVisibleObjectRows().map((row) => row.id)).toEqual(["object:alpha.txt"]);
 		});
@@ -191,7 +191,7 @@ describe("useBrowserViewModel", () => {
 			sort: { column: "name", direction: "asc", complete: true },
 		});
 		const models: BrowserViewModel[] = [];
-		setRendererSnapshot(makeSnapshot(connection, tab));
+		setRendererSnapshot(makeConnectionSnapshot(connection, tab));
 		setObjectPage(browserObjectPage(rows));
 		const filterCalls = vi.spyOn(rows, "filter");
 		const sortCalls = vi.spyOn(Array.prototype, "toSorted");
@@ -211,7 +211,9 @@ describe("useBrowserViewModel", () => {
 		expect(filterCalls).toHaveBeenCalledTimes(initialFilterCalls);
 
 		act(() =>
-			setRendererSnapshot(makeSnapshot(connection, { ...tab, selectedRowIds: tab.selectedRowIds!.slice(0, 9_000) })),
+			setRendererSnapshot(
+				makeConnectionSnapshot(connection, { ...tab, selectedRowIds: tab.selectedRowIds!.slice(0, 9_000) }),
+			),
 		);
 		expect(models.at(-1)?.selectedRows).toHaveLength(9_000);
 		expect(models.at(-1)?.selectedRowIdSet.size).toBe(9_000);

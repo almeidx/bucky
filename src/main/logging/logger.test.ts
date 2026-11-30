@@ -20,8 +20,9 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 	};
 });
 
+import { nextTick } from "../asyncTestHarness.js";
 import { Logger, warnBestEffort, type WarningLogger } from "./logger.js";
-import { expectLogToContain, nextTick, withLoggerPaths, withUnhandledRejections } from "./loggerTestHarness.js";
+import { expectLogToContain, withLoggerPaths, withUnhandledRejections } from "./loggerTestHarness.js";
 
 const OVERSIZED_LOG_BODY = "current".repeat(350_000);
 

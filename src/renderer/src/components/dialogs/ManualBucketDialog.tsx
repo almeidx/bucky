@@ -4,7 +4,7 @@ import { type ReactElement, useState } from "react";
 import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
-import { saveManualBucket } from "../../app/buckets/manualBucket.js";
+import { manualBucketDialogOpener, saveManualBucket } from "../../app/buckets/manualBucket.js";
 import type { ManualBucketDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
@@ -27,9 +27,7 @@ export const manualBucketDialogFocus: DialogFocus<ManualBucketDialogState> = {
 	final:
 		(dialog, { claimed, opener }) =>
 		() =>
-			(dialog.origin === "command-palette" ? firstConnected([...claimed, opener]) : null) ??
-			document.querySelector<HTMLElement>("[data-manual-bucket-dialog-opener]") ??
-			document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']"),
+			(dialog.origin === "command-palette" ? firstConnected([...claimed, opener]) : null) ?? manualBucketDialogOpener(),
 };
 
 export function ManualBucketDialog({ dialog }: { dialog: ManualBucketDialogState }): ReactElement {

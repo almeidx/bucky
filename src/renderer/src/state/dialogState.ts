@@ -44,7 +44,7 @@ export type ConnectionDialogState = DialogFeedbackState & {
 	validation?: ValidationResult;
 	validationRefreshError?: string;
 	importCandidates?: ImportCandidate[];
-	importError?: string;
+	importError?: ConnectionImportError;
 	importHttpWarningCandidate?: ImportCandidate;
 	importPlaintextCandidate?: ImportCandidate;
 	importMode?: boolean;
@@ -129,6 +129,12 @@ export type TagsDialogState = DialogFeedbackState & {
 	tags: string;
 	original: Record<string, string>;
 };
+
+/** `scan` failed while discovering profiles; `import` failed while importing the selected one. */
+export interface ConnectionImportError {
+	kind: "import" | "scan";
+	message: string;
+}
 
 export interface MetadataDialogValues {
 	contentType?: string;

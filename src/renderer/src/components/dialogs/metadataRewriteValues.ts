@@ -1,4 +1,6 @@
 import {
+	DUPLICATE_USER_METADATA_KEYS_WARNING,
+	EMPTY_USER_METADATA_KEY_WARNING,
 	isBlockingMetadataRewriteWarning,
 	metadataRewriteRestoreWarning,
 	normalizeUserMetadataKey,
@@ -71,9 +73,6 @@ export function metadataDialogWithFormValues(
 		userMetadata: values.userMetadata,
 	};
 }
-
-const DUPLICATE_USER_METADATA_KEYS_WARNING = "User metadata keys are case-insensitive and must be unique.";
-const EMPTY_USER_METADATA_KEY_WARNING = "User metadata keys cannot be empty.";
 
 export function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
 	const metadata = metadataValuesFromDialog(dialog);

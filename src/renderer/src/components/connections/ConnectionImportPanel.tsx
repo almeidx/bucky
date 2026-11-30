@@ -1,6 +1,7 @@
 import { AlertCircle, Archive, RefreshCw, ShieldAlert } from "lucide-react";
 import type { ReactElement, Ref } from "react";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import type { ConnectionImportError } from "../../state/dialogState.js";
 import {
 	useRendererImportAvailable,
 	useRendererImportAwsReadable,
@@ -22,7 +23,7 @@ import {
 
 interface ConnectionImportPanelProps {
 	importCandidates?: readonly ImportCandidate[];
-	importError?: string;
+	importError?: ConnectionImportError;
 	importHttpWarningCandidate?: ImportCandidate;
 	importLoading: boolean;
 	importingCandidateId?: string;
@@ -75,7 +76,7 @@ export function ConnectionImportPanel({
 				</output>
 			)}
 			{importLoading && <ConnectionImportLoadingRows />}
-			{model.errorMessage && <ConnectionImportErrorAlert message={model.errorMessage} />}
+			{model.error && <ConnectionImportErrorAlert error={model.error} />}
 			{model.emptyMessage && (
 				<Empty className="border py-6">
 					<EmptyHeader>
@@ -111,15 +112,14 @@ function ConnectionImportLoadingRows(): ReactElement {
 	);
 }
 
-function ConnectionImportErrorAlert({ message }: { message: string }): ReactElement {
-	const discoveryFailure = message.startsWith("Import discovery failed:");
-	const detail = message.replace(/^Import (?:discovery )?failed:\s*/u, "");
+function ConnectionImportErrorAlert({ error }: { error: ConnectionImportError }): ReactElement {
+	const discoveryFailure = error.kind === "scan";
 	return (
 		<Alert variant="destructive">
 			<AlertCircle aria-hidden="true" />
 			<AlertTitle>{discoveryFailure ? "Couldn’t scan profiles" : "Import failed"}</AlertTitle>
 			<AlertDescription>
-				{detail} {discoveryFailure ? "Check the profile files, then retry." : "Retry the selected profile."}
+				{error.message} {discoveryFailure ? "Check the profile files, then retry." : "Retry the selected profile."}
 			</AlertDescription>
 		</Alert>
 	);

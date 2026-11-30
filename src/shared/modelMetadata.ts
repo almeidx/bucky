@@ -5,6 +5,10 @@ import type { MetadataRewriteInput } from "./types.js";
 const METADATA_REWRITE_IMPLEMENTATION_NOTICE =
 	"Changing system or user metadata has no in-place API; Bucky rewrites the object server-side with CopyObject and MetadataDirective=REPLACE. This may change the ETag and creates a new version on versioned buckets.";
 
+export const EMPTY_USER_METADATA_KEY_WARNING = "User metadata keys cannot be empty.";
+export const DUPLICATE_USER_METADATA_KEYS_WARNING = "User metadata keys are case-insensitive and must be unique.";
+export const DUPLICATE_TAG_KEYS_WARNING = "Tag keys are case-insensitive and must be unique.";
+
 const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
 
 export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
@@ -28,10 +32,10 @@ export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
 		warnings.push(NO_METADATA_CHANGES_WARNING);
 	}
 	if (metadataEntries.some(([key]) => normalizeUserMetadataKey(key) === "")) {
-		warnings.push("User metadata keys cannot be empty.");
+		warnings.push(EMPTY_USER_METADATA_KEY_WARNING);
 	}
 	if (metadataIsRecord && hasCaseInsensitiveDuplicateKeys(input.userMetadata, normalizeUserMetadataKey)) {
-		warnings.push("User metadata keys are case-insensitive and must be unique.");
+		warnings.push(DUPLICATE_USER_METADATA_KEYS_WARNING);
 	}
 	const restoreWarning = metadataRewriteRestoreWarning(input.storageClass);
 	if (restoreWarning) {
@@ -83,7 +87,7 @@ export function validateObjectTags(tags: unknown): string[] {
 		warnings.push("Tag keys cannot be empty.");
 	}
 	if (hasCaseInsensitiveDuplicateKeys(tags)) {
-		warnings.push("Tag keys are case-insensitive and must be unique.");
+		warnings.push(DUPLICATE_TAG_KEYS_WARNING);
 	}
 	return warnings;
 }

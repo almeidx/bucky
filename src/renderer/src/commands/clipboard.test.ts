@@ -12,7 +12,7 @@ import type { DialogSource } from "../state/dialogSources.js";
 import { setInspector } from "../state/objectDetailsStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../state/objectPageStore.js";
 import { setRendererSnapshot } from "../state/rendererSnapshotStore.js";
-import { makeSnapshot } from "../test/connectionSnapshotTestFixtures.js";
+import { makeConnectionSnapshot } from "../test/connectionSnapshotTestFixtures.js";
 import {
 	copyBucketName,
 	copyInspectorField,
@@ -56,7 +56,7 @@ function source(patch: Partial<DialogSource> = {}): DialogSource {
 
 /** Makes `tab` the active tab of `connection` and returns the object page the copy starts from. */
 function showTab(tab: Partial<BrowseTabState> = {}, connection: Partial<ConnectionMetadata> = {}): ObjectPageState {
-	setRendererSnapshot(makeSnapshot(browserConnection(connection), browserTab({ prefix: "docs/", ...tab })));
+	setRendererSnapshot(makeConnectionSnapshot(browserConnection(connection), browserTab({ prefix: "docs/", ...tab })));
 	const page = objectPage();
 	setObjectPage(page);
 	return page;
@@ -64,7 +64,7 @@ function showTab(tab: Partial<BrowseTabState> = {}, connection: Partial<Connecti
 
 function showSelection(tab: Partial<BrowseTabState> = {}, connection: Partial<ConnectionMetadata> = {}): ObjectRow[] {
 	const rows = browserViewObjectRows();
-	setRendererSnapshot(makeSnapshot(browserConnection(connection), browserTab(tab)));
+	setRendererSnapshot(makeConnectionSnapshot(browserConnection(connection), browserTab(tab)));
 	setObjectPage(browserObjectPage(rows));
 	return rows;
 }

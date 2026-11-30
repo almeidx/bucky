@@ -11,12 +11,7 @@ export function WorkspaceContentGrid(): ReactElement {
 	const tab = useRendererActiveTab();
 	const { containerRef, horizontalInspector } = useWorkspaceInspectorOrientation();
 	const inspectorPanel = (
-		<InspectorPanel
-			bucket={tab?.bucket}
-			connectionId={tab?.connectionId}
-			inspectorOpen
-			selectedRows={browser.selectedRows}
-		/>
+		<InspectorPanel bucket={tab?.bucket} connectionId={tab?.connectionId} selectedRows={browser.selectedRows} />
 	);
 
 	return (

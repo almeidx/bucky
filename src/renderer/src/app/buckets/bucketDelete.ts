@@ -9,11 +9,12 @@ import type {
 } from "../../../../shared/types.js";
 import { clearTabDetailState } from "../../components/browser/cleanup/browserCleanup.js";
 import { STALE_BUCKET_CONTEXT_MENU_STATUS } from "../../components/menus/contextMenuActionRunner.js";
+import { clearedTabBrowseState } from "../../state/browseTabNavigationHelpers.js";
 import { setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
 import { type ConnectionDialogSource, isActiveConnectionDialogSource } from "../../state/dialogSources.js";
 import { type DialogState, isSameDeleteBucketDialog } from "../../state/dialogState.js";
 import { closeStaleDialog, getDialogState, setDialog } from "../../state/dialogStore.js";
-import { setObjectPage } from "../../state/objectPageStore.js";
+import { emptyObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import {
 	applyConfigSnapshot,
 	applyTabState,
@@ -170,13 +171,7 @@ async function completeBucketDelete(plan: ConfirmedBucketDeletePlan): Promise<vo
 
 	if (activeBucketMatches) {
 		clearTabDetailState();
-		setObjectPage({
-			rows: [],
-			isTruncated: false,
-			loading: false,
-			status: `${status} Choose a bucket.`,
-			fullyLoaded: false,
-		});
+		setObjectPage(emptyObjectPage(`${status} Choose a bucket.`));
 		return;
 	}
 
@@ -210,18 +205,7 @@ function clearedDeletedBucketTabs(
 ): BrowseTabState[] {
 	return tabs
 		.filter((tab) => tab.connectionId === source.connectionId && tab.bucket === bucketName)
-		.map((tab) => ({
-			...tab,
-			bucket: undefined,
-			prefix: "",
-			filterText: "",
-			sort: undefined,
-			selectedKeys: [],
-			selectedRowIds: [],
-			loaded: false,
-			historyBack: [],
-			historyForward: [],
-		}));
+		.map((tab) => ({ ...tab, bucket: undefined, ...clearedTabBrowseState() }));
 }
 
 function bucketDeleteFailureMessage(error: unknown): string {

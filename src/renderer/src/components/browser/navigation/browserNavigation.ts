@@ -1,12 +1,14 @@
 import { createDefaultTab } from "../../../../../shared/modelDefaults.js";
 import { parentPrefixFor } from "../../../../../shared/modelPathHelpers.js";
-import type { AppState, BrowseLocation, BrowseTabState, ConnectionId, ObjectRow } from "../../../../../shared/types.js";
+import type { AppState, BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { loadBucketsWithVisibleBucket } from "../../../app/buckets/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
 import { LOADING_PREFIX_STATUS, refreshPrefix } from "../../../app/prefixes/prefixListing.js";
 import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import {
+	type HistoryDestination,
+	historyDestination,
 	historyForDestination,
 	historyMouseDirection,
 	locationFromTab,
@@ -21,7 +23,7 @@ import {
 	isActiveDialogSourceInState,
 } from "../../../state/dialogSources.js";
 import { isDialogOpen } from "../../../state/dialogStore.js";
-import { setObjectPage } from "../../../state/objectPageStore.js";
+import { emptyObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { clearBrowserSelection } from "../cleanup/browserCleanup.js";
 import { isPreviewOverlayOpen, previewObject } from "../preview/objectPreview.js";
@@ -46,7 +48,7 @@ export async function navigateHistory(direction: BrowserNavigationDirection): Pr
 	clearBrowserSelection();
 	const { destination } = target;
 	if (destination.bucket !== tab.bucket) {
-		await loadBucketsWithVisibleBucket(destination.connectionId, destination.bucket, "unverified", {
+		await loadBucketsWithVisibleBucket(destination.connectionId, destination.bucket, {
 			source: { tabId: source.tabId, connectionId: destination.connectionId },
 		});
 	}
@@ -129,14 +131,7 @@ function updateNavigationState(source: DialogSource, target: BrowseTabState, fai
 			showStalePrefixNavigationStatus();
 			return false;
 		}
-		setObjectPage({
-			rows: [],
-			isTruncated: false,
-			loading: true,
-			status: LOADING_PREFIX_STATUS,
-			transition: "navigation",
-			fullyLoaded: false,
-		});
+		setObjectPage({ ...emptyObjectPage(LOADING_PREFIX_STATUS, true), transition: "navigation" });
 		applyTabState(state);
 		return true;
 	});
@@ -159,7 +154,7 @@ function prefixNavigationTab(tab: BrowseTabState, prefix: string): BrowseTabStat
 }
 
 interface HistoryNavigationTarget {
-	destination: BrowseLocation & { connectionId: ConnectionId; bucket: string };
+	destination: HistoryDestination;
 	tab: BrowseTabState;
 }
 
@@ -167,19 +162,15 @@ function historyNavigationTarget(
 	tab: BrowseTabState,
 	direction: BrowserNavigationDirection,
 ): HistoryNavigationTarget | undefined {
-	const back = tab.historyBack ?? [];
-	const forward = tab.historyForward ?? [];
-	const destination = direction === "back" ? back.at(-1) : forward.at(-1);
-	if (!destination?.connectionId || !destination.bucket) {
+	const destination = historyDestination(tab, direction);
+	if (!destination) {
 		return undefined;
 	}
+	const back = tab.historyBack ?? [];
+	const forward = tab.historyForward ?? [];
 	const current = locationFromTab(tab);
 	return {
-		destination: {
-			connectionId: destination.connectionId,
-			bucket: destination.bucket,
-			prefix: destination.prefix,
-		},
+		destination,
 		tab: {
 			...tab,
 			connectionId: destination.connectionId,

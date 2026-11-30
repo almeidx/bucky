@@ -22,7 +22,7 @@ import {
 	isActiveDialogSource,
 	isTabActivationTargetInState,
 } from "../../state/dialogSources.js";
-import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
+import { emptyObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { clearBrowserSelection, clearTabDetailState } from "../browser/cleanup/browserCleanup.js";
 
@@ -302,21 +302,9 @@ export function staleTabLifecycleObjectPageState(current: ObjectPageState): Obje
 }
 
 export function activatingTabObjectPageState(): ObjectPageState {
-	return {
-		rows: [],
-		isTruncated: false,
-		loading: true,
-		status: LOADING_PREFIX_STATUS,
-		fullyLoaded: false,
-	};
+	return emptyObjectPage(LOADING_PREFIX_STATUS, true);
 }
 
 export function tabShellObjectPageState(tab: BrowseTabState | undefined): ObjectPageState {
-	return {
-		rows: [],
-		isTruncated: false,
-		loading: false,
-		status: shellStatusForTab(tab),
-		fullyLoaded: false,
-	};
+	return emptyObjectPage(shellStatusForTab(tab));
 }

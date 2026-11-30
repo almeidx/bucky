@@ -4,6 +4,7 @@ import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { S3Client } from "@aws-sdk/client-s3";
 import { nowIso } from "../../shared/modelDefaults.js";
+import { TRANSFER_STATUS_MESSAGES } from "../../shared/modelOperationText.js";
 import type { DownloadRequest, TransferItem } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import { ownsPartialFile, removeOwnedPartialFile, type OwnedPartialFile } from "../storage/ownedPartialFile.js";
@@ -51,7 +52,7 @@ export async function runDownloadTransfer(
 		transfer.status = "running";
 		transfer.startedAt = nowIso();
 		transfer.attempts += 1;
-		transfer.message = "Downloading.";
+		transfer.message = TRANSFER_STATUS_MESSAGES.downloading;
 		runtime.emit();
 		await context.directory?.resolveRoot();
 		const { client } = await runtime.adapter.bundle(request.connectionId, request.bucket);
@@ -113,7 +114,7 @@ export async function runDownloadTransfer(
 			onWriteProgress: () => runtime.emit("progress"),
 		});
 		transfer.status = "succeeded";
-		transfer.message = "Download complete.";
+		transfer.message = TRANSFER_STATUS_MESSAGES.downloadComplete;
 		transfer.completedAt = nowIso();
 		runtime.emit();
 	} catch (error) {

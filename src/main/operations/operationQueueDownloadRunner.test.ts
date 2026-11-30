@@ -6,8 +6,8 @@ import { Readable } from "node:stream";
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import { makeContext, makeRuntime, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
-import { makePartialRegistry } from "./operationQueueTestUtils.js";
+import { makeContext, makeDownloadRuntime } from "./operationQueueDownloadRunnerTestHarness.js";
+import { makePartialRegistry, makeTransfer } from "./operationQueueTestUtils.js";
 
 describe("operationQueueDownloadRunner", () => {
 	it("downloads through a part file and completes the transfer", async () => {
@@ -23,8 +23,8 @@ describe("operationQueueDownloadRunner", () => {
 				throw new Error("unexpected command");
 			});
 			const partialRegistry = makePartialRegistry();
-			const runtime = makeRuntime({ send, partialRegistry });
-			const transfer = makeTransfer("file.txt");
+			const runtime = makeDownloadRuntime({ send, partialRegistry });
+			const transfer = makeTransfer("download", "file.txt");
 			const onProgress = vi.fn();
 
 			await runDownloadTransfer(runtime, {
@@ -79,8 +79,8 @@ describe("operationQueueDownloadRunner", () => {
 				await writeFile(partPath, "unrelated");
 				return { Body: Readable.from(["hello"]) };
 			});
-			const transfer = makeTransfer("file.txt");
-			await runDownloadTransfer(makeRuntime({ send, partialRegistry: registry }), {
+			const transfer = makeTransfer("download", "file.txt");
+			await runDownloadTransfer(makeDownloadRuntime({ send, partialRegistry: registry }), {
 				transfer,
 				context: makeContext(root),
 			});
@@ -110,8 +110,8 @@ describe("operationQueueDownloadRunner", () => {
 				}
 				throw new Error("body should not be requested");
 			});
-			const runtime = makeRuntime({ send });
-			const transfer = makeTransfer("file.txt");
+			const runtime = makeDownloadRuntime({ send });
+			const transfer = makeTransfer("download", "file.txt");
 
 			await runDownloadTransfer(runtime, {
 				transfer,
@@ -144,8 +144,8 @@ describe("operationQueueDownloadRunner", () => {
 				throw new Error("provider denied");
 			});
 			const partialRegistry = makePartialRegistry();
-			const runtime = makeRuntime({ send, partialRegistry });
-			const transfer = makeTransfer("blocked.txt");
+			const runtime = makeDownloadRuntime({ send, partialRegistry });
+			const transfer = makeTransfer("download", "blocked.txt");
 
 			await runDownloadTransfer(runtime, {
 				transfer,
@@ -201,13 +201,13 @@ describe("download transfer state", () => {
 	}
 
 	it("starts transfers and records provider head and destination details", async () => {
-		const transfer = makeTransfer("file.txt");
+		const transfer = makeTransfer("download", "file.txt");
 		let duringBodyRequest: object | undefined;
 		const send = sendObject(() => {
 			duringBodyRequest = { ...transfer };
 		});
 
-		await runDownloadTransfer(makeRuntime({ send }), { transfer, context: makeContext(root) });
+		await runDownloadTransfer(makeDownloadRuntime({ send }), { transfer, context: makeContext(root) });
 
 		expect(duringBodyRequest).toEqual(
 			expect.objectContaining({
@@ -222,20 +222,20 @@ describe("download transfer state", () => {
 	});
 
 	it("marks skipped, canceled, and succeeded terminal states", async () => {
-		const skipped = makeTransfer("existing.txt");
-		const canceled = makeTransfer("existing.txt");
-		const succeeded = makeTransfer("file.txt");
+		const skipped = makeTransfer("download", "existing.txt");
+		const canceled = makeTransfer("download", "existing.txt");
+		const succeeded = makeTransfer("download", "file.txt");
 		await writeFile(join(root, "existing.txt"), "existing");
 
-		await runDownloadTransfer(makeRuntime({ send: sendObject() }), {
+		await runDownloadTransfer(makeDownloadRuntime({ send: sendObject() }), {
 			transfer: skipped,
 			context: makeContext(root, { conflictPolicy: "skip" }),
 		});
-		await runDownloadTransfer(makeRuntime({ send: sendObject() }), {
+		await runDownloadTransfer(makeDownloadRuntime({ send: sendObject() }), {
 			transfer: canceled,
 			context: makeContext(root, { conflictPolicy: "cancel" }),
 		});
-		await runDownloadTransfer(makeRuntime({ send: sendObject() }), {
+		await runDownloadTransfer(makeDownloadRuntime({ send: sendObject() }), {
 			transfer: succeeded,
 			context: makeContext(root),
 		});
@@ -264,13 +264,13 @@ describe("download transfer state", () => {
 	});
 
 	it("normalizes provider errors into failed transfer state", async () => {
-		const transfer = makeTransfer("file.txt");
+		const transfer = makeTransfer("download", "file.txt");
 		const send = async (command: unknown) => {
 			if (command instanceof HeadObjectCommand) return { ContentLength: 42 };
 			throw new Error("provider denied");
 		};
 
-		await runDownloadTransfer(makeRuntime({ send }), { transfer, context: makeContext(root) });
+		await runDownloadTransfer(makeDownloadRuntime({ send }), { transfer, context: makeContext(root) });
 
 		expect(transfer).toEqual(
 			expect.objectContaining({

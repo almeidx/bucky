@@ -1,18 +1,12 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
 import { SERVICE_NAME } from "../../shared/constants.js";
+import { makeConnection } from "../config/configStoreTestHarness.js";
 import { SecretStore } from "./secretStore.js";
-import {
-	connectionId,
-	legacyKeytar,
-	makeConfigStore,
-	makeConnection,
-	makeSafeStorage,
-	makeSecret,
-} from "./secretStoreTestHarness.js";
+import { connectionId, legacyKeytar, makeConfigStore, makeSafeStorage, makeSecret } from "./secretStoreTestHarness.js";
 
 function legacyConnection() {
-	return { ...makeConnection(), secretStorage: "keyring" as const };
+	return { ...makeConnection({ id: connectionId }), secretStorage: "keyring" as const };
 }
 
 describe("SecretStore legacy keytar migration", () => {

@@ -3,7 +3,7 @@ import { useId, useRef, type ReactElement } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
-import type { ConnectionMetadata } from "../../../../shared/types.js";
+import type { CapabilityWarning, ConnectionMetadata } from "../../../../shared/types.js";
 import { useRendererActiveConnection, useRendererCapabilityWarnings } from "../../state/rendererSnapshotStore.js";
 import { dismissWarning, useDismissedWarningKeys } from "../../state/transferActivityStore.js";
 import { connectionHasStoredSecret, isHttpEndpoint } from "../connections/connectionHelpers.js";
@@ -124,7 +124,7 @@ export function useStatusWarnings(): StatusWarning[] {
 
 interface StatusWarningModelOptions {
 	activeConnection?: ConnectionMetadata;
-	capabilityWarnings: readonly string[];
+	capabilityWarnings: readonly CapabilityWarning[];
 	dismissedWarningKeys: ReadonlySet<string>;
 }
 
@@ -135,8 +135,8 @@ export function buildStatusWarningModel({
 }: StatusWarningModelOptions): StatusWarning[] {
 	return [
 		...capabilityWarnings
-			.filter((message) => !isSetupOnlyCapabilityWarning(message))
-			.map((message) => ({
+			.filter((warning) => warning.kind === "runtime")
+			.map(({ message }) => ({
 				key: `capability:${message}`,
 				kind: "runtime" as const,
 				message,
@@ -179,20 +179,4 @@ function shouldShowHttpCredentialWarning(connection?: ConnectionMetadata): conne
 		connectionHasStoredSecret(connection) &&
 		!connection.acceptedHttpWarning,
 	);
-}
-
-export function isImportCapabilityWarning(message: string): boolean {
-	return (
-		/import/iu.test(message) &&
-		/(?:aws cli|rclone|source|file)/iu.test(message) &&
-		/(?:unreadable|absent|unavailable)/iu.test(message)
-	);
-}
-
-export function isSecretStorageCapabilityWarning(message: string): boolean {
-	return /(?:secure credential storage|secret service|keyring|plaintext fallback)/iu.test(message);
-}
-
-export function isSetupOnlyCapabilityWarning(message: string): boolean {
-	return isImportCapabilityWarning(message) || isSecretStorageCapabilityWarning(message);
 }

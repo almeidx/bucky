@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
+import { nextTick } from "../asyncTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { hangingReadable } from "./operationQueueDownloadTestHarness.js";
@@ -49,10 +50,6 @@ function helloSend(): ReturnType<typeof vi.fn> {
 		.fn()
 		.mockResolvedValueOnce({ ContentLength: 5, ETag: MD5_HELLO })
 		.mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
-}
-
-async function nextTick(): Promise<void> {
-	await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
 describe("operationQueue download operation", () => {

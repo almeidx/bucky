@@ -1,4 +1,5 @@
 import type { ImportCandidate } from "../../../../shared/types.js";
+import type { ConnectionImportError } from "../../state/dialogState.js";
 import {
 	importSourceLabel,
 	isImportCandidateAvailable,
@@ -9,7 +10,7 @@ import {
 interface ConnectionImportSectionModelOptions {
 	importAvailable: boolean;
 	importCandidates?: readonly ImportCandidate[];
-	importError?: string;
+	importError?: ConnectionImportError;
 	importHttpWarningCandidate?: ImportCandidate;
 	importLoading: boolean;
 	importingCandidateId?: string;
@@ -41,7 +42,7 @@ export interface ConnectionImportScanButtonModel {
 interface ConnectionImportSectionModel {
 	candidateRows: ConnectionImportCandidateRowModel[];
 	emptyMessage?: string;
-	errorMessage?: string;
+	error?: ConnectionImportError;
 	httpWarning?: ConnectionImportHttpWarningModel;
 	scanButton: ConnectionImportScanButtonModel;
 	statusMessage?: string;
@@ -61,13 +62,13 @@ export function buildConnectionImportSectionModel({
 			importCandidates && !importError && !importLoading && importCandidates.length === 0
 				? "No importable profiles found"
 				: undefined,
-		errorMessage: importError,
+		error: importError,
 		httpWarning: buildConnectionImportHttpWarningModel(importHttpWarningCandidate),
 		scanButton: buildConnectionImportScanButtonModel(
 			importAvailable,
 			importLoading,
 			importCandidates !== undefined,
-			Boolean(importError?.startsWith("Import discovery failed:")),
+			importError?.kind === "scan",
 			importingCandidateId !== undefined,
 		),
 		statusMessage:

@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type { Mock } from "vitest";
 import type { ConnectionId, ConnectionMetadata, SecretPayload } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
+import { makeConnection } from "../config/configStoreTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import type { SecretStore } from "../security/secretStore.js";
 import type { S3Adapter, S3AdapterOptions } from "./s3Adapter.js";
@@ -186,25 +187,14 @@ export async function createAdapter(
 	}
 > {
 	const { S3Adapter } = await import("./s3Adapter.js");
-	const connection: ConnectionMetadata = {
-		id: "conn" as ConnectionId,
-		displayName: "Test",
+	const connection = makeConnection({
 		provider: "minio",
 		endpoint: "http://127.0.0.1:9000",
-		region: "us-east-1",
-		addressing: "path",
-		maskedAccessKeyId: "AKIA...TEST",
-		skipTlsVerify: false,
 		acceptedHttpWarning: true,
-		acceptedTlsWarning: false,
 		pinnedBuckets: ["bucket"],
-		bucketRegions: {},
 		status: "verified",
-		secretStorage: "plaintext",
-		createdAt: "2026-06-06T00:00:00.000Z",
-		updatedAt: "2026-06-06T00:00:00.000Z",
 		...connectionPatch,
-	};
+	});
 	const configStore = {
 		findConnection: vi.fn(() => connection),
 		patchConnection: vi.fn(),

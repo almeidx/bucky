@@ -2,6 +2,11 @@ import { REPORT_DETAIL_PREVIEW_LIMIT, TERMINAL_REPORT_LIMIT, TERMINAL_TRANSFER_L
 import { isTerminalOperationStatus } from "../../shared/guards.js";
 import { createId, nowIso } from "../../shared/modelDefaults.js";
 import { formatBytes } from "../../shared/modelFormatting.js";
+import {
+	OPERATION_CANCEL_REQUESTED_SUMMARY,
+	operationFinishedSummary,
+	TRANSFER_STATUS_MESSAGES,
+} from "../../shared/modelOperationText.js";
 import type {
 	ConnectionId,
 	OperationDetail,
@@ -58,7 +63,10 @@ export function completeSkippedTransfer(transfer: TransferItem, message: string)
 	transfer.completedAt = nowIso();
 }
 
-export function completeCanceledTransfer(transfer: TransferItem, message = "Canceled."): void {
+export function completeCanceledTransfer(
+	transfer: TransferItem,
+	message: string = TRANSFER_STATUS_MESSAGES.canceled,
+): void {
 	transfer.status = "canceled";
 	transfer.message = message;
 	transfer.completedAt = nowIso();
@@ -208,8 +216,7 @@ export class OperationQueueRuntime {
 					: report.succeeded === 0 && skipped > 0
 						? "skipped"
 						: "succeeded";
-		const verb = options.canceled ? "canceled" : "finished";
-		report.summary = `${report.kind} ${verb}: ${report.succeeded} succeeded, ${report.failed} failed, ${report.canceled} canceled, ${skipped} skipped.`;
+		report.summary = operationFinishedSummary(report, options.canceled ? "canceled" : "finished", skipped);
 		this.settleReport(report);
 	}
 
@@ -241,7 +248,7 @@ export class OperationQueueRuntime {
 			key,
 			bytesDone: 0,
 			attempts: 0,
-			message: "Queued.",
+			message: TRANSFER_STATUS_MESSAGES.queued,
 		};
 		this.transfers.unshift(transfer);
 		this.trackTransfer(transfer);
@@ -281,7 +288,7 @@ export class OperationQueueRuntime {
 			this.emit();
 		} else if (item?.status === "running") {
 			item.status = "canceling";
-			item.message = "Cancel requested.";
+			item.message = TRANSFER_STATUS_MESSAGES.cancelRequested;
 			this.emit();
 		}
 	}
@@ -291,7 +298,7 @@ export class OperationQueueRuntime {
 		const report = this.reports.find((item) => item.id === id);
 		if (report && !isTerminalOperationStatus(report.status)) {
 			report.status = "canceling";
-			report.summary = "Cancel requested.";
+			report.summary = OPERATION_CANCEL_REQUESTED_SUMMARY;
 			report.updatedAt = nowIso();
 		}
 		for (const transfer of this.transfers.filter((item) => item.operationId === id)) {
