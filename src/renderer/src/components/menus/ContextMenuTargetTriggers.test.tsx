@@ -1,45 +1,35 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { MouseEvent } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BucketSummary } from "../../../../shared/types.js";
-import {
-	closeBucketContextMenu,
-	closeContextMenu,
-	closeContextMenus,
-	contextMenuStore,
-	showBucketContextMenu,
-	showContextMenu,
-} from "../../state/contextMenuStore.js";
-import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
-import { contextMenuProps } from "../app/appRenderPropsOverlayTestHelpers.js";
-import { makeConnection, makeSnapshot } from "../app/appRenderPropsStateTestFixtures.js";
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import { contextMenuStore, showContextMenu } from "../../state/contextMenuStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import { SidebarBucketList } from "../chrome/SidebarBucketList.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import { AppContextMenuLayer } from "./AppContextMenuLayer.js";
-import { activeTab, bucket, bucketMenu, objectMenu, objectRow } from "./contextMenuTestFixtures.js";
+import { activeTab, bucket, bucketMenu, objectMenu, objectRow, openMenuWorkspace } from "./contextMenuTestFixtures.js";
 import { SelectionContextMenuTrigger } from "./SelectionContextMenuTrigger.js";
 
-afterEach(() => {
-	cleanup();
-	closeContextMenus();
-	resetRendererSnapshot();
+let api: BuckyApi;
+let clipboardWrite: Mock<(text: string) => Promise<void>>;
+let openBucketInNewTab: Mock<(bucketName: string) => void>;
+
+beforeEach(() => {
+	clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
+	openBucketInNewTab = vi.fn<(bucketName: string) => void>();
+	// The tab is on another bucket, so opening the fixture bucket is a visible change.
+	api = openMenuWorkspace({ bucket: "elsewhere", prefix: "" });
 });
 
 describe("real context menu triggers", () => {
 	it("exposes one stock pending state and suppresses duplicate primary activation", async () => {
 		const pendingBucket = bucket();
-		const onChooseBucket = vi.fn<() => void>();
-		const menu = { ...bucketMenu(), bucket: pendingBucket, triggerId: pendingBucket.name };
-		const props = contextMenuProps();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
-		vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
 		render(
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<SidebarProvider>
 					<SidebarBucketList
 						announceStatus
@@ -53,16 +43,7 @@ describe("real context menu triggers", () => {
 								statusSummary: "",
 							},
 						]}
-						onBucketAuxClick={vi.fn<() => void>()}
 						onBucketFocus={vi.fn<(name: string) => void>()}
-						onBucketContextMenu={(_bucket, event) =>
-							showBucketContextMenu({
-								...menu,
-								x: event.clientX,
-								y: event.clientY,
-							})
-						}
-						onChooseBucket={onChooseBucket}
 					/>
 				</SidebarProvider>
 			</AppContextMenuLayer>,
@@ -79,7 +60,7 @@ describe("real context menu triggers", () => {
 		expect(status).toHaveAttribute("role", "status");
 
 		await userEvent.click(trigger);
-		expect(onChooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 
 		trigger.focus();
 		await userEvent.keyboard("{Shift>}{F10}{/Shift}");
@@ -87,19 +68,16 @@ describe("real context menu triggers", () => {
 			expect(screen.getByRole("menu", { name: `Bucket actions for ${pendingBucket.name}` })).toHaveFocus(),
 		);
 		await userEvent.keyboard("{ArrowDown}{Enter}");
-		expect(onChooseBucket).not.toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+		expect(api.updateTab).not.toHaveBeenCalled();
 	});
 
 	it("opens selection actions at the row event and restores focus after Escape", async () => {
 		const menu = { ...objectMenu(), triggerId: objectRow().id };
-		const props = contextMenuProps();
 		const coordinates = vi.fn<(x: number, y: number) => void>();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
-		vi.mocked(props.runContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
 		render(
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<div aria-label="Object list" role="grid" tabIndex={0}>
 					<table>
 						<tbody>
@@ -140,14 +118,11 @@ describe("real context menu triggers", () => {
 	});
 
 	it("runs selection actions and restores the actual trigger after keyboard activation", async () => {
+		openMenuWorkspace();
 		const menu = { ...objectMenu(), triggerId: objectRow().id };
-		const props = contextMenuProps();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
-		vi.mocked(props.runContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
 		render(
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<SelectionContextMenuTrigger
 					triggerId={menu.triggerId}
 					trigger={
@@ -166,22 +141,18 @@ describe("real context menu triggers", () => {
 		action.focus();
 		await userEvent.keyboard("{Enter}");
 
-		expect(props.copySelection).toHaveBeenCalledWith("key", menu.rows, menu.source);
+		await waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith(menu.rows[0]!.key));
 		await waitFor(() => expect(trigger).toHaveFocus());
 		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 	});
 
 	it("opens bucket actions from both keyboard shortcuts and restores the exact trigger", async () => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
-		const props = contextMenuProps();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
-		vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
 		render(
 			<>
 				<button type="button">Elsewhere</button>
-				<AppContextMenuLayer {...props}>
+				<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 					<SidebarProvider>
 						<SidebarBucketList
 							buckets={[menu.bucket]}
@@ -193,16 +164,7 @@ describe("real context menu triggers", () => {
 									statusSummary: "",
 								},
 							]}
-							onBucketAuxClick={vi.fn<() => void>()}
 							onBucketFocus={vi.fn<(name: string) => void>()}
-							onBucketContextMenu={(_bucket, event) =>
-								showBucketContextMenu({
-									...menu,
-									x: event.clientX,
-									y: event.clientY,
-								})
-							}
-							onChooseBucket={vi.fn<() => void>()}
 						/>
 					</SidebarProvider>
 				</AppContextMenuLayer>
@@ -228,27 +190,15 @@ describe("real context menu triggers", () => {
 		["F10", true],
 	])("opens target-owned bucket actions with %s", async (key, shiftKey) => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
-		const props = contextMenuProps();
-		const coordinates = vi.fn<(x: number, y: number) => void>();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
-		vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
-		const onChooseBucket = vi.fn<(bucketName: string) => void>();
 
 		render(
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={[menu.bucket]}
 						loading={false}
 						rows={[{ active: false, name: menu.bucket.name, statusSummary: "" }]}
-						onBucketAuxClick={vi.fn<() => void>()}
 						onBucketFocus={vi.fn<(name: string) => void>()}
-						onBucketContextMenu={(_bucket, event) => {
-							coordinates(event.clientX, event.clientY);
-							showBucketContextMenu({ ...menu, x: event.clientX, y: event.clientY });
-						}}
-						onChooseBucket={onChooseBucket}
 					/>
 				</SidebarProvider>
 			</AppContextMenuLayer>,
@@ -270,7 +220,7 @@ describe("real context menu triggers", () => {
 		trigger.focus();
 		fireEvent.keyDown(trigger, { key, shiftKey });
 
-		expect(coordinates).toHaveBeenCalledWith(64, 64);
+		expect(contextMenuStore.state.bucketContextMenu).toMatchObject({ x: 64, y: 64 });
 		const renderedMenu = await screen.findByRole("menu", {
 			name: `Bucket actions for ${menu.bucket.name}`,
 		});
@@ -279,29 +229,22 @@ describe("real context menu triggers", () => {
 		expect(screen.getByRole("menuitem", { name: "Open Bucket" })).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
 
-		expect(onChooseBucket).toHaveBeenCalledWith(menu.bucket.name);
+		await waitFor(() =>
+			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: menu.bucket.name })),
+		);
 	});
 
 	it("runs Open in New Tab through the bound action and restores the trigger", async () => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
-		const props = contextMenuProps();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
-		vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
 		render(
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={[menu.bucket]}
 						loading={false}
 						rows={[{ active: false, name: menu.bucket.name, statusSummary: "" }]}
-						onBucketAuxClick={vi.fn<() => void>()}
 						onBucketFocus={vi.fn<(name: string) => void>()}
-						onBucketContextMenu={(_bucket, event) =>
-							showBucketContextMenu({ ...menu, x: event.clientX, y: event.clientY })
-						}
-						onChooseBucket={vi.fn<() => void>()}
 					/>
 				</SidebarProvider>
 			</AppContextMenuLayer>,
@@ -314,17 +257,14 @@ describe("real context menu triggers", () => {
 		openNewTab.focus();
 		await userEvent.keyboard("{Enter}");
 
-		expect(props.openBucketInNewTab).toHaveBeenCalledWith(menu.bucket.name);
+		expect(openBucketInNewTab).toHaveBeenCalledWith(menu.bucket.name);
 		await waitFor(() => expect(trigger).toHaveFocus());
 	});
 
 	it("closes trigger-owned bucket state when the owning row unmounts", async () => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
-		const props = contextMenuProps();
-		props.closeBucketContextMenu = closeBucketContextMenu;
-		props.closeContextMenu = closeContextMenu;
 		const sidebar = (buckets = [menu.bucket]) => (
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={buckets}
@@ -334,12 +274,7 @@ describe("real context menu triggers", () => {
 							name: item.name,
 							statusSummary: "",
 						}))}
-						onBucketAuxClick={vi.fn<() => void>()}
 						onBucketFocus={vi.fn<(name: string) => void>()}
-						onBucketContextMenu={(_bucket, event) =>
-							showBucketContextMenu({ ...menu, x: event.clientX, y: event.clientY })
-						}
-						onChooseBucket={vi.fn<() => void>()}
 					/>
 				</SidebarProvider>
 			</AppContextMenuLayer>
@@ -366,12 +301,10 @@ describe("real context menu triggers", () => {
 			name: "manual-archive",
 			status: "unverified" as const,
 		};
-		const props = contextMenuProps();
 		const tab = activeTab();
-		setRendererSnapshot(makeSnapshot(makeConnection(), tab));
 
 		render(
-			<AppContextMenuLayer {...props}>
+			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={[remote, local]}
@@ -381,10 +314,7 @@ describe("real context menu triggers", () => {
 							name: item.name,
 							statusSummary: "",
 						}))}
-						onBucketAuxClick={vi.fn<() => void>()}
-						onBucketContextMenu={vi.fn<(bucket: BucketSummary, event: MouseEvent<HTMLButtonElement>) => void>()}
 						onBucketFocus={vi.fn<(name: string) => void>()}
-						onChooseBucket={vi.fn<() => void>()}
 					/>
 				</SidebarProvider>
 			</AppContextMenuLayer>,
@@ -398,9 +328,10 @@ describe("real context menu triggers", () => {
 		const deleteItem = await screen.findByRole("menuitem", { name: "Delete Bucket" });
 		expect(deleteItem).toHaveAttribute("data-variant", "destructive");
 		await userEvent.click(deleteItem);
-		expect(props.requestDeleteBucket).toHaveBeenCalledWith(remote, {
-			connectionId: tab.connectionId,
-			tabId: tab.id,
+		expect(getDialogState()).toMatchObject({
+			kind: "confirm-delete-bucket",
+			bucket: remote,
+			source: { connectionId: tab.connectionId, tabId: tab.id },
 		});
 
 		await userEvent.click(screen.getByRole("button", { name: "Actions for bucket manual-archive" }));

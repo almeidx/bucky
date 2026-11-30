@@ -2,30 +2,27 @@ import { FilePlus2, FolderPlus } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 import type { CreateObjectKind } from "../../../../shared/types.js";
 import {
-	type BucketContextMenuState,
-	type ContextMenuState,
+	closeWorkspaceContextMenu,
 	useContextMenuState,
 	type WorkspaceContextMenuState,
 } from "../../state/contextMenuStore.js";
+import { openCreateObjectDialog } from "../browser/object-actions/create/objectCreation.js";
 import { ContextMenuGroup, ContextMenuItem } from "../ui/context-menu.js";
-import {
-	type AppContextMenuBindings,
-	bindBucketContextMenuActions,
-	bindSelectionContextMenuActions,
-} from "./appContextMenuBindings.js";
 import { BucketContextMenu } from "./BucketContextMenu.js";
-import { buildBucketContextMenuModel } from "./bucketContextMenuModel.js";
-import { ContextMenuFrame, type MenuPosition } from "./ContextMenuFrame.js";
+import type { BucketMenuOpeners } from "./bucketContextMenuModel.js";
+import { ContextMenuFrame } from "./ContextMenuFrame.js";
 import { SelectionContextMenu } from "./SelectionContextMenu.js";
 
-export interface AppContextMenuLayerProps extends AppContextMenuBindings {
-	children?: ReactNode;
-	closeBucketContextMenu: () => void;
-	closeContextMenu: () => void;
-	closeWorkspaceContextMenu: () => void;
+// What the shell decides for the menus under it: it dismisses its overlay
+// navigation before a bucket opens in a new tab. Triggers outside a layer
+// render without a menu.
+interface AppContextMenuLayerValue {
+	openBucketInNewTab: BucketMenuOpeners["openInNewTab"];
 }
 
-type AppContextMenuLayerValue = Omit<AppContextMenuLayerProps, "children">;
+export interface AppContextMenuLayerProps extends AppContextMenuLayerValue {
+	children?: ReactNode;
+}
 
 const AppContextMenuLayerContext = createContext<AppContextMenuLayerValue | undefined>(undefined);
 
@@ -41,123 +38,29 @@ export function useAppContextMenuLayer(): AppContextMenuLayerValue {
 	return value;
 }
 
-export function AppContextMenuLayer({
-	children,
-	closeBucketContextMenu,
-	closeContextMenu,
-	closeWorkspaceContextMenu,
-	...menuBindings
-}: AppContextMenuLayerProps): ReactElement {
+export function AppContextMenuLayer({ children, openBucketInNewTab }: AppContextMenuLayerProps): ReactElement {
 	const { bucketContextMenu, contextMenu, workspaceContextMenu } = useContextMenuState();
 
 	return (
-		<AppContextMenuLayerContext.Provider
-			value={{
-				...menuBindings,
-				closeBucketContextMenu,
-				closeContextMenu,
-				closeWorkspaceContextMenu,
-			}}
-		>
+		<AppContextMenuLayerContext.Provider value={{ openBucketInNewTab }}>
 			{children}
-			{contextMenu && !contextMenu.triggerId && (
-				<AppSelectionContextMenu bindings={menuBindings} contextMenu={contextMenu} onClose={closeContextMenu} />
-			)}
+			{contextMenu && !contextMenu.triggerId && <SelectionContextMenu contextMenu={contextMenu} />}
 			{bucketContextMenu && !bucketContextMenu.triggerId && (
-				<AppBucketContextMenu
-					bindings={menuBindings}
-					bucketContextMenu={bucketContextMenu}
-					onClose={closeBucketContextMenu}
-				/>
+				<BucketContextMenu bucketContextMenu={bucketContextMenu} openInNewTab={openBucketInNewTab} />
 			)}
-			{workspaceContextMenu && (
-				<AppWorkspaceContextMenu
-					bindings={menuBindings}
-					contextMenu={workspaceContextMenu}
-					onClose={closeWorkspaceContextMenu}
-				/>
-			)}
+			{workspaceContextMenu && <WorkspaceContextMenu contextMenu={workspaceContextMenu} />}
 		</AppContextMenuLayerContext.Provider>
 	);
 }
 
-interface AppBucketContextMenuProps {
-	bindings: AppContextMenuBindings;
-	bucketContextMenu: BucketContextMenuState;
-	onClose: () => void;
-}
-
-export function AppBucketContextMenu({
-	bindings,
-	bucketContextMenu,
-	onClose,
-}: AppBucketContextMenuProps): ReactElement {
-	return (
-		<BucketContextMenu
-			position={bucketContextMenu}
-			model={buildBucketContextMenuModel(bucketContextMenu.bucket)}
-			onClose={onClose}
-			{...bindBucketContextMenuActions(bindings, bucketContextMenu)}
-		/>
-	);
-}
-
-interface AppSelectionContextMenuProps {
-	bindings: AppContextMenuBindings;
-	contextMenu: ContextMenuState;
-	onClose: () => void;
-}
-
-export function AppSelectionContextMenu({
-	bindings,
-	contextMenu,
-	onClose,
-}: AppSelectionContextMenuProps): ReactElement {
-	return (
-		<SelectionContextMenu
-			position={contextMenu}
-			selectedRows={contextMenu.rows}
-			source={contextMenu.source}
-			onClose={onClose}
-			{...bindSelectionContextMenuActions(bindings, contextMenu)}
-		/>
-	);
-}
-
-export function AppWorkspaceContextMenu({
-	bindings,
-	contextMenu,
-	onClose,
-}: {
-	bindings: AppContextMenuBindings;
-	contextMenu: WorkspaceContextMenuState;
-	onClose: () => void;
-}): ReactElement {
-	return (
-		<WorkspaceContextMenu
-			position={contextMenu}
-			onClose={onClose}
-			onCreate={(kind) => bindings.openCreateObjectDialog(kind, contextMenu.source)}
-		/>
-	);
-}
-
-export function WorkspaceContextMenu({
-	onClose,
-	onCreate,
-	position,
-}: {
-	onClose: () => void;
-	onCreate: (kind: CreateObjectKind) => void;
-	position: MenuPosition;
-}): ReactElement {
+export function WorkspaceContextMenu({ contextMenu }: { contextMenu: WorkspaceContextMenuState }): ReactElement {
 	const runAfterDismissal = (kind: CreateObjectKind): void => {
-		onClose();
-		window.setTimeout(() => onCreate(kind), 0);
+		closeWorkspaceContextMenu();
+		window.setTimeout(() => openCreateObjectDialog(kind, contextMenu.source), 0);
 	};
 
 	return (
-		<ContextMenuFrame ariaLabel="Empty file list actions" position={position} onClose={onClose}>
+		<ContextMenuFrame ariaLabel="Empty file list actions" position={contextMenu} onClose={closeWorkspaceContextMenu}>
 			<ContextMenuGroup>
 				<ContextMenuItem closeOnClick={false} onClick={() => runAfterDismissal("folder")}>
 					<FolderPlus />

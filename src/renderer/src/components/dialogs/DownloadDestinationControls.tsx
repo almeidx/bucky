@@ -1,9 +1,11 @@
 import type { ReactElement } from "react";
+import type { DownloadDialogState } from "../../state/dialogStore.js";
 import type { DownloadAttemptPhase } from "../../state/requestLifecycleStore.js";
+import { chooseDownloadDestination } from "../transfers/downloadActions.js";
 import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../ui/input-group.js";
 import { Spinner } from "../ui/spinner.js";
-import type { DownloadDialogModel } from "./dialogContentState.js";
+import { type DownloadDialogModel, updateDownloadDialogField } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 const DOWNLOAD_DESTINATION_DESCRIPTION_ID = "download-destination-description";
@@ -11,21 +13,17 @@ const DOWNLOAD_DESTINATION_DESCRIPTION_ID = "download-destination-description";
 interface DownloadDestinationControlsProps {
 	disabled?: boolean;
 	pendingPhase?: DownloadAttemptPhase;
+	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	model: Pick<DownloadDialogModel, "destinationDescription" | "destinationPlaceholder" | "showSaveAsFileButton">;
-	chooseDestination: () => void | Promise<void>;
-	chooseFileDestination: () => void | Promise<void>;
-	onDestinationChange: (destination: string) => void;
 }
 
 export function DownloadDestinationControls({
 	disabled = false,
 	pendingPhase,
+	dialog,
 	form,
 	model,
-	chooseDestination,
-	chooseFileDestination,
-	onDestinationChange,
 }: DownloadDestinationControlsProps): ReactElement {
 	return (
 		<form.Field name="destination">
@@ -43,7 +41,7 @@ export function DownloadDestinationControls({
 							onChange={(event) => {
 								const destination = event.currentTarget.value;
 								field.handleChange(destination);
-								onDestinationChange(destination);
+								updateDownloadDialogField(dialog, "destination", destination);
 							}}
 							placeholder={model.destinationPlaceholder}
 						/>
@@ -51,7 +49,7 @@ export function DownloadDestinationControls({
 							<InputGroupButton
 								disabled={disabled}
 								id="download-browse-directory"
-								onClick={() => void chooseDestination()}
+								onClick={() => void chooseDownloadDestination("directory")}
 								type="button"
 							>
 								{pendingPhase === "choosing-directory" && <Spinner aria-hidden="true" data-icon="inline-start" />}
@@ -61,7 +59,7 @@ export function DownloadDestinationControls({
 								<InputGroupButton
 									disabled={disabled}
 									id="download-save-as-file"
-									onClick={() => void chooseFileDestination()}
+									onClick={() => void chooseDownloadDestination("file")}
 									type="button"
 								>
 									{pendingPhase === "choosing-file" && <Spinner aria-hidden="true" data-icon="inline-start" />}

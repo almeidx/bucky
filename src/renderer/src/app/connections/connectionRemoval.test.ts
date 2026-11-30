@@ -32,7 +32,6 @@ import {
 
 type RemoveConnection = BuckyApi["removeConnection"];
 type UpdateTab = BuckyApi["updateTab"];
-type SelectConnection = (connectionId: ConnectionId) => Promise<void>;
 
 const connectionId = "connection-1" as ConnectionId;
 const fallbackConnectionId = "connection-2" as ConnectionId;
@@ -139,7 +138,6 @@ function setup(
 		activeTab?: BrowseTabState;
 		api?: Partial<BuckyApi>;
 		dialog?: DialogState;
-		selectConnection?: SelectConnection;
 	} = {},
 ) {
 	const initial = rendererSnapshot([connection()], options.activeTab);
@@ -151,15 +149,8 @@ function setup(
 	const bucketListRequestId = beginBucketListRequest();
 	// The mock api edits the snapshot it is given, so it gets its own copy.
 	const api = installMockApi(structuredClone(initial), options.api);
-	const selectConnection = vi.fn<SelectConnection>(options.selectConnection ?? (async () => undefined));
 
-	return {
-		api,
-		bucketListRequestId,
-		confirm: () => confirmRemoveConnection(selectConnection),
-		initial,
-		selectConnection,
-	};
+	return { api, bucketListRequestId, confirm: confirmRemoveConnection, initial };
 }
 
 describe("confirming a connection removal", () => {
@@ -174,7 +165,7 @@ describe("confirming a connection removal", () => {
 
 	it("leaves current context when removing an inactive or stale connection", async () => {
 		const next = rendererSnapshot([connection(fallbackConnectionId)], tab({ prefix: "" }));
-		const { api, confirm, selectConnection } = setup({
+		const { api, confirm } = setup({
 			activeTab: tab({ prefix: "archive/" }),
 			api: { removeConnection: vi.fn<RemoveConnection>(async () => next) },
 		});
@@ -184,13 +175,12 @@ describe("confirming a connection removal", () => {
 		expect(api.removeConnection).toHaveBeenCalledWith(connectionId);
 		expect(getRendererSnapshot()?.config).toBe(next.config);
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(selectConnection).not.toHaveBeenCalled();
 		expect(api.updateTab).not.toHaveBeenCalled();
 	});
 
 	it("selects fallback connections after removing the active connection", async () => {
 		const next = rendererSnapshot([connection(fallbackConnectionId)]);
-		const { api, confirm, selectConnection } = setup({
+		const { api, confirm } = setup({
 			api: { removeConnection: vi.fn<RemoveConnection>(async () => next) },
 		});
 
@@ -198,16 +188,19 @@ describe("confirming a connection removal", () => {
 
 		expect(getRendererSnapshot()?.config).toBe(next.config);
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(selectConnection).toHaveBeenCalledWith(fallbackConnectionId);
-		expect(api.updateTab).not.toHaveBeenCalled();
+		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ id: tabId, connectionId: fallbackConnectionId }),
+		);
 	});
 
 	it("records fallback selection failures after closing successful removals", async () => {
 		const next = rendererSnapshot([connection(fallbackConnectionId)]);
-		const { confirm, selectConnection } = setup({
-			api: { removeConnection: vi.fn<RemoveConnection>(async () => next) },
-			selectConnection: async () => {
-				throw new Error("Fallback selection failed.");
+		const { api, confirm } = setup({
+			api: {
+				removeConnection: vi.fn<RemoveConnection>(async () => next),
+				updateTab: vi.fn<UpdateTab>(async () => {
+					throw new Error("Fallback selection failed.");
+				}),
 			},
 		});
 
@@ -215,8 +208,10 @@ describe("confirming a connection removal", () => {
 
 		expect(getRendererSnapshot()?.config).toBe(next.config);
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(selectConnection).toHaveBeenCalledWith(fallbackConnectionId);
-		expect(getObjectPage().status).toBe("Connection removal failed: Fallback selection failed.");
+		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ id: tabId, connectionId: fallbackConnectionId }),
+		);
+		expect(getObjectPage().status).toBe("Connection switch failed: Fallback selection failed.");
 	});
 
 	it("records removal failures without closing the confirmation dialog", async () => {

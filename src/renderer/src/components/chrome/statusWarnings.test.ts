@@ -5,7 +5,7 @@ import {
 	isImportCapabilityWarning,
 	isSecretStorageCapabilityWarning,
 	isSetupOnlyCapabilityWarning,
-} from "./statusWarnings.js";
+} from "./StatusWarningStack.js";
 
 const connectionId = "connection-1" as ConnectionId;
 

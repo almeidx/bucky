@@ -1,5 +1,11 @@
 /* @vitest-environment happy-dom */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	hasActiveObjectSelection,
+	isObjectContextKeyboardFocus,
+	isTableKeyboardFocus,
+	resolvePreviewShortcut,
+} from "./appKeyboardShortcutPlan.js";
 import {
 	keyboardRow,
 	keyEvent,
@@ -9,27 +15,14 @@ import {
 	resolveShortcutPlan,
 	type ShortcutOptions,
 	type ShortcutPlan,
-} from "./appKeyboardShortcutCommandPlanTestHelpers.js";
-import {
-	createAppKeyboardShortcutCommandRunner,
-	runAppKeyboardShortcutCommand,
-} from "./appKeyboardShortcutCommandRunner.js";
-import type { AppKeyboardShortcutCommand, CopySelectionKind } from "./appKeyboardShortcutCommandTypes.js";
-import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
-import { resolvePreviewShortcut } from "./appKeyboardShortcutPreviewResolution.js";
-import {
-	hasActiveObjectSelection,
-	isObjectContextKeyboardFocus,
-	isTableKeyboardFocus,
-} from "./appKeyboardShortcutResolutionGuards.js";
+} from "./appKeyboardShortcutPlanTestHelpers.js";
 import {
 	hasOpenAppTransientSurfaceElement,
 	isAppTransientSurfaceOpen,
 	type AppTransientSurfaceState,
-} from "./appKeyboardShortcutSurfaceGuards.js";
+} from "./appTransientSurfaces.js";
 
 type PlanCase = [name: string, patch: Partial<ShortcutOptions>, expected: ShortcutPlan];
-type RunnerActions = Parameters<typeof runAppKeyboardShortcutCommand>[1];
 
 const activeTab = makeTab();
 const selectedTab = makeTab({ selectedKeys: [objectRow.key] });
@@ -485,97 +478,3 @@ describe("app transient surface elements", () => {
 		expect(isAppTransientSurfaceOpen(NO_TRANSIENT_SURFACES)).toBe(false);
 	});
 });
-
-describe("app keyboard shortcut command runner", () => {
-	it.each<[AppKeyboardShortcutCommand, keyof RunnerActions]>([
-		[{ command: "clear-selected-rows" }, "clearSelectedRows"],
-		[{ command: "request-delete" }, "requestDelete"],
-		[{ command: "open-single-object-rename" }, "openSingleObjectRename"],
-		[{ command: "focus-path-input" }, "focusPathInput"],
-		[{ command: "focus-filter-input" }, "focusFilterInput"],
-		[{ command: "close-active-tab" }, "closeActiveTab"],
-		[{ command: "toggle-inspector" }, "toggleInspector"],
-		[{ command: "request-download" }, "requestDownload"],
-		[{ command: "request-upload" }, "requestUpload"],
-		[{ command: "select-all-loaded" }, "selectAllLoaded"],
-	])("dispatches $0.command to its matching action", (command, action) => {
-		const actions = runnerActions();
-
-		createAppKeyboardShortcutCommandRunner(actions)(command);
-
-		expect(actions[action]).toHaveBeenCalledOnce();
-	});
-
-	it("passes command payloads through unchanged", () => {
-		const actions = runnerActions();
-		const tab = makeTab();
-
-		runAppKeyboardShortcutCommand({ command: "preview-object", key: "manifest.json" }, actions);
-		runAppKeyboardShortcutCommand({ command: "refresh-prefix", tab }, actions);
-		runAppKeyboardShortcutCommand({ command: "copy-selection", kind: "uri" }, actions);
-
-		expect(actions.previewObject).toHaveBeenCalledWith("manifest.json");
-		expect(actions.refreshPrefix).toHaveBeenCalledWith(tab);
-		expect(actions.copySelection).toHaveBeenCalledWith("uri");
-	});
-});
-
-describe("app keyboard shortcut focus actions", () => {
-	afterEach(() => document.body.replaceChildren());
-
-	it("focuses and selects path and filter inputs when present", () => {
-		const pathInput = inputWithValue("s3://example-backups/docs/");
-		const filterInput = inputWithValue("readme");
-		const { focusFilterInput, focusPathInput } = createInputFocusActions({
-			filterInputRef: { current: filterInput },
-			pathInputRef: { current: pathInput },
-		});
-
-		document.body.append(pathInput, filterInput);
-		focusPathInput();
-		expect(document.activeElement).toBe(pathInput);
-		expect(selectedText(pathInput)).toBe("s3://example-backups/docs/");
-
-		focusFilterInput();
-		expect(document.activeElement).toBe(filterInput);
-		expect(selectedText(filterInput)).toBe("readme");
-	});
-
-	it("ignores missing input refs", () => {
-		const actions = createInputFocusActions({
-			filterInputRef: { current: null },
-			pathInputRef: { current: null },
-		});
-
-		expect(() => actions.focusPathInput()).not.toThrow();
-		expect(() => actions.focusFilterInput()).not.toThrow();
-	});
-});
-
-function runnerActions(): RunnerActions {
-	return {
-		clearSelectedRows: vi.fn<() => void>(),
-		closeActiveTab: vi.fn<() => void>(),
-		copySelection: vi.fn<(kind: CopySelectionKind) => void>(),
-		focusFilterInput: vi.fn<() => void>(),
-		focusPathInput: vi.fn<() => void>(),
-		openSingleObjectRename: vi.fn<() => void>(),
-		previewObject: vi.fn<(key: string) => void>(),
-		refreshPrefix: vi.fn<RunnerActions["refreshPrefix"]>(),
-		requestDelete: vi.fn<() => void>(),
-		requestDownload: vi.fn<() => void>(),
-		requestUpload: vi.fn<() => void>(),
-		selectAllLoaded: vi.fn<() => void>(),
-		toggleInspector: vi.fn<() => void>(),
-	};
-}
-
-function inputWithValue(value: string): HTMLInputElement {
-	const input = document.createElement("input");
-	input.value = value;
-	return input;
-}
-
-function selectedText(input: HTMLInputElement): string {
-	return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0);
-}

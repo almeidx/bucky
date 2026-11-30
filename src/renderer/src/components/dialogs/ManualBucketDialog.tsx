@@ -1,6 +1,6 @@
 import { useStore } from "@tanstack/react-form";
 import type { ReactElement } from "react";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { type DialogState, setDialog } from "../../state/dialogStore.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
@@ -12,16 +12,10 @@ import { useManualBucketDialogForm } from "./useManualBucketDialogForm.js";
 
 interface ManualBucketDialogProps {
 	dialog: Extract<DialogState, { kind: "manual-bucket" }>;
-	setDialog: (value: DialogStateUpdater) => void;
-	saveManualBucket: (openAfterSave?: boolean) => Promise<void>;
 }
 
-export function ManualBucketDialog({ dialog, setDialog, saveManualBucket }: ManualBucketDialogProps): ReactElement {
-	const { form, submitIntent } = useManualBucketDialogForm({
-		dialog,
-		saveManualBucket,
-		onSubmitStart: clearError,
-	});
+export function ManualBucketDialog({ dialog }: ManualBucketDialogProps): ReactElement {
+	const { form, submitIntent } = useManualBucketDialogForm({ dialog, onSubmitStart: clearError });
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
 	function clearError(): void {

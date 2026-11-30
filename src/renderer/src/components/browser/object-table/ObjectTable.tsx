@@ -1,8 +1,9 @@
 import { type Column, type ColumnDef, type HeaderGroup, type Row, useTable } from "@tanstack/react-table";
-import { type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject, useMemo } from "react";
+import { type ReactElement, useMemo } from "react";
 import { formatBytes } from "../../../../../shared/modelFormatting.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { formatRowTypeForDisplay, formatTimestamp } from "../../../formatters.js";
+import { formatTimestamp } from "../../../formatters/objectDetailFormatters.js";
+import { formatRowTypeForDisplay } from "../../../formatters/objectRowFormatters.js";
 import type { BrowserEmptyStateModel } from "../shell/useBrowserViewModel.js";
 import {
 	createObjectTableColumnMeta,
@@ -27,21 +28,13 @@ export interface ObjectTableProps {
 	canRefreshEmptyState: boolean;
 	emptyState: BrowserEmptyStateModel;
 	emptyRefreshLabel: string;
-	focusedTableRef: RefObject<HTMLDivElement | null>;
 	loading: boolean;
 	navigationRowId?: string;
 	rows: ObjectRow[];
 	selectedRowIds: ReadonlySet<string>;
 	sort?: ObjectTableSortState;
-	onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-	onOpenRow: (row: ObjectRow) => void;
+	/** Refreshes the listing from the empty state; the panel owns it because it restores grid focus afterwards. */
 	onRefresh: () => void;
-	onRowAuxClick: (row: ObjectRow, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowContextMenu: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowSelect: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
-	onScroll: () => void;
-	onWorkspaceContextMenu: (event: MouseEvent<HTMLDivElement>) => void;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
 export function ObjectTable({
@@ -49,27 +42,14 @@ export function ObjectTable({
 	canRefreshEmptyState,
 	emptyState,
 	emptyRefreshLabel,
-	focusedTableRef,
 	loading,
 	navigationRowId,
 	rows,
 	selectedRowIds,
 	sort,
-	onKeyDown,
-	onOpenRow,
 	onRefresh,
-	onRowAuxClick,
-	onRowContextMenu,
-	onRowSelect,
-	onScroll,
-	onWorkspaceContextMenu,
-	onSort,
 }: ObjectTableProps): ReactElement {
-	const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({
-		focusedTableRef,
-		navigationRowId,
-		rows,
-	});
+	const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({ navigationRowId, rows });
 
 	return (
 		<ObjectTableGrid
@@ -86,7 +66,6 @@ export function ObjectTable({
 					/>
 				) : undefined
 			}
-			focusedTableRef={focusedTableRef}
 			headerGroups={headerGroups}
 			leafColumns={leafColumns}
 			loading={loading}
@@ -94,36 +73,11 @@ export function ObjectTable({
 			sort={sort}
 			tableRows={tableRows}
 			virtualizer={virtualizer}
-			onKeyDown={(event) => {
-				onKeyDown(event);
-				if (event.defaultPrevented && isVerticalNavigationKey(event.key)) {
-					virtualizer.requestActiveRowReveal();
-				}
-			}}
-			onOpenRow={onOpenRow}
-			onRowAuxClick={onRowAuxClick}
-			onRowContextMenu={onRowContextMenu}
-			onRowSelect={onRowSelect}
-			onScroll={onScroll}
-			onWorkspaceContextMenu={onWorkspaceContextMenu}
-			onSort={onSort}
 		/>
 	);
 }
 
-function isVerticalNavigationKey(key: string): boolean {
-	return (
-		key === "ArrowDown" ||
-		key === "ArrowUp" ||
-		key === "End" ||
-		key === "Home" ||
-		key === "PageDown" ||
-		key === "PageUp"
-	);
-}
-
 interface ObjectTableRenderModelOptions {
-	focusedTableRef: RefObject<HTMLDivElement | null>;
 	navigationRowId?: string;
 	rows: ObjectRow[];
 }
@@ -133,7 +87,6 @@ export interface ObjectTableRenderModel extends ObjectTableModel {
 }
 
 export function useObjectTableRenderModel({
-	focusedTableRef,
 	navigationRowId,
 	rows,
 }: ObjectTableRenderModelOptions): ObjectTableRenderModel {
@@ -142,11 +95,7 @@ export function useObjectTableRenderModel({
 		() => (navigationRowId ? indexOfTableRow(tableModel.tableRows, navigationRowId) : undefined),
 		[tableModel.tableRows, navigationRowId],
 	);
-	const virtualizer = useObjectTableVirtualizer({
-		activeRowIndex,
-		focusedTableRef,
-		tableRows: tableModel.tableRows,
-	});
+	const virtualizer = useObjectTableVirtualizer({ activeRowIndex, tableRows: tableModel.tableRows });
 
 	return {
 		...tableModel,

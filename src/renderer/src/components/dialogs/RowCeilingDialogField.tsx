@@ -2,6 +2,7 @@ import { useStore } from "@tanstack/react-form";
 import type { ReactElement } from "react";
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { Field, FieldError, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { isValidRowCeilingDialogFormValues, type RowCeilingDialogFormApi } from "./useRowCeilingDialogForm.js";
@@ -9,7 +10,6 @@ import { isValidRowCeilingDialogFormValues, type RowCeilingDialogFormApi } from 
 interface RowCeilingDialogFieldProps {
 	dialog: RowCeilingDialogState;
 	form: RowCeilingDialogFormApi;
-	onNextCeilingChange: (nextCeiling: number) => void;
 }
 
 const ROW_CEILING_ERROR_ID = "row-soft-ceiling-error";
@@ -21,7 +21,7 @@ function rowCeilingErrorMessage(dialog: RowCeilingDialogState): string {
 	return `Enter a number greater than ${formatCount(dialog.ceiling)}.`;
 }
 
-export function RowCeilingDialogField({ dialog, form, onNextCeilingChange }: RowCeilingDialogFieldProps): ReactElement {
+export function RowCeilingDialogField({ dialog, form }: RowCeilingDialogFieldProps): ReactElement {
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
 	return (
@@ -47,7 +47,13 @@ export function RowCeilingDialogField({ dialog, form, onNextCeilingChange }: Row
 							onChange={(event) => {
 								const nextCeiling = Number(event.currentTarget.value);
 								field.handleChange(nextCeiling);
-								onNextCeilingChange(nextCeiling);
+								setDialog((current) =>
+									current.kind === "row-ceiling" &&
+									current.ceiling === dialog.ceiling &&
+									current.loadedCount === dialog.loadedCount
+										? { ...current, error: undefined, nextCeiling }
+										: current,
+								);
 							}}
 						/>
 						{!isValid && <FieldError id={ROW_CEILING_ERROR_ID}>{rowCeilingErrorMessage(dialog)}</FieldError>}

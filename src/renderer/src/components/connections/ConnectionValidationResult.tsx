@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata, ConnectionStatus, ValidationResult } from "../../../../shared/types.js";
-import { formatTimestamp } from "../../formatters.js";
+import { formatTimestamp } from "../../formatters/objectDetailFormatters.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Spinner } from "../ui/spinner.js";
 import { connectionStatusLabel } from "./connectionStatusPresentation.js";

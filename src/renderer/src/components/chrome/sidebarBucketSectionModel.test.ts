@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BucketSummary } from "../../../../shared/types.js";
-import { buildSidebarBucketSectionModel } from "./sidebarBucketSectionModel.js";
+import { buildSidebarBucketSectionModel } from "./SidebarBucketSection.js";
 
 describe("sidebarBucketSectionModel", () => {
 	it("builds numeric bucket count labels and active row state", () => {

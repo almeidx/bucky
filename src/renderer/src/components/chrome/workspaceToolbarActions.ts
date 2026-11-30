@@ -6,6 +6,7 @@ import { cancelPageListRequest, refreshPrefix } from "../../app/prefixes/prefixL
 import { clearFilterDraft, filterDraftStore } from "../../state/filterDraftStore.js";
 import { getRendererActiveTab, useRendererActiveTabId } from "../../state/rendererSnapshotStore.js";
 import { requestLifecycleStore } from "../../state/requestLifecycleStore.js";
+import { updateFilterText } from "../browser/object-table/objectTableViewStateActions.js";
 
 /**
  * The refresh control: reloads the active tab's listing, or cancels the refresh
@@ -35,20 +36,19 @@ export function cancelLoadAll(): void {
 }
 
 /**
- * Returns the filter field's change handler. It persists the text through
- * `persist` once typing pauses, then drops the draft the field was showing
- * unless a newer edit replaced it.
+ * Returns the filter field's change handler. It persists the text once typing
+ * pauses, then drops the draft the field was showing unless a newer edit
+ * replaced it.
  */
-export function useDebouncedFilterText(persist: (filterText: string) => Promise<void>): (value: string) => void {
-	// The caller runs in the app root, so this subscribes to the active tab's id
-	// rather than the tab: the pending filter edit has to be flushed and dropped
-	// when the user switches tabs, but not when they edit the prefix, the filter
-	// or the sort of the tab they are already on. The handler reads the whole
-	// tab when it runs.
+export function useDebouncedFilterText(): (value: string) => void {
+	// Subscribes to the active tab's id rather than the tab: the pending filter
+	// edit has to be flushed and dropped when the user switches tabs, but not
+	// when they edit the prefix, the filter or the sort of the tab they are
+	// already on. The handler reads the whole tab when it runs.
 	const activeTabId = useRendererActiveTabId();
 	const filterDebouncer = useDebouncer(
-		(persistFilterText: typeof persist, tabId: TabId | undefined, value: string) => {
-			void persistFilterText(value)
+		(tabId: TabId | undefined, value: string) => {
+			void updateFilterText(value)
 				.catch(() => undefined)
 				.finally(() => {
 					const draft = filterDraftStore.state.draft;
@@ -68,5 +68,5 @@ export function useDebouncedFilterText(persist: (filterText: string) => Promise<
 		[activeTabId, filterDebouncer],
 	);
 
-	return (value) => filterDebouncer.maybeExecute(persist, getRendererActiveTab()?.id, value);
+	return (value) => filterDebouncer.maybeExecute(getRendererActiveTab()?.id, value);
 }

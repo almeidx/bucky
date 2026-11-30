@@ -1,6 +1,6 @@
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { cn } from "#lib/utils";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
 import { AlertDialog, AlertDialogContent } from "../ui/alert-dialog.js";
 import type { ConfirmationDialogState } from "./DialogRenderer.types.js";
@@ -9,10 +9,9 @@ import { captureActiveElement } from "./dialogReturnFocus.js";
 interface ConfirmationDialogFrameProps {
 	children: ReactNode;
 	dialog: ConfirmationDialogState;
-	setDialog: (value: DialogStateUpdater) => void;
 }
 
-export function ConfirmationDialogFrame({ children, dialog, setDialog }: ConfirmationDialogFrameProps): ReactElement {
+export function ConfirmationDialogFrame({ children, dialog }: ConfirmationDialogFrameProps): ReactElement {
 	const contentRef = useRef<HTMLDivElement>(null);
 	const returnFocusRef = useRef(captureActiveElement());
 	const commandPaletteReturnFocusRef = useRef(

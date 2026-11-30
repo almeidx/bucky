@@ -4,9 +4,8 @@ import { Badge } from "../ui/badge.js";
 import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel } from "../ui/sidebar.js";
 import { SidebarConnectionList } from "./SidebarConnectionList.js";
 import { buildSidebarConnectionSectionModel } from "./sidebarConnectionSectionModel.js";
-import type { SidebarConnectionActions } from "./sidebarTypes.js";
 
-interface SidebarConnectionSectionProps extends SidebarConnectionActions {
+interface SidebarConnectionSectionProps {
 	activeConnection?: ConnectionMetadata;
 	connections: readonly ConnectionMetadata[];
 	switchingConnectionId?: ConnectionMetadata["id"];
@@ -18,9 +17,6 @@ export function SidebarConnectionSection({
 	connections,
 	switchingConnectionId,
 	testingConnectionId,
-	onEditConnection,
-	onNewConnection,
-	onSelectConnection,
 }: SidebarConnectionSectionProps): ReactElement {
 	const model = buildSidebarConnectionSectionModel({
 		activeConnection,
@@ -38,12 +34,7 @@ export function SidebarConnectionSection({
 				</Badge>
 			</SidebarGroupLabel>
 			<SidebarGroupContent>
-				<SidebarConnectionList
-					rows={model.rows}
-					onEditActiveConnection={activeConnection ? () => onEditConnection(activeConnection) : undefined}
-					onNewConnection={onNewConnection}
-					onSelectConnection={onSelectConnection}
-				/>
+				<SidebarConnectionList rows={model.rows} activeConnection={activeConnection} />
 			</SidebarGroupContent>
 		</SidebarGroup>
 	);

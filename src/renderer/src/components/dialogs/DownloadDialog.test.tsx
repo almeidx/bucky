@@ -1,44 +1,18 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DownloadPathLayout } from "../../../../shared/types.js";
-import { Dialog, DialogContent } from "../ui/dialog.js";
-import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
-import { DownloadDialog } from "./DownloadDialog.js";
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { OperationReport } from "../../../../shared/types.js";
+import { type DownloadDialogState, getDialogState } from "../../state/dialogStore.js";
+import { makeOperationReport } from "../../test/appTestFixtures.js";
+import { activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 
 describe("DownloadDialog", () => {
-	afterEach(cleanup);
-
-	it("wires destination, option, and submit controls through the dialog facade", async () => {
+	it("wires destination, option, and submit controls to the download dialog and its actions", async () => {
 		const user = userEvent.setup();
-		const actions = {
-			chooseDestination: vi.fn<() => void>(),
-			chooseFileDestination: vi.fn<() => void>(),
-			confirmDownload: vi.fn<() => void>(),
-			onAlwaysAskChange: vi.fn<(alwaysAsk: boolean) => void>(),
-			onConflictPolicyChange: vi.fn<(policy: DownloadConflictPolicy) => void>(),
-			onDestinationChange: vi.fn<(destination: string) => void>(),
-			onPathLayoutChange: vi.fn<(pathLayout: DownloadPathLayout) => void>(),
-			onRememberDefaultChange: vi.fn<(rememberDefault: boolean) => void>(),
-		};
-
-		render(
-			<Dialog open>
-				<DialogContent>
-					<DownloadDialog
-						alwaysAsk={false}
-						conflictPolicy="rename"
-						destination="/tmp/downloads"
-						model={downloadModel()}
-						pathLayout="selection"
-						rememberDefault={false}
-						{...actions}
-					/>
-				</DialogContent>
-			</Dialog>,
-		);
+		const api = renderDialog(downloadDialog());
 
 		const destination = screen.getByLabelText("Download destination");
 		const conflictPolicy = screen.getByLabelText("If a file already exists");
@@ -74,49 +48,42 @@ describe("DownloadDialog", () => {
 		fireEvent.change(destination, {
 			target: { value: "/tmp/one-off" },
 		});
-		await user.click(screen.getByRole("button", { name: "Browse" }));
-		await user.click(screen.getByRole("button", { name: "Save as file" }));
 		await user.click(keepBucketPath);
 		await user.selectOptions(conflictPolicy, "overwrite");
 		await user.click(rememberDefault);
 		await user.click(alwaysAsk);
-		await user.click(screen.getByLabelText("Start download"));
 
-		expect(actions.onDestinationChange).toHaveBeenCalledWith("/tmp/one-off");
-		expect(actions.chooseDestination).toHaveBeenCalledTimes(1);
-		expect(actions.chooseFileDestination).toHaveBeenCalledTimes(1);
-		expect(actions.onPathLayoutChange).toHaveBeenCalledWith("bucket");
-		expect(actions.onConflictPolicyChange).toHaveBeenCalledWith("overwrite");
-		expect(actions.onRememberDefaultChange).toHaveBeenCalledWith(true);
-		expect(actions.onAlwaysAskChange).toHaveBeenCalledWith(true);
-		expect(actions.confirmDownload).toHaveBeenCalledTimes(1);
+		expect(getDialogState()).toEqual(
+			downloadDialog({
+				alwaysAsk: true,
+				conflictPolicy: "overwrite",
+				destination: "/tmp/one-off",
+				pathLayout: "bucket",
+				rememberDefault: true,
+			}),
+		);
+
+		const form = destination.closest("form");
+		await user.click(screen.getByRole("button", { name: "Browse" }));
+		await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
+		expect(api.chooseDirectory).toHaveBeenCalledTimes(1);
+		expect(getDialogState()).toMatchObject({ destination: "/tmp/bucky-downloads", destinationKind: "directory" });
+
+		await user.click(screen.getByRole("button", { name: "Save as file" }));
+		await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
+		expect(api.chooseSavePath).toHaveBeenCalledTimes(1);
+		expect(getDialogState()).toMatchObject({
+			destination: "/tmp/bucky-downloads/custom-manifest.json",
+			destinationKind: "file",
+		});
+
+		await user.click(screen.getByLabelText("Start download"));
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
+		expect(api.startDownload).toHaveBeenCalledTimes(1);
 	});
 
 	it("reflects a bucket layout as a checked path option", () => {
-		render(
-			<Dialog open>
-				<DialogContent>
-					<DownloadDialog
-						alwaysAsk={false}
-						conflictPolicy="rename"
-						destination="/tmp/downloads"
-						model={downloadModel({
-							destinationDescription: "Saves as /tmp/downloads/logs/app.log",
-						})}
-						pathLayout="bucket"
-						rememberDefault={false}
-						chooseDestination={() => undefined}
-						chooseFileDestination={() => undefined}
-						confirmDownload={() => undefined}
-						onAlwaysAskChange={() => undefined}
-						onConflictPolicyChange={() => undefined}
-						onDestinationChange={() => undefined}
-						onPathLayoutChange={() => undefined}
-						onRememberDefaultChange={() => undefined}
-					/>
-				</DialogContent>
-			</Dialog>,
-		);
+		renderDialog(downloadDialog({ pathLayout: "bucket" }));
 
 		expect(screen.getByRole("checkbox", { name: "Keep the full path from the bucket root" })).toHaveAttribute(
 			"aria-checked",
@@ -127,33 +94,9 @@ describe("DownloadDialog", () => {
 		);
 	});
 
-	it("hides exact-file, path layout, and remember-default controls when the model disables them", () => {
-		render(
-			<Dialog open>
-				<DialogContent>
-					<DownloadDialog
-						alwaysAsk={false}
-						conflictPolicy="rename"
-						destination=""
-						model={downloadModel({
-							destinationDescription: undefined,
-							pathLayoutOption: undefined,
-							showRememberDefault: false,
-							showSaveAsFileButton: false,
-						})}
-						pathLayout="selection"
-						rememberDefault={false}
-						chooseDestination={() => undefined}
-						chooseFileDestination={() => undefined}
-						confirmDownload={() => undefined}
-						onAlwaysAskChange={() => undefined}
-						onConflictPolicyChange={() => undefined}
-						onDestinationChange={() => undefined}
-						onPathLayoutChange={() => undefined}
-						onRememberDefaultChange={() => undefined}
-					/>
-				</DialogContent>
-			</Dialog>,
+	it("hides exact-file, path layout, and remember-default controls when the selection has none", () => {
+		renderDialog(
+			downloadDialog({ destination: "", destinationKind: "file", keys: ["logs/app.log", "logs/other.log"] }),
 		);
 
 		expect(screen.queryByRole("button", { name: "Save as file" })).not.toBeInTheDocument();
@@ -164,34 +107,16 @@ describe("DownloadDialog", () => {
 	});
 
 	it("freezes the complete visible request while configured submission is pending", async () => {
-		const submission = Promise.withResolvers<void>();
-		render(
-			<Dialog open>
-				<DialogContent>
-					<DownloadDialog
-						alwaysAsk={false}
-						conflictPolicy="rename"
-						destination="/tmp/captured-downloads"
-						model={downloadModel()}
-						pathLayout="selection"
-						rememberDefault
-						chooseDestination={() => undefined}
-						chooseFileDestination={() => undefined}
-						confirmDownload={() => submission.promise}
-						onAlwaysAskChange={() => undefined}
-						onConflictPolicyChange={() => undefined}
-						onDestinationChange={() => undefined}
-						onPathLayoutChange={() => undefined}
-						onRememberDefaultChange={() => undefined}
-					/>
-				</DialogContent>
-			</Dialog>,
-		);
+		const submission = Promise.withResolvers<OperationReport>();
+		renderDialog(downloadDialog({ destination: "/tmp/captured-downloads", rememberDefault: true }), {
+			startDownload: vi.fn<BuckyApi["startDownload"]>(() => submission.promise),
+		});
 
 		fireEvent.click(screen.getByLabelText("Start download"));
 		const destination = screen.getByLabelText("Download destination");
-		await waitFor(() => expect(destination.closest("form")).toHaveAttribute("aria-busy", "true"));
+		await waitFor(() => expect(screen.getByRole("button", { name: "Starting download." })).toBeDisabled());
 
+		expect(destination.closest("form")).toHaveAttribute("aria-busy", "true");
 		expect(destination).toBeDisabled();
 		expect(destination).toHaveValue("/tmp/captured-downloads");
 		expect(destination.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
@@ -211,35 +136,24 @@ describe("DownloadDialog", () => {
 			"true",
 		);
 		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Starting download" })).toBeDisabled();
 
-		await act(async () => {
-			submission.resolve();
-			await submission.promise;
-		});
+		await act(async () => submission.resolve(makeOperationReport("op_download", "download")));
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
 	});
 });
 
-function downloadModel(overrides: Partial<DownloadDialogModel> = {}): DownloadDialogModel {
+function downloadDialog(patch: Partial<DownloadDialogState> = {}): DownloadDialogState {
 	return {
-		conflictPolicyOptions: [
-			{ label: "Keep both", value: "rename" },
-			{ label: "Overwrite", value: "overwrite" },
-			{ label: "Skip", value: "skip" },
-		],
-		destinationDescription: "Saves as /tmp/downloads/app.log",
-		destinationPlaceholder: "Choose a download folder",
-		pathLayoutOption: {
-			description: "Recreates logs/ inside the destination.",
-			label: "Keep the full path from the bucket root",
-		},
-		showRememberDefault: true,
-		showSaveAsFileButton: true,
-		startButton: {
-			ariaLabel: "Start download",
-			label: "Start",
-		},
-		summary: "1 file",
-		...overrides,
+		kind: "download",
+		keys: ["logs/app.log"],
+		prefixes: [],
+		source: activeDialogSource,
+		destination: "/tmp/downloads",
+		destinationKind: "directory",
+		pathLayout: "selection",
+		conflictPolicy: "rename",
+		rememberDefault: false,
+		alwaysAsk: false,
+		...patch,
 	};
 }

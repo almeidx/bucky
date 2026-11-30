@@ -3,6 +3,9 @@ import type { MouseEvent, ReactElement } from "react";
 import { TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { SelectionContextMenuTrigger } from "../../menus/SelectionContextMenuTrigger.js";
+import { openRow } from "../navigation/browserNavigation.js";
+import { openRowContextMenu } from "../selection/objectSelection.js";
+import { openFolderRowFromAuxClick } from "../shell/browserPanelActions.js";
 import type { ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import { ObjectTableRowCells } from "./ObjectTableRowCells.js";
 import { buildObjectTableRowPresentationModel } from "./objectTableRowPresentationModel.js";
@@ -15,9 +18,6 @@ interface ObjectTableRowProps {
 	selected: boolean;
 	virtualized: boolean;
 	measureElement: (element: HTMLTableRowElement | null) => void;
-	onOpenRow: (row: ObjectRow) => void;
-	onRowAuxClick: (row: ObjectRow, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowContextMenu: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
 	onRowSelect: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
@@ -29,9 +29,6 @@ export function ObjectTableRow({
 	selected,
 	virtualized,
 	measureElement,
-	onOpenRow,
-	onRowAuxClick,
-	onRowContextMenu,
 	onRowSelect,
 }: ObjectTableRowProps): ReactElement {
 	const row = rowModel.original;
@@ -54,9 +51,9 @@ export function ObjectTableRow({
 						}
 					}}
 					onClick={(event) => onRowSelect(row, index, event)}
-					onAuxClick={(event) => onRowAuxClick(row, event)}
-					onContextMenu={(event) => onRowContextMenu(row, index, event)}
-					onDoubleClick={() => onOpenRow(row)}
+					onAuxClick={(event) => openFolderRowFromAuxClick(row, event)}
+					onContextMenu={(event) => void openRowContextMenu(row, event)}
+					onDoubleClick={() => void openRow(row)}
 				>
 					<ObjectTableRowCells activeCellElementId={activeCellElementId} rowModel={rowModel} rowPresentation={model} />
 				</TableRow>

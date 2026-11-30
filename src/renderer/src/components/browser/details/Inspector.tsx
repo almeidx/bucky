@@ -9,27 +9,25 @@ import { Skeleton } from "../../ui/skeleton.js";
 import { SelectionInspector } from "../selection/SelectionInspector.js";
 import { InspectorDetails } from "./InspectorDetails.js";
 import { buildInspectorSelectionModel } from "./inspectorSelectionModel.js";
-import type { InspectorActions } from "./inspectorTypes.js";
+import { loadInspector } from "./objectDetails.js";
 
-export interface InspectorProps extends InspectorActions {
+interface InspectorProps {
 	bucket?: string;
 	connectionId?: ConnectionId;
 	details?: HeadObjectDetails;
-	previewPending: boolean;
 	request?: ObjectDetailsRequestState;
 	selectedRows: ObjectRow[];
-	onRetryDetails: (key: string) => void;
 }
 
-export function Inspector(props: InspectorProps): ReactElement {
+export function Inspector({ bucket, connectionId, details, request, selectedRows }: InspectorProps): ReactElement {
 	const inspectorBodyRef = useRef<HTMLDivElement>(null);
 	const retryFocus = useRef<{ key: string; loadingFocused: boolean } | undefined>(undefined);
 	const model = buildInspectorSelectionModel({
-		bucket: props.bucket,
-		connectionId: props.connectionId,
-		details: props.details,
-		request: props.request,
-		selectedRows: props.selectedRows,
+		bucket,
+		connectionId,
+		details,
+		request,
+		selectedRows,
 	});
 
 	useLayoutEffect(() => {
@@ -78,41 +76,16 @@ export function Inspector(props: InspectorProps): ReactElement {
 	return (
 		<div ref={inspectorBodyRef} className="inspector-body">
 			{model.kind === "details" ? (
-				<InspectorDetails
-					details={model.details}
-					previewPending={props.previewPending}
-					onCopyBucket={props.onCopyBucket}
-					onCopyField={props.onCopyField}
-					onCopyRawKey={props.onCopyRawKey}
-					onCopyPublicUrl={props.onCopyPublicUrl}
-					onCopyS3Uri={props.onCopyS3Uri}
-					onDelete={props.onDelete}
-					onDownload={props.onDownload}
-					onMetadata={props.onMetadata}
-					onPresign={props.onPresign}
-					onPreview={props.onPreview}
-					onRename={props.onRename}
-					onTags={props.onTags}
-				/>
+				<InspectorDetails details={model.details} />
 			) : model.kind === "selection" ? (
-				<SelectionInspector
-					bucket={props.bucket}
-					rows={props.selectedRows}
-					onCalculateSize={props.onCalculateSize}
-					onCopyBucket={props.onCopyBucket}
-					onCopyKeys={props.onCopyKeys}
-					onCopyUris={props.onCopyUris}
-					onDelete={props.onDelete}
-					onDownload={props.onDownload}
-					onRename={props.onRename}
-				/>
+				<SelectionInspector bucket={bucket} rows={selectedRows} />
 			) : model.kind === "error" ? (
 				<InspectorErrorState
 					message={model.message}
 					objectKey={model.key}
 					onRetry={(key) => {
 						retryFocus.current = { key, loadingFocused: false };
-						props.onRetryDetails(key);
+						void loadInspector(key);
 					}}
 				/>
 			) : (

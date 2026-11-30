@@ -5,9 +5,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId } from "../../../../shared/types.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import {
 	installAppTestHooks,
+	installMockApi,
 	makeActiveTabSwitchSnapshot,
+	makeSnapshot,
 	makeState,
 	nextTick,
 	renderWithMockApi,
@@ -366,11 +370,12 @@ describe("connection import flow", () => {
 	});
 
 	it("opens the dedicated import flow from the manual form", async () => {
-		const onLoadImports = vi.fn<() => Promise<void>>(async () => undefined);
+		const snapshot = makeSnapshot(makeState());
+		const api = installMockApi(snapshot);
+		setRendererSnapshot(snapshot);
+		setDialog({ kind: "connection" });
 		const user = userEvent.setup();
-		render(
-			<ConnectionImportSection importAvailable={true} importUnavailableMessage="" onLoadImports={onLoadImports} />,
-		);
+		render(<ConnectionImportSection />);
 
 		const importButton = screen.getByRole("button", { name: "Import connections" });
 		expect(importButton).toBeEnabled();
@@ -378,21 +383,21 @@ describe("connection import flow", () => {
 
 		await user.click(importButton);
 
-		expect(onLoadImports).toHaveBeenCalledOnce();
+		expect(api.importCandidates).toHaveBeenCalledOnce();
+		await waitFor(() => expect(getDialogState()).toMatchObject({ kind: "connection", importMode: true }));
 	});
 
 	it("keeps unavailable capability guidance associated with the launcher", () => {
-		render(
-			<ConnectionImportSection
-				importAvailable={false}
-				importUnavailableMessage="AWS CLI and rclone files are unavailable."
-				onLoadImports={vi.fn<() => Promise<void>>()}
-			/>,
-		);
+		const snapshot = makeSnapshot(makeState());
+		snapshot.capabilities = { ...snapshot.capabilities, importAwsReadable: false, importRcloneReadable: false };
+		setRendererSnapshot(snapshot);
+		render(<ConnectionImportSection />);
 
 		expect(screen.getByRole("button", { name: "Import connections" })).toHaveTextContent("Import unavailable");
 		expect(screen.getByRole("button", { name: "Import connections" })).toBeDisabled();
-		expect(screen.getByRole("alert")).toHaveTextContent("AWS CLI and rclone files are unavailable.");
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"AWS CLI and rclone import files are unreadable or absent in this runtime.",
+		);
 	});
 });
 

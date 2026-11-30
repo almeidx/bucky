@@ -1,37 +1,27 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dialog, DialogContent } from "#components/ui/dialog";
-import { manualBucketDialog } from "../../app/buckets/manualBucketActionRunnerTestFixtures.js";
-import { uploadDialog } from "../../state/dialogSourceDialogTestFixtures.js";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import { DialogFrame } from "./DialogFrame.js";
-import { ManualBucketDialog } from "./ManualBucketDialog.js";
-import { UploadDialog } from "./UploadDialog.js";
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { OperationReport, RendererSnapshot } from "../../../../shared/types.js";
+import { getDialogState, type UploadDialogState } from "../../state/dialogStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
+import { connectionId } from "../../test/appTestFixtures.js";
+import { activeConnectionDialogSource, activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 
 describe("async form submit feedback", () => {
-	afterEach(cleanup);
-
 	it("shows upload progress and prevents duplicate form submission", async () => {
-		const pending = Promise.withResolvers<void>();
-		const confirmUpload = vi.fn<() => Promise<void>>(() => pending.promise);
-		const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
+		const pending = Promise.withResolvers<OperationReport>();
+		const uploadDialog: UploadDialogState = {
+			kind: "upload",
+			entries: [{ path: "/tmp/manifest.json", kind: "file" }],
+			source: activeDialogSource,
+			prefix: "",
+			conflictPolicy: "overwrite",
+		};
 		const user = userEvent.setup();
-
-		render(
-			<DialogFrame dialog={uploadDialog()} setDialog={setDialog}>
-				<UploadDialog
-					bucket="example-backups"
-					conflictPolicy="overwrite"
-					entries={[{ path: "/tmp/manifest.json", kind: "file" }]}
-					prefix=""
-					confirmUpload={confirmUpload}
-					onConflictPolicyChange={() => undefined}
-				/>
-			</DialogFrame>,
-		);
+		const api = renderDialog(uploadDialog, { startUpload: vi.fn<BuckyApi["startUpload"]>(() => pending.promise) });
 
 		expect(screen.queryByRole("button", { name: "Close dialog" })).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Start upload" }));
@@ -53,41 +43,35 @@ describe("async form submit feedback", () => {
 		expect(form).toBeInstanceOf(HTMLFormElement);
 		expect(form).toHaveAttribute("aria-busy", "true");
 		fireEvent.submit(form as HTMLFormElement);
-		expect(confirmUpload).toHaveBeenCalledOnce();
+		expect(api.startUpload).toHaveBeenCalledOnce();
 
 		await user.keyboard("{Escape}");
-		expect(setDialog).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual(uploadDialog);
 
 		const overlay = document.querySelector("[data-slot='dialog-overlay']");
 		expect(overlay).toBeInstanceOf(HTMLElement);
 		await user.click(overlay as HTMLElement);
-		expect(setDialog).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual(uploadDialog);
 
-		await act(async () => pending.resolve());
+		await act(async () => pending.reject(new Error("Queue unavailable")));
 		await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
 		expect(conflictPolicy).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Start upload" })).toHaveFocus();
 
 		await user.keyboard("{Escape}");
-		expect(setDialog).toHaveBeenCalledWith({ kind: "none" });
+		expect(getDialogState()).toEqual({ kind: "none" });
 	});
 
 	it("disables both manual-bucket submit choices while the selected action is pending", async () => {
-		const pending = Promise.withResolvers<void>();
-		const saveManualBucket = vi.fn<(openAfterSave?: boolean) => Promise<void>>(() => pending.promise);
+		const pending = Promise.withResolvers<RendererSnapshot>();
 		const user = userEvent.setup();
-
-		render(
-			<Dialog defaultOpen>
-				<DialogContent>
-					<ManualBucketDialog
-						dialog={manualBucketDialog("logs")}
-						saveManualBucket={saveManualBucket}
-						setDialog={() => undefined}
-					/>
-				</DialogContent>
-			</Dialog>,
-		);
+		const api = renderDialog({
+			kind: "manual-bucket",
+			bucket: "logs",
+			origin: "sidebar",
+			source: activeConnectionDialogSource,
+		});
+		vi.mocked(api.updateConnection).mockImplementationOnce(() => pending.promise);
 
 		await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
 
@@ -101,17 +85,24 @@ describe("async form submit feedback", () => {
 		expect(bucketInput.closest("[data-slot='field']")).toHaveAttribute("data-disabled", "true");
 		await user.type(bucketInput, "-changed");
 		expect(bucketInput).toHaveValue("logs");
-		expect(saveManualBucket).toHaveBeenCalledOnce();
-		expect(saveManualBucket).toHaveBeenCalledWith(false);
+		expect(api.updateConnection).toHaveBeenCalledExactlyOnceWith({
+			id: connectionId,
+			pinnedBuckets: ["example-backups", "logs"],
+		});
 
 		const form = pendingButton.closest("form");
 		expect(form).toBeInstanceOf(HTMLFormElement);
 		expect(form).toHaveAttribute("aria-busy", "true");
 		fireEvent.submit(form as HTMLFormElement);
-		expect(saveManualBucket).toHaveBeenCalledOnce();
+		expect(api.updateConnection).toHaveBeenCalledOnce();
 
-		await act(async () => pending.resolve());
+		await act(async () => pending.reject(new Error("Config locked")));
 		await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
 		expect(bucketInput).toBeEnabled();
+
+		await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
+		expect(getObjectPage().status).toBe("Pinned bucket logs for this connection.");
+		expect(api.updateTab).not.toHaveBeenCalled();
 	});
 });

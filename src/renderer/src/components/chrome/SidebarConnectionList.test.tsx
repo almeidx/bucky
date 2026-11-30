@@ -2,13 +2,23 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
+import { afterEach, describe, expect, it } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { ConnectionId } from "../../../../shared/types.js";
+import { getDialogState } from "../../state/dialogStore.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import { installMockApi } from "../../test/appTestRender.js";
 import { makeConnection } from "../app/appRenderPropsStateTestFixtures.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import { TooltipProvider } from "../ui/tooltip.js";
 import { SidebarConnectionList } from "./SidebarConnectionList.js";
 import { SidebarConnectionSection } from "./SidebarConnectionSection.js";
+
+function seedWorkspace(): BuckyApi {
+	setRendererSnapshot(makeSnapshot(makeState()));
+	return installMockApi();
+}
 
 afterEach(() => {
 	cleanup();
@@ -16,14 +26,12 @@ afterEach(() => {
 
 describe("SidebarConnectionList", () => {
 	it("renders connection row status and dispatches selection by id", async () => {
-		const onSelectConnection = vi.fn<(connectionId: ConnectionId) => void>();
-		const onNewConnection = vi.fn<() => void>();
+		const api = seedWorkspace();
 		const user = userEvent.setup();
 
 		render(
 			<SidebarProvider>
 				<SidebarConnectionList
-					onNewConnection={onNewConnection}
 					rows={[
 						{
 							active: true,
@@ -43,7 +51,6 @@ describe("SidebarConnectionList", () => {
 							status: "error",
 						},
 					]}
-					onSelectConnection={onSelectConnection}
 				/>
 			</SidebarProvider>,
 		);
@@ -71,20 +78,21 @@ describe("SidebarConnectionList", () => {
 		expect(create).toHaveAttribute("data-connection-dialog-opener", "sidebar");
 
 		await user.click(create);
-		await user.click(audit);
+		expect(getDialogState()).toEqual({ kind: "connection" });
 
-		expect(onNewConnection).toHaveBeenCalledOnce();
-		expect(onSelectConnection).toHaveBeenCalledWith("connection-audit");
+		await user.click(audit);
+		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ connectionId: "connection-audit" }),
+		);
 	});
 
 	it("announces a pending switch, suppresses its repeat activation, and leaves alternatives usable", async () => {
-		const onSelectConnection = vi.fn<(connectionId: ConnectionId) => void>();
+		const api = seedWorkspace();
 		const user = userEvent.setup();
 
 		render(
 			<SidebarProvider>
 				<SidebarConnectionList
-					onNewConnection={vi.fn<() => void>()}
 					rows={[
 						{
 							active: false,
@@ -104,7 +112,6 @@ describe("SidebarConnectionList", () => {
 							status: "verified",
 						},
 					]}
-					onSelectConnection={onSelectConnection}
 				/>
 			</SidebarProvider>,
 		);
@@ -118,24 +125,19 @@ describe("SidebarConnectionList", () => {
 		await user.keyboard(" ");
 		await user.keyboard("{Enter}");
 		await user.click(pending);
-		expect(onSelectConnection).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 
 		await user.click(screen.getByRole("button", { name: "Select connection AWS" }));
-		expect(onSelectConnection).toHaveBeenCalledOnce();
-		expect(onSelectConnection).toHaveBeenCalledWith("connection-aws");
+		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ connectionId: "connection-aws" }));
 	});
 
 	it("exposes a full-width creation action when the connection list is empty", async () => {
-		const onNewConnection = vi.fn<() => void>();
+		seedWorkspace();
 		const user = userEvent.setup();
 
 		render(
 			<SidebarProvider>
-				<SidebarConnectionList
-					rows={[]}
-					onNewConnection={onNewConnection}
-					onSelectConnection={vi.fn<(connectionId: ConnectionId) => void>()}
-				/>
+				<SidebarConnectionList rows={[]} />
 			</SidebarProvider>,
 		);
 
@@ -143,28 +145,20 @@ describe("SidebarConnectionList", () => {
 		expect(create).toHaveAttribute("data-slot", "sidebar-menu-button");
 		expect(create).toHaveAttribute("data-size", "lg");
 		await user.click(create);
-		expect(onNewConnection).toHaveBeenCalledOnce();
+		expect(getDialogState()).toEqual({ kind: "connection" });
 	});
 });
 
 describe("SidebarConnectionSection", () => {
 	it("renders a count badge and preserves named connection actions", async () => {
 		const activeConnection = makeConnection();
-		const onEditConnection = vi.fn<(connection: ConnectionMetadata) => void>();
-		const onNewConnection = vi.fn<() => void>();
-		const onSelectConnection = vi.fn<(connectionId: ConnectionId) => void>();
+		const api = seedWorkspace();
 		const user = userEvent.setup();
 
 		render(
 			<TooltipProvider>
 				<SidebarProvider>
-					<SidebarConnectionSection
-						activeConnection={activeConnection}
-						connections={[activeConnection]}
-						onEditConnection={onEditConnection}
-						onNewConnection={onNewConnection}
-						onSelectConnection={onSelectConnection}
-					/>
+					<SidebarConnectionSection activeConnection={activeConnection} connections={[activeConnection]} />
 				</SidebarProvider>
 			</TooltipProvider>,
 		);
@@ -181,11 +175,18 @@ describe("SidebarConnectionSection", () => {
 		expect(create).not.toHaveAttribute("title");
 
 		await user.click(edit);
-		await user.click(create);
-		await user.click(screen.getByRole("button", { name: "Select connection AWS" }));
+		expect(getDialogState()).toEqual({
+			kind: "connection",
+			connection: activeConnection,
+			validation: activeConnection.lastValidation,
+		});
 
-		expect(onEditConnection).toHaveBeenCalledWith(activeConnection);
-		expect(onNewConnection).toHaveBeenCalledOnce();
-		expect(onSelectConnection).toHaveBeenCalledWith(activeConnection.id);
+		await user.click(create);
+		expect(getDialogState()).toEqual({ kind: "connection" });
+
+		await user.click(screen.getByRole("button", { name: "Select connection AWS" }));
+		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ connectionId: activeConnection.id }),
+		);
 	});
 });

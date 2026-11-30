@@ -3,11 +3,11 @@ import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import {
 	formatChecksums,
 	formatMetadata,
-	formatObjectKindLabel,
 	formatS3UriForDisplay,
 	formatTimestamp,
 	isMultipartEtag,
-} from "../../../formatters.js";
+} from "../../../formatters/objectDetailFormatters.js";
+import { formatObjectKindLabel } from "../../../formatters/objectRowFormatters.js";
 
 export interface InspectorDetailsModel {
 	fields: InspectorDetailsField[];

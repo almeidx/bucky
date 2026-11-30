@@ -3,7 +3,7 @@ import { File, FolderOpen } from "lucide-react";
 import type { ReactElement } from "react";
 import { Badge } from "#components/ui/badge";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "#components/ui/item";
-import { formatRowTypeForDisplay } from "../../../formatters.js";
+import { formatRowTypeForDisplay } from "../../../formatters/objectRowFormatters.js";
 import type { SelectionInspectorModel } from "./selectionInspectorModel.js";
 
 interface SelectionInspectorRowListProps {

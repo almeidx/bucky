@@ -4,50 +4,20 @@ import { Button } from "#components/ui/button";
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Spinner } from "#components/ui/spinner";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import { importCandidate, loadImportCandidates } from "../../app/connections/connectionImport.js";
+import type { ConnectionDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
+import { useRendererImportAvailable } from "../../state/rendererSnapshotStore.js";
 import { DialogFormFooter } from "../dialogs/DialogFormFooter.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
+import { requiresImportHttpWarning } from "./connectionHelpers.js";
 import { ConnectionImportPanel } from "./ConnectionImportPanel.js";
 import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
-interface ConnectionImportDialogProps {
-	importAvailable: boolean;
-	importAwsReadable: boolean;
-	importCandidates?: ImportCandidate[];
-	importError?: string;
-	importHttpWarningCandidate?: ImportCandidate;
-	importLoading: boolean;
-	importPlaintextCandidate?: ImportCandidate;
-	importRcloneReadable: boolean;
-	importReturnToManual: boolean;
-	importUnavailableMessage: string;
-	importingCandidateId?: string;
-	onAcceptImportHttpWarning: (candidate: ImportCandidate) => Promise<void>;
-	onAcceptImportPlaintextWarning: (candidate: ImportCandidate) => Promise<void>;
-	onExitImportMode: () => void;
-	onImportCandidate: (candidate: ImportCandidate) => Promise<void>;
-	onLoadImports: () => Promise<void>;
-	onResetImportFeedback: () => void;
-}
-
-export function ConnectionImportDialog({
-	importAvailable,
-	importAwsReadable,
-	importCandidates,
-	importError,
-	importHttpWarningCandidate,
-	importLoading,
-	importPlaintextCandidate,
-	importRcloneReadable,
-	importReturnToManual,
-	importUnavailableMessage,
-	importingCandidateId,
-	onAcceptImportHttpWarning,
-	onAcceptImportPlaintextWarning,
-	onExitImportMode,
-	onImportCandidate,
-	onLoadImports,
-	onResetImportFeedback,
-}: ConnectionImportDialogProps): ReactElement {
+export function ConnectionImportDialog({ dialog }: { dialog: ConnectionDialogState }): ReactElement {
+	const { importCandidates, importError, importingCandidateId } = dialog;
+	const importLoading = dialog.importLoading ?? false;
+	const importAvailable = useRendererImportAvailable();
 	const [requestedCandidateId, setRequestedCandidateId] = useState<string>();
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const selectedCandidateRef = useRef<HTMLButtonElement>(null);
@@ -57,9 +27,9 @@ export function ConnectionImportDialog({
 	const restoreScanFocusRef = useRef(false);
 	const selectedCandidate = resolveSelectedCandidate(importCandidates, requestedCandidateId);
 	const httpWarningCandidate =
-		importHttpWarningCandidate?.id === selectedCandidate?.id ? importHttpWarningCandidate : undefined;
+		dialog.importHttpWarningCandidate?.id === selectedCandidate?.id ? dialog.importHttpWarningCandidate : undefined;
 	const plaintextCandidate =
-		importPlaintextCandidate?.id === selectedCandidate?.id ? importPlaintextCandidate : undefined;
+		dialog.importPlaintextCandidate?.id === selectedCandidate?.id ? dialog.importPlaintextCandidate : undefined;
 	const importPending = importingCandidateId !== undefined;
 	const model = buildConnectionImportSectionModel({
 		importAvailable,
@@ -67,9 +37,39 @@ export function ConnectionImportDialog({
 		importError,
 		importHttpWarningCandidate: httpWarningCandidate,
 		importLoading,
-		importUnavailableMessage,
 		importingCandidateId,
 	});
+
+	function resetImportFeedback(): void {
+		setDialog((current) =>
+			current.kind === "connection"
+				? {
+						...current,
+						importError: undefined,
+						importHttpWarningCandidate: undefined,
+						importPlaintextCandidate: undefined,
+					}
+				: current,
+		);
+	}
+
+	function exitImportMode(): void {
+		setDialog((current) =>
+			current.kind === "connection"
+				? {
+						...current,
+						importCandidates: undefined,
+						importError: undefined,
+						importHttpWarningCandidate: undefined,
+						importLoading: false,
+						importMode: false,
+						importPlaintextCandidate: undefined,
+						importReturnToManual: false,
+						importingCandidateId: undefined,
+					}
+				: current,
+		);
+	}
 
 	useEffect(() => {
 		if (initialResultFocusAppliedRef.current || importLoading || httpWarningCandidate || plaintextCandidate) {
@@ -127,31 +127,29 @@ export function ConnectionImportDialog({
 			</DialogHeader>
 			<DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
 				<ConnectionImportPanel
-					importAwsReadable={importAwsReadable}
 					importHttpWarningCandidate={httpWarningCandidate}
 					importLoading={importLoading}
 					importPending={importPending}
 					importPlaintextCandidate={plaintextCandidate}
-					importRcloneReadable={importRcloneReadable}
 					model={model}
 					selectedCandidateId={selectedCandidate?.id}
 					selectedCandidateRef={selectedCandidateRef}
 					onLoadImports={() => {
 						restoreScanFocusRef.current = document.activeElement?.id === "connection-import-scan";
-						return onLoadImports();
+						return loadImportCandidates();
 					}}
 					onSelectCandidate={(candidateId) => {
-						onResetImportFeedback();
+						resetImportFeedback();
 						setRequestedCandidateId(candidateId);
 					}}
 				/>
 			</DialogScrollableBody>
 			<DialogFormFooter className="flex-col sm:flex-row">
-				{importReturnToManual ? (
+				{dialog.importReturnToManual ? (
 					<Button
 						className="w-full sm:mr-auto sm:w-auto"
 						disabled={importPending}
-						onClick={onExitImportMode}
+						onClick={exitImportMode}
 						type="button"
 						variant="outline"
 					>
@@ -178,7 +176,7 @@ export function ConnectionImportDialog({
 						disabled={importPending}
 						onClick={() => {
 							restoreSelectionFocusRef.current = true;
-							onResetImportFeedback();
+							resetImportFeedback();
 						}}
 						type="button"
 						variant="outline"
@@ -207,11 +205,11 @@ export function ConnectionImportDialog({
 							return;
 						}
 						if (httpWarningCandidate) {
-							void onAcceptImportHttpWarning(selectedCandidate);
+							void importCandidate(selectedCandidate, true);
 						} else if (plaintextCandidate) {
-							void onAcceptImportPlaintextWarning(selectedCandidate);
+							void importCandidate(selectedCandidate, requiresImportHttpWarning(selectedCandidate), true);
 						} else {
-							void onImportCandidate(selectedCandidate);
+							void importCandidate(selectedCandidate);
 						}
 					}}
 					ref={primaryActionRef}

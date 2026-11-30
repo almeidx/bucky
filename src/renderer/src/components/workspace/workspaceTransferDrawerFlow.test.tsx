@@ -4,7 +4,6 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetTransferActivity, setReports, setTransfers } from "../../state/transferActivityStore.js";
-import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
 import { report, transfer } from "./workspaceFlowTestFixtures.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
@@ -14,13 +13,11 @@ describe("workspace transfer drawer flow", () => {
 		resetTransferActivity();
 	});
 
-	it("renders open transfer drawer reports and forwards hide actions", async () => {
+	it("renders open transfer drawer reports and hides the drawer", async () => {
 		const user = userEvent.setup();
-		const actions = makeWorkspaceActions();
 		setReports([report]);
 		setTransfers([transfer]);
-		renderWorkspace({
-			actions,
+		const api = renderWorkspace({
 			layout: { inspectorOpen: false, transferDrawerOpen: true },
 		});
 
@@ -35,7 +32,8 @@ describe("workspace transfer drawer flow", () => {
 		const hideTransfers = screen.getByRole("button", { name: "Hide activity panel" });
 		await user.click(hideTransfers);
 
-		expect(actions.onToggleTransfers).toHaveBeenCalledOnce();
+		expect(api.setLayout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ transferDrawerOpen: false }));
+		await waitFor(() => expect(screen.queryByRole("region", { name: "Activity" })).not.toBeInTheDocument());
 	});
 
 	it("does not render the transfer drawer while collapsed", () => {

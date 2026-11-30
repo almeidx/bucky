@@ -1,5 +1,5 @@
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { formatRowStatus } from "../../../formatters.js";
+import { formatRowStatus } from "../../../formatters/objectRowFormatters.js";
 
 export type ObjectTableRowIconKind = "file" | "folder" | "folder-open";
 export type ObjectTableRowStatusVariant = "destructive" | "secondary";

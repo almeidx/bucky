@@ -6,18 +6,11 @@ import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { useDownloadAttempt } from "../../../state/requestLifecycleStore.js";
 import { rememberObjectOperationReturnFocus } from "../../dialogs/dialogReturnFocus.js";
-import type { InspectorActions } from "../details/inspectorTypes.js";
+import { openRenameDialog } from "../../dialogs/objectRename.js";
+import { requestDownload } from "../../transfers/downloadActions.js";
+import { requestDelete } from "../object-actions/delete/objectDelete.js";
 
-interface SelectionInspectorPrimaryActionsProps extends Pick<
-	InspectorActions,
-	"onDelete" | "onDownload" | "onRename"
-> {}
-
-export function SelectionInspectorPrimaryActions({
-	onDelete,
-	onDownload,
-	onRename,
-}: SelectionInspectorPrimaryActionsProps): ReactElement {
+export function SelectionInspectorPrimaryActions(): ReactElement {
 	const downloadPending = Boolean(useDownloadAttempt());
 	return (
 		<ButtonGroup aria-label="Selection actions" className="w-full">
@@ -28,7 +21,7 @@ export function SelectionInspectorPrimaryActions({
 							aria-label={downloadPending ? "Preparing download" : "Download"}
 							className="flex-1"
 							disabled={downloadPending}
-							onClick={onDownload}
+							onClick={() => void requestDownload()}
 							size="icon"
 							type="button"
 						/>
@@ -50,7 +43,7 @@ export function SelectionInspectorPrimaryActions({
 							className="flex-1"
 							onClick={(event) => {
 								rememberObjectOperationReturnFocus(event.currentTarget);
-								onRename();
+								openRenameDialog();
 							}}
 							size="icon"
 							type="button"
@@ -68,7 +61,7 @@ export function SelectionInspectorPrimaryActions({
 						<Button
 							aria-label="Delete"
 							className="flex-1"
-							onClick={onDelete}
+							onClick={() => void requestDelete()}
 							size="icon"
 							type="button"
 							variant="destructive"

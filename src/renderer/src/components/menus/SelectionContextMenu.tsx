@@ -1,45 +1,33 @@
 import { Fragment, type ReactElement } from "react";
-import type { ObjectRow } from "../../../../shared/types.js";
-import type { DialogSource } from "../../state/dialogSources.js";
+import { closeContextMenu, type ContextMenuState } from "../../state/contextMenuStore.js";
 import { useDownloadAttempt, useFolderSizeRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import { captureActiveElement, rememberObjectOperationReturnFocus } from "../dialogs/dialogReturnFocus.js";
 import { ContextMenuGroup, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut } from "../ui/context-menu.js";
 import { Spinner } from "../ui/spinner.js";
-import { ContextMenuFrame, type MenuPosition } from "./ContextMenuFrame.js";
-import { selectionContextMenuAction, type SelectionContextMenuActionHandlers } from "./selectionContextMenuActions.js";
+import { ContextMenuFrame } from "./ContextMenuFrame.js";
 import { SelectionContextMenuItemIcon } from "./SelectionContextMenuItemIcon.js";
-import { buildSelectionContextMenuModel, type SelectionContextMenuItem } from "./selectionContextMenuModel.js";
+import {
+	buildSelectionContextMenuModel,
+	selectionContextMenuAction,
+	type SelectionContextMenuItem,
+} from "./selectionContextMenuModel.js";
 
-interface SelectionContextMenuItemsProps extends SelectionContextMenuActionHandlers {
+interface SelectionContextMenuItemsProps {
 	dismissBeforeAction?: () => void;
+	/** The open menu the items are listed for and act on; without one there is no selection to list. */
+	menu: ContextMenuState | undefined;
 	runAfterDismissal?: (action: () => void, rememberReturnFocus: boolean) => void;
-	selectedRows: ObjectRow[];
-	source?: DialogSource;
 }
 
 export function SelectionContextMenuItems({
 	dismissBeforeAction,
+	menu,
 	runAfterDismissal,
-	selectedRows,
-	source,
-	onDownload,
-	onDownloadOptions,
-	onRename,
-	onCopyRemote,
-	onDelete,
-	onCopyKeys,
-	onCopyPublicUrl,
-	onCopyUris,
-	onCalculateSize,
-	onPreview,
-	onTags,
-	onMetadata,
-	onOpenNewTab,
-	onPresign,
 }: SelectionContextMenuItemsProps): ReactElement {
+	const source = menu?.source;
 	const requestLifecycle = useFolderSizeRequestLifecycle();
 	const downloadPending = Boolean(useDownloadAttempt());
-	const model = buildSelectionContextMenuModel(selectedRows, {
+	const model = buildSelectionContextMenuModel(menu?.rows ?? [], {
 		bucket: source?.bucket,
 		downloadPending,
 		prefixRequests: requestLifecycle.folderSizePrefixRequests,
@@ -64,23 +52,6 @@ export function SelectionContextMenuItems({
 			runAction();
 		}
 	};
-	const actions = {
-		onCalculateSize,
-		onCopyKeys,
-		onCopyRemote,
-		onCopyPublicUrl,
-		onCopyUris,
-		onDelete,
-		onDownload,
-		onDownloadOptions,
-		onMetadata,
-		onOpenNewTab,
-		onPresign,
-		onPreview,
-		onRename,
-		onTags,
-	};
-
 	return (
 		<>
 			{model.sections.map((section, sectionIndex) => (
@@ -96,7 +67,7 @@ export function SelectionContextMenuItems({
 								variant={item.id === "delete" ? "destructive" : "default"}
 								onClick={() =>
 									run(
-										selectionContextMenuAction(item, actions),
+										selectionContextMenuAction(item, menu),
 										item.id === "preview" || (Boolean(runAfterDismissal) && selectionActionOpensOverlay(item.id)),
 										item.id === "copy-remote" || item.id === "rename",
 									)
@@ -126,52 +97,11 @@ function selectionActionOpensOverlay(itemId: SelectionContextMenuItem["id"]): bo
 	);
 }
 
-export function SelectionContextMenu({
-	position,
-	selectedRows,
-	source,
-	onClose,
-	onDownload,
-	onDownloadOptions,
-	onRename,
-	onCopyRemote,
-	onDelete,
-	onCopyKeys,
-	onCopyPublicUrl,
-	onCopyUris,
-	onCalculateSize,
-	onPreview,
-	onTags,
-	onMetadata,
-	onOpenNewTab,
-	onPresign,
-}: SelectionContextMenuActionHandlers & {
-	position: MenuPosition;
-	selectedRows: ObjectRow[];
-	source?: DialogSource;
-	onClose: () => void;
-}): ReactElement {
+/** The selection menu opened at a position rather than from a trigger element. */
+export function SelectionContextMenu({ contextMenu }: { contextMenu: ContextMenuState }): ReactElement {
 	return (
-		<ContextMenuFrame ariaLabel="Selection actions" position={position} onClose={onClose}>
-			<SelectionContextMenuItems
-				dismissBeforeAction={onClose}
-				selectedRows={selectedRows}
-				source={source}
-				onCalculateSize={onCalculateSize}
-				onCopyKeys={onCopyKeys}
-				onCopyRemote={onCopyRemote}
-				onCopyPublicUrl={onCopyPublicUrl}
-				onCopyUris={onCopyUris}
-				onDelete={onDelete}
-				onDownload={onDownload}
-				onDownloadOptions={onDownloadOptions}
-				onMetadata={onMetadata}
-				onOpenNewTab={onOpenNewTab}
-				onPresign={onPresign}
-				onPreview={onPreview}
-				onRename={onRename}
-				onTags={onTags}
-			/>
+		<ContextMenuFrame ariaLabel="Selection actions" position={contextMenu} onClose={closeContextMenu}>
+			<SelectionContextMenuItems dismissBeforeAction={closeContextMenu} menu={contextMenu} />
 		</ContextMenuFrame>
 	);
 }

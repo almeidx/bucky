@@ -10,16 +10,8 @@ import { RowCeilingDialogActions } from "./RowCeilingDialogActions.js";
 import { RowCeilingDialogField } from "./RowCeilingDialogField.js";
 import { isValidRowCeilingDialogFormValues, useRowCeilingDialogForm } from "./useRowCeilingDialogForm.js";
 
-export function RowCeilingDialog({
-	dialog,
-	confirmRowCeiling,
-	onNextCeilingChange,
-}: {
-	dialog: RowCeilingDialogState;
-	confirmRowCeiling: () => void | Promise<void>;
-	onNextCeilingChange: (nextCeiling: number) => void;
-}): ReactElement {
-	const form = useRowCeilingDialogForm({ confirmRowCeiling, dialog });
+export function RowCeilingDialog({ dialog }: { dialog: RowCeilingDialogState }): ReactElement {
+	const form = useRowCeilingDialogForm(dialog);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
 	return (
@@ -49,7 +41,7 @@ export function RowCeilingDialog({
 			</DialogFormHeaderGroup>
 			<DialogScrollableBody>
 				<FieldGroup>
-					<RowCeilingDialogField dialog={dialog} form={form} onNextCeilingChange={onNextCeilingChange} />
+					<RowCeilingDialogField dialog={dialog} form={form} />
 				</FieldGroup>
 			</DialogScrollableBody>
 			<RowCeilingDialogActions dialog={dialog} form={form} />

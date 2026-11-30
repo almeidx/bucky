@@ -1,24 +1,14 @@
 import type { ReactElement } from "react";
 import type { TransferItem } from "../../../../shared/types.js";
 import { ItemGroup } from "../ui/item.js";
-import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 import { TransferListItem } from "./TransferListItem.js";
 
-interface TransferListProps extends TransferDrawerTransferActions {
+interface TransferListProps {
 	connectionDisplayNames: ReadonlyMap<TransferItem["connectionId"], string>;
 	transfers: TransferItem[];
 }
 
-export function TransferList({
-	connectionDisplayNames,
-	transfers,
-	pendingActionKeys,
-	onCancel,
-	onCopyPath,
-	onOpen,
-	onReveal,
-	onRetry,
-}: TransferListProps): ReactElement | null {
+export function TransferList({ connectionDisplayNames, transfers }: TransferListProps): ReactElement | null {
 	if (transfers.length === 0) {
 		return null;
 	}
@@ -31,12 +21,6 @@ export function TransferList({
 						connectionDisplayName={connectionDisplayNames.get(transfer.connectionId)}
 						key={transfer.id}
 						transfer={transfer}
-						pendingActionKeys={pendingActionKeys}
-						onCancel={onCancel}
-						onCopyPath={onCopyPath}
-						onOpen={onOpen}
-						onReveal={onReveal}
-						onRetry={onRetry}
 					/>
 				))}
 			</ItemGroup>

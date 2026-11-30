@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { createRef, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { useObjectTableModel } from "./ObjectTable.js";
@@ -156,9 +156,6 @@ function ObjectTableGridTableProbe({
 			selectedRowIds={new Set(["object:logs/app.log"])}
 			tableRows={model.tableRows}
 			virtualizer={virtualizerModel()}
-			onOpenRow={() => {}}
-			onRowAuxClick={() => {}}
-			onRowContextMenu={() => {}}
 			onRowSelect={() => {}}
 		/>
 	);
@@ -168,13 +165,7 @@ function ObjectTableSortHeaderTableProbe(): ReactElement {
 	const { headerGroups, leafColumns } = useObjectTableModel({
 		rows: [objectRow()],
 	});
-	return (
-		<ObjectTableSortHeaderTable
-			headerGroups={headerGroups}
-			leafColumns={leafColumns}
-			onSort={() => Promise.resolve()}
-		/>
-	);
+	return <ObjectTableSortHeaderTable headerGroups={headerGroups} leafColumns={leafColumns} />;
 }
 
 function ObjectTableGridProbe({
@@ -193,20 +184,11 @@ function ObjectTableGridProbe({
 		<ObjectTableGrid
 			activeRowElementId={activeRowElementId}
 			activeRowRendered={activeRowRendered}
-			focusedTableRef={createRef<HTMLDivElement>()}
 			headerGroups={headerGroups}
 			leafColumns={leafColumns}
 			selectedRowIds={new Set()}
 			tableRows={tableRows}
 			virtualizer={virtualizerModel({ index: virtualIndex, virtualized: true })}
-			onKeyDown={() => {}}
-			onOpenRow={() => {}}
-			onRowAuxClick={() => {}}
-			onRowContextMenu={() => {}}
-			onRowSelect={() => {}}
-			onScroll={() => {}}
-			onSort={() => Promise.resolve()}
-			onWorkspaceContextMenu={() => {}}
 		/>
 	);
 }

@@ -1,3 +1,4 @@
+import { chooseBucket } from "../../components/chrome/sidebarNavigation.js";
 import { normalizeManualBucketName } from "../../components/dialogs/dialogHelpers.js";
 import { setBucketListNotice } from "../../state/bucketListStore.js";
 import type { ManualBucketDialogOrigin } from "../../state/dialogConnectionState.js";
@@ -22,13 +23,8 @@ export function openManualBucketDialog(origin: ManualBucketDialogOrigin = "sideb
 /**
  * Pins the bucket typed into the open manual-bucket dialog to its connection
  * and lists it, then opens it when `openAfterSave` is set.
- *
- * `chooseBucket` is passed in until sidebar navigation is a module.
  */
-export async function saveManualBucket(
-	chooseBucket: (bucket: string) => Promise<void>,
-	openAfterSave = false,
-): Promise<void> {
+export async function saveManualBucket(openAfterSave = false): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "manual-bucket") {
 		return;

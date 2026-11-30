@@ -2,7 +2,8 @@ import { FilePlus2, FolderPlus } from "lucide-react";
 import { useState, type ReactElement } from "react";
 import { createObjectNameError } from "../../../../shared/modelCreateObject.js";
 import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
-import type { CreateObjectDialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { type CreateObjectDialogState, setDialog } from "../../state/dialogStore.js";
+import { confirmCreateObject } from "../browser/object-actions/create/objectCreation.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
@@ -17,15 +18,7 @@ import { usePendingDialogAction } from "./usePendingDialogAction.js";
 const CREATE_OBJECT_NAME_ERROR_ID = "create-object-name-error";
 const CREATE_OBJECT_NAME_DESCRIPTION_ID = "create-object-name-description";
 
-export function CreateObjectDialog({
-	confirmCreateObject,
-	dialog,
-	setDialog,
-}: {
-	confirmCreateObject: () => Promise<void>;
-	dialog: CreateObjectDialogState;
-	setDialog: (update: DialogStateUpdater) => void;
-}): ReactElement {
+export function CreateObjectDialog({ dialog }: { dialog: CreateObjectDialogState }): ReactElement {
 	const [touched, setTouched] = useState(false);
 	const { pending, run } = usePendingDialogAction(confirmCreateObject);
 	const validationError = createObjectNameError(dialog.name, dialog.source.prefix, dialog.objectKind);

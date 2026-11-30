@@ -9,7 +9,8 @@ import {
 	paletteActionThemeMode,
 	PALETTE_ACTION_GROUPS,
 } from "../../commands/paletteActionPresentation.js";
-import type { PaletteAction } from "../../commands/paletteActions.js";
+import { type PaletteAction, runPaletteAction } from "../../commands/paletteActions.js";
+import { closeCommandPalette, setCommandPaletteQuery } from "../../state/commandPaletteStore.js";
 import { useThemeMode, type ThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import {
@@ -72,7 +73,7 @@ function CommandPaletteResult({
 }: {
 	action: PaletteAction;
 	themeMode: ThemeMode;
-	onAction: (value: string) => Promise<void>;
+	onAction: (value: string) => void;
 }): ReactElement {
 	const descriptionId = useId();
 	const description = paletteActionDescription(action);
@@ -92,7 +93,7 @@ function CommandPaletteResult({
 			value={action.value}
 			onSelect={() => {
 				if (!disabled) {
-					void onAction(action.value);
+					onAction(action.value);
 				}
 			}}
 		>
@@ -137,19 +138,7 @@ function CommandPaletteFooter({ resultCount }: { resultCount: number }): ReactEl
 	);
 }
 
-export function CommandPalette({
-	actions,
-	query,
-	setQuery,
-	onClose,
-	onAction,
-}: {
-	actions: PaletteAction[];
-	query: string;
-	setQuery: (value: string) => void;
-	onClose: () => void;
-	onAction: (value: string) => Promise<void>;
-}): ReactElement {
+export function CommandPalette({ actions, query }: { actions: PaletteAction[]; query: string }): ReactElement {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const themeMode = useThemeMode();
 	const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);
@@ -168,7 +157,7 @@ export function CommandPalette({
 	}, []);
 
 	const closeAndRestoreFocus = (): void => {
-		onClose();
+		closeCommandPalette();
 		window.setTimeout(() => {
 			if (document.querySelector("[role='dialog'][data-open], [role='alertdialog'][data-open]")) {
 				return;
@@ -177,9 +166,9 @@ export function CommandPalette({
 		});
 	};
 
-	const runAction = async (value: string): Promise<void> => {
+	const runAction = (value: string): void => {
 		closeAndRestoreFocus();
-		await onAction(value);
+		void runPaletteAction(value);
 	};
 
 	return (
@@ -201,7 +190,7 @@ export function CommandPalette({
 					aria-describedby="command-palette-keyboard-help"
 					placeholder="Type a command or search…"
 					value={query}
-					onValueChange={setQuery}
+					onValueChange={setCommandPaletteQuery}
 				/>
 				<CommandList
 					className="scroll-fade max-h-[min(24rem,calc(66vh-6rem))] overscroll-contain scroll-py-2"

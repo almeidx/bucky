@@ -1,9 +1,11 @@
-import { type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject, useEffect, useRef } from "react";
+import { type ReactElement, useEffect, useRef } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
+import { objectTableRef } from "../../../app/focusTargets.js";
 import { useObjectPageState } from "../../../state/objectPageStore.js";
 import { ObjectTable } from "../object-table/ObjectTable.js";
-import type { ObjectTableSortColumn, ObjectTableSortState } from "../object-table/objectTableTypes.js";
+import type { ObjectTableSortState } from "../object-table/objectTableTypes.js";
+import { refreshActivePrefix } from "./browserPanelActions.js";
 import { BrowserStatusBar } from "./BrowserStatusBar.js";
 import type { BrowserEmptyStateModel } from "./useBrowserViewModel.js";
 
@@ -12,24 +14,12 @@ interface BrowserPanelProps {
 	canRefreshEmptyState: boolean;
 	emptyState: BrowserEmptyStateModel;
 	emptyRefreshLabel: string;
-	focusedTableRef: RefObject<HTMLDivElement | null>;
 	navigationRowId?: string;
 	rows: ObjectRow[];
 	selectedRowCount: number;
 	selectedRowIds: ReadonlySet<string>;
 	statusLocation?: string;
 	tableSort?: ObjectTableSortState;
-	onCancelPageList: () => void;
-	onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-	onOpenRow: (row: ObjectRow) => void;
-	onRefresh: () => void;
-	onRetryNextPage: () => void;
-	onRowAuxClick: (row: ObjectRow, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowContextMenu: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowSelect: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
-	onScroll: () => void;
-	onWorkspaceContextMenu: (event: MouseEvent<HTMLDivElement>) => void;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
 export function BrowserPanel({
@@ -37,24 +27,12 @@ export function BrowserPanel({
 	canRefreshEmptyState,
 	emptyState,
 	emptyRefreshLabel,
-	focusedTableRef,
 	navigationRowId,
 	rows,
 	selectedRowCount,
 	selectedRowIds,
 	statusLocation,
 	tableSort,
-	onCancelPageList,
-	onKeyDown,
-	onOpenRow,
-	onRefresh,
-	onRetryNextPage,
-	onRowAuxClick,
-	onRowContextMenu,
-	onRowSelect,
-	onScroll,
-	onWorkspaceContextMenu,
-	onSort,
 }: BrowserPanelProps): ReactElement {
 	const page = useObjectPageState();
 	const resolvingDirectJump = isResolvingFieldDirectJumpObjectPage(page);
@@ -66,17 +44,13 @@ export function BrowserPanel({
 		}
 		restoreTableFocusRef.current = false;
 		if (page.rows.length > 0) {
-			focusedTableRef.current?.querySelector<HTMLElement>('[role="grid"]')?.focus();
+			objectTableRef.current?.querySelector<HTMLElement>('[role="grid"]')?.focus();
 		}
-	}, [focusedTableRef, page.loading, page.rows.length]);
+	}, [page.loading, page.rows.length]);
 
 	function refreshEmptyState(): void {
 		restoreTableFocusRef.current = true;
-		onRefresh();
-	}
-
-	function restoreTableFocus(): void {
-		focusedTableRef.current?.querySelector<HTMLElement>("[role='grid']")?.focus({ preventScroll: true });
+		refreshActivePrefix();
 	}
 
 	return (
@@ -86,30 +60,14 @@ export function BrowserPanel({
 				canRefreshEmptyState={canRefreshEmptyState}
 				emptyState={emptyState}
 				emptyRefreshLabel={emptyRefreshLabel}
-				focusedTableRef={focusedTableRef}
 				loading={page.loading && !resolvingDirectJump}
 				navigationRowId={navigationRowId}
 				rows={rows}
 				selectedRowIds={selectedRowIds}
 				sort={tableSort}
-				onKeyDown={onKeyDown}
-				onOpenRow={onOpenRow}
 				onRefresh={refreshEmptyState}
-				onRowAuxClick={onRowAuxClick}
-				onRowContextMenu={onRowContextMenu}
-				onRowSelect={onRowSelect}
-				onScroll={onScroll}
-				onWorkspaceContextMenu={onWorkspaceContextMenu}
-				onSort={onSort}
 			/>
-			<BrowserStatusBar
-				page={page}
-				selectedRowCount={selectedRowCount}
-				statusLocation={statusLocation}
-				onCancelPageList={onCancelPageList}
-				onRestoreTableFocus={restoreTableFocus}
-				onRetryNextPage={onRetryNextPage}
-			/>
+			<BrowserStatusBar page={page} selectedRowCount={selectedRowCount} statusLocation={statusLocation} />
 		</section>
 	);
 }

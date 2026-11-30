@@ -3,30 +3,27 @@ import type { ReactElement } from "react";
 import { Badge } from "#components/ui/badge";
 import { SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "#components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
+import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { openConnectionEditor, openNewConnectionDialog } from "../../app/connections/connectionEditor.js";
 import { connectionStatusBadgeVariant, connectionStatusLabel } from "../connections/connectionStatusPresentation.js";
 import { Spinner } from "../ui/spinner.js";
 import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.js";
+import { selectConnection } from "./sidebarNavigation.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
-import type { SidebarConnectionActions } from "./sidebarTypes.js";
 
-interface SidebarConnectionListProps extends Pick<SidebarConnectionActions, "onNewConnection" | "onSelectConnection"> {
-	onEditActiveConnection?: () => void;
+interface SidebarConnectionListProps {
+	activeConnection?: ConnectionMetadata;
 	rows: SidebarConnectionRowModel[];
 }
 
-export function SidebarConnectionList({
-	onEditActiveConnection,
-	onNewConnection,
-	rows,
-	onSelectConnection,
-}: SidebarConnectionListProps): ReactElement {
+export function SidebarConnectionList({ activeConnection, rows }: SidebarConnectionListProps): ReactElement {
 	return (
 		<SidebarMenu aria-label="Connections">
 			<SidebarMenuItem>
 				<SidebarMenuButton
 					aria-label="New connection"
 					data-connection-dialog-opener="sidebar"
-					onClick={onNewConnection}
+					onClick={openNewConnectionDialog}
 					size={rows.length === 0 ? "lg" : "default"}
 					tooltip="New connection"
 					type="button"
@@ -68,7 +65,7 @@ export function SidebarConnectionList({
 							isActive={connection.active}
 							onClick={() => {
 								if (!connection.switching) {
-									onSelectConnection(connection.id);
+									void selectConnection(connection.id);
 								}
 							}}
 							size={connection.errorDetail ? "lg" : "default"}
@@ -102,13 +99,13 @@ export function SidebarConnectionList({
 								</>
 							)}
 						</SidebarMenuButton>
-						{connection.active && onEditActiveConnection && (
+						{connection.active && activeConnection && (
 							<Tooltip>
 								<TooltipTrigger
 									render={
 										<SidebarMenuAction
 											aria-label="Edit active connection"
-											onClick={onEditActiveConnection}
+											onClick={() => openConnectionEditor(activeConnection)}
 											type="button"
 										/>
 									}

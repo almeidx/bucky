@@ -45,14 +45,6 @@ export function openConnectionEditor(connection: ConnectionMetadata): void {
 	setDialog({ kind: "connection", connection, validation: connection.lastValidation });
 }
 
-/** Rediscovers a connection's buckets, keeping the ones already listed when discovery fails. */
-export async function refreshBuckets(connection: ConnectionMetadata): Promise<void> {
-	await loadBuckets(connection.id, {
-		preserveOnError: true,
-		source: connectionDialogSourceFromTab(getRendererActiveTab()),
-	});
-}
-
 /**
  * Saves the editor form: updates the connection the open dialog is editing, or
  * creates a new one, then closes the dialog. A failure stays in the dialog; a

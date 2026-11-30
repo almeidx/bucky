@@ -1,6 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
 import type { DownloadDialogState } from "../../state/dialogState.js";
+import { confirmDownload } from "../transfers/downloadActions.js";
 
 export interface DownloadDialogFormValues {
 	alwaysAsk: boolean;
@@ -15,12 +16,7 @@ type DownloadDialogFormSource = Pick<
 	"alwaysAsk" | "conflictPolicy" | "destination" | "pathLayout" | "rememberDefault"
 >;
 
-interface UseDownloadDialogFormOptions {
-	confirmDownload: () => void | Promise<void>;
-	dialog: DownloadDialogFormSource;
-}
-
-export function useDownloadDialogForm({ confirmDownload, dialog }: UseDownloadDialogFormOptions) {
+export function useDownloadDialogForm(dialog: DownloadDialogFormSource) {
 	const form = useForm({
 		defaultValues: downloadDialogFormValues(dialog),
 		onSubmit: async () => {
@@ -60,11 +56,4 @@ export function downloadDialogFormValues(dialog: DownloadDialogFormSource): Down
 		pathLayout: dialog.pathLayout,
 		rememberDefault: dialog.rememberDefault,
 	};
-}
-
-export function downloadDialogWithFormValues<T extends DownloadDialogFormSource>(
-	dialog: T,
-	values: DownloadDialogFormValues,
-): T {
-	return { ...dialog, ...values };
 }

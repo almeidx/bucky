@@ -1,9 +1,14 @@
 import type { ReactElement } from "react";
 import { Checkbox } from "#components/ui/checkbox";
 import type { DownloadPathLayout } from "../../../../shared/types.js";
+import type { DownloadDialogState } from "../../state/dialogStore.js";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
-import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
+import {
+	type DownloadConflictPolicy,
+	type DownloadDialogModel,
+	updateDownloadDialogField,
+} from "./dialogContentState.js";
 import { DownloadPreferenceControls } from "./DownloadPreferenceControls.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
@@ -12,45 +17,33 @@ const DOWNLOAD_PATH_LAYOUT_DESCRIPTION_ID = "download-keep-bucket-path-descripti
 
 interface DownloadOptionsControlsProps {
 	disabled?: boolean;
+	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	model: Pick<DownloadDialogModel, "conflictPolicyOptions" | "pathLayoutOption" | "showRememberDefault">;
-	onAlwaysAskChange: (alwaysAsk: boolean) => void;
-	onConflictPolicyChange: (policy: DownloadConflictPolicy) => void;
-	onPathLayoutChange: (pathLayout: DownloadPathLayout) => void;
-	onRememberDefaultChange: (rememberDefault: boolean) => void;
 }
 
 export function DownloadOptionsControls({
 	disabled = false,
+	dialog,
 	form,
 	model,
-	onAlwaysAskChange,
-	onConflictPolicyChange,
-	onPathLayoutChange,
-	onRememberDefaultChange,
 }: DownloadOptionsControlsProps): ReactElement {
 	return (
 		<>
 			{model.pathLayoutOption && (
-				<DownloadPathLayoutControl
-					disabled={disabled}
-					form={form}
-					option={model.pathLayoutOption}
-					onPathLayoutChange={onPathLayoutChange}
-				/>
+				<DownloadPathLayoutControl disabled={disabled} dialog={dialog} form={form} option={model.pathLayoutOption} />
 			)}
 			<DownloadConflictPolicyControl
 				disabled={disabled}
+				dialog={dialog}
 				form={form}
 				options={model.conflictPolicyOptions}
-				onConflictPolicyChange={onConflictPolicyChange}
 			/>
 			<DownloadPreferenceControls
 				disabled={disabled}
+				dialog={dialog}
 				form={form}
 				showRememberDefault={model.showRememberDefault}
-				onAlwaysAskChange={onAlwaysAskChange}
-				onRememberDefaultChange={onRememberDefaultChange}
 			/>
 		</>
 	);
@@ -58,16 +51,16 @@ export function DownloadOptionsControls({
 
 interface DownloadPathLayoutControlProps {
 	disabled?: boolean;
+	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	option: NonNullable<DownloadDialogModel["pathLayoutOption"]>;
-	onPathLayoutChange: (pathLayout: DownloadPathLayout) => void;
 }
 
 function DownloadPathLayoutControl({
 	disabled = false,
+	dialog,
 	form,
 	option,
-	onPathLayoutChange,
 }: DownloadPathLayoutControlProps): ReactElement {
 	return (
 		<form.Field name="pathLayout">
@@ -83,7 +76,7 @@ function DownloadPathLayoutControl({
 						onCheckedChange={(checked) => {
 							const pathLayout: DownloadPathLayout = checked ? "bucket" : "selection";
 							field.handleChange(pathLayout);
-							onPathLayoutChange(pathLayout);
+							updateDownloadDialogField(dialog, "pathLayout", pathLayout);
 						}}
 					/>
 					<FieldContent>
@@ -98,16 +91,16 @@ function DownloadPathLayoutControl({
 
 interface DownloadConflictPolicyControlProps {
 	disabled?: boolean;
+	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	options: DownloadDialogModel["conflictPolicyOptions"];
-	onConflictPolicyChange: (policy: DownloadConflictPolicy) => void;
 }
 
 function DownloadConflictPolicyControl({
 	disabled = false,
+	dialog,
 	form,
 	options,
-	onConflictPolicyChange,
 }: DownloadConflictPolicyControlProps): ReactElement {
 	return (
 		<form.Field name="conflictPolicy">
@@ -124,7 +117,7 @@ function DownloadConflictPolicyControl({
 						onChange={(event) => {
 							const policy = event.currentTarget.value as DownloadConflictPolicy;
 							field.handleChange(policy);
-							onConflictPolicyChange(policy);
+							updateDownloadDialogField(dialog, "conflictPolicy", policy);
 						}}
 					>
 						{options.map((option) => (

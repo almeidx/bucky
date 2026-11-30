@@ -5,20 +5,16 @@ import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ObjectRow, RowType } from "../../../../shared/types.js";
+import { type ContextMenuState, contextMenuStore, showContextMenu } from "../../state/contextMenuStore.js";
+import { objectMenu, openMenuWorkspace } from "./contextMenuTestFixtures.js";
 import { SelectionContextMenu } from "./SelectionContextMenu.js";
-import type { SelectionContextMenuActionHandlers } from "./selectionContextMenuActions.js";
 
 describe("SelectionContextMenu", () => {
 	it("renders positioned menu chrome and suppresses nested menu gestures", () => {
 		const onMouseDown = vi.fn<MouseEventHandler<HTMLDivElement>>();
 		render(
 			<div onMouseDown={onMouseDown} role="presentation">
-				<SelectionContextMenu
-					position={{ x: 96, y: 128 }}
-					selectedRows={[row("prefix:configs/", "prefix")]}
-					onClose={vi.fn<() => void>()}
-					{...actionHandlers()}
-				/>
+				<SelectionContextMenu contextMenu={menuFor(row("prefix:configs/", "prefix"), { x: 96, y: 128 })} />
 			</div>,
 		);
 
@@ -39,67 +35,45 @@ describe("SelectionContextMenu", () => {
 	});
 
 	it("closes before dispatching menu item actions", async () => {
+		const api = openMenuWorkspace();
+		const menu = openMenu();
 		const order: string[] = [];
-		const menuHandlers = actionHandlers({
-			onPresign: (key) => order.push(`presign:${key}`),
+		vi.mocked(api.headObject).mockImplementation(async (_connectionId, _bucket, key) => {
+			order.push(contextMenuStore.state.contextMenu ? "open" : "closed", `presign:${key}`);
+			throw new Error("stop");
 		});
-		render(
-			<SelectionContextMenu
-				position={{ x: 24, y: 32 }}
-				selectedRows={[row("object:manifest.json", "object")]}
-				onClose={() => order.push("close")}
-				{...menuHandlers}
-			/>,
-		);
+		render(<SelectionContextMenu contextMenu={menu} />);
 
 		await userEvent.click(screen.getByRole("menuitem", { name: "Create Presigned URL" }));
 
-		expect(order).toEqual(["close", "presign:manifest.json"]);
+		await waitFor(() => expect(order).toEqual(["closed", "presign:manifest.json"]));
 	});
 
 	it("copies the public URL from the file context menu", async () => {
-		const actions = actionHandlers();
-		render(
-			<SelectionContextMenu
-				position={{ x: 24, y: 32 }}
-				selectedRows={[row("object:manifest.json", "object")]}
-				onClose={vi.fn<() => void>()}
-				{...actions}
-			/>,
-		);
+		openMenuWorkspace();
+		const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+		render(<SelectionContextMenu contextMenu={openMenu()} />);
+
 		await userEvent.click(screen.getByRole("menuitem", { name: "Copy public URL" }));
-		expect(actions.onCopyPublicUrl).toHaveBeenCalledOnce();
+
+		await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/manifest\.json$/u)));
 	});
 
 	it("requests dismissal from Escape", async () => {
-		const onClose = vi.fn<() => void>();
-		render(
-			<SelectionContextMenu
-				position={{ x: 24, y: 32 }}
-				selectedRows={[row("object:manifest.json", "object")]}
-				onClose={onClose}
-				{...actionHandlers()}
-			/>,
-		);
+		render(<SelectionContextMenu contextMenu={openMenu()} />);
 
 		await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
 		await userEvent.keyboard("{Escape}");
 
-		expect(onClose).toHaveBeenCalledOnce();
+		expect(contextMenuStore.state.contextMenu).toBeUndefined();
 	});
 
 	it("requests dismissal from an outside pointer interaction", async () => {
-		const onClose = vi.fn<() => void>();
+		const menu = openMenu();
 		vi.useFakeTimers();
 		try {
-			render(
-				<SelectionContextMenu
-					position={{ x: 24, y: 32 }}
-					selectedRows={[row("object:manifest.json", "object")]}
-					onClose={onClose}
-					{...actionHandlers()}
-				/>,
-			);
+			render(<SelectionContextMenu contextMenu={menu} />);
 
 			await act(async () => vi.advanceTimersByTimeAsync(0));
 			expect(screen.getByRole("menu")).toBeInTheDocument();
@@ -108,7 +82,7 @@ describe("SelectionContextMenu", () => {
 			fireEvent.mouseDown(document.body);
 			fireEvent.click(document.body);
 
-			expect(onClose).toHaveBeenCalled();
+			expect(contextMenuStore.state.contextMenu).toBeUndefined();
 		} finally {
 			vi.clearAllTimers();
 			vi.useRealTimers();
@@ -116,26 +90,15 @@ describe("SelectionContextMenu", () => {
 	});
 });
 
-function actionHandlers(
-	overrides: Partial<SelectionContextMenuActionHandlers> = {},
-): SelectionContextMenuActionHandlers {
-	return {
-		onCalculateSize: vi.fn<() => void>(),
-		onCopyKeys: vi.fn<() => void>(),
-		onCopyRemote: vi.fn<() => void>(),
-		onCopyPublicUrl: vi.fn<() => void>(),
-		onCopyUris: vi.fn<() => void>(),
-		onDelete: vi.fn<() => void>(),
-		onDownload: vi.fn<() => void>(),
-		onDownloadOptions: vi.fn<() => void>(),
-		onMetadata: vi.fn<(key: string) => void>(),
-		onOpenNewTab: vi.fn<(prefix: string) => void>(),
-		onPresign: vi.fn<(key: string) => void>(),
-		onPreview: vi.fn<(key: string) => void>(),
-		onRename: vi.fn<() => void>(),
-		onTags: vi.fn<(key: string) => void>(),
-		...overrides,
-	};
+function menuFor(selectedRow: ObjectRow, position = { x: 24, y: 32 }): ContextMenuState {
+	return { ...objectMenu(), ...position, rows: [selectedRow] };
+}
+
+/** Opens the selection menu for `manifest.json` in the store, as the layer would be showing it. */
+function openMenu(): ContextMenuState {
+	const menu = menuFor(row("object:manifest.json", "object"));
+	showContextMenu(menu);
+	return menu;
 }
 
 function row(id: string, type: RowType): ObjectRow {

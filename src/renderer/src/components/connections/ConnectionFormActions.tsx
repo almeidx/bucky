@@ -2,6 +2,10 @@ import { Check, RefreshCw, Trash2 } from "lucide-react";
 import { ReactElement, useLayoutEffect, useRef } from "react";
 import { Button } from "#components/ui/button";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { testConnectionFromEditor } from "../../app/connections/connectionEditor.js";
+import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { setDialog } from "../../state/dialogStore.js";
+import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { DialogFormCancelButton } from "../dialogs/DialogFormCancelButton.js";
 import { DialogFormFooter } from "../dialogs/DialogFormFooter.js";
 import { Spinner } from "../ui/spinner.js";
@@ -11,8 +15,6 @@ interface ConnectionFormActionsProps {
 	connection?: ConnectionMetadata;
 	isSubmitting: boolean;
 	testing: boolean;
-	onRemove: (connection: ConnectionMetadata) => void;
-	onTest: () => Promise<void>;
 }
 
 export function ConnectionFormActions({
@@ -20,8 +22,6 @@ export function ConnectionFormActions({
 	connection,
 	isSubmitting,
 	testing,
-	onRemove,
-	onTest,
 }: ConnectionFormActionsProps): ReactElement {
 	const testButtonRef = useRef<HTMLButtonElement>(null);
 	const restoreTestFocusRef = useRef(testing);
@@ -55,7 +55,7 @@ export function ConnectionFormActions({
 					disabled={testing || isSubmitting}
 					onClick={(event) => {
 						restoreTestFocusRef.current = document.activeElement === event.currentTarget;
-						void onTest();
+						void testConnectionFromEditor(connection);
 					}}
 					ref={testButtonRef}
 					type="button"
@@ -73,7 +73,13 @@ export function ConnectionFormActions({
 				<Button
 					aria-label="Remove connection"
 					disabled={testing || isSubmitting}
-					onClick={() => onRemove(connection)}
+					onClick={() =>
+						setDialog({
+							kind: "confirm-remove-connection",
+							connection,
+							source: connectionSelectionSourceFromTab(getRendererActiveTab()),
+						})
+					}
 					type="button"
 					variant="destructive"
 				>

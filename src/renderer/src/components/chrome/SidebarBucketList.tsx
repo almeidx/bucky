@@ -13,15 +13,19 @@ import {
 } from "../ui/sidebar.js";
 import { Spinner } from "../ui/spinner.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
+import {
+	chooseBucket,
+	isBucketNewTabAuxClick,
+	openBucketContextMenu,
+	openBucketFromAuxClick,
+} from "./sidebarNavigation.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
-import type { SidebarBucketActions } from "./sidebarTypes.js";
 
-interface SidebarBucketListProps extends Pick<
-	SidebarBucketActions,
-	"onBucketAuxClick" | "onBucketContextMenu" | "onChooseBucket"
-> {
+interface SidebarBucketListProps {
 	announceStatus?: boolean;
 	buckets: BucketSummary[];
+	/** Closes the navigation sheet the list is shown in, when it is shown in one. */
+	closeOverlay?: () => void;
 	loading: boolean;
 	onBucketFocus: (name: string) => void;
 	rows: SidebarBucketRowModel[];
@@ -30,13 +34,17 @@ interface SidebarBucketListProps extends Pick<
 export function SidebarBucketList({
 	announceStatus = false,
 	buckets,
+	closeOverlay,
 	loading,
 	onBucketFocus,
 	rows,
-	onBucketAuxClick,
-	onBucketContextMenu,
-	onChooseBucket,
 }: SidebarBucketListProps): ReactElement {
+	function openBucket(bucket: SidebarBucketRowModel): void {
+		if (!bucket.opening) {
+			void chooseBucket(bucket.name, closeOverlay ? { onAccepted: closeOverlay } : undefined);
+		}
+	}
+
 	const showSkeletons = loading && rows.length === 0;
 
 	if (showSkeletons) {
@@ -63,11 +71,7 @@ export function SidebarBucketList({
 					<SidebarMenuItem key={bucket.name}>
 						<BucketContextMenuTrigger
 							bucket={sourceBucket}
-							onOpenCurrentTab={() => {
-								if (!bucket.opening) {
-									onChooseBucket(bucket.name);
-								}
-							}}
+							onOpenCurrentTab={() => openBucket(bucket)}
 							trigger={(menuOpen) => (
 								<SidebarMenuButton
 									aria-busy={bucket.opening || undefined}
@@ -79,13 +83,14 @@ export function SidebarBucketList({
 									className="pr-14!"
 									data-bucket-name={bucket.name}
 									isActive={bucket.active || menuOpen}
-									onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
-									onClick={() => {
-										if (!bucket.opening) {
-											onChooseBucket(bucket.name);
+									onAuxClick={(event) => {
+										openBucketFromAuxClick(bucket.name, event);
+										if (isBucketNewTabAuxClick(event)) {
+											closeOverlay?.();
 										}
 									}}
-									onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
+									onClick={() => openBucket(bucket)}
+									onContextMenu={(event) => openBucketContextMenu(sourceBucket, event)}
 									onFocus={() => onBucketFocus(bucket.name)}
 									onKeyDown={openSidebarBucketContextMenuFromKeyboard}
 									size="default"

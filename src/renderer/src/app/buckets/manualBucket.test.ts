@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
+import type { AppState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import { bucketListStore, setBucketListNotice } from "../../state/bucketListStore.js";
 import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { type ObjectPageState, getObjectPage, setObjectPage } from "../../state/objectPageStore.js";
@@ -40,7 +40,6 @@ function readyPage(): ObjectPageState {
 function setup(
 	options: {
 		api?: Partial<BuckyApi>;
-		chooseBucket?: (bucket: string) => Promise<void>;
 		dialog?: DialogState;
 		snapshot?: RendererSnapshot;
 	} = {},
@@ -51,9 +50,8 @@ function setup(
 	setObjectPage(readyPage());
 	// The mock api edits the snapshot it is given, so it gets its own copy.
 	const api = installMockApi(structuredClone(initial), options.api);
-	const chooseBucket = vi.fn<(bucket: string) => Promise<void>>(options.chooseBucket ?? (async () => undefined));
 
-	return { api, chooseBucket, save: (openAfterSave?: boolean) => saveManualBucket(chooseBucket, openAfterSave) };
+	return { api, save: saveManualBucket };
 }
 
 function visibleBucketNames(): string[] {
@@ -100,7 +98,7 @@ describe("opening the manual bucket dialog", () => {
 describe("saving a manual bucket", () => {
 	it("saves new manual buckets, refreshes visibility, and closes the dialog", async () => {
 		const updatedSnapshot = rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]);
-		const { api, chooseBucket, save } = setup({
+		const { api, save } = setup({
 			api: { updateConnection: vi.fn<BuckyApi["updateConnection"]>(async () => updatedSnapshot) },
 			dialog: manualBucketDialog("s3://logs/archive/"),
 		});
@@ -118,7 +116,7 @@ describe("saving a manual bucket", () => {
 			status: "unverified",
 			manuallyPinned: true,
 		});
-		expect(chooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage()).toEqual({ ...readyPage(), status: "Pinned bucket logs for this connection." });
 	});
@@ -143,13 +141,13 @@ describe("saving a manual bucket", () => {
 	});
 
 	it("skips manual bucket saves outside active manual bucket dialogs", async () => {
-		const { api, chooseBucket, save } = setup();
+		const { api, save } = setup();
 
 		await save(true);
 
 		expect(api.updateConnection).not.toHaveBeenCalled();
 		expect(api.listBuckets).not.toHaveBeenCalled();
-		expect(chooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
 	});
 
@@ -157,20 +155,20 @@ describe("saving a manual bucket", () => {
 		"skips the invalid input '%s' without closing the dialog",
 		async (input) => {
 			const dialog = manualBucketDialog(input);
-			const { api, chooseBucket, save } = setup({ dialog });
+			const { api, save } = setup({ dialog });
 
 			await save(true);
 
 			expect(api.updateConnection).not.toHaveBeenCalled();
 			expect(api.listBuckets).not.toHaveBeenCalled();
-			expect(chooseBucket).not.toHaveBeenCalled();
+			expect(api.updateTab).not.toHaveBeenCalled();
 			expect(getDialogState()).toBe(dialog);
 			expect(getObjectPage().status).toBe("Ready.");
 		},
 	);
 
 	it("closes stale manual bucket dialogs when the source connection disappears", async () => {
-		const { api, chooseBucket, save } = setup({
+		const { api, save } = setup({
 			dialog: manualBucketDialog("logs"),
 			snapshot: rendererSnapshot([connection({ id: "other-connection" as ConnectionId })]),
 		});
@@ -180,13 +178,13 @@ describe("saving a manual bucket", () => {
 
 		expect(api.updateConnection).not.toHaveBeenCalled();
 		expect(api.listBuckets).not.toHaveBeenCalled();
-		expect(chooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(bucketListStore.state.bucketListNotice).toBeUndefined();
 	});
 
 	it("refreshes and opens already pinned manual buckets without rewriting config", async () => {
-		const { api, chooseBucket, save } = setup({
+		const { api, save } = setup({
 			dialog: manualBucketDialog("s3://logs/archive/"),
 			snapshot: rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]),
 		});
@@ -197,24 +195,28 @@ describe("saving a manual bucket", () => {
 		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(connectionId);
 		expect(visibleBucketNames()).toContain("logs");
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(chooseBucket).toHaveBeenCalledWith("logs");
+		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "logs", prefix: "" }));
 	});
 
 	it("keeps the pending dialog mounted until Save and Open reaches the workspace", async () => {
-		const openGate = Promise.withResolvers<void>();
+		const openGate = Promise.withResolvers<AppState>();
 		const dialog = manualBucketDialog("logs");
-		const { chooseBucket, save } = setup({
-			chooseBucket: async () => openGate.promise,
+		const snapshot = rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]);
+		const { api, save } = setup({
+			api: { updateTab: vi.fn<BuckyApi["updateTab"]>(async () => openGate.promise) },
 			dialog,
-			snapshot: rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]),
+			snapshot,
 		});
 
 		const saved = save(true);
 
-		await vi.waitFor(() => expect(chooseBucket).toHaveBeenCalledWith("logs"));
+		await vi.waitFor(() => expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "logs" })));
 		expect(getDialogState()).toBe(dialog);
 
-		openGate.resolve(undefined);
+		openGate.resolve({
+			...snapshot.state,
+			tabs: snapshot.state.tabs.map((tab) => ({ ...tab, bucket: "logs", prefix: "" })),
+		});
 		await saved;
 
 		expect(getDialogState()).toEqual({ kind: "none" });
@@ -241,7 +243,7 @@ describe("saving a manual bucket", () => {
 			[connection({ pinnedBuckets: ["example-backups", "logs"] })],
 			otherConnectionTab,
 		);
-		const { api, chooseBucket, save } = setup({
+		const { api, save } = setup({
 			api: { updateConnection: vi.fn<BuckyApi["updateConnection"]>(async () => staleSnapshot) },
 			dialog: manualBucketDialog("logs"),
 		});
@@ -250,14 +252,14 @@ describe("saving a manual bucket", () => {
 
 		expect(getRendererSnapshot()?.config).toBe(staleSnapshot.config);
 		expect(api.listBuckets).not.toHaveBeenCalled();
-		expect(chooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage().status).toBe(staleStatus);
 	});
 
 	it("closes stale dialogs after visible-bucket refreshes switch active tabs", async () => {
 		const pinned = [connection({ pinnedBuckets: ["example-backups", "logs"] })];
-		const { api, chooseBucket, save } = setup({
+		const { api, save } = setup({
 			api: {
 				listBuckets: vi.fn<BuckyApi["listBuckets"]>(async () => {
 					setRendererSnapshot(rendererSnapshot(pinned, otherConnectionTab));
@@ -273,7 +275,7 @@ describe("saving a manual bucket", () => {
 		expect(api.updateConnection).not.toHaveBeenCalled();
 		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(connectionId);
 		expect(visibleBucketNames()).toEqual([]);
-		expect(chooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage().status).toBe(staleStatus);
 	});
@@ -283,7 +285,7 @@ describe("saving a manual bucket", () => {
 		{ error: "boom", message: "boom" },
 	])("keeps the save failure '$message' on the manual bucket dialog", async ({ error, message }) => {
 		const dialog = manualBucketDialog("logs");
-		const { api, chooseBucket, save } = setup({
+		const { api, save } = setup({
 			api: { updateConnection: vi.fn<BuckyApi["updateConnection"]>(() => Promise.reject(error)) },
 			dialog,
 		});
@@ -295,21 +297,26 @@ describe("saving a manual bucket", () => {
 			error: `Manual bucket save failed: ${message}`,
 		});
 		expect(api.listBuckets).not.toHaveBeenCalled();
-		expect(chooseBucket).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getObjectPage()).toEqual({ ...readyPage(), status: `Manual bucket save failed: ${message}` });
 	});
 
-	it("lets save-and-open navigation failures surface outside manual save handling", async () => {
+	it("closes the dialog when the save-and-open navigation fails", async () => {
 		const { save } = setup({
-			chooseBucket: async () => {
-				throw new Error("State store unavailable.");
+			api: {
+				updateTab: vi.fn<BuckyApi["updateTab"]>(async () => {
+					throw new Error("State store unavailable.");
+				}),
 			},
 			dialog: manualBucketDialog("logs"),
+			snapshot: rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]),
 		});
 
-		await expect(save(true)).rejects.toThrow("State store unavailable.");
+		await save(true);
 
 		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(getObjectPage().status).toBe("Ready.");
+		expect(getObjectPage().status).toBe(
+			"Bucket selection failed: State store unavailable. Select the bucket again to retry.",
+		);
 	});
 });

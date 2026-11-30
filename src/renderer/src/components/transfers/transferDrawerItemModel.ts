@@ -1,7 +1,7 @@
 import { formatBytes } from "../../../../shared/modelFormatting.js";
 import { escapeKeyForDisplay } from "../../../../shared/modelTextEscaping.js";
 import type { OperationDetail, OperationReport, TransferItem, TransferStatus } from "../../../../shared/types.js";
-import { formatTimestamp } from "../../formatters.js";
+import { formatTimestamp } from "../../formatters/objectDetailFormatters.js";
 
 type StatusBadgeVariant = "default" | "destructive" | "outline" | "secondary";
 

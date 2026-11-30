@@ -14,31 +14,30 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../u
 import { Progress } from "../ui/progress.js";
 import { Spinner } from "../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
-import { pendingTransferRowAction } from "./transferActivityActions.js";
+import {
+	cancelTransfer,
+	copyTransferLocalPath,
+	openTransferLocalPath,
+	pendingTransferRowAction,
+	retryTransfer,
+	revealTransferLocalPath,
+	usePendingTransferActionKeys,
+} from "./transferActivityActions.js";
 import {
 	buildTransferItemModel,
 	formatTransferByteProgress,
 	type TransferLocalActionKind,
 } from "./transferDrawerItemModel.js";
-import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 
-interface TransferListItemProps extends TransferDrawerTransferActions {
+interface TransferListItemProps {
 	connectionDisplayName?: string;
 	transfer: TransferItem;
 }
 
-export function TransferListItem({
-	connectionDisplayName,
-	transfer,
-	pendingActionKeys,
-	onCancel,
-	onCopyPath,
-	onOpen,
-	onReveal,
-	onRetry,
-}: TransferListItemProps): ReactElement {
+export function TransferListItem({ connectionDisplayName, transfer }: TransferListItemProps): ReactElement {
+	const pendingActionKeys = usePendingTransferActionKeys();
 	const [secondaryActionsOpen, setSecondaryActionsOpen] = useState(false);
 	const model = buildTransferItemModel(transfer, connectionDisplayName);
 	const progress = transferProgress(transfer);
@@ -91,7 +90,7 @@ export function TransferListItem({
 									data-transfer-action="cancel"
 									data-transfer-id={transfer.id}
 									disabled={rowPending}
-									onClick={async () => onCancel(transfer.id, cancelAction.ariaLabel)}
+									onClick={async () => cancelTransfer(transfer.id, cancelAction.ariaLabel)}
 									size="icon"
 									type="button"
 									variant="outline"
@@ -115,7 +114,7 @@ export function TransferListItem({
 						data-transfer-action="open"
 						data-transfer-id={transfer.id}
 						disabled={rowPending}
-						onClick={async () => onOpen(transfer.id, openAction.destination)}
+						onClick={async () => openTransferLocalPath(transfer.id, openAction.destination)}
 						type="button"
 						variant="outline"
 					>
@@ -165,11 +164,7 @@ export function TransferListItem({
 										disabled={rowPending}
 										key={action.kind}
 										onClick={async () => {
-											await handleTransferLocalAction(transfer.id, action.kind, action.destination, {
-												onCopyPath,
-												onOpen,
-												onReveal,
-											});
+											await runTransferLocalAction(transfer.id, action.kind, action.destination);
 											setSecondaryActionsOpen(false);
 										}}
 									>
@@ -193,7 +188,7 @@ export function TransferListItem({
 						data-transfer-action="retry"
 						data-transfer-id={transfer.id}
 						disabled={rowPending}
-						onClick={async () => onRetry(transfer.id, retryAction.ariaLabel)}
+						onClick={async () => retryTransfer(transfer.id, retryAction.ariaLabel)}
 						type="button"
 						variant="outline"
 					>
@@ -233,23 +228,17 @@ function transferProgress(transfer: TransferItem): { value: number; valueText: s
 	};
 }
 
-type TransferLocalActionHandlers = Pick<TransferDrawerTransferActions, "onCopyPath" | "onOpen" | "onReveal">;
-
-async function handleTransferLocalAction(
+function runTransferLocalAction(
 	id: TransferItem["id"],
 	kind: TransferLocalActionKind,
 	destination: string,
-	actions: TransferLocalActionHandlers,
 ): Promise<void> {
 	switch (kind) {
 		case "copy":
-			await actions.onCopyPath(id, destination);
-			return;
+			return copyTransferLocalPath(id, destination);
 		case "open":
-			await actions.onOpen(id, destination);
-			return;
+			return openTransferLocalPath(id, destination);
 		case "reveal":
-			await actions.onReveal(id, destination);
-			return;
+			return revealTransferLocalPath(id, destination);
 	}
 }

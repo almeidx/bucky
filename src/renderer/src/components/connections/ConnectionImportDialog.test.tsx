@@ -1,13 +1,12 @@
 /* @vitest-environment happy-dom */
-/* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import type { ConnectionDialogState } from "../../state/dialogState.js";
 import { installAppTestHooks } from "../../test/appTestHarness.js";
-import { Dialog } from "../ui/dialog.js";
-import { ConnectionImportDialog } from "./ConnectionImportDialog.js";
+import { renderDialog } from "../dialogs/dialogTestHarness.js";
 
 describe("ConnectionImportDialog", () => {
 	installAppTestHooks();
@@ -15,8 +14,6 @@ describe("ConnectionImportDialog", () => {
 	it("distinguishes source, provider, selection, and unavailable credentials", async () => {
 		const user = userEvent.setup();
 		renderImportDialog({
-			importAwsReadable: true,
-			importRcloneReadable: false,
 			importCandidates: [
 				candidate({ maskedAccessKeyId: "AKIA...VIEW" }),
 				candidate({
@@ -95,27 +92,16 @@ describe("ConnectionImportDialog", () => {
 	});
 });
 
-function renderImportDialog(overrides: Partial<Parameters<typeof ConnectionImportDialog>[0]> = {}): void {
-	render(
-		<Dialog open>
-			<ConnectionImportDialog
-				importAvailable={true}
-				importAwsReadable={true}
-				importCandidates={[]}
-				importLoading={false}
-				importRcloneReadable={true}
-				importReturnToManual={true}
-				importUnavailableMessage=""
-				onAcceptImportHttpWarning={vi.fn(async () => undefined)}
-				onAcceptImportPlaintextWarning={vi.fn(async () => undefined)}
-				onExitImportMode={vi.fn()}
-				onImportCandidate={vi.fn(async () => undefined)}
-				onLoadImports={vi.fn(async () => undefined)}
-				onResetImportFeedback={vi.fn()}
-				{...overrides}
-			/>
-		</Dialog>,
-	);
+// The default snapshot can read AWS CLI profiles and cannot read rclone's.
+function renderImportDialog(patch: Partial<ConnectionDialogState> = {}): void {
+	renderDialog({
+		kind: "connection",
+		importCandidates: [],
+		importLoading: false,
+		importMode: true,
+		importReturnToManual: true,
+		...patch,
+	});
 }
 
 function candidate(overrides: Partial<ImportCandidate> = {}): ImportCandidate {

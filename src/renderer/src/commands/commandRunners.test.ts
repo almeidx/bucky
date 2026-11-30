@@ -1,213 +1,373 @@
-import { describe, expect, it } from "vitest";
-import type { NativeMenuCommand } from "../../../shared/types.js";
-import {
-	activeConnection,
-	activeTab,
-	nativeContext,
-	paletteContext,
-	selectedRows,
-} from "./commandActionRunnersTestHelpers.js";
-import { type NativeMenuCommandRunnerContext, runNativeMenuCommand } from "./nativeMenuCommandRunner.js";
-import { type PaletteCommandRunnerContext, runPaletteCommandAction } from "./usePaletteCommandActions.js";
+/* @vitest-environment happy-dom */
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import type { BuckyApi } from "../../../preload/api.js";
+import type {
+	AppState,
+	BrowseTabState,
+	ConnectionId,
+	NativeMenuCommand,
+	ObjectRow,
+	RendererSnapshot,
+} from "../../../shared/types.js";
+import { pathInputRef } from "../app/focusTargets.js";
+import { isCommandPaletteOpen } from "../state/commandPaletteStore.js";
+import { getDialogState, setDialog } from "../state/dialogStore.js";
+import { setObjectPage } from "../state/objectPageStore.js";
+import { getRendererActiveTab, setRendererSnapshot } from "../state/rendererSnapshotStore.js";
+import { makeSnapshot, makeState } from "../test/appTestFixtures.js";
+import { installMockApi } from "../test/appTestRender.js";
+import { runNativeMenuCommand } from "./nativeMenu.js";
+import { runPaletteAction } from "./paletteActions.js";
 
-type PaletteExpectation = (context: PaletteCommandRunnerContext) => void;
-type NativeExpectation = (context: NativeMenuCommandRunnerContext) => void;
+type Expectation = (api: BuckyApi) => void;
 
-const paletteRoutes: [string, PaletteExpectation][] = [
-	["refresh", (context) => expect(context.refreshPrefix).toHaveBeenCalledWith(activeTab)],
-	["new-tab", (context) => expect(context.openNewTab).toHaveBeenCalledOnce()],
-	["close-tab", (context) => expect(context.closeActiveTab).toHaveBeenCalledOnce()],
-	["focus-path", (context) => expect(context.focusPathInput).toHaveBeenCalledOnce()],
-	["new-connection", (context) => expect(context.openNewConnectionDialog).toHaveBeenCalledOnce()],
-	["add-manual-bucket", (context) => expect(context.openManualBucketDialog).toHaveBeenCalledWith("command-palette")],
+const manifestRow: ObjectRow = {
+	displayName: "manifest.json",
+	id: "object:manifest.json",
+	key: "manifest.json",
+	type: "object",
+};
+const folderRow: ObjectRow = {
+	displayName: "configs",
+	id: "prefix:configs/",
+	key: "configs/",
+	type: "prefix",
+};
+
+let clipboardWrite: Mock<(text: string) => Promise<void>>;
+let pathInput: HTMLInputElement;
+
+beforeEach(() => {
+	clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
+	pathInput = document.createElement("input");
+	document.body.append(pathInput);
+	pathInputRef.current = pathInput;
+});
+
+afterEach(() => {
+	pathInputRef.current = null;
+	document.body.replaceChildren();
+});
+
+interface WorkspaceOptions {
+	layout?: Partial<AppState["layout"]>;
+	rows?: ObjectRow[];
+	selected?: ObjectRow[];
+	snapshot?: (snapshot: RendererSnapshot) => void;
+	tab?: Partial<BrowseTabState>;
+}
+
+/** Puts a loaded tab with a selection into the real stores, behind a mock preload api. */
+function openWorkspace({
+	layout,
+	rows = [manifestRow, folderRow],
+	selected = [manifestRow],
+	snapshot: adjust,
+	tab,
+}: WorkspaceOptions = {}): BuckyApi {
+	const snapshot = makeSnapshot(
+		makeState(
+			{
+				loaded: true,
+				prefix: "logs/",
+				selectedKeys: selected.map((row) => row.key),
+				selectedRowIds: selected.map((row) => row.id),
+				...tab,
+			},
+			layout,
+		),
+	);
+	snapshot.config.defaultDownloadDirectory = "/downloads";
+	adjust?.(snapshot);
+	const api = installMockApi(snapshot);
+	setRendererSnapshot(snapshot);
+	setObjectPage((page) => ({ ...page, rows }));
+	return api;
+}
+
+function activeConnection(): RendererSnapshot["config"]["connections"][number] {
+	return makeSnapshot(makeState()).config.connections[0]!;
+}
+
+const location = { bucket: "example-backups", connectionId: activeConnection().id };
+
+const paletteRoutes: [string, Expectation, WorkspaceOptions?][] = [
+	["refresh", (api) => expect(api.listPrefix).toHaveBeenCalledOnce()],
+	["new-tab", () => expect(getRendererActiveTab()?.id).not.toBe(makeState().activeTabId)],
+	["close-tab", (api) => expect(api.closeTab).toHaveBeenCalledWith(makeState().activeTabId)],
+	["focus-path", () => expect(document.activeElement).toBe(pathInput)],
+	["new-connection", () => expect(getDialogState()).toEqual({ kind: "connection" })],
+	[
+		"add-manual-bucket",
+		() => expect(getDialogState()).toMatchObject({ kind: "manual-bucket", origin: "command-palette" }),
+	],
 	[
 		"edit-active-connection",
-		(context) => {
-			expect(context.openConnectionEditor).toHaveBeenCalledWith(activeConnection);
-			expect(context.openConnectionEditor).toHaveBeenCalledOnce();
+		(api) => {
+			expect(getDialogState()).toMatchObject({ kind: "connection", connection: activeConnection() });
+			expect(api.testConnection).not.toHaveBeenCalled();
 		},
 	],
 	[
 		"test-active-connection",
-		(context) => {
-			expect(context.openConnectionEditor).toHaveBeenCalledWith(activeConnection);
-			expect(context.openConnectionEditor).toHaveBeenCalledOnce();
-			expect(context.testConnectionFromEditor).toHaveBeenCalledWith(activeConnection);
+		(api) => {
+			expect(getDialogState()).toMatchObject({ kind: "connection", connection: activeConnection() });
+			expect(api.testConnection).toHaveBeenCalledOnce();
 		},
 	],
-	["import-connections", (context) => expect(context.loadImportCandidates).toHaveBeenCalledOnce()],
-	["toggle-inspector", (context) => expect(context.toggleInspector).toHaveBeenCalledOnce()],
-	["toggle-transfers", (context) => expect(context.toggleTransferDrawer).toHaveBeenCalledOnce()],
-	["refresh-buckets", (context) => expect(context.refreshBuckets).toHaveBeenCalledWith(activeConnection)],
-	["open-diagnostics", (context) => expect(context.setDiagnosticsOpen).toHaveBeenCalledWith(true)],
-	["close-diagnostics", (context) => expect(context.setDiagnosticsOpen).toHaveBeenCalledWith(false)],
-	["download", (context) => expect(context.requestDownload).toHaveBeenCalledWith()],
-	["download-options", (context) => expect(context.requestDownload).toHaveBeenCalledWith(true)],
-	["upload", (context) => expect(context.requestUpload).toHaveBeenCalledOnce()],
-	["delete-selection", (context) => expect(context.requestDelete).toHaveBeenCalledOnce()],
-	["rename-selection", (context) => expect(context.openRenameDialog).toHaveBeenCalledOnce()],
-	["copy-selection", (context) => expect(context.openCopySelectionDialog).toHaveBeenCalledWith(selectedRows)],
-	["preview-object", (context) => expect(context.previewObject).toHaveBeenCalledWith("manifest.json")],
-	["edit-tags", (context) => expect(context.openTagsDialog).toHaveBeenCalledWith("manifest.json")],
-	["edit-metadata", (context) => expect(context.openMetadataDialog).toHaveBeenCalledWith("manifest.json")],
-	["presign-object", (context) => expect(context.openPresignDialog).toHaveBeenCalledWith("manifest.json")],
-	["select-all", (context) => expect(context.selectAllLoaded).toHaveBeenCalledOnce()],
-	["copy-key", (context) => expect(context.copySelection).toHaveBeenCalledWith("key")],
-	["copy-uri", (context) => expect(context.copySelection).toHaveBeenCalledWith("uri")],
+	["import-connections", (api) => expect(api.importCandidates).toHaveBeenCalledOnce()],
+	[
+		"toggle-inspector",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: false })),
+	],
+	[
+		"toggle-transfers",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ transferDrawerOpen: false })),
+	],
+	["refresh-buckets", (api) => expect(vi.mocked(api.listBuckets).mock.lastCall?.[0]).toBe(activeConnection().id)],
+	[
+		"open-diagnostics",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ diagnosticsOpen: true })),
+	],
+	[
+		"close-diagnostics",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ diagnosticsOpen: false })),
+		{ layout: { diagnosticsOpen: true } },
+	],
+	[
+		"download",
+		(api) => {
+			expect(api.localPathExists).toHaveBeenCalledOnce();
+			expect(api.startDownload).toHaveBeenCalledOnce();
+		},
+	],
+	[
+		"download-options",
+		(api) => {
+			expect(getDialogState().kind).toBe("download");
+			expect(api.startDownload).not.toHaveBeenCalled();
+		},
+	],
+	["upload", (api) => expect(api.chooseUploadPaths).toHaveBeenCalledOnce()],
+	[
+		"delete-selection",
+		() => expect(getDialogState()).toMatchObject({ kind: "confirm-delete", keys: ["manifest.json"] }),
+	],
+	[
+		"rename-selection",
+		() => expect(getDialogState()).toMatchObject({ kind: "rename", operation: "move", rows: [manifestRow] }),
+	],
+	[
+		"copy-selection",
+		() => expect(getDialogState()).toMatchObject({ kind: "rename", operation: "copy", rows: [manifestRow] }),
+	],
+	[
+		"preview-object",
+		(api) => expect(api.preview).toHaveBeenCalledWith(expect.objectContaining({ key: "manifest.json" })),
+	],
+	["edit-tags", () => expect(getDialogState()).toMatchObject({ kind: "tags", key: "manifest.json" })],
+	["edit-metadata", () => expect(getDialogState()).toMatchObject({ kind: "metadata", key: "manifest.json" })],
+	["presign-object", () => expect(getDialogState()).toMatchObject({ kind: "presign", key: "manifest.json" })],
+	[
+		"select-all",
+		() => expect(getRendererActiveTab()?.selectedRowIds).toEqual([manifestRow.id, folderRow.id]),
+		{ selected: [] },
+	],
+	["copy-key", () => expect(clipboardWrite).toHaveBeenCalledWith("manifest.json")],
+	["copy-uri", () => expect(clipboardWrite).toHaveBeenCalledWith("s3://example-backups/manifest.json")],
 	[
 		"calculate-folder-size",
-		(context) =>
-			expect(context.calculateFolderSize).toHaveBeenCalledWith(selectedRows, {
-				tabId: activeTab.id,
-				connectionId: activeTab.connectionId,
-				bucket: activeTab.bucket,
-				prefix: activeTab.prefix,
-			}),
+		(api) => expect(api.calculateFolderSize).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+		{ selected: [folderRow] },
 	],
-	["connection:connection-2", (context) => expect(context.selectConnection).toHaveBeenCalledWith("connection-2")],
-	["bucket:archive", (context) => expect(context.chooseBucket).toHaveBeenCalledWith("archive")],
-	["jump:logs/2026/", (context) => expect(context.jumpPath).toHaveBeenCalledWith("logs/2026/")],
-];
-
-const paletteGuards: [string, PaletteExpectation][] = [
-	["refresh-buckets", (context) => expect(context.refreshBuckets).not.toHaveBeenCalled()],
-	["edit-active-connection", (context) => expect(context.openConnectionEditor).not.toHaveBeenCalled()],
 	[
-		"test-active-connection",
-		(context) => {
-			expect(context.openConnectionEditor).not.toHaveBeenCalled();
-			expect(context.testConnectionFromEditor).not.toHaveBeenCalled();
+		"connection:connection-2",
+		() => expect(getRendererActiveTab()?.connectionId).toBe("connection-2"),
+		{
+			snapshot: (snapshot) => {
+				snapshot.config.connections.push({ ...activeConnection(), id: "connection-2" as ConnectionId });
+			},
 		},
 	],
-	["import-connections", (context) => expect(context.loadImportCandidates).not.toHaveBeenCalled()],
-	["preview-object", (context) => expect(context.previewObject).not.toHaveBeenCalled()],
-	["edit-tags", (context) => expect(context.openTagsDialog).not.toHaveBeenCalled()],
-	["edit-metadata", (context) => expect(context.openMetadataDialog).not.toHaveBeenCalled()],
-	["presign-object", (context) => expect(context.openPresignDialog).not.toHaveBeenCalled()],
-	["copy-key", (context) => expect(context.copySelection).not.toHaveBeenCalled()],
-	["copy-uri", (context) => expect(context.copySelection).not.toHaveBeenCalled()],
-	["calculate-folder-size", (context) => expect(context.calculateFolderSize).not.toHaveBeenCalled()],
+	["bucket:archive", () => expect(getRendererActiveTab()?.bucket).toBe("archive")],
+	["jump:logs/2026/", (api) => expect(vi.mocked(api.directJump).mock.lastCall).toContain("logs/2026/")],
 ];
 
-const nativeRoutes: [NativeMenuCommand, NativeExpectation][] = [
-	["command-palette", (context) => expect(context.openCommandPalette).toHaveBeenCalledOnce()],
-	["new-connection", (context) => expect(context.openNewConnectionDialog).toHaveBeenCalledOnce()],
-	["edit-connection", (context) => expect(context.openConnectionEditor).toHaveBeenCalledWith(activeConnection)],
-	["import-connections", (context) => expect(context.loadImportCandidates).toHaveBeenCalledOnce()],
-	["new-tab", (context) => expect(context.openNewTab).toHaveBeenCalledOnce()],
-	["close-tab", (context) => expect(context.closeActiveTab).toHaveBeenCalledOnce()],
-	["download", (context) => expect(context.requestDownload).toHaveBeenCalledOnce()],
-	["upload", (context) => expect(context.requestUpload).toHaveBeenCalledOnce()],
-	["copy-key", (context) => expect(context.copySelection).toHaveBeenCalledWith("key", selectedRows)],
-	["copy-uri", (context) => expect(context.copySelection).toHaveBeenCalledWith("uri", selectedRows)],
-	["rename-selection", (context) => expect(context.openSingleObjectRename).toHaveBeenCalledOnce()],
-	["delete-selection", (context) => expect(context.requestDelete).toHaveBeenCalledOnce()],
-	["select-all", (context) => expect(context.selectAllLoaded).toHaveBeenCalledOnce()],
-	["toggle-inspector", (context) => expect(context.toggleInspector).toHaveBeenCalledOnce()],
-	["toggle-transfers", (context) => expect(context.toggleTransferDrawer).toHaveBeenCalledOnce()],
-	["toggle-diagnostics", (context) => expect(context.setDiagnosticsOpen).toHaveBeenCalledWith(false)],
-	["back", (context) => expect(context.navigateHistory).toHaveBeenCalledWith("back")],
-	["forward", (context) => expect(context.navigateHistory).toHaveBeenCalledWith("forward")],
-	["up", (context) => expect(context.navigateUp).toHaveBeenCalledOnce()],
-	["focus-path", (context) => expect(context.focusPathInput).toHaveBeenCalledOnce()],
-	["refresh", (context) => expect(context.refreshPrefix).toHaveBeenCalledWith(activeTab)],
+const paletteGuards: [string, Expectation][] = [
+	["refresh-buckets", (api) => expect(api.listBuckets).not.toHaveBeenCalled()],
+	["edit-active-connection", () => expect(getDialogState().kind).toBe("none")],
+	[
+		"test-active-connection",
+		(api) => {
+			expect(getDialogState().kind).toBe("none");
+			expect(api.testConnection).not.toHaveBeenCalled();
+		},
+	],
+	["import-connections", (api) => expect(api.importCandidates).not.toHaveBeenCalled()],
+	["preview-object", (api) => expect(api.preview).not.toHaveBeenCalled()],
+	["edit-tags", (api) => expect(api.headObject).not.toHaveBeenCalled()],
+	["edit-metadata", (api) => expect(api.headObject).not.toHaveBeenCalled()],
+	["presign-object", (api) => expect(api.headObject).not.toHaveBeenCalled()],
+	["copy-key", () => expect(clipboardWrite).not.toHaveBeenCalled()],
+	["copy-uri", () => expect(clipboardWrite).not.toHaveBeenCalled()],
+	["calculate-folder-size", (api) => expect(api.calculateFolderSize).not.toHaveBeenCalled()],
 ];
 
-const nativeGuards: [NativeMenuCommand, NativeExpectation][] = [
-	["edit-connection", (context) => expect(context.openConnectionEditor).not.toHaveBeenCalled()],
-	["import-connections", (context) => expect(context.loadImportCandidates).not.toHaveBeenCalled()],
-	["toggle-diagnostics", (context) => expect(context.setDiagnosticsOpen).not.toHaveBeenCalled()],
-	["refresh", (context) => expect(context.refreshPrefix).not.toHaveBeenCalled()],
+const nativeRoutes: [NativeMenuCommand, Expectation, WorkspaceOptions?][] = [
+	["command-palette", () => expect(isCommandPaletteOpen()).toBe(true)],
+	["new-connection", () => expect(getDialogState()).toEqual({ kind: "connection" })],
+	[
+		"edit-connection",
+		() => expect(getDialogState()).toMatchObject({ kind: "connection", connection: activeConnection() }),
+	],
+	["import-connections", (api) => expect(api.importCandidates).toHaveBeenCalledOnce()],
+	["new-tab", () => expect(getRendererActiveTab()?.id).not.toBe(makeState().activeTabId)],
+	["close-tab", (api) => expect(api.closeTab).toHaveBeenCalledWith(makeState().activeTabId)],
+	["download", (api) => expect(api.startDownload).toHaveBeenCalledOnce()],
+	["upload", (api) => expect(api.chooseUploadPaths).toHaveBeenCalledOnce()],
+	["copy-key", () => expect(clipboardWrite).toHaveBeenCalledWith("manifest.json")],
+	["copy-uri", () => expect(clipboardWrite).toHaveBeenCalledWith("s3://example-backups/manifest.json")],
+	[
+		"rename-selection",
+		() =>
+			expect(getDialogState()).toMatchObject({ kind: "rename", operation: "move", singleObjectName: "manifest.json" }),
+	],
+	[
+		"delete-selection",
+		() => expect(getDialogState()).toMatchObject({ kind: "confirm-delete", keys: ["manifest.json"] }),
+	],
+	[
+		"select-all",
+		() => expect(getRendererActiveTab()?.selectedRowIds).toEqual([manifestRow.id, folderRow.id]),
+		{ selected: [] },
+	],
+	[
+		"toggle-inspector",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: false })),
+	],
+	[
+		"toggle-transfers",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ transferDrawerOpen: false })),
+	],
+	[
+		"toggle-diagnostics",
+		(api) => expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ diagnosticsOpen: true })),
+	],
+	[
+		"back",
+		() => expect(getRendererActiveTab()?.prefix).toBe("older/"),
+		{ tab: { historyBack: [{ ...location, prefix: "older/" }] } },
+	],
+	[
+		"forward",
+		() => expect(getRendererActiveTab()?.prefix).toBe("newer/"),
+		{ tab: { historyForward: [{ ...location, prefix: "newer/" }] } },
+	],
+	["up", () => expect(getRendererActiveTab()?.prefix).toBe("")],
+	["focus-path", () => expect(document.activeElement).toBe(pathInput)],
+	["refresh", (api) => expect(api.listPrefix).toHaveBeenCalledOnce()],
 ];
 
-const nativeTransientSurfaceGuards: [NativeMenuCommand, NativeExpectation][] = [
-	["command-palette", (context) => expect(context.openCommandPalette).not.toHaveBeenCalled()],
-	["close-tab", (context) => expect(context.closeActiveTab).not.toHaveBeenCalled()],
-	["refresh", (context) => expect(context.refreshPrefix).not.toHaveBeenCalled()],
-	["toggle-inspector", (context) => expect(context.toggleInspector).not.toHaveBeenCalled()],
+const nativeGuards: [NativeMenuCommand, Expectation][] = [
+	["edit-connection", () => expect(getDialogState().kind).toBe("none")],
+	["import-connections", (api) => expect(api.importCandidates).not.toHaveBeenCalled()],
+	["toggle-diagnostics", (api) => expect(api.setLayout).not.toHaveBeenCalled()],
+	["refresh", (api) => expect(api.listPrefix).not.toHaveBeenCalled()],
+];
+
+const nativeTransientSurfaceGuards: [NativeMenuCommand, Expectation][] = [
+	["command-palette", () => expect(isCommandPaletteOpen()).toBe(false)],
+	["close-tab", (api) => expect(api.closeTab).not.toHaveBeenCalled()],
+	["refresh", (api) => expect(api.listPrefix).not.toHaveBeenCalled()],
+	["toggle-inspector", (api) => expect(api.setLayout).not.toHaveBeenCalled()],
 ];
 
 describe("palette command routing", () => {
-	it.each(paletteRoutes)("routes %s through current context", async (value, expectRouted) => {
-		const context = paletteContext();
+	it.each(paletteRoutes)("routes %s to its action for the current workspace", async (value, expectRouted, options) => {
+		const api = openWorkspace(options);
 
-		await runPaletteCommandAction(context, value);
+		await runPaletteAction(value);
 
-		expectRouted(context);
+		expectRouted(api);
 	});
 });
 
 describe("palette command guards", () => {
 	it.each(paletteGuards)("leaves %s inert without required active state", async (value, expectInert) => {
-		const context = paletteContext({
-			activeConnection: undefined,
-			activeTab: { ...activeTab, bucket: undefined },
-			importAvailable: false,
-			selectedRows: [],
+		const api = openWorkspace({
+			selected: [],
+			snapshot: (snapshot) => {
+				snapshot.config.connections = [];
+				snapshot.capabilities.importAwsReadable = false;
+			},
+			tab: { bucket: undefined },
 		});
 
-		await runPaletteCommandAction(context, value);
+		await runPaletteAction(value);
 
-		expectInert(context);
+		expectInert(api);
 	});
 
 	it("leaves palette refresh inert without an active tab", async () => {
-		const context = paletteContext({ activeTab: undefined });
+		const api = openWorkspace({
+			snapshot: (snapshot) => {
+				snapshot.state = { ...snapshot.state, activeTabId: undefined, tabs: [] };
+			},
+		});
 
-		await runPaletteCommandAction(context, "refresh");
+		await runPaletteAction("refresh");
 
-		expect(context.refreshPrefix).not.toHaveBeenCalled();
+		expect(api.listPrefix).not.toHaveBeenCalled();
 	});
 
 	it("does not copy a native S3 URI without a bucket", async () => {
-		const context = nativeContext({ activeTab: { ...activeTab, bucket: undefined } });
+		openWorkspace({ tab: { bucket: undefined } });
 
-		await runNativeMenuCommand(context, "copy-uri");
+		await runNativeMenuCommand("copy-uri");
 
-		expect(context.copySelection).not.toHaveBeenCalled();
+		expect(clipboardWrite).not.toHaveBeenCalled();
 	});
 });
 
 describe("native menu command routing", () => {
-	it.each(nativeRoutes)("routes %s through current context", async (command, expectRouted) => {
-		const context = nativeContext();
+	it.each(nativeRoutes)("routes %s to its action for the current workspace", async (command, expectRouted, options) => {
+		const api = openWorkspace(options);
 
-		await runNativeMenuCommand(context, command);
+		await runNativeMenuCommand(command);
 
-		expectRouted(context);
-	});
-
-	it("opens diagnostics when the native diagnostics panel is closed", async () => {
-		const context = nativeContext({ diagnosticsOpen: false });
-
-		await runNativeMenuCommand(context, "toggle-diagnostics");
-
-		expect(context.setDiagnosticsOpen).toHaveBeenCalledWith(true);
+		expectRouted(api);
 	});
 });
 
 describe("native menu command guards", () => {
 	it.each(nativeGuards)("leaves unavailable %s inert", async (command, expectInert) => {
-		const context = nativeContext({
-			activeConnection: undefined,
-			activeTab: undefined,
-			diagnosticsOpen: undefined,
-			importAvailable: false,
-		});
+		const api = installMockApi();
 
-		await runNativeMenuCommand(context, command);
+		await runNativeMenuCommand(command);
 
-		expectInert(context);
+		expectInert(api);
 	});
 
 	it.each(nativeTransientSurfaceGuards)(
 		"leaves %s inert while a transient surface is open",
 		async (command, expectInert) => {
-			const context = nativeContext({ transientSurfaceOpen: true });
+			const api = openWorkspace();
+			setDialog({ kind: "connection" });
 
-			await runNativeMenuCommand(context, command);
+			await runNativeMenuCommand(command);
 
-			expectInert(context);
+			expectInert(api);
 		},
 	);
+
+	// Diagnostics is itself a transient surface, so the native toggle can open
+	// the panel but never reaches it to close it.
+	it("leaves toggle-diagnostics inert while diagnostics is open", async () => {
+		const api = openWorkspace({ layout: { diagnosticsOpen: true } });
+
+		await runNativeMenuCommand("toggle-diagnostics");
+
+		expect(api.setLayout).not.toHaveBeenCalled();
+	});
 });

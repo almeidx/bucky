@@ -3,6 +3,7 @@ import type { BrowseTabState } from "../../../../shared/types.js";
 import { jumpPath } from "../../app/direct-jump/directJump.js";
 import { requestLoadAll } from "../../app/load-all/loadAll.js";
 import { navigateHistory, navigateUp } from "../browser/navigation/browserNavigation.js";
+import { openCreateObjectDialog } from "../browser/object-actions/create/objectCreation.js";
 import { requestUpload } from "../transfers/uploadActions.js";
 import {
 	activateTabFromStrip,
@@ -16,10 +17,7 @@ import { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer } from "./wor
 import { cancelLoadAll, refreshOrCancelRefresh, useDebouncedFilterText } from "./workspaceToolbarActions.js";
 
 // TRANSITIONAL(untangle): remove with app/controller
-export interface WorkspaceTopBarActionsOptions {
-	openCreateObjectDialog: (kind: "folder" | "text-file") => void;
-	updateFilterText: (filterText: string) => Promise<void>;
-}
+export type WorkspaceTopBarActionsOptions = unknown;
 
 // TRANSITIONAL(untangle): remove with app/controller
 export interface WorkspaceTopBarActions {
@@ -45,10 +43,7 @@ export interface WorkspaceTopBarActions {
 }
 
 // TRANSITIONAL(untangle): remove with app/controller
-export function useWorkspaceTopBarActions({
-	openCreateObjectDialog,
-	updateFilterText,
-}: WorkspaceTopBarActionsOptions): WorkspaceTopBarActions {
+export function useWorkspaceTopBarActions(_options?: unknown): WorkspaceTopBarActions {
 	return {
 		activatingTabId: useActivatingTabId(),
 		creatingNewTab: useCreatingNewTab(),
@@ -56,7 +51,7 @@ export function useWorkspaceTopBarActions({
 		onCancelLoadAll: cancelLoadAll,
 		onCloseTab: closeTab,
 		onCloseTabAuxClick: closeTabFromAuxClick,
-		onFilterTextChange: useDebouncedFilterText(updateFilterText),
+		onFilterTextChange: useDebouncedFilterText(),
 		onNavigateHistory: (direction) => void navigateHistory(direction),
 		onNewFolder: () => openCreateObjectDialog("folder"),
 		onNewTextFile: () => openCreateObjectDialog("text-file"),

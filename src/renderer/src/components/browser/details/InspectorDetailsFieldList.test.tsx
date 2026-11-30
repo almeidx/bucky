@@ -1,19 +1,19 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InspectorDetailsFieldList } from "./InspectorDetailsFieldList.js";
 
 afterEach(() => {
 	cleanup();
+	vi.restoreAllMocks();
 });
 
 describe("InspectorDetailsFieldList", () => {
 	it("renders scalar inspector fields as compact table rows", () => {
-		const onCopyField = vi.fn<(field: { label: string; value: string }) => void>();
 		const { container, getByRole } = render(
 			<InspectorDetailsFieldList
-				onCopyField={onCopyField}
 				sections={[
 					{
 						id: "overview",
@@ -48,10 +48,8 @@ describe("InspectorDetailsFieldList", () => {
 	});
 
 	it("keeps addresses, integrity values, and provider data in the breakable item presentation", () => {
-		const onCopyField = vi.fn<(field: { label: string; value: string }) => void>();
 		const { container, getByRole } = render(
 			<InspectorDetailsFieldList
-				onCopyField={onCopyField}
 				sections={[
 					{
 						id: "address",
@@ -98,11 +96,11 @@ describe("InspectorDetailsFieldList", () => {
 		expect(textFor(container, '[data-slot="item-description"]')).toEqual(["User metadata", "Tags"]);
 	});
 
-	it("copies copyable field values and skips non-copyable prose rows", () => {
-		const onCopyField = vi.fn<(field: { label: string; value: string }) => void>();
+	it("copies copyable field values and skips non-copyable prose rows", async () => {
+		const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+		const copied = vi.spyOn(toast, "success").mockImplementation(() => "toast-id");
 		const { getByRole, queryByRole } = render(
 			<InspectorDetailsFieldList
-				onCopyField={onCopyField}
 				sections={[
 					{
 						id: "integrity",
@@ -123,7 +121,8 @@ describe("InspectorDetailsFieldList", () => {
 		fireEvent.click(getByRole("button", { name: "Integrity" }));
 		fireEvent.click(getByRole("button", { name: "Copy ETag" }));
 
-		expect(onCopyField).toHaveBeenCalledWith({ label: "ETag", value: '"d41d8cd98f00b204e9800998ecf8427e"' });
+		expect(writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"');
+		await vi.waitFor(() => expect(copied).toHaveBeenCalledWith("ETag copied"));
 		expect(queryByRole("button", { name: "Copy ETag note" })).not.toBeInTheDocument();
 	});
 });

@@ -3,7 +3,7 @@ import { KeyRound } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import type { PresignResult } from "../../../../shared/types.js";
+import type { PresignDialogState } from "../../state/dialogState.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
@@ -14,32 +14,11 @@ import { PresignDialogFields } from "./PresignDialogFields.js";
 import { PresignDialogResult } from "./PresignDialogResult.js";
 import { presignExpiryErrorMessage, usePresignDialogForm } from "./usePresignDialogForm.js";
 
-export function PresignDialog({
-	bucket,
-	expires,
-	error,
-	filename,
-	objectKey,
-	requestRevision,
-	result,
-	confirmPresign,
-	copyPresignedUrl,
-	onExpiresChange,
-	onFilenameChange,
-}: {
-	bucket: string;
-	expires: number;
-	error?: string;
-	filename: string;
-	objectKey: string;
-	requestRevision?: number;
-	result?: PresignResult;
-	confirmPresign: () => void | Promise<void>;
-	copyPresignedUrl: (url: string) => void;
-	onExpiresChange: (expires: number) => void;
-	onFilenameChange: (filename: string) => void;
-}): ReactElement {
-	const form = usePresignDialogForm({ confirmPresign, expires, filename });
+export function PresignDialog({ dialog }: { dialog: PresignDialogState }): ReactElement {
+	const { error, result } = dialog;
+	const bucket = dialog.source.bucket;
+	const objectKey = dialog.key;
+	const form = usePresignDialogForm({ expires: dialog.expires, filename: dialog.filename });
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const submitButtonRef = useRef<HTMLButtonElement>(null);
 	const wasSubmitting = useRef(false);
@@ -83,13 +62,8 @@ export function PresignDialog({
 						},
 					]}
 				/>
-				<PresignDialogResult announcementKey={requestRevision} result={result} copyPresignedUrl={copyPresignedUrl} />
-				<PresignDialogFields
-					disabled={isSubmitting}
-					form={form}
-					onExpiresChange={onExpiresChange}
-					onFilenameChange={onFilenameChange}
-				/>
+				<PresignDialogResult announcementKey={dialog.requestRevision} result={result} />
+				<PresignDialogFields disabled={isSubmitting} dialog={dialog} form={form} />
 			</DialogScrollableBody>
 			<DialogFormFooter>
 				<DialogFormCancelButton disabled={isSubmitting} />

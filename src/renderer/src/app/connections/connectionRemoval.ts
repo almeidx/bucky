@@ -1,6 +1,7 @@
 import type { AppState, BrowseTabState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import { clearBrowserSelection } from "../../components/browser/cleanup/browserCleanup.js";
 import { updateActiveTab } from "../../components/browser/view-state/viewState.js";
+import { selectConnection } from "../../components/chrome/sidebarNavigation.js";
 import { setBuckets } from "../../state/bucketListStore.js";
 import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
 import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
@@ -28,12 +29,10 @@ export interface ConnectionRemovalFollowUpInput {
 
 /**
  * Removes the connection named by the open confirmation dialog. When the
- * active tab was browsing it, the tab moves to the first remaining connection
- * through `selectConnection`, or is emptied when none remains.
+ * active tab was browsing it, the tab moves to the first remaining connection,
+ * or is emptied when none remains.
  */
-export async function confirmRemoveConnection(
-	selectConnection: (connectionId: ConnectionId) => Promise<void>,
-): Promise<void> {
+export async function confirmRemoveConnection(): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "confirm-remove-connection") {
 		return;

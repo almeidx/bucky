@@ -3,7 +3,11 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { File, Folder, TriangleAlert, Upload } from "lucide-react";
 import { type ReactElement, useEffect, useRef } from "react";
 import type { LocalUploadEntry, UploadRequest } from "../../../../shared/types.js";
-import { formatS3UriForDisplay, pluralize } from "../../formatters.js";
+import { pluralize } from "../../formatters/countFormatters.js";
+import { formatS3UriForDisplay } from "../../formatters/objectDetailFormatters.js";
+import { isSameUploadDialog } from "../../state/dialogSourceComparisons.js";
+import { setDialog, type UploadDialogState } from "../../state/dialogStore.js";
+import { confirmUpload } from "../transfers/uploadActions.js";
 import {
 	normalizedRemoteUploadPrefix,
 	remoteUploadKeyForLocalPath,
@@ -26,24 +30,10 @@ const UPLOAD_REVIEW_ITEM_LIMIT = 6;
 const UPLOAD_COLLISION_GROUP_LIMIT = 3;
 const UPLOAD_COLLISION_SOURCE_LIMIT = 3;
 
-export function UploadDialog({
-	bucket,
-	conflictPolicy,
-	entries,
-	error,
-	prefix,
-	confirmUpload,
-	onConflictPolicyChange,
-}: {
-	bucket: string;
-	conflictPolicy: UploadRequest["conflictPolicy"];
-	entries: LocalUploadEntry[];
-	error?: string;
-	prefix: string;
-	confirmUpload: () => void | Promise<void>;
-	onConflictPolicyChange: (policy: UploadRequest["conflictPolicy"]) => void;
-}): ReactElement {
-	const form = useUploadDialogForm({ conflictPolicy, confirmUpload });
+export function UploadDialog({ dialog }: { dialog: UploadDialogState }): ReactElement {
+	const { conflictPolicy, entries, error, prefix } = dialog;
+	const bucket = dialog.source.bucket;
+	const form = useUploadDialogForm(conflictPolicy);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const formRef = useRef<HTMLFormElement>(null);
 	const submitButtonRef = useRef<HTMLButtonElement>(null);
@@ -107,7 +97,11 @@ export function UploadDialog({
 									onChange={(event) => {
 										const policy = event.currentTarget.value as UploadRequest["conflictPolicy"];
 										field.handleChange(policy);
-										onConflictPolicyChange(policy);
+										setDialog((current) =>
+											current.kind === "upload" && isSameUploadDialog(current, dialog)
+												? { ...current, conflictPolicy: policy }
+												: current,
+										);
 									}}
 								>
 									<NativeSelectOption value="overwrite">Overwrite remote objects</NativeSelectOption>
@@ -248,12 +242,7 @@ export interface UploadDialogFormValues {
 	conflictPolicy: UploadRequest["conflictPolicy"];
 }
 
-interface UseUploadDialogFormOptions {
-	conflictPolicy: UploadRequest["conflictPolicy"];
-	confirmUpload: () => void | Promise<void>;
-}
-
-function useUploadDialogForm({ conflictPolicy, confirmUpload }: UseUploadDialogFormOptions) {
+function useUploadDialogForm(conflictPolicy: UploadRequest["conflictPolicy"]) {
 	const form = useForm({
 		defaultValues: uploadDialogFormValues(conflictPolicy),
 		onSubmit: async () => {

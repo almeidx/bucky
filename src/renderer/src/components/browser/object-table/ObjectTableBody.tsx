@@ -17,9 +17,6 @@ export interface ObjectTableBodyProps {
 	virtualized: boolean;
 	virtualRowsToRender: readonly ObjectTableVirtualRow[];
 	measureElement: (element: HTMLTableRowElement | null) => void;
-	onOpenRow: (row: ObjectRow) => void;
-	onRowAuxClick: (row: ObjectRow, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowContextMenu: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
 	onRowSelect: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
@@ -34,9 +31,6 @@ export function ObjectTableBody({
 	virtualized,
 	virtualRowsToRender,
 	measureElement,
-	onOpenRow,
-	onRowAuxClick,
-	onRowContextMenu,
 	onRowSelect,
 }: ObjectTableBodyProps): ReactElement {
 	return (
@@ -58,9 +52,6 @@ export function ObjectTableBody({
 						rowModel={rowModel}
 						selected={selectedRowIds.has(row.id)}
 						virtualized={virtualized}
-						onOpenRow={onOpenRow}
-						onRowAuxClick={onRowAuxClick}
-						onRowContextMenu={onRowContextMenu}
 						onRowSelect={onRowSelect}
 					/>
 				);

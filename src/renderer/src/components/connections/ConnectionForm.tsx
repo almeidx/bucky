@@ -1,45 +1,30 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { cn } from "#lib/utils";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { saveConnection } from "../../app/connections/connectionEditor.js";
+import type { ConnectionDialogState } from "../../state/dialogState.js";
 import { useRendererKeyringAvailable } from "../../state/rendererSnapshotStore.js";
-import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
-import { ConnectionFormContent } from "./ConnectionFormContent.js";
+import { DialogFormHeaderGroup } from "../dialogs/DialogFormHeaderGroup.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { ScrollArea } from "../ui/scroll-area.js";
+import { ConnectionFormActions } from "./ConnectionFormActions.js";
+import { ConnectionFormFieldGroups } from "./ConnectionFormFieldGroups.js";
 import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
-import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
-import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js";
+import type { ConnectionFormValues } from "./connectionFormTypes.js";
+import { type ConnectionFormSecurityOptions, connectionFormViewState } from "./connectionFormViewState.js";
+import { providerDisplayName } from "./connectionHelpers.js";
 import { ConnectionImportDialog } from "./ConnectionImportDialog.js";
+import { ConnectionImportSection } from "./ConnectionImportSection.js";
+import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
 import { useConnectionForm } from "./useConnectionForm.js";
 
-export function ConnectionForm({
-	announceValidation,
-	connection,
-	error,
-	importAvailable,
-	importAwsReadable,
-	importCandidates,
-	importError,
-	importHttpWarningCandidate,
-	importPlaintextCandidate,
-	importMode,
-	importRcloneReadable,
-	importReturnToManual,
-	importLoading,
-	importUnavailableMessage,
-	importingCandidateId,
-	plaintextConsentRequired,
-	testing,
-	validation,
-	validationRefreshError,
-	onAcceptImportHttpWarning,
-	onAcceptImportPlaintextWarning,
-	onImportCandidate,
-	onExitImportMode,
-	onLoadImports,
-	onResetImportFeedback,
-	onSubmit,
-	onTest,
-	onRemove,
-}: ConnectionFormProps): ReactElement {
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role -- The focusable group is the keyboard scroll target inside the stock Base ScrollArea. */
+
+export function ConnectionForm({ dialog }: { dialog: ConnectionDialogState }): ReactElement {
+	const { connection, plaintextConsentRequired } = dialog;
+	const importMode = dialog.importMode ?? false;
+	const testing = dialog.testing ?? false;
 	const formElementRef = useRef<HTMLFormElement>(null);
 	const previousImportModeRef = useRef(importMode);
 	const [submissionPending, setSubmissionPending] = useState(false);
@@ -51,7 +36,7 @@ export function ConnectionForm({
 			onSubmit: async (values) => {
 				setSubmissionPending(true);
 				try {
-					await onSubmit(values);
+					await saveConnection(values);
 				} finally {
 					setSubmissionPending(false);
 				}
@@ -78,32 +63,12 @@ export function ConnectionForm({
 	}, [importMode]);
 
 	if (importMode) {
-		return (
-			<ConnectionImportDialog
-				importAvailable={importAvailable}
-				importAwsReadable={importAwsReadable}
-				importCandidates={importCandidates}
-				importError={importError}
-				importHttpWarningCandidate={importHttpWarningCandidate}
-				importLoading={importLoading}
-				importPlaintextCandidate={importPlaintextCandidate}
-				importRcloneReadable={importRcloneReadable}
-				importReturnToManual={importReturnToManual}
-				importUnavailableMessage={importUnavailableMessage}
-				importingCandidateId={importingCandidateId}
-				onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-				onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
-				onExitImportMode={onExitImportMode}
-				onImportCandidate={onImportCandidate}
-				onLoadImports={onLoadImports}
-				onResetImportFeedback={onResetImportFeedback}
-			/>
-		);
+		return <ConnectionImportDialog dialog={dialog} />;
 	}
 
 	return (
-		<form.Subscribe selector={(state) => state.isSubmitting}>
-			{(isSubmitting) => (
+		<form.Subscribe selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}>
+			{([values, canSubmit, isSubmitting]) => (
 				<form
 					aria-busy={isSubmitting || testing}
 					className={cn(DIALOG_FORM_LAYOUT_CLASS_NAME, connection && "overflow-clip")}
@@ -117,30 +82,71 @@ export function ConnectionForm({
 						void form.handleSubmit();
 					}}
 				>
-					<ConnectionFormContent
-						announceValidation={announceValidation}
-						connection={connection}
-						error={error}
-						form={form}
-						importAvailable={importAvailable}
-						importUnavailableMessage={importUnavailableMessage}
-						testing={testing}
-						validation={validation}
-						validationRefreshError={validationRefreshError}
-						keyringAvailable={keyringAvailable}
-						plaintextConsentRequired={plaintextConsentRequired}
-						submissionPending={submissionPending}
-						applyProviderTemplate={applyProviderTemplate}
-						markAddressingEdited={markAddressingEdited}
-						markEndpointEdited={markEndpointEdited}
-						markRegionEdited={markRegionEdited}
-						onLoadImports={onLoadImports}
-						onRemove={onRemove}
-						onTest={onTest}
-					/>
+					<DialogFormHeaderGroup error={dialog.error}>
+						<ConnectionFormHeader connection={connection} provider={values.provider} />
+					</DialogFormHeaderGroup>
+					<DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
+						{!connection && <ConnectionImportSection />}
+						<ConnectionFormFieldGroups
+							connection={connection}
+							disabled={submissionPending || testing}
+							form={form}
+							focusPlaintextConsent={plaintextConsentRequired === true}
+							values={values}
+							viewState={connectionFormViewState(values, connection, securityOptions)}
+							applyProviderTemplate={applyProviderTemplate}
+							markAddressingEdited={markAddressingEdited}
+							markEndpointEdited={markEndpointEdited}
+							markRegionEdited={markRegionEdited}
+						/>
+					</DialogScrollableBody>
+					<div className="flex min-h-0 flex-col gap-4">
+						{connection && (
+							<section aria-label="Connection test feedback" className="min-h-0">
+								<ScrollArea className="max-h-[min(12rem,30vh)]" viewportClassName="max-h-[min(12rem,30vh)] pr-3">
+									<div
+										aria-label="Scrollable connection test feedback"
+										className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+										role="group"
+										tabIndex={0}
+									>
+										<ConnectionValidationResult
+											announceValidation={dialog.announceValidation}
+											connection={connection}
+											testing={testing}
+											validation={dialog.validation}
+											validationRefreshError={dialog.validationRefreshError}
+										/>
+									</div>
+								</ScrollArea>
+							</section>
+						)}
+						<ConnectionFormActions
+							canSubmit={canSubmit}
+							connection={connection}
+							isSubmitting={isSubmitting}
+							testing={testing}
+						/>
+					</div>
 				</form>
 			)}
 		</form.Subscribe>
+	);
+}
+
+interface ConnectionFormHeaderProps {
+	connection?: ConnectionMetadata;
+	provider: ConnectionFormValues["provider"];
+}
+
+export function ConnectionFormHeader({ connection, provider }: ConnectionFormHeaderProps): ReactElement {
+	return (
+		<DialogHeader>
+			<DialogTitle>{connection ? "Edit Connection" : "New Connection"}</DialogTitle>
+			<DialogDescription className="sr-only">
+				{connection ? providerDisplayName(provider) : "Configure a storage connection."}
+			</DialogDescription>
+		</DialogHeader>
 	);
 }
 

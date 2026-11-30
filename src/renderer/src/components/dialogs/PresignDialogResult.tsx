@@ -4,20 +4,16 @@ import { DescriptionList } from "#components/DescriptionList";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { PresignResult } from "../../../../shared/types.js";
+import { copyText } from "../../commands/clipboard.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "../ui/input-group.js";
 
 interface PresignDialogResultProps {
 	announcementKey?: number;
 	result?: PresignResult;
-	copyPresignedUrl: (url: string) => void;
 }
 
-export function PresignDialogResult({
-	announcementKey,
-	result,
-	copyPresignedUrl,
-}: PresignDialogResultProps): ReactElement {
+export function PresignDialogResult({ announcementKey, result }: PresignDialogResultProps): ReactElement {
 	return (
 		<>
 			<output
@@ -47,7 +43,7 @@ export function PresignDialogResult({
 								<InputGroupAddon align="block-end">
 									<InputGroupButton
 										aria-label="Copy presigned URL"
-										onClick={() => copyPresignedUrl(result.url)}
+										onClick={() => void copyText("Copy presigned URL", result.url)}
 										type="button"
 									>
 										<Link data-icon="inline-start" />

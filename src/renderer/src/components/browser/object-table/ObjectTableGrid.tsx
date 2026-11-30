@@ -1,29 +1,29 @@
-import {
-	type KeyboardEvent,
-	type ReactElement,
-	type ReactNode,
-	type RefObject,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { useThrottledCallback } from "@tanstack/react-pacer/throttler";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { objectTableRef } from "../../../app/focusTargets.js";
+import { prefetchNextPage } from "../../../app/prefixes/prefixListing.js";
+import { getObjectPage } from "../../../state/objectPageStore.js";
+import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
+import { handleTableKeyDown, selectRow } from "../selection/objectSelection.js";
+import { openWorkspaceContextMenu } from "../shell/browserPanelActions.js";
 import { ObjectTableGridTable, type ObjectTableGridTableProps } from "./ObjectTableGridTable.js";
 import { objectTableCellElementId } from "./objectTableRowPresentationModel.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
-import type { ObjectTableSortColumn } from "./objectTableTypes.js";
 
 interface ObjectTableGridProps extends Omit<
 	ObjectTableGridTableProps,
-	"activeCellElementId" | "activeRowElementId" | "columnCount" | "gridRef" | "onBlur" | "onFocus" | "onKeyDown"
+	| "activeCellElementId"
+	| "activeRowElementId"
+	| "columnCount"
+	| "gridRef"
+	| "onBlur"
+	| "onFocus"
+	| "onKeyDown"
+	| "onRowSelect"
 > {
 	activeRowElementId?: string;
 	activeRowRendered: boolean;
 	emptyState?: ReactNode;
-	focusedTableRef: RefObject<HTMLDivElement | null>;
-	onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-	onScroll: () => void;
-	onWorkspaceContextMenu: (event: React.MouseEvent<HTMLDivElement>) => void;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
 // Deliberate shadcn boundary: TanStack Virtual must own this native table's scroll and
@@ -33,7 +33,6 @@ export function ObjectTableGrid({
 	activeRowElementId,
 	activeRowRendered,
 	emptyState,
-	focusedTableRef,
 	headerGroups,
 	leafColumns,
 	loading,
@@ -41,16 +40,9 @@ export function ObjectTableGrid({
 	sort,
 	tableRows,
 	virtualizer,
-	onKeyDown,
-	onOpenRow,
-	onRowAuxClick,
-	onRowContextMenu,
-	onRowSelect,
-	onScroll,
-	onWorkspaceContextMenu,
-	onSort,
 }: ObjectTableGridProps): ReactElement {
 	const columnCount = leafColumns.length;
+	const prefetchOnScroll = useObjectTablePrefetchScroll();
 	const gridRef = useRef<HTMLTableElement>(null);
 	const [activeColumnIndex, setActiveColumnIndex] = useState(1);
 	const [gridFocused, setGridFocused] = useState(false);
@@ -65,7 +57,7 @@ export function ObjectTableGrid({
 
 	useLayoutEffect(() => {
 		const grid = gridRef.current;
-		const scrollContainer = focusedTableRef.current;
+		const scrollContainer = objectTableRef.current;
 		if (!grid || !scrollContainer) {
 			return;
 		}
@@ -81,11 +73,11 @@ export function ObjectTableGrid({
 		const observer = new ResizeObserver(clampActiveColumn);
 		observer.observe(scrollContainer);
 		return () => observer.disconnect();
-	}, [focusedTableRef, tableRows, virtualizer.virtualRowsToRender]);
+	}, [tableRows, virtualizer.virtualRowsToRender]);
 
 	useLayoutEffect(() => {
 		const grid = gridRef.current;
-		const scrollContainer = focusedTableRef.current;
+		const scrollContainer = objectTableRef.current;
 		if (!grid || !scrollContainer || !candidateActiveCellElementId) {
 			setVisibleActiveCellElementId(undefined);
 			return;
@@ -136,7 +128,7 @@ export function ObjectTableGrid({
 			observer.disconnect();
 			scrollContainer.removeEventListener("scroll", updateVisibleActiveCell);
 		};
-	}, [candidateActiveCellElementId, focusedTableRef, virtualizer.virtualRowsToRender]);
+	}, [candidateActiveCellElementId, virtualizer.virtualRowsToRender]);
 
 	const selectRowAndFocus: ObjectTableGridTableProps["onRowSelect"] = (row, index, event) => {
 		const pointerColumnIndex = objectTablePointerColumnIndex(event);
@@ -144,19 +136,19 @@ export function ObjectTableGrid({
 			setActiveColumnIndex(pointerColumnIndex);
 		}
 		gridRef.current?.focus({ preventScroll: true });
-		onRowSelect(row, index, event);
+		void selectRow(row, index, event);
 	};
 
 	return (
 		<div
 			className="object-table"
 			data-slot="object-table-scroll"
-			ref={focusedTableRef}
-			onContextMenu={onWorkspaceContextMenu}
-			onScroll={onScroll}
+			ref={objectTableRef}
+			onContextMenu={openWorkspaceContextMenu}
+			onScroll={prefetchOnScroll}
 			onWheel={virtualizer.cancelPendingActiveRowReveal}
 		>
-			<ObjectTableSortHeaderTable headerGroups={headerGroups} leafColumns={leafColumns} sort={sort} onSort={onSort} />
+			<ObjectTableSortHeaderTable headerGroups={headerGroups} leafColumns={leafColumns} sort={sort} />
 			<ObjectTableGridTable
 				activeCellElementId={activeCellElementId}
 				activeRowElementId={activeGridRowElementId}
@@ -186,17 +178,65 @@ export function ObjectTableGrid({
 							setActiveColumnIndex((current) => nextObjectTableColumnIndex(current, key, visibleColumnIndices));
 							return;
 						}
-						onKeyDown(event);
+						void handleTableKeyDown(event);
+						if (event.defaultPrevented && isObjectTableVerticalNavigationKey(key)) {
+							virtualizer.requestActiveRowReveal();
+						}
 					}
 				}}
-				onOpenRow={onOpenRow}
-				onRowAuxClick={onRowAuxClick}
-				onRowContextMenu={onRowContextMenu}
 				onRowSelect={selectRowAndFocus}
 			/>
 			{emptyState}
 		</div>
 	);
+}
+
+const OBJECT_TABLE_PREFETCH_THRESHOLD_PX = 320;
+const OBJECT_TABLE_SCROLL_THROTTLE_MS = 50;
+
+/** Scroll handler that loads the next page once per continuation token when the list nears its end. */
+function useObjectTablePrefetchScroll(): () => void {
+	const triggeredPrefetchKeyRef = useRef<string | undefined>(undefined);
+	return useThrottledCallback(
+		() => {
+			const element = objectTableRef.current;
+			if (!element) {
+				return;
+			}
+			const nearEnd =
+				element.scrollTop + element.clientHeight > element.scrollHeight - OBJECT_TABLE_PREFETCH_THRESHOLD_PX;
+			if (!nearEnd) {
+				triggeredPrefetchKeyRef.current = undefined;
+				return;
+			}
+			const key = objectTablePrefetchKey();
+			if (!key || triggeredPrefetchKeyRef.current === key) {
+				return;
+			}
+			triggeredPrefetchKeyRef.current = key;
+			void prefetchNextPage();
+		},
+		{
+			leading: true,
+			trailing: true,
+			wait: OBJECT_TABLE_SCROLL_THROTTLE_MS,
+		},
+	);
+}
+
+function objectTablePrefetchKey(): string | undefined {
+	const page = getObjectPage();
+	const activeTab = getRendererActiveTab();
+	if (!activeTab?.connectionId || !activeTab.bucket || !page.continuationToken || !page.isTruncated || page.loading) {
+		return undefined;
+	}
+	return JSON.stringify([
+		activeTab.id,
+		activeTab.connectionId,
+		activeTab.bucket,
+		activeTab.prefix,
+		page.continuationToken,
+	]);
 }
 
 function objectTablePointerColumnIndex(
@@ -215,6 +255,17 @@ function objectTablePointerColumnIndex(
 }
 
 export type ObjectTableHorizontalNavigationKey = "ArrowLeft" | "ArrowRight";
+
+function isObjectTableVerticalNavigationKey(key: string): boolean {
+	return (
+		key === "ArrowDown" ||
+		key === "ArrowUp" ||
+		key === "End" ||
+		key === "Home" ||
+		key === "PageDown" ||
+		key === "PageUp"
+	);
+}
 
 function isObjectTableHorizontalNavigationKey(key: string): key is ObjectTableHorizontalNavigationKey {
 	return key === "ArrowLeft" || key === "ArrowRight";

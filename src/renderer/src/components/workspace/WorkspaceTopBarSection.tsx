@@ -7,15 +7,12 @@ import {
 	useRendererTransferDrawerOpen,
 } from "../../state/rendererSnapshotStore.js";
 import { usePageListRequest } from "../../state/requestLifecycleStore.js";
-import { WorkspaceTopBar } from "../chrome/WorkspaceTopBar.js";
-import type { WorkspaceProps } from "./workspaceTypes.js";
+import { WorkspaceTabStrip } from "../chrome/WorkspaceTabStrip.js";
+import { WorkspaceToolbar } from "../chrome/WorkspaceToolbar.js";
+import { Separator } from "../ui/separator.js";
+import { SidebarTrigger } from "../ui/sidebar.js";
 
-interface WorkspaceTopBarSectionProps {
-	actions: WorkspaceProps["actions"]["topBar"];
-	refs: Pick<WorkspaceProps["refs"], "filterInputRef" | "pathInputRef">;
-}
-
-export function WorkspaceTopBarSection({ actions, refs }: WorkspaceTopBarSectionProps): ReactElement {
+export function WorkspaceTopBarSection(): ReactElement {
 	const inspectorOpen = useRendererInspectorOpen();
 	const page = useObjectPageState();
 	const pageListRequest = usePageListRequest();
@@ -24,16 +21,21 @@ export function WorkspaceTopBarSection({ actions, refs }: WorkspaceTopBarSection
 	const transferDrawerOpen = useRendererTransferDrawerOpen();
 
 	return (
-		<WorkspaceTopBar
-			activeTab={tab}
-			filterInputRef={refs.filterInputRef}
-			inspectorOpen={inspectorOpen}
-			page={page}
-			pageListRequest={pageListRequest}
-			pathInputRef={refs.pathInputRef}
-			tabs={tabs}
-			transferDrawerOpen={transferDrawerOpen}
-			{...actions}
-		/>
+		<div className="row-start-1">
+			<header aria-label="Workspace controls" className="grid gap-2 px-3.5 py-2.5">
+				<div className="flex min-w-0 items-center gap-2">
+					<SidebarTrigger className="shrink-0" />
+					<WorkspaceTabStrip activeTab={tab} tabs={tabs} />
+				</div>
+				<WorkspaceToolbar
+					activeTab={tab}
+					inspectorOpen={inspectorOpen}
+					page={page}
+					pageListRequest={pageListRequest}
+					transferDrawerOpen={transferDrawerOpen}
+				/>
+			</header>
+			<Separator />
+		</div>
 	);
 }

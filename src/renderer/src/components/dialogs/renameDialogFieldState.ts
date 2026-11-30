@@ -1,10 +1,9 @@
 import { isSameDialogSource } from "../../state/dialogSourceComparisons.js";
-import type { DialogState, DialogStateUpdater, RenameDialogState } from "../../state/dialogStore.js";
+import { type DialogState, type RenameDialogState, setDialog } from "../../state/dialogStore.js";
 import { areObjectRowsEqual } from "../../state/dialogValueComparisons.js";
 import type { RenameDialogFormField, RenameDialogFormValues } from "./useRenameDialogForm.js";
 
 export function updateRenameDialogField<K extends RenameDialogFormField>(
-	setDialog: (update: DialogStateUpdater) => void,
 	dialog: RenameDialogState,
 	field: K,
 	value: RenameDialogFormValues[K],

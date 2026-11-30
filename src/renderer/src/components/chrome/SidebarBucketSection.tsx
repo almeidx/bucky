@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { type ReactElement, useLayoutEffect, useRef } from "react";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { BrowseTabState, BucketSummary, ConnectionMetadata } from "../../../../shared/types.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
@@ -8,17 +9,19 @@ import { SidebarBucketEmptyState } from "./SidebarBucketEmptyState.js";
 import { focusBucketListFallback } from "./sidebarBucketFocus.js";
 import { SidebarBucketList } from "./SidebarBucketList.js";
 import { SidebarBucketNotice } from "./SidebarBucketNotice.js";
+import { buildSidebarBucketNoticeModel, type SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
+import { buildSidebarBucketRowModel, type SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import { SidebarBucketSectionHeader } from "./SidebarBucketSectionHeader.js";
-import { buildSidebarBucketSectionModel } from "./sidebarBucketSectionModel.js";
-import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 
-interface SidebarBucketSectionProps extends SidebarBucketActions, Pick<SidebarConnectionActions, "onEditConnection"> {
+interface SidebarBucketSectionProps {
 	activeConnection?: ConnectionMetadata;
 	activeTab?: BrowseTabState;
 	announceStatus?: boolean;
 	buckets: BucketSummary[];
 	bucketListNotice?: BucketListNotice;
 	bucketSelectionStatus?: string;
+	/** Closes the navigation sheet the section is shown in, when it is shown in one. */
+	closeOverlay?: () => void;
 	openingBucket?: string;
 }
 
@@ -29,13 +32,8 @@ export function SidebarBucketSection({
 	buckets,
 	bucketListNotice,
 	bucketSelectionStatus,
+	closeOverlay,
 	openingBucket,
-	onAddManualBucket,
-	onBucketAuxClick,
-	onBucketContextMenu,
-	onChooseBucket,
-	onEditConnection,
-	onRefreshBuckets,
 }: SidebarBucketSectionProps): ReactElement {
 	const focusedBucketRef = useRef<string | undefined>(undefined);
 	const model = buildSidebarBucketSectionModel({
@@ -63,19 +61,12 @@ export function SidebarBucketSection({
 			<SidebarBucketSectionHeader
 				activeConnection={activeConnection}
 				announceCount={model.announceCount}
+				closeOverlay={closeOverlay}
 				countLabel={model.countLabel}
 				refreshing={model.refreshing}
-				onAddManualBucket={onAddManualBucket}
-				onRefreshBuckets={onRefreshBuckets}
 			/>
 			<SidebarGroupContent className="flex flex-col gap-2">
-				<SidebarBucketNotice
-					activeConnection={activeConnection}
-					notice={model.notice}
-					onAddManualBucket={onAddManualBucket}
-					onEditConnection={onEditConnection}
-					onRefreshBuckets={onRefreshBuckets}
-				/>
+				<SidebarBucketNotice activeConnection={activeConnection} closeOverlay={closeOverlay} notice={model.notice} />
 				{bucketSelectionStatus && (
 					<output aria-label="Bucket selection status" aria-live="polite">
 						<Alert role="presentation" variant="destructive">
@@ -85,26 +76,59 @@ export function SidebarBucketSection({
 					</output>
 				)}
 				{model.showEmpty && activeConnection ? (
-					<SidebarBucketEmptyState
-						activeConnection={activeConnection}
-						onAddManualBucket={onAddManualBucket}
-						onRefreshBuckets={onRefreshBuckets}
-					/>
+					<SidebarBucketEmptyState activeConnection={activeConnection} closeOverlay={closeOverlay} />
 				) : (
 					<SidebarBucketList
 						announceStatus={announceStatus}
 						buckets={buckets}
+						closeOverlay={closeOverlay}
 						loading={model.notice?.kind === "loading"}
 						onBucketFocus={(name) => {
 							focusedBucketRef.current = name;
 						}}
 						rows={model.rows}
-						onBucketAuxClick={onBucketAuxClick}
-						onBucketContextMenu={onBucketContextMenu}
-						onChooseBucket={onChooseBucket}
 					/>
 				)}
 			</SidebarGroupContent>
 		</SidebarGroup>
 	);
+}
+
+export interface SidebarBucketSectionModel {
+	announceCount: boolean;
+	countLabel?: string;
+	notice?: SidebarBucketNoticeModel;
+	refreshing: boolean;
+	rows: SidebarBucketRowModel[];
+	showEmpty: boolean;
+}
+
+export interface SidebarBucketSectionModelOptions {
+	activeBucket?: BrowseTabState["bucket"];
+	buckets: readonly BucketSummary[];
+	bucketListNotice?: BucketListNotice;
+	canRetryNotice: boolean;
+	openingBucket?: string;
+}
+
+export function buildSidebarBucketSectionModel({
+	activeBucket,
+	buckets,
+	bucketListNotice,
+	canRetryNotice,
+	openingBucket,
+}: SidebarBucketSectionModelOptions): SidebarBucketSectionModel {
+	const initialLoading = bucketListNotice?.kind === "loading" && !bucketListNotice.refreshing;
+	const notice = buildSidebarBucketNoticeModel(bucketListNotice, canRetryNotice);
+	return {
+		announceCount: bucketListNotice === undefined,
+		countLabel: initialLoading ? undefined : formatCount(buckets.length),
+		notice:
+			notice?.refreshing && buckets.length > 0
+				? { ...notice, message: "Refreshing buckets; current results remain available." }
+				: notice,
+		refreshing: bucketListNotice?.kind === "loading" && bucketListNotice.refreshing === true,
+		rows: buckets.map((bucket) => buildSidebarBucketRowModel(bucket, activeBucket, openingBucket)),
+		showEmpty: canRetryNotice && bucketListNotice === undefined && buckets.length === 0,
+	};
 }

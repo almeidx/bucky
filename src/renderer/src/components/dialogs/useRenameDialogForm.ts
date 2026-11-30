@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
 import type { RemoteConflictPolicy } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogState.js";
+import { confirmRename } from "./objectRename.js";
 
 export interface RenameDialogFormValues {
 	destinationBucket: string;
@@ -11,12 +12,7 @@ export interface RenameDialogFormValues {
 	typed: string;
 }
 
-interface UseRenameDialogFormOptions {
-	confirmRename: (attempt: RenameDialogState) => void | Promise<void>;
-	dialog: RenameDialogState;
-}
-
-export function useRenameDialogForm({ confirmRename, dialog }: UseRenameDialogFormOptions) {
+export function useRenameDialogForm(dialog: RenameDialogState) {
 	const form = useForm({
 		defaultValues: renameDialogFormValues(dialog),
 		onSubmit: async ({ value }) => {

@@ -1,4 +1,5 @@
-import type { openNewConnectionDialog, refreshBuckets } from "./connectionEditor.js";
+import type { refreshBuckets } from "../buckets/bucketList.js";
+import type { openNewConnectionDialog } from "./connectionEditor.js";
 
 // TRANSITIONAL(untangle): remove with app/controller
 export interface ConnectionCommandActions {

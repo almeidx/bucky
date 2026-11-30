@@ -15,24 +15,12 @@ import { Sidebar as SidebarSurface, SidebarContent, SidebarRail, useSidebar } fr
 import { SidebarBucketSection } from "./SidebarBucketSection.js";
 import { SidebarConnectionSection } from "./SidebarConnectionSection.js";
 import { bucketSelectionRetryStatus } from "./sidebarNavigation.js";
-import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 
-export type SidebarProps = SidebarBucketActions &
-	SidebarConnectionActions & {
-		overlay?: boolean;
-	};
+interface SidebarProps {
+	overlay?: boolean;
+}
 
-export function Sidebar({
-	onAddManualBucket,
-	onBucketAuxClick,
-	onBucketContextMenu,
-	onChooseBucket,
-	onEditConnection,
-	onNewConnection,
-	onRefreshBuckets,
-	onSelectConnection,
-	overlay = false,
-}: SidebarProps): ReactElement {
+export function Sidebar({ overlay = false }: SidebarProps): ReactElement {
 	const buckets = useBuckets();
 	const bucketListNotice = useBucketListNotice();
 	const activeConnection = useRendererActiveConnection();
@@ -57,9 +45,6 @@ export function Sidebar({
 				connections={connections}
 				switchingConnectionId={switchingConnectionId}
 				testingConnectionId={testingConnectionId}
-				onEditConnection={onEditConnection}
-				onNewConnection={onNewConnection}
-				onSelectConnection={onSelectConnection}
 			/>
 			<SidebarBucketSection
 				activeConnection={activeConnection}
@@ -76,22 +61,7 @@ export function Sidebar({
 						? openingBucket.bucket
 						: undefined
 				}
-				onAddManualBucket={() => {
-					if (overlay) {
-						setOpen(false);
-					}
-					onAddManualBucket();
-				}}
-				onBucketAuxClick={onBucketAuxClick}
-				onBucketContextMenu={onBucketContextMenu}
-				onChooseBucket={(bucket) => onChooseBucket(bucket, overlay ? { onAccepted: () => setOpen(false) } : undefined)}
-				onEditConnection={(connection) => {
-					if (overlay) {
-						setOpen(false);
-					}
-					onEditConnection(connection);
-				}}
-				onRefreshBuckets={onRefreshBuckets}
+				closeOverlay={overlay ? () => setOpen(false) : undefined}
 			/>
 		</SidebarContent>
 	);

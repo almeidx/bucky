@@ -1,22 +1,14 @@
 import { ArrowRight } from "lucide-react";
-import { FormEvent, ReactElement, RefObject, useState } from "react";
+import { FormEvent, ReactElement, useState } from "react";
+import { jumpPath } from "../../../app/direct-jump/directJump.js";
+import { pathInputRef } from "../../../app/focusTargets.js";
 import { useObjectPageFieldDirectJumpFeedback } from "../../../state/objectPageStore.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../../ui/input-group.js";
 import { Spinner } from "../../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.js";
 
-export function PathBar({
-	inputRef,
-	contextKey,
-	value,
-	onSubmit,
-}: {
-	inputRef?: RefObject<HTMLInputElement | null>;
-	contextKey?: string;
-	value: string;
-	onSubmit: (value: string) => Promise<void>;
-}): ReactElement {
+export function PathBar({ contextKey, value }: { contextKey?: string; value: string }): ReactElement {
 	const [draft, setDraft] = useState(value);
 	const [dismissedError, setDismissedError] = useState<string>();
 	const [navigatedContextKey, setNavigatedContextKey] = useState(contextKey);
@@ -35,7 +27,7 @@ export function PathBar({
 	function submitPath(event: FormEvent<HTMLFormElement>): void {
 		event.preventDefault();
 		setDismissedError(undefined);
-		void onSubmit(draft);
+		void jumpPath(draft, { feedbackTarget: "field" });
 	}
 
 	const errorKey = fieldFeedback.error
@@ -62,7 +54,7 @@ export function PathBar({
 							autoCorrect="off"
 							id="workspace-path"
 							placeholder="prefix/ or s3://bucket/key"
-							ref={inputRef}
+							ref={pathInputRef}
 							spellCheck={false}
 							value={draft}
 							onChange={(event) => {

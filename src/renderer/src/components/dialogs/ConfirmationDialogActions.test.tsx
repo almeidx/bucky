@@ -1,32 +1,20 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
 import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
-import type { BucketSummary } from "../../../../shared/types.js";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import { makeConnection, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
-import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
-import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog.js";
-import { ConfirmRemoveConnectionDialog } from "./ConfirmRemoveConnectionDialog.js";
-import { RegionMismatchDialog } from "./ConnectionScopedDialogContent.js";
-
-afterEach(() => {
-	cleanup();
-});
+import type { BucketSummary, ConnectionMetadata, OperationReport, RendererSnapshot } from "../../../../shared/types.js";
+import { type DialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import { connectionId, makeOperationReport, makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import { activeConnectionDialogSource, activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 
 describe("confirmation dialog actions", () => {
-	it("preserves bucket deletion guards, labels, icons, and callbacks", async () => {
+	it("preserves bucket deletion guards, labels, icons, and the provider delete", async () => {
 		const user = userEvent.setup();
-		const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
-		const confirmDeleteBucket = vi.fn<() => Promise<void>>(async () => undefined);
 		const dialog = deleteBucketDialog();
-		const { rerender } = renderConfirmation(
-			<ConfirmDeleteBucketDialog confirmDeleteBucket={confirmDeleteBucket} dialog={dialog} setDialog={setDialog} />,
-		);
+		const api = renderDialog(dialog);
 
 		const cancelButton = screen.getByRole("button", { name: "Cancel delete bucket" });
 		let deleteButton = screen.getByRole("button", { name: "Confirm delete bucket" });
@@ -35,98 +23,80 @@ describe("confirmation dialog actions", () => {
 		expectButtonContract(deleteButton, "alert-dialog-action", "submit");
 		expect(deleteButton).toBeDisabled();
 
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteBucketDialog
-					confirmDeleteBucket={confirmDeleteBucket}
-					dialog={{ ...dialog, typed: dialog.bucket.name }}
-					setDialog={setDialog}
-				/>
-			</ConfirmationHarness>,
-		);
+		act(() => setDialog({ ...dialog, typed: dialog.bucket.name }));
 		deleteButton = screen.getByRole("button", { name: "Confirm delete bucket" });
 		expect(deleteButton).toBeEnabled();
 		await user.click(deleteButton);
-		expect(confirmDeleteBucket).toHaveBeenCalledOnce();
+		expect(api.deleteBucket).toHaveBeenCalledExactlyOnceWith(connectionId, dialog.bucket.name);
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
 
-		const pinnedDialog = deleteBucketDialog({
-			bucket: {
-				manuallyPinned: true,
-				name: "manual-archive",
-				status: "unverified",
-			},
-			typed: "manual-archive",
-		});
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteBucketDialog
-					confirmDeleteBucket={confirmDeleteBucket}
-					dialog={pinnedDialog}
-					setDialog={setDialog}
-				/>
-			</ConfirmationHarness>,
+		act(() =>
+			setDialog(
+				deleteBucketDialog({
+					bucket: {
+						manuallyPinned: true,
+						name: "manual-archive",
+						status: "unverified",
+					},
+					typed: "manual-archive",
+				}),
+			),
 		);
 		expect(screen.getByRole("button", { name: "Confirm remove pinned bucket" })).toHaveTextContent("Remove Pin");
 		await user.click(screen.getByRole("button", { name: "Cancel remove pinned bucket" }));
 		expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+		expect(api.deleteBucket).toHaveBeenCalledOnce();
+		expect(api.updateConnection).toHaveBeenCalledOnce();
 	});
 
 	it("submits typed object deletion through its form", async () => {
 		const user = userEvent.setup();
-		const confirmDelete = vi.fn<() => Promise<void>>(async () => undefined);
 		const dialog = deleteObjectDialog();
-		const { rerender } = renderConfirmation(
-			<ConfirmDeleteDialog
-				confirmDelete={confirmDelete}
-				dialog={dialog}
-				setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-			/>,
-		);
+		const api = renderDialog(dialog);
 
 		let deleteButton = screen.getByRole("button", { name: "Confirm delete" });
 		expectDialogMedia();
 		expectButtonContract(deleteButton, "alert-dialog-action", "submit");
 		expect(deleteButton).toBeDisabled();
 		await user.click(deleteButton);
-		expect(confirmDelete).not.toHaveBeenCalled();
+		expect(api.startDelete).not.toHaveBeenCalled();
 
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteDialog
-					confirmDelete={confirmDelete}
-					dialog={{ ...dialog, typed: dialog.plan.typedValue! }}
-					setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-				/>
-			</ConfirmationHarness>,
-		);
+		act(() => setDialog({ ...dialog, typed: dialog.plan.typedValue! }));
 		deleteButton = screen.getByRole("button", { name: "Confirm delete" });
 		expect(deleteButton).toBeEnabled();
 		await user.click(screen.getByLabelText("Confirmation"));
 		await user.keyboard("{Enter}");
-		expect(confirmDelete).toHaveBeenCalledOnce();
+		expect(api.startDelete).toHaveBeenCalledExactlyOnceWith({
+			connectionId,
+			bucket: "example-backups",
+			keys: [],
+			prefixes: ["logs/"],
+		});
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
 	});
 
-	it("preserves connection removal actions and callbacks", async () => {
+	it("preserves connection removal actions and removes the connection", async () => {
 		const user = userEvent.setup();
-		const confirmRemoveConnection = vi.fn<() => Promise<void>>(async () => undefined);
+		const dialog = removeConnectionDialog();
+		const api = renderDialog(dialog);
 
-		renderConfirmation(
-			<ConfirmRemoveConnectionDialog
-				confirmRemoveConnection={confirmRemoveConnection}
-				dialog={{ connection: makeConnection(), kind: "confirm-remove-connection" }}
-			/>,
-		);
-
-		const cancelButton = screen.getByRole("button", { name: "Cancel remove connection" });
 		const removeButton = screen.getByRole("button", { name: "Confirm remove connection" });
 		expectDialogMedia();
-		expectButtonContract(cancelButton, "alert-dialog-cancel", "button");
+		expectButtonContract(
+			screen.getByRole("button", { name: "Cancel remove connection" }),
+			"alert-dialog-cancel",
+			"button",
+		);
 		expectButtonContract(removeButton, "alert-dialog-action", "submit");
 
 		await user.click(removeButton);
-		expect(confirmRemoveConnection).toHaveBeenCalledOnce();
-		await user.click(cancelButton);
+		expect(api.removeConnection).toHaveBeenCalledExactlyOnceWith(connectionId);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+		act(() => setDialog(dialog));
+		await user.click(screen.getByRole("button", { name: "Cancel remove connection" }));
 		expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+		expect(api.removeConnection).toHaveBeenCalledOnce();
 	});
 
 	it.each([
@@ -135,113 +105,70 @@ describe("confirmation dialog actions", () => {
 			name: "object deletion",
 			pendingLabel: "Queueing delete",
 			pendingText: "Queueing…",
-			renderScenario: (confirm: () => Promise<void>) =>
-				renderConfirmation(
-					<ConfirmDeleteDialog
-						confirmDelete={confirm}
-						dialog={{ ...deleteObjectDialog(), typed: "logs/" }}
-						setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-					/>,
-				),
+			scenario: pendingObjectDeletion,
 		},
 		{
 			initialLabel: "Confirm delete bucket",
 			name: "bucket deletion",
 			pendingLabel: "Deleting bucket",
 			pendingText: "Deleting Bucket",
-			renderScenario: (confirm: () => Promise<void>) =>
-				renderConfirmation(
-					<ConfirmDeleteBucketDialog
-						confirmDeleteBucket={confirm}
-						dialog={deleteBucketDialog({ typed: "example-backups" })}
-						setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-					/>,
-				),
+			scenario: pendingBucketDeletion,
 		},
 		{
 			initialLabel: "Confirm remove connection",
 			name: "connection removal",
 			pendingLabel: "Removing connection",
 			pendingText: "Removing",
-			renderScenario: (confirm: () => Promise<void>) =>
-				renderConfirmation(
-					<ConfirmRemoveConnectionDialog
-						confirmRemoveConnection={confirm}
-						dialog={{ connection: makeConnection(), kind: "confirm-remove-connection" }}
-					/>,
-				),
+			scenario: pendingConnectionRemoval,
 		},
-	])("guards pending $name from repeat submission", async (scenario) => {
-		const pending = Promise.withResolvers<void>();
-		const confirm = vi.fn<() => Promise<void>>(() => pending.promise);
+	])("guards pending $name from repeat submission", async ({ initialLabel, pendingLabel, pendingText, scenario }) => {
 		const user = userEvent.setup();
-		scenario.renderScenario(confirm);
+		const { request, settle } = scenario();
 
-		await user.click(screen.getByRole("button", { name: scenario.initialLabel }));
+		await user.click(screen.getByRole("button", { name: initialLabel }));
 
-		const pendingButton = screen.getByRole("button", { name: scenario.pendingLabel });
+		const pendingButton = screen.getByRole("button", { name: pendingLabel });
 		expect(pendingButton).toBeDisabled();
 		expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
-		expect(pendingButton).toHaveTextContent(scenario.pendingText);
+		expect(pendingButton).toHaveTextContent(pendingText);
 		const form = pendingButton.closest("form");
 		expect(form).toHaveAttribute("aria-busy", "true");
 		fireEvent.submit(form as HTMLFormElement);
-		expect(confirm).toHaveBeenCalledOnce();
+		expect(request).toHaveBeenCalledOnce();
 
-		await act(async () => pending.resolve());
+		await settle();
 	});
 
 	it.each([
-		{
-			fieldLabel: "Confirmation",
-			name: "object deletion",
-			renderScenario: (confirm: () => Promise<void>) =>
-				renderConfirmation(
-					<ConfirmDeleteDialog
-						confirmDelete={confirm}
-						dialog={{ ...deleteObjectDialog(), typed: "logs/" }}
-						setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-					/>,
-				),
-		},
-		{
-			fieldLabel: "Confirmation",
-			name: "bucket deletion",
-			renderScenario: (confirm: () => Promise<void>) =>
-				renderConfirmation(
-					<ConfirmDeleteBucketDialog
-						confirmDeleteBucket={confirm}
-						dialog={deleteBucketDialog({ typed: "example-backups" })}
-						setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-					/>,
-				),
-		},
-	])("marks the typed $name field disabled while pending", async (scenario) => {
-		const pending = Promise.withResolvers<void>();
+		{ name: "object deletion", scenario: pendingObjectDeletion },
+		{ name: "bucket deletion", scenario: pendingBucketDeletion },
+	])("marks the typed $name field disabled while pending", async ({ scenario }) => {
 		const user = userEvent.setup();
-		scenario.renderScenario(() => pending.promise);
+		const { settle } = scenario();
 
 		await user.click(screen.getByRole("button", { name: /^Confirm/u }));
 
-		const typedField = screen.getByLabelText(scenario.fieldLabel);
+		const typedField = screen.getByLabelText("Confirmation");
 		expect(typedField).toBeDisabled();
 		expect(typedField.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
 
-		await act(async () => pending.resolve());
+		await settle();
 	});
 
 	it("exposes region adoption choices and guards the pending update", async () => {
-		const pending = Promise.withResolvers<void>();
-		const confirmRegionAdoption = vi.fn<() => Promise<void>>(() => pending.promise);
+		const pending = Promise.withResolvers<RendererSnapshot>();
 		const user = userEvent.setup();
-
-		renderConfirmation(
-			<RegionMismatchDialog
-				bucket="example-backups"
-				confirmRegionAdoption={confirmRegionAdoption}
-				correctRegion="eu-west-1"
-				currentRegion="us-east-1"
-			/>,
+		const snapshot = makeSnapshot(makeState());
+		const api = renderDialog(
+			{
+				kind: "region-mismatch",
+				connectionId,
+				bucket: "example-backups",
+				correctRegion: "eu-west-1",
+				currentRegion: "us-east-1",
+			},
+			{ rememberBucketRegion: vi.fn<BuckyApi["rememberBucketRegion"]>(() => pending.promise) },
+			snapshot,
 		);
 
 		const cancel = screen.getByRole("button", { name: "Cancel" });
@@ -256,18 +183,64 @@ describe("confirmation dialog actions", () => {
 		expect(cancel).toBeDisabled();
 		expect(pendingButton.closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
 		await user.click(pendingButton);
-		expect(confirmRegionAdoption).toHaveBeenCalledOnce();
+		expect(api.rememberBucketRegion).toHaveBeenCalledExactlyOnceWith(connectionId, "example-backups", "eu-west-1");
 
-		await act(async () => pending.resolve());
+		await act(async () => pending.resolve(snapshot));
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
 	});
 });
 
 type DeleteBucketDialog = Extract<DialogState, { kind: "confirm-delete-bucket" }>;
 type DeleteObjectDialog = Extract<DialogState, { kind: "confirm-delete" }>;
+type RemoveConnectionDialog = Extract<DialogState, { kind: "confirm-remove-connection" }>;
+
+interface PendingScenario {
+	request: unknown;
+	settle: () => Promise<void>;
+}
+
+function pendingObjectDeletion(): PendingScenario {
+	const pending = Promise.withResolvers<OperationReport>();
+	const api = renderDialog(
+		{ ...deleteObjectDialog(), typed: "logs/" },
+		{ startDelete: vi.fn<BuckyApi["startDelete"]>(() => pending.promise) },
+	);
+	return {
+		request: api.startDelete,
+		settle: () => settleClosed(() => pending.resolve(makeOperationReport("op_delete", "delete"))),
+	};
+}
+
+function pendingBucketDeletion(): PendingScenario {
+	const pending = Promise.withResolvers<void>();
+	const api = renderDialog(deleteBucketDialog({ typed: "example-backups" }), {
+		deleteBucket: vi.fn<BuckyApi["deleteBucket"]>(() => pending.promise),
+	});
+	return { request: api.deleteBucket, settle: () => settleClosed(() => pending.resolve()) };
+}
+
+function pendingConnectionRemoval(): PendingScenario {
+	const pending = Promise.withResolvers<RendererSnapshot>();
+	const snapshot = makeSnapshot(makeState());
+	const api = renderDialog(
+		removeConnectionDialog(),
+		{ removeConnection: vi.fn<BuckyApi["removeConnection"]>(() => pending.promise) },
+		snapshot,
+	);
+	return { request: api.removeConnection, settle: () => settleClosed(() => pending.resolve(snapshot)) };
+}
+
+async function settleClosed(resolve: () => void): Promise<void> {
+	await act(async () => resolve());
+	await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
+}
+
+function removeConnectionDialog(): RemoveConnectionDialog {
+	const connection: ConnectionMetadata = makeSnapshot(makeState()).config.connections[0]!;
+	return { connection, kind: "confirm-remove-connection" };
+}
 
 function deleteBucketDialog(patch: Partial<DeleteBucketDialog> = {}): DeleteBucketDialog {
-	const connection = makeConnection();
-	const tab = makeTab(connection.id);
 	const bucket: BucketSummary = {
 		manuallyPinned: false,
 		name: "example-backups",
@@ -277,19 +250,13 @@ function deleteBucketDialog(patch: Partial<DeleteBucketDialog> = {}): DeleteBuck
 	return {
 		bucket,
 		kind: "confirm-delete-bucket",
-		source: {
-			connectionId: connection.id,
-			tabId: tab.id,
-		},
+		source: activeConnectionDialogSource,
 		typed: "",
 		...patch,
 	};
 }
 
 function deleteObjectDialog(): DeleteObjectDialog {
-	const connection = makeConnection();
-	const tab = makeTab(connection.id);
-
 	return {
 		attemptId: 1,
 		keys: [],
@@ -301,27 +268,10 @@ function deleteObjectDialog(): DeleteObjectDialog {
 		}),
 		prefixes: ["logs/"],
 		rows: [{ id: "prefix:logs/", key: "logs/", type: "prefix", displayName: "logs" }],
-		source: {
-			bucket: "example-backups",
-			connectionId: connection.id,
-			prefix: "",
-			tabId: tab.id,
-		},
+		source: activeDialogSource,
 		typed: "",
 		versioningStatus: "unversioned",
 	};
-}
-
-function renderConfirmation(children: ReactElement): ReturnType<typeof render> {
-	return render(<ConfirmationHarness>{children}</ConfirmationHarness>);
-}
-
-function ConfirmationHarness({ children }: { children: ReactElement }): ReactElement {
-	return (
-		<AlertDialog defaultOpen>
-			<AlertDialogContent>{children}</AlertDialogContent>
-		</AlertDialog>
-	);
 }
 
 function expectButtonContract(

@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
+import { objectTableRef } from "../../../app/focusTargets.js";
 import type { ObjectTableVirtualRow } from "./objectTableTypes.js";
 
 const OBJECT_TABLE_ESTIMATED_ROW_HEIGHT = 34;
@@ -10,7 +11,6 @@ export interface ObjectTableVirtualizerRow {
 
 interface ObjectTableVirtualizerOptions {
 	activeRowIndex?: number;
-	focusedTableRef: RefObject<HTMLDivElement | null>;
 	tableRows: readonly ObjectTableVirtualizerRow[];
 }
 
@@ -26,7 +26,6 @@ export interface ObjectTableFocusedVirtualizerModel extends ObjectTableVirtualiz
 
 export function useObjectTableVirtualizer({
 	activeRowIndex,
-	focusedTableRef,
 	tableRows,
 }: ObjectTableVirtualizerOptions): ObjectTableFocusedVirtualizerModel {
 	const getItemKey = useCallback((index: number) => tableRows[index]?.id ?? index, [tableRows]);
@@ -34,7 +33,7 @@ export function useObjectTableVirtualizer({
 		count: tableRows.length,
 		estimateSize: () => OBJECT_TABLE_ESTIMATED_ROW_HEIGHT,
 		getItemKey,
-		getScrollElement: () => focusedTableRef.current,
+		getScrollElement: () => objectTableRef.current,
 		initialRect: { height: 600, width: 1000 },
 		overscan: 16,
 		useFlushSync: false,
@@ -98,7 +97,7 @@ export function useObjectTableVirtualizer({
 	}, [activeRowIndex, rowVirtualizer, tableRows.length]);
 
 	useLayoutEffect(() => {
-		const scrollContainer = focusedTableRef.current;
+		const scrollContainer = objectTableRef.current;
 		if (
 			!scrollContainer ||
 			activeRowIndex === undefined ||
@@ -117,10 +116,10 @@ export function useObjectTableVirtualizer({
 			}
 		});
 		return () => cancelAnimationFrame(animationFrame);
-	}, [activeRowIndex, focusedTableRef, tableRows.length, virtualLayout.virtualRowsToRender]);
+	}, [activeRowIndex, tableRows.length, virtualLayout.virtualRowsToRender]);
 
 	useLayoutEffect(() => {
-		const scrollContainer = focusedTableRef.current;
+		const scrollContainer = objectTableRef.current;
 		if (!scrollContainer || activeRowIndex === undefined || activeRowIndex < 0 || activeRowIndex >= tableRows.length) {
 			return;
 		}
@@ -212,7 +211,7 @@ export function useObjectTableVirtualizer({
 			observer.disconnect();
 			cleanupResize();
 		};
-	}, [activeRowIndex, cancelPendingActiveRowReveal, focusedTableRef, rowVirtualizer, tableRows.length]);
+	}, [activeRowIndex, cancelPendingActiveRowReveal, rowVirtualizer, tableRows.length]);
 
 	return {
 		...virtualLayout,

@@ -10,38 +10,26 @@ import {
 	AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Spinner } from "#components/ui/spinner";
+import { confirmRegionAdoption } from "../../app/region-adoption/regionAdoption.js";
 import type { ConnectionScopedDialogState } from "../../state/dialogState.js";
+import { ConnectionForm } from "../connections/ConnectionForm.js";
 import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
 import { ConfirmRemoveConnectionDialog } from "./ConfirmRemoveConnectionDialog.js";
-import { ConnectionDialogContent } from "./ConnectionDialogContent.js";
 import { assertNever } from "./dialogContentExhaustive.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
-import type { ConnectionDialogContentProps as ConnectionDialogActions } from "./DialogRenderer.types.js";
 import { ManualBucketDialog } from "./ManualBucketDialog.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
-interface ConnectionScopedDialogContentProps {
-	dialog: ConnectionScopedDialogState;
-	props: ConnectionDialogActions;
-}
-
-export function ConnectionScopedDialogContent({ dialog, props }: ConnectionScopedDialogContentProps): ReactElement {
-	const { setDialog } = props;
+export function ConnectionScopedDialogContent({ dialog }: { dialog: ConnectionScopedDialogState }): ReactElement {
 	switch (dialog.kind) {
 		case "connection":
-			return <ConnectionDialogContent dialog={dialog} props={props} />;
+			return <ConnectionForm dialog={dialog} />;
 		case "confirm-remove-connection":
-			return <ConfirmRemoveConnectionDialog dialog={dialog} confirmRemoveConnection={props.confirmRemoveConnection} />;
+			return <ConfirmRemoveConnectionDialog dialog={dialog} />;
 		case "confirm-delete-bucket":
-			return (
-				<ConfirmDeleteBucketDialog
-					dialog={dialog}
-					setDialog={setDialog}
-					confirmDeleteBucket={props.confirmDeleteBucket}
-				/>
-			);
+			return <ConfirmDeleteBucketDialog dialog={dialog} />;
 		case "manual-bucket":
-			return <ManualBucketDialog dialog={dialog} setDialog={setDialog} saveManualBucket={props.saveManualBucket} />;
+			return <ManualBucketDialog dialog={dialog} />;
 		case "region-mismatch":
 			return (
 				<RegionMismatchDialog
@@ -49,7 +37,6 @@ export function ConnectionScopedDialogContent({ dialog, props }: ConnectionScope
 					correctRegion={dialog.correctRegion}
 					currentRegion={dialog.currentRegion}
 					error={dialog.error}
-					confirmRegionAdoption={props.confirmRegionAdoption}
 				/>
 			);
 	}
@@ -61,13 +48,11 @@ export function RegionMismatchDialog({
 	correctRegion,
 	currentRegion,
 	error,
-	confirmRegionAdoption,
 }: {
 	bucket: string;
 	correctRegion: string;
 	currentRegion?: string;
 	error?: string;
-	confirmRegionAdoption: () => void | Promise<void>;
 }): ReactElement {
 	const { pending, run } = usePendingDialogAction(confirmRegionAdoption);
 	const actionRef = useRef<HTMLButtonElement>(null);

@@ -16,13 +16,13 @@ import {
 	type ObjectTableSortState,
 } from "./objectTableTypes.js";
 import { getNextObjectTableSort } from "./objectTableViewModel.js";
+import { requestSort } from "./objectTableViewStateActions.js";
 
 interface ObjectTableResponsiveSortMenuProps {
 	controlOwnerId: string;
 	open: boolean;
 	sort?: ObjectTableSortState;
 	onOpenChange: (open: boolean) => void;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
 export function ObjectTableResponsiveSortMenu({
@@ -30,7 +30,6 @@ export function ObjectTableResponsiveSortMenu({
 	open,
 	sort,
 	onOpenChange,
-	onSort,
 }: ObjectTableResponsiveSortMenuProps): ReactElement {
 	const model = buildObjectTableResponsiveSortModel(sort);
 	const SortIcon = model.icon;
@@ -59,7 +58,7 @@ export function ObjectTableResponsiveSortMenu({
 									data-object-table-sort-control="compact-item"
 									data-object-table-sort-owner={controlOwnerId}
 									key={action.column}
-									onClick={() => void onSort(action.column)}
+									onClick={() => void requestSort(action.column)}
 								>
 									<ActionIcon aria-hidden="true" />
 									<span>{action.label}</span>

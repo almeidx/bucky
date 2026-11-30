@@ -3,12 +3,11 @@ import type { ImportCandidate } from "../../../../shared/types.js";
 import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
 describe("connectionImportSectionModel", () => {
-	it("builds the unavailable scan button and warning", () => {
+	it("builds the unavailable scan button", () => {
 		expect(
 			buildConnectionImportSectionModel({
 				importAvailable: false,
 				importLoading: false,
-				importUnavailableMessage: "AWS CLI import files are unavailable.",
 			}),
 		).toEqual({
 			candidateRows: [],
@@ -22,7 +21,6 @@ describe("connectionImportSectionModel", () => {
 				loading: false,
 			},
 			statusMessage: undefined,
-			unavailableWarning: "AWS CLI import files are unavailable.",
 		});
 	});
 
@@ -32,7 +30,6 @@ describe("connectionImportSectionModel", () => {
 				importAvailable: true,
 				importCandidates: [],
 				importLoading: true,
-				importUnavailableMessage: "",
 			}),
 		).toMatchObject({
 			emptyMessage: undefined,
@@ -48,7 +45,6 @@ describe("connectionImportSectionModel", () => {
 				importAvailable: true,
 				importCandidates: [],
 				importLoading: false,
-				importUnavailableMessage: "",
 			}),
 		).toMatchObject({
 			emptyMessage: "No importable profiles found",
@@ -70,7 +66,6 @@ describe("connectionImportSectionModel", () => {
 				],
 				importError: "Import failed.",
 				importLoading: false,
-				importUnavailableMessage: "",
 				importingCandidateId: "rclone:local",
 			}),
 		).toMatchObject({
@@ -109,7 +104,6 @@ describe("connectionImportSectionModel", () => {
 					id: "rclone:local",
 				}),
 				importLoading: false,
-				importUnavailableMessage: "",
 				importingCandidateId: "rclone:local",
 			}).httpWarning,
 		).toEqual({

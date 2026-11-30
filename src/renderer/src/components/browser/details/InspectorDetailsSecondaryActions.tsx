@@ -10,22 +10,17 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { copyBucketName } from "../../../commands/clipboard.js";
 import { rememberObjectOperationReturnFocus } from "../../dialogs/dialogReturnFocus.js";
-import type { InspectorActions } from "./inspectorTypes.js";
+import { openRenameDialog } from "../../dialogs/objectRename.js";
+import { requestDelete } from "../object-actions/delete/objectDelete.js";
+import {
+	openShownObjectMetadataDialog,
+	openShownObjectPresignDialog,
+	openShownObjectTagsDialog,
+} from "./inspectorActions.js";
 
-interface InspectorDetailsSecondaryActionsProps extends Pick<
-	InspectorActions,
-	"onCopyBucket" | "onDelete" | "onMetadata" | "onPresign" | "onRename" | "onTags"
-> {}
-
-export function InspectorDetailsSecondaryActions({
-	onCopyBucket,
-	onDelete,
-	onMetadata,
-	onPresign,
-	onRename,
-	onTags,
-}: InspectorDetailsSecondaryActionsProps): ReactElement {
+export function InspectorDetailsSecondaryActions(): ReactElement {
 	const moreActionsRef = useRef<HTMLButtonElement>(null);
 	return (
 		<DropdownMenu>
@@ -40,18 +35,18 @@ export function InspectorDetailsSecondaryActions({
 			<DropdownMenuContent align="end">
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>Edit object</DropdownMenuLabel>
-					<DropdownMenuItem onClick={onTags}>
+					<DropdownMenuItem onClick={openShownObjectTagsDialog}>
 						<Tags />
 						Edit tags
 					</DropdownMenuItem>
-					<DropdownMenuItem onClick={onMetadata}>
+					<DropdownMenuItem onClick={openShownObjectMetadataDialog}>
 						<Braces />
 						Rewrite metadata
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						onClick={() => {
 							rememberObjectOperationReturnFocus(moreActionsRef.current);
-							onRename();
+							openRenameDialog();
 						}}
 					>
 						<Edit3 />
@@ -61,18 +56,18 @@ export function InspectorDetailsSecondaryActions({
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>Share and copy</DropdownMenuLabel>
-					<DropdownMenuItem onClick={onPresign}>
+					<DropdownMenuItem onClick={openShownObjectPresignDialog}>
 						<Link />
 						Create presigned URL
 					</DropdownMenuItem>
-					<DropdownMenuItem onClick={onCopyBucket}>
+					<DropdownMenuItem onClick={() => void copyBucketName()}>
 						<Folder />
 						Copy bucket name
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
-					<DropdownMenuItem onClick={onDelete} variant="destructive">
+					<DropdownMenuItem onClick={() => void requestDelete()} variant="destructive">
 						<Trash2 />
 						Delete object
 					</DropdownMenuItem>

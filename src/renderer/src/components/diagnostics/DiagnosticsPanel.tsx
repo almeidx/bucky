@@ -1,6 +1,12 @@
 import { AlertCircle } from "lucide-react";
 import { useRef, useState, type ReactElement } from "react";
-import type { DiagnosticEntry, RendererConnectionMetadata } from "../../../../shared/types.js";
+import {
+	useRendererConnections,
+	useRendererDiagnostics,
+	useRendererDiagnosticsOpen,
+	useRendererVerboseLogging,
+} from "../../state/rendererSnapshotStore.js";
+import { setDiagnosticsOpen } from "../chrome/workspaceLayout.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "../ui/field.js";
 import { Separator } from "../ui/separator.js";
@@ -9,24 +15,15 @@ import { Switch } from "../ui/switch.js";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
 import { resolveDiagnosticsFinalFocus, takeDiagnosticsReturnFocus } from "./diagnosticsFocusTarget.js";
 import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
+import { setVerboseLogging } from "./verboseLogging.js";
 
 const VERBOSE_LOGGING_DESCRIPTION_ID = "diagnostics-verbose-logging-description";
 
-export function DiagnosticsPanel({
-	diagnostics,
-	connections,
-	open,
-	verboseLogging,
-	onSetOpen,
-	onVerboseLoggingChange,
-}: {
-	diagnostics: DiagnosticEntry[];
-	connections: RendererConnectionMetadata[];
-	open: boolean;
-	verboseLogging: boolean;
-	onSetOpen: (diagnosticsOpen: boolean) => Promise<string | undefined>;
-	onVerboseLoggingChange: (verboseLogging: boolean) => Promise<string | undefined>;
-}): ReactElement {
+export function DiagnosticsPanel(): ReactElement {
+	const diagnostics = useRendererDiagnostics();
+	const connections = useRendererConnections();
+	const open = useRendererDiagnosticsOpen();
+	const verboseLogging = useRendererVerboseLogging();
 	const [closePending, setClosePending] = useState(false);
 	const [closeFailure, setCloseFailure] = useState<string>();
 	const [verboseFailure, setVerboseFailure] = useState<string>();
@@ -44,7 +41,7 @@ export function DiagnosticsPanel({
 		const requestId = ++verboseRequestIdRef.current;
 		setVerbosePending(true);
 		setVerboseFailure(undefined);
-		const failure = await onVerboseLoggingChange(checked);
+		const failure = await setVerboseLogging(checked);
 		setVerbosePending(false);
 		if (requestId === verboseRequestIdRef.current) {
 			setVerboseFailure(failure);
@@ -56,7 +53,7 @@ export function DiagnosticsPanel({
 		setVerboseFailure(undefined);
 		setClosePending(true);
 		setCloseFailure(undefined);
-		const failure = await onSetOpen(false);
+		const failure = await setDiagnosticsOpen(false);
 		setClosePending(false);
 		setCloseFailure(failure);
 		if (failure) {

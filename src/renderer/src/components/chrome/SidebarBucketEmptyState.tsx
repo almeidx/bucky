@@ -1,19 +1,20 @@
 import { FolderSearch, Plus, RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { refreshBuckets } from "../../app/buckets/bucketList.js";
+import { openManualBucketDialog } from "../../app/buckets/manualBucket.js";
 import { Button } from "../ui/button.js";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import { focusBucketActionsTrigger } from "./sidebarBucketFocus.js";
-import type { SidebarBucketActions } from "./sidebarTypes.js";
 
-interface SidebarBucketEmptyStateProps extends Pick<SidebarBucketActions, "onAddManualBucket" | "onRefreshBuckets"> {
+interface SidebarBucketEmptyStateProps {
 	activeConnection: ConnectionMetadata;
+	closeOverlay?: () => void;
 }
 
 export function SidebarBucketEmptyState({
 	activeConnection,
-	onAddManualBucket,
-	onRefreshBuckets,
+	closeOverlay,
 }: SidebarBucketEmptyStateProps): ReactElement {
 	return (
 		<Empty className="gap-3 px-2 py-4">
@@ -28,7 +29,7 @@ export function SidebarBucketEmptyState({
 				<Button
 					onClick={() => {
 						focusBucketActionsTrigger();
-						onRefreshBuckets(activeConnection);
+						void refreshBuckets(activeConnection);
 					}}
 					size="sm"
 					type="button"
@@ -37,7 +38,15 @@ export function SidebarBucketEmptyState({
 					<RefreshCw data-icon="inline-start" />
 					Refresh
 				</Button>
-				<Button data-bucket-empty-action onClick={onAddManualBucket} size="sm" type="button">
+				<Button
+					data-bucket-empty-action
+					onClick={() => {
+						closeOverlay?.();
+						openManualBucketDialog("sidebar");
+					}}
+					size="sm"
+					type="button"
+				>
 					<Plus data-icon="inline-start" />
 					Add manual bucket
 				</Button>

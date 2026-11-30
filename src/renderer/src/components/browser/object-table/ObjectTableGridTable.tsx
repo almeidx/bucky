@@ -24,9 +24,7 @@ export interface ObjectTableGridTableProps {
 	onBlur?: (event: FocusEvent<HTMLTableElement>) => void;
 	onFocus?: (event: FocusEvent<HTMLTableElement>) => void;
 	onKeyDown?: (event: KeyboardEvent<HTMLTableElement>) => void;
-	onOpenRow: (row: ObjectRow) => void;
-	onRowAuxClick: (row: ObjectRow, event: MouseEvent<HTMLTableRowElement>) => void;
-	onRowContextMenu: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
+	/** A row click: the grid takes focus and tracks the clicked column before the row is selected. */
 	onRowSelect: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => void;
 }
 
@@ -45,9 +43,6 @@ export function ObjectTableGridTable({
 	onBlur,
 	onFocus,
 	onKeyDown,
-	onOpenRow,
-	onRowAuxClick,
-	onRowContextMenu,
 	onRowSelect,
 }: ObjectTableGridTableProps): ReactElement {
 	return (
@@ -79,9 +74,6 @@ export function ObjectTableGridTable({
 				topPadding={virtualizer.topPadding}
 				virtualized={virtualizer.virtualized}
 				virtualRowsToRender={virtualizer.virtualRowsToRender}
-				onOpenRow={onOpenRow}
-				onRowAuxClick={onRowAuxClick}
-				onRowContextMenu={onRowContextMenu}
 				onRowSelect={onRowSelect}
 			/>
 		</table>

@@ -1,22 +1,22 @@
 import type { ReactElement } from "react";
 import { Checkbox } from "#components/ui/checkbox";
+import type { DownloadDialogState } from "../../state/dialogStore.js";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
+import { updateDownloadDialogField } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 interface DownloadPreferenceControlsProps {
 	disabled?: boolean;
+	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	showRememberDefault: boolean;
-	onAlwaysAskChange: (alwaysAsk: boolean) => void;
-	onRememberDefaultChange: (rememberDefault: boolean) => void;
 }
 
 export function DownloadPreferenceControls({
 	disabled = false,
+	dialog,
 	form,
 	showRememberDefault,
-	onAlwaysAskChange,
-	onRememberDefaultChange,
 }: DownloadPreferenceControlsProps): ReactElement {
 	return (
 		<FieldSet data-disabled={disabled || undefined} disabled={disabled}>
@@ -34,7 +34,7 @@ export function DownloadPreferenceControls({
 									onBlur={field.handleBlur}
 									onCheckedChange={(rememberDefault) => {
 										field.handleChange(rememberDefault);
-										onRememberDefaultChange(rememberDefault);
+										updateDownloadDialogField(dialog, "rememberDefault", rememberDefault);
 									}}
 								/>
 								<FieldLabel htmlFor="remember-default-download-directory">
@@ -55,7 +55,7 @@ export function DownloadPreferenceControls({
 								onBlur={field.handleBlur}
 								onCheckedChange={(alwaysAsk) => {
 									field.handleChange(alwaysAsk);
-									onAlwaysAskChange(alwaysAsk);
+									updateDownloadDialogField(dialog, "alwaysAsk", alwaysAsk);
 								}}
 							/>
 							<FieldLabel htmlFor="always-ask-download-destination">Always ask before downloads</FieldLabel>

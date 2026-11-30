@@ -13,9 +13,8 @@ import {
 } from "../ui/dropdown-menu.js";
 import { SidebarMenuAction } from "../ui/sidebar.js";
 import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
-import { bucketContextMenuAction } from "./bucketContextMenuActions.js";
 import { BucketContextMenuItemIcon } from "./BucketContextMenuItemIcon.js";
-import { buildBucketContextMenuModel } from "./bucketContextMenuModel.js";
+import { buildBucketContextMenuModel, runBucketMenuItem } from "./bucketContextMenuModel.js";
 
 export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): ReactElement | null {
 	const activeTab = useRendererActiveTab();
@@ -25,12 +24,6 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
 	}
 	const source = { connectionId: activeTab.connectionId, tabId: activeTab.id };
 	const model = buildBucketContextMenuModel(bucket);
-	const actions = {
-		onCopyName: () => void layer.copyText("Copy bucket name", bucket.name, source),
-		onDelete: () => layer.requestDeleteBucket(bucket, source),
-		onOpen: () => void layer.chooseBucket(bucket.name),
-		onOpenNewTab: () => void layer.openBucketInNewTab(bucket.name),
-	};
 
 	return (
 		<DropdownMenu>
@@ -57,7 +50,9 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
 									key={item.id}
 									className="whitespace-nowrap"
 									variant={item.id === "delete-provider" ? "destructive" : "default"}
-									onClick={bucketContextMenuAction(item, actions)}
+									onClick={() =>
+										runBucketMenuItem(item, { bucket, source }, { openInNewTab: layer.openBucketInNewTab })
+									}
 								>
 									<BucketContextMenuItemIcon item={item} />
 									{item.label}

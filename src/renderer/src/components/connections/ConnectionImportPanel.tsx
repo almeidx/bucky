@@ -1,6 +1,7 @@
 import { AlertCircle, Archive, RefreshCw, ShieldAlert } from "lucide-react";
 import type { ReactElement, Ref } from "react";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import { useRendererImportAwsReadable, useRendererImportRcloneReadable } from "../../state/rendererSnapshotStore.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Badge } from "../ui/badge.js";
@@ -16,12 +17,10 @@ import type {
 } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportPanelProps {
-	importAwsReadable: boolean;
 	importHttpWarningCandidate?: ImportCandidate;
 	importLoading: boolean;
 	importPending: boolean;
 	importPlaintextCandidate?: ImportCandidate;
-	importRcloneReadable: boolean;
 	model: ConnectionImportSectionModel;
 	selectedCandidateId?: string;
 	selectedCandidateRef?: Ref<HTMLButtonElement>;
@@ -30,18 +29,18 @@ interface ConnectionImportPanelProps {
 }
 
 export function ConnectionImportPanel({
-	importAwsReadable,
 	importHttpWarningCandidate,
 	importLoading,
 	importPending,
 	importPlaintextCandidate,
-	importRcloneReadable,
 	model,
 	selectedCandidateId,
 	selectedCandidateRef,
 	onLoadImports,
 	onSelectCandidate,
 }: ConnectionImportPanelProps): ReactElement {
+	const importAwsReadable = useRendererImportAwsReadable();
+	const importRcloneReadable = useRendererImportRcloneReadable();
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">

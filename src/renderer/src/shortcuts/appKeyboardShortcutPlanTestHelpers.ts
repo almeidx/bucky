@@ -2,7 +2,7 @@ import type { BrowseTabState, ConnectionId, ObjectRow, TabId } from "../../../sh
 import {
 	type AppKeyboardShortcutCommandPlanEvent,
 	resolveAppKeyboardShortcutCommands,
-} from "./appKeyboardShortcutListener.js";
+} from "./appKeyboardShortcutPlan.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;

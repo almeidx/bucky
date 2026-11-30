@@ -1,6 +1,10 @@
+import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, BucketSummary, ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
 import type { ConnectionDialogSource, DialogSource } from "../../state/dialogSources.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import { installMockApi } from "../../test/appTestRender.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;
@@ -65,4 +69,18 @@ export function bucket(): BucketSummary {
 		status: "verified",
 		manuallyPinned: false,
 	};
+}
+
+/**
+ * Puts the tab the menu fixtures were opened in (or a variation of it) into
+ * the real stores as the active tab, behind a mock preload api.
+ */
+export function openMenuWorkspace(tabPatch: Partial<BrowseTabState> = {}): BuckyApi {
+	const tab = activeTab(tabPatch);
+	const snapshot = makeSnapshot({ ...makeState(), activeTabId: tab.id, tabs: [tab] });
+	snapshot.config.connections = snapshot.config.connections.map((connection) => ({ ...connection, id: connectionId }));
+	snapshot.config.defaultDownloadDirectory = "/downloads";
+	const api = installMockApi(snapshot);
+	setRendererSnapshot(snapshot);
+	return api;
 }

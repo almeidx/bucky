@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
-import { buildWorkspaceToolbarLoadStatusModel } from "./workspaceToolbarLoadStatusModel.js";
+import { buildWorkspaceToolbarLoadStatusModel } from "./WorkspaceToolbarLoadStatus.js";
 
 describe("workspaceToolbarLoadStatusModel", () => {
 	it("builds manual load-all affordances for partial unfiltered pages", () => {

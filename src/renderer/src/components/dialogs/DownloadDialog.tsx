@@ -3,12 +3,12 @@ import { Download } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import type { DownloadPathLayout } from "../../../../shared/types.js";
+import type { DownloadDialogState } from "../../state/dialogStore.js";
 import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
 import { downloadAttemptStatus, DOWNLOAD_START_BUTTON_ID } from "../transfers/downloadAttemptLifecycle.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
-import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
+import { downloadDialogModel } from "./dialogContentState.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
@@ -17,43 +17,9 @@ import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
 import { useDownloadDialogForm } from "./useDownloadDialogForm.js";
 
-export function DownloadDialog({
-	alwaysAsk,
-	conflictPolicy,
-	destination,
-	error,
-	model,
-	pathLayout,
-	rememberDefault,
-	chooseDestination,
-	chooseFileDestination,
-	confirmDownload,
-	onAlwaysAskChange,
-	onConflictPolicyChange,
-	onDestinationChange,
-	onPathLayoutChange,
-	onRememberDefaultChange,
-}: {
-	alwaysAsk: boolean;
-	conflictPolicy: DownloadConflictPolicy;
-	destination: string;
-	error?: string;
-	model: DownloadDialogModel;
-	pathLayout: DownloadPathLayout;
-	rememberDefault: boolean;
-	chooseDestination: () => void | Promise<void>;
-	chooseFileDestination: () => void | Promise<void>;
-	confirmDownload: () => void | Promise<void>;
-	onAlwaysAskChange: (alwaysAsk: boolean) => void;
-	onConflictPolicyChange: (policy: DownloadConflictPolicy) => void;
-	onDestinationChange: (destination: string) => void;
-	onPathLayoutChange: (pathLayout: DownloadPathLayout) => void;
-	onRememberDefaultChange: (rememberDefault: boolean) => void;
-}): ReactElement {
-	const form = useDownloadDialogForm({
-		confirmDownload,
-		dialog: { alwaysAsk, conflictPolicy, destination, pathLayout, rememberDefault },
-	});
+export function DownloadDialog({ dialog }: { dialog: DownloadDialogState }): ReactElement {
+	const model = downloadDialogModel(dialog);
+	const form = useDownloadDialogForm(dialog);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 	const downloadAttempt = useDownloadAttempt();
 	const isBusy = isSubmitting || Boolean(downloadAttempt);
@@ -83,7 +49,7 @@ export function DownloadDialog({
 				void form.handleSubmit();
 			}}
 		>
-			<DialogFormHeaderGroup error={error}>
+			<DialogFormHeaderGroup error={dialog.error}>
 				<DialogHeader>
 					<DialogTitle>Download</DialogTitle>
 					<DialogDescription>{model.summary}</DialogDescription>
@@ -97,21 +63,11 @@ export function DownloadDialog({
 								<DownloadDestinationControls
 									disabled={isBusy}
 									pendingPhase={isSubmitting ? undefined : downloadAttempt?.phase}
+									dialog={dialog}
 									form={form}
 									model={model}
-									chooseDestination={chooseDestination}
-									chooseFileDestination={chooseFileDestination}
-									onDestinationChange={onDestinationChange}
 								/>
-								<DownloadOptionsControls
-									disabled={isBusy}
-									form={form}
-									model={model}
-									onAlwaysAskChange={onAlwaysAskChange}
-									onConflictPolicyChange={onConflictPolicyChange}
-									onPathLayoutChange={onPathLayoutChange}
-									onRememberDefaultChange={onRememberDefaultChange}
-								/>
+								<DownloadOptionsControls disabled={isBusy} dialog={dialog} form={form} model={model} />
 							</FieldGroup>
 						</DialogScrollableBody>
 						<DialogFormFooter>

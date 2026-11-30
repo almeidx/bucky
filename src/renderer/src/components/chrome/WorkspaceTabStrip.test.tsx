@@ -3,12 +3,21 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrowseTabState, TabId } from "../../../../shared/types.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { AppState, BrowseTabState, TabId } from "../../../../shared/types.js";
+import { installMockApi } from "../../test/appTestRender.js";
 import { Tabs, TabsContent } from "../ui/tabs.js";
 import { TooltipProvider } from "../ui/tooltip.js";
-import { WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
-import { buildWorkspaceTabStripModel } from "./workspaceTabStripModel.js";
-import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
+import { activateTabFromStrip, openNewTab } from "./tabLifecycle.js";
+import { buildWorkspaceTabStripModel, WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
+
+/** Installs an api whose tab writes stay pending, so a started tab action remains in flight. */
+function installPendingTabApi(): BuckyApi {
+	return installMockApi(undefined, {
+		closeTab: vi.fn<BuckyApi["closeTab"]>(() => new Promise<AppState>(() => undefined)),
+		updateTab: vi.fn<BuckyApi["updateTab"]>(() => new Promise<AppState>(() => undefined)),
+	});
+}
 
 afterEach(() => {
 	cleanup();
@@ -24,9 +33,7 @@ describe("WorkspaceTabStrip", () => {
 		};
 		const inactiveTab = tab("tab-two", "backups");
 		const onActivateTab = vi.fn<(tab: BrowseTabState) => void>();
-		const onCloseTab = vi.fn<WorkspaceTabStripProps["onCloseTab"]>(async () => undefined);
-		const onCloseTabAuxClick = vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>();
-		const onNewTab = vi.fn<() => void>();
+		const api = installPendingTabApi();
 		const user = userEvent.setup();
 
 		render(
@@ -40,14 +47,7 @@ describe("WorkspaceTabStrip", () => {
 						}
 					}}
 				>
-					<WorkspaceTabStrip
-						activeTab={activeTab}
-						creatingNewTab={false}
-						tabs={[activeTab, inactiveTab]}
-						onCloseTab={onCloseTab}
-						onCloseTabAuxClick={onCloseTabAuxClick}
-						onNewTab={onNewTab}
-					/>
+					<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab, inactiveTab]} />
 					<TabsContent keepMounted value={activeTab.id}>
 						Logs workspace
 					</TabsContent>
@@ -105,6 +105,7 @@ describe("WorkspaceTabStrip", () => {
 		await user.keyboard("{Enter}");
 		expect(screen.getByRole("tabpanel")).toHaveTextContent("Backups workspace");
 		await user.click(inactiveCloseButton);
+		expect(api.closeTab).toHaveBeenCalledExactlyOnceWith(inactiveTab.id);
 		const newTabButton = screen.getByRole("button", { name: "New tab" });
 		expect(newTabButton).toHaveAttribute(
 			"aria-keyshortcuts",
@@ -112,12 +113,11 @@ describe("WorkspaceTabStrip", () => {
 		);
 		expect(newTabButton).toHaveAttribute("aria-description", expect.stringContaining("empty workspace tab"));
 		await user.click(newTabButton);
+		expect(api.updateTab).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prefix: "", selectedKeys: [] }));
 		fireEvent(activeTrigger, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 
 		expect(onActivateTab).toHaveBeenCalledWith(inactiveTab);
-		expect(onCloseTab).toHaveBeenCalledWith(inactiveTab);
-		expect(onNewTab).toHaveBeenCalledOnce();
-		expect(onCloseTabAuxClick).toHaveBeenCalledWith(activeTab, expect.any(Object));
+		expect(api.closeTab).toHaveBeenLastCalledWith(activeTab.id);
 	});
 
 	it("distinguishes colliding visible labels and otherwise identical blank tabs", () => {
@@ -129,13 +129,7 @@ describe("WorkspaceTabStrip", () => {
 		render(
 			<TooltipProvider>
 				<Tabs defaultValue={firstNewTab.id}>
-					<WorkspaceTabStrip
-						creatingNewTab={false}
-						tabs={[firstNewTab, secondNewTab, hotArchive, coldArchive]}
-						onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
-						onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
-						onNewTab={vi.fn<WorkspaceTabStripProps["onNewTab"]>()}
-					/>
+					<WorkspaceTabStrip tabs={[firstNewTab, secondNewTab, hotArchive, coldArchive]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -211,20 +205,14 @@ describe("WorkspaceTabStrip", () => {
 
 	it("announces pending creation and prevents duplicate button actions", async () => {
 		const activeTab = tab("tab-one", "logs");
-		const onNewTab = vi.fn<WorkspaceTabStripProps["onNewTab"]>();
+		const api = installPendingTabApi();
 		const user = userEvent.setup();
+		void openNewTab();
 
 		render(
 			<TooltipProvider>
 				<Tabs value={activeTab.id}>
-					<WorkspaceTabStrip
-						activeTab={activeTab}
-						creatingNewTab
-						tabs={[activeTab]}
-						onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
-						onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
-						onNewTab={onNewTab}
-					/>
+					<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -234,25 +222,19 @@ describe("WorkspaceTabStrip", () => {
 		expect(button).toHaveAttribute("aria-busy", "true");
 		expect(screen.getByRole("status", { name: "Creating new tab" })).toBeInTheDocument();
 		await user.click(button);
-		expect(onNewTab).not.toHaveBeenCalled();
+		expect(api.updateTab).toHaveBeenCalledOnce();
 	});
 
 	it("announces a pending tab activation without moving selection before persistence", () => {
 		const activeTab = tab("tab-one", "logs");
 		const pendingTab = tab("tab-two", "backups");
+		installPendingTabApi();
+		activateTabFromStrip(pendingTab);
 
 		render(
 			<TooltipProvider>
 				<Tabs value={activeTab.id}>
-					<WorkspaceTabStrip
-						activeTab={activeTab}
-						activatingTabId={pendingTab.id}
-						creatingNewTab={false}
-						tabs={[activeTab, pendingTab]}
-						onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
-						onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
-						onNewTab={vi.fn<WorkspaceTabStripProps["onNewTab"]>()}
-					/>
+					<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab, pendingTab]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -269,12 +251,6 @@ describe("WorkspaceTabStrip", () => {
 	it("focuses and reveals a newly created blank active tab", async () => {
 		const activeTab = tab("tab-one", "logs");
 		const blankTab = tab("tab-new");
-		const actions = {
-			creatingNewTab: false,
-			onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
-			onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
-			onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
-		};
 		const originalScrollIntoView = Element.prototype.scrollIntoView;
 		const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
 		Object.defineProperty(Element.prototype, "scrollIntoView", {
@@ -286,7 +262,7 @@ describe("WorkspaceTabStrip", () => {
 			const { rerender } = render(
 				<TooltipProvider>
 					<Tabs value={activeTab.id}>
-						<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} {...actions} />
+						<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} />
 					</Tabs>
 				</TooltipProvider>,
 			);
@@ -295,7 +271,7 @@ describe("WorkspaceTabStrip", () => {
 			rerender(
 				<TooltipProvider>
 					<Tabs value={blankTab.id}>
-						<WorkspaceTabStrip activeTab={blankTab} tabs={[activeTab, blankTab]} {...actions} />
+						<WorkspaceTabStrip activeTab={blankTab} tabs={[activeTab, blankTab]} />
 					</Tabs>
 				</TooltipProvider>,
 			);
@@ -318,12 +294,6 @@ describe("WorkspaceTabStrip", () => {
 			...tab("tab-new", "archive"),
 			connectionId: "connection-one" as BrowseTabState["connectionId"],
 		};
-		const actions = {
-			creatingNewTab: false,
-			onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
-			onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
-			onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
-		};
 		const originalScrollIntoView = Element.prototype.scrollIntoView;
 		const scrollIntoView = vi.fn<HTMLElement["scrollIntoView"]>();
 		Object.defineProperty(Element.prototype, "scrollIntoView", {
@@ -336,7 +306,7 @@ describe("WorkspaceTabStrip", () => {
 				<TooltipProvider>
 					<button type="button">Bucket opener</button>
 					<Tabs value={activeTab.id}>
-						<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} {...actions} />
+						<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} />
 					</Tabs>
 				</TooltipProvider>,
 			);
@@ -347,7 +317,7 @@ describe("WorkspaceTabStrip", () => {
 				<TooltipProvider>
 					<button type="button">Bucket opener</button>
 					<Tabs value={bucketTab.id}>
-						<WorkspaceTabStrip activeTab={bucketTab} tabs={[activeTab, bucketTab]} {...actions} />
+						<WorkspaceTabStrip activeTab={bucketTab} tabs={[activeTab, bucketTab]} />
 					</Tabs>
 				</TooltipProvider>,
 			);
@@ -369,16 +339,10 @@ describe("WorkspaceTabStrip", () => {
 			loaded: false,
 			selectedKeys: ["report.txt"],
 		};
-		const actions = {
-			creatingNewTab: false,
-			onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
-			onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
-			onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
-		};
 		const { rerender } = render(
 			<TooltipProvider>
 				<Tabs defaultValue={activeTab.id}>
-					<WorkspaceTabStrip activeTab={activeTab} tabs={[]} {...actions} />
+					<WorkspaceTabStrip activeTab={activeTab} tabs={[]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -388,7 +352,7 @@ describe("WorkspaceTabStrip", () => {
 		rerender(
 			<TooltipProvider>
 				<Tabs defaultValue={activeTab.id}>
-					<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} {...actions} />
+					<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -402,16 +366,10 @@ describe("WorkspaceTabStrip", () => {
 		const firstTab = tab("tab-first", "first");
 		const activeTab = tab("tab-active", "active");
 		const successor = tab("tab-successor", "successor");
-		const actions = {
-			creatingNewTab: false,
-			onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
-			onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
-			onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
-		};
 		const { rerender } = render(
 			<TooltipProvider>
 				<Tabs value={activeTab.id}>
-					<WorkspaceTabStrip activeTab={activeTab} tabs={[firstTab, activeTab, successor]} {...actions} />
+					<WorkspaceTabStrip activeTab={activeTab} tabs={[firstTab, activeTab, successor]} />
 				</Tabs>
 			</TooltipProvider>,
 		);
@@ -424,7 +382,7 @@ describe("WorkspaceTabStrip", () => {
 		rerender(
 			<TooltipProvider>
 				<Tabs value={successor.id}>
-					<WorkspaceTabStrip activeTab={successor} tabs={[firstTab, successor]} {...actions} />
+					<WorkspaceTabStrip activeTab={successor} tabs={[firstTab, successor]} />
 				</Tabs>
 			</TooltipProvider>,
 		);

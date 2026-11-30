@@ -1,22 +1,18 @@
 import { useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
+import { confirmRowSoftCeiling } from "./rowSoftCeiling.js";
 import { isValidRowSoftCeiling } from "./rowSoftCeilingState.js";
 
 export interface RowCeilingDialogFormValues {
 	nextCeiling: number;
 }
 
-interface UseRowCeilingDialogFormOptions {
-	confirmRowCeiling: () => void | Promise<void>;
-	dialog: RowCeilingDialogState;
-}
-
-export function useRowCeilingDialogForm({ confirmRowCeiling, dialog }: UseRowCeilingDialogFormOptions) {
+export function useRowCeilingDialogForm(dialog: RowCeilingDialogState) {
 	const form = useForm({
 		defaultValues: rowCeilingDialogFormValues(dialog),
 		onSubmit: async () => {
-			await confirmRowCeiling();
+			await confirmRowSoftCeiling();
 		},
 	});
 

@@ -1,31 +1,15 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
-import { Dialog, DialogContent } from "../ui/dialog.js";
-import { RowCeilingDialog } from "./RowCeilingDialog.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
+import { renderDialog } from "./dialogTestHarness.js";
 
 describe("RowCeilingDialog", () => {
-	afterEach(() => {
-		cleanup();
-	});
-
 	it("renders the split field and keeps invalid ceilings blocked", () => {
-		const confirmRowCeiling = vi.fn<() => Promise<void>>(async () => undefined);
-		const onNextCeilingChange = vi.fn<(nextCeiling: number) => void>();
-		render(
-			<Dialog open>
-				<DialogContent>
-					<RowCeilingDialog
-						confirmRowCeiling={confirmRowCeiling}
-						dialog={rowCeilingDialog({ nextCeiling: 10_000 })}
-						onNextCeilingChange={onNextCeilingChange}
-					/>
-				</DialogContent>
-			</Dialog>,
-		);
+		const api = renderDialog(rowCeilingDialog({ nextCeiling: 10_000 }));
 
 		const input = screen.getByLabelText("Maximum rows to load");
 		const field = input.closest('[data-slot="field"]');
@@ -42,13 +26,13 @@ describe("RowCeilingDialog", () => {
 		expect(form).toBeInstanceOf(HTMLFormElement);
 		fireEvent.submit(form as HTMLFormElement);
 		expect(input).toHaveFocus();
-		expect(confirmRowCeiling).not.toHaveBeenCalled();
+		expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
 
 		fireEvent.change(input, {
 			target: { value: "20000" },
 		});
 
-		expect(onNextCeilingChange).toHaveBeenCalledWith(20_000);
+		expect(getDialogState()).toEqual(rowCeilingDialog({ nextCeiling: 20_000 }));
 		expect(input).toHaveAttribute("aria-invalid", "false");
 		expect(input).not.toHaveAttribute("aria-describedby");
 		expect(field).toHaveAttribute("data-invalid", "false");
@@ -57,20 +41,12 @@ describe("RowCeilingDialog", () => {
 	});
 
 	it("uses the loaded row count as the effective minimum when it exceeds the ceiling", () => {
-		render(
-			<Dialog open>
-				<DialogContent>
-					<RowCeilingDialog
-						confirmRowCeiling={() => {}}
-						dialog={rowCeilingDialog({
-							ceiling: 250_000,
-							loadedCount: 1_234_567_890,
-							nextCeiling: 1_234_567_889,
-						})}
-						onNextCeilingChange={() => {}}
-					/>
-				</DialogContent>
-			</Dialog>,
+		renderDialog(
+			rowCeilingDialog({
+				ceiling: 250_000,
+				loadedCount: 1_234_567_890,
+				nextCeiling: 1_234_567_889,
+			}),
 		);
 
 		expect(screen.getByLabelText("Maximum rows to load")).toHaveAttribute("min", "1234567890");
@@ -79,24 +55,20 @@ describe("RowCeilingDialog", () => {
 
 	it("submits valid ceilings and uses the stock close action for the current limit", async () => {
 		const user = userEvent.setup();
-		const confirmRowCeiling = vi.fn<() => Promise<void>>(async () => undefined);
-		render(
-			<Dialog open>
-				<DialogContent>
-					<RowCeilingDialog
-						confirmRowCeiling={confirmRowCeiling}
-						dialog={rowCeilingDialog({ nextCeiling: 20_000 })}
-						onNextCeilingChange={() => {}}
-					/>
-				</DialogContent>
-			</Dialog>,
-		);
-
-		await user.click(screen.getByRole("button", { name: "Increase limit" }));
-		await user.click(screen.getByRole("button", { name: "Keep current limit" }));
+		const dialog = rowCeilingDialog({ nextCeiling: 20_000 });
+		const api = renderDialog(dialog);
 
 		expect(screen.getByRole("button", { name: "Increase limit" })).toHaveClass("bg-primary");
-		expect(confirmRowCeiling).toHaveBeenCalledOnce();
+		await user.click(screen.getByRole("button", { name: "Keep current limit" }));
+
+		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
+
+		act(() => setDialog(dialog));
+		await user.click(screen.getByRole("button", { name: "Increase limit" }));
+
+		expect(api.setRowSoftCeiling).toHaveBeenCalledExactlyOnceWith(20_000);
+		await waitFor(() => expect(getDialogState()).toEqual({ kind: "none" }));
 	});
 });
 

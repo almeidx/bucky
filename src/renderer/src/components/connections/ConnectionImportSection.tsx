@@ -2,19 +2,14 @@ import { Archive, Info } from "lucide-react";
 import type { ReactElement } from "react";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { loadImportCandidates } from "../../app/connections/connectionImport.js";
+import { useRendererImportAvailable } from "../../state/rendererSnapshotStore.js";
 import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
 
-interface ConnectionImportSectionProps {
-	importAvailable: boolean;
-	importUnavailableMessage: string;
-	onLoadImports: () => Promise<void>;
-}
+const IMPORT_UNAVAILABLE_MESSAGE = "AWS CLI and rclone import files are unreadable or absent in this runtime.";
 
-export function ConnectionImportSection({
-	importAvailable,
-	importUnavailableMessage,
-	onLoadImports,
-}: ConnectionImportSectionProps): ReactElement {
+export function ConnectionImportSection(): ReactElement {
+	const importAvailable = useRendererImportAvailable();
 	return (
 		<FieldSet>
 			<FieldLegend>Import</FieldLegend>
@@ -25,7 +20,7 @@ export function ConnectionImportSection({
 					className="w-fit"
 					disabled={!importAvailable}
 					id="connection-import-launcher"
-					onClick={() => void onLoadImports()}
+					onClick={() => void loadImportCandidates()}
 					type="button"
 					variant="secondary"
 				>
@@ -35,7 +30,7 @@ export function ConnectionImportSection({
 				{!importAvailable && (
 					<Alert>
 						<Info aria-hidden="true" />
-						<AlertDescription>{importUnavailableMessage}</AlertDescription>
+						<AlertDescription>{IMPORT_UNAVAILABLE_MESSAGE}</AlertDescription>
 					</Alert>
 				)}
 			</FieldGroup>

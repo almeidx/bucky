@@ -2,8 +2,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { getDialogState, type MetadataDialogState, setDialog } from "../../state/dialogStore.js";
 import { makeMetadataDialog } from "./metadataDialogStateTestFixtures.js";
 import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
 import { metadataDialogUserMetadataWarnings } from "./metadataRewriteValidationState.js";
@@ -59,48 +59,30 @@ describe("MetadataRewriteFields", () => {
 	});
 
 	it("bridges field edits back into the matching metadata dialog", () => {
-		const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
 		const dialog = makeMetadataDialog();
-		render(<MetadataRewriteFieldsProbe dialog={dialog} setDialog={setDialog} />);
+		setDialog(dialog);
+		render(<MetadataRewriteFieldsProbe dialog={dialog} />);
 
 		fireEvent.change(screen.getByLabelText("Content type"), {
 			target: { value: "application/problem+json" },
 		});
+		expect(getDialogState()).toMatchObject({ contentType: "application/problem+json" });
+
 		fireEvent.change(screen.getByLabelText("User metadata"), {
 			target: { value: "owner=ops" },
 		});
-
-		expect(applyUpdate(setDialog.mock.calls[0]![0], dialog).contentType).toBe("application/problem+json");
-		expect(applyUpdate(setDialog.mock.calls[1]![0], dialog).userMetadata).toBe("owner=ops");
+		expect(getDialogState()).toMatchObject({ contentType: "application/problem+json", userMetadata: "owner=ops" });
 	});
 });
 
-function MetadataRewriteFieldsProbe({
-	dialog,
-	setDialog = () => {},
-}: {
-	dialog: MetadataDialogState;
-	setDialog?: (value: DialogStateUpdater) => void;
-}): ReactElement {
-	const form = useMetadataRewriteForm({
-		confirmMetadata: () => {},
-		dialog,
-	});
+function MetadataRewriteFieldsProbe({ dialog }: { dialog: MetadataDialogState }): ReactElement {
+	const form = useMetadataRewriteForm(dialog);
 	return (
 		<MetadataRewriteFields
 			disabled={false}
 			dialog={dialog}
 			form={form}
-			setDialog={setDialog}
 			userMetadataWarnings={metadataDialogUserMetadataWarnings(dialog)}
 		/>
 	);
-}
-
-function applyUpdate(update: DialogStateUpdater, current: MetadataDialogState): MetadataDialogState {
-	const next = typeof update === "function" ? update(current) : update;
-	if (next.kind !== "metadata") {
-		throw new Error("Expected metadata dialog update.");
-	}
-	return next;
 }

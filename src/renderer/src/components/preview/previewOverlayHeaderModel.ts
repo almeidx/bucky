@@ -1,5 +1,5 @@
 import type { PreviewResult } from "../../../../shared/types.js";
-import { pluralize } from "../../formatters.js";
+import { pluralize } from "../../formatters/countFormatters.js";
 import { previewOverlaySubtitle, previewOverlayTitle } from "./previewOverlayPreviewModel.js";
 import type { PreviewRequestView } from "./previewOverlayTypes.js";
 

@@ -1,5 +1,5 @@
 import type { ThemeMode } from "../state/themeModeStore.js";
-import type { PaletteAction } from "./paletteActionTypes.js";
+import type { PaletteAction } from "./paletteActions.js";
 
 export const PALETTE_ACTION_GROUPS = ["Workspace", "Connections", "View", "Objects", "Selection", "Locations"] as const;
 

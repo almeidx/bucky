@@ -2,15 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from "
 import { useRendererConnections, useRendererTransferDrawerOpen } from "../../state/rendererSnapshotStore.js";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
 import { TransferActivityAnnouncer } from "../transfers/TransferActivityAnnouncer.js";
-import { TransferDrawer } from "../transfers/TransferDrawer.js";
-import { TRANSFER_DRAWER_REGION_ID } from "../transfers/transferDrawerSemantics.js";
-import type { WorkspaceProps } from "./workspaceTypes.js";
+import { TRANSFER_DRAWER_REGION_ID, TransferDrawer } from "../transfers/TransferDrawer.js";
 
-interface WorkspaceTransferDrawerProps {
-	actions: Pick<WorkspaceProps["actions"], "onToggleTransfers" | "transferActivity">;
-}
-
-export function WorkspaceTransferDrawer({ actions }: WorkspaceTransferDrawerProps): ReactElement | null {
+export function WorkspaceTransferDrawer(): ReactElement | null {
 	const open = useRendererTransferDrawerOpen();
 	const connections = useRendererConnections();
 	const transfers = useTransfers();
@@ -55,8 +49,6 @@ export function WorkspaceTransferDrawer({ actions }: WorkspaceTransferDrawerProp
 				open={open}
 				transfers={transfers}
 				reports={reports}
-				onToggle={actions.onToggleTransfers}
-				{...actions.transferActivity}
 			/>
 		</>
 	);

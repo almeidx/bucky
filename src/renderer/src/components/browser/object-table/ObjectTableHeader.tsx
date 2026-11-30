@@ -5,27 +5,22 @@ import { TableHead, TableHeader, TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { objectTableColumnMeta, type ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import { buildObjectTableSortHeaderModel } from "./objectTableSortHeaderModel.js";
-import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
+import type { ObjectTableSortState } from "./objectTableTypes.js";
+import { requestSort } from "./objectTableViewStateActions.js";
 
 interface ObjectTableHeaderProps {
 	controlOwnerId: string;
 	headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
 	sort?: ObjectTableSortState;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
-export function ObjectTableHeader({
-	controlOwnerId,
-	headerGroups,
-	sort,
-	onSort,
-}: ObjectTableHeaderProps): ReactElement {
+export function ObjectTableHeader({ controlOwnerId, headerGroups, sort }: ObjectTableHeaderProps): ReactElement {
 	return (
 		<TableHeader className="bg-background" role="presentation">
 			{headerGroups.map((headerGroup) => (
 				<TableRow key={headerGroup.id} role="presentation">
 					{headerGroup.headers.map((header) => (
-						<SortHeader controlOwnerId={controlOwnerId} header={header} key={header.id} sort={sort} onSort={onSort} />
+						<SortHeader controlOwnerId={controlOwnerId} header={header} key={header.id} sort={sort} />
 					))}
 				</TableRow>
 			))}
@@ -37,12 +32,10 @@ function SortHeader({
 	controlOwnerId,
 	header,
 	sort,
-	onSort,
 }: {
 	controlOwnerId: string;
 	header: Header<ObjectTableFeatures, ObjectRow, unknown>;
 	sort?: ObjectTableSortState;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }): ReactElement {
 	const columnMeta = objectTableColumnMeta(header.column);
 	const descriptionId = useId();
@@ -57,7 +50,7 @@ function SortHeader({
 				data-object-table-sort-column={model.column}
 				data-object-table-sort-control="wide"
 				data-object-table-sort-owner={controlOwnerId}
-				onClick={() => void onSort(model.column)}
+				onClick={() => void requestSort(model.column)}
 				size="sm"
 				type="button"
 				variant={model.buttonVariant}

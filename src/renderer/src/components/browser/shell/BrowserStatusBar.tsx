@@ -6,7 +6,9 @@ import { Separator } from "#components/ui/separator";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
-import { formatItemCount, formatSelectionCount } from "../../../formatters.js";
+import { objectTableRef } from "../../../app/focusTargets.js";
+import { cancelPageListRequest, prefetchNextPage } from "../../../app/prefixes/prefixListing.js";
+import { formatItemCount, formatSelectionCount } from "../../../formatters/countFormatters.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import {
 	type LoadAllRequestState,
@@ -19,19 +21,9 @@ interface BrowserStatusBarProps {
 	page: ObjectPageState;
 	selectedRowCount: number;
 	statusLocation?: string;
-	onCancelPageList: () => void;
-	onRestoreTableFocus: () => void;
-	onRetryNextPage: () => void;
 }
 
-export function BrowserStatusBar({
-	page,
-	selectedRowCount,
-	statusLocation,
-	onCancelPageList,
-	onRestoreTableFocus,
-	onRetryNextPage,
-}: BrowserStatusBarProps): ReactElement {
+export function BrowserStatusBar({ page, selectedRowCount, statusLocation }: BrowserStatusBarProps): ReactElement {
 	const loadAllRequest = useLoadAllRequest();
 	const pageListRequest = usePageListRequest();
 	const statusBar = buildBrowserStatusBarModel({
@@ -106,7 +98,7 @@ export function BrowserStatusBar({
 						{continuationFailed && (
 							<Button
 								aria-label="Retry loading more objects"
-								onClick={(event) => activateStatusAction(event, onRetryNextPage, onRestoreTableFocus)}
+								onClick={(event) => activateStatusAction(event, () => void prefetchNextPage())}
 								size="xs"
 								type="button"
 								variant="outline"
@@ -118,7 +110,7 @@ export function BrowserStatusBar({
 							<Button
 								aria-label={statusBar.pageListCancelButton.ariaLabel}
 								disabled={statusBar.pageListCancelButton.disabled}
-								onClick={(event) => activateStatusAction(event, onCancelPageList, onRestoreTableFocus)}
+								onClick={(event) => activateStatusAction(event, cancelPageListRequest)}
 								size="xs"
 								type="button"
 								variant="outline"
@@ -146,14 +138,11 @@ export function BrowserStatusBar({
 	);
 }
 
-function activateStatusAction(
-	event: MouseEvent<HTMLButtonElement>,
-	action: () => void,
-	onRestoreTableFocus: () => void,
-): void {
+/** Runs a status-bar action; a keyboard activation hands focus back to the grid, since the button may disappear. */
+function activateStatusAction(event: MouseEvent<HTMLButtonElement>, action: () => void): void {
 	action();
 	if (event.detail === 0) {
-		onRestoreTableFocus();
+		objectTableRef.current?.querySelector<HTMLElement>("[role='grid']")?.focus({ preventScroll: true });
 	}
 }
 

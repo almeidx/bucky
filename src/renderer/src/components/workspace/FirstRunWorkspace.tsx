@@ -3,20 +3,14 @@ import { type ReactElement, useLayoutEffect, useRef } from "react";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
+import { openNewConnectionDialog } from "../../app/connections/connectionEditor.js";
+import { loadImportCandidates } from "../../app/connections/connectionImport.js";
+import { useObjectPageStatus } from "../../state/objectPageStore.js";
+import { useRendererImportAvailable } from "../../state/rendererSnapshotStore.js";
 
-export interface FirstRunWorkspaceProps {
-	importAvailable: boolean;
-	status: string;
-	onCreateConnection: () => void;
-	onImportConnections: () => void | Promise<void>;
-}
-
-export function FirstRunWorkspace({
-	importAvailable,
-	status,
-	onCreateConnection,
-	onImportConnections,
-}: FirstRunWorkspaceProps): ReactElement {
+export function FirstRunWorkspace(): ReactElement {
+	const importAvailable = useRendererImportAvailable();
+	const status = useObjectPageStatus();
 	const createButtonRef = useRef<HTMLButtonElement>(null);
 	const statusNotice = firstRunStatusNotice(status);
 
@@ -55,7 +49,7 @@ export function FirstRunWorkspace({
 					<div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
 						<Button
 							className="w-full sm:w-auto"
-							onClick={onCreateConnection}
+							onClick={openNewConnectionDialog}
 							ref={createButtonRef}
 							size="lg"
 							type="button"
@@ -66,7 +60,7 @@ export function FirstRunWorkspace({
 						<Button
 							className="w-full sm:w-auto"
 							disabled={!importAvailable}
-							onClick={() => void onImportConnections()}
+							onClick={() => void loadImportCandidates()}
 							size="lg"
 							type="button"
 							variant="outline"

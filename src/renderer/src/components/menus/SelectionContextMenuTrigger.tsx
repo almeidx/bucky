@@ -1,7 +1,6 @@
 import { useRef, type ReactElement } from "react";
-import { useContextMenu } from "../../state/contextMenuStore.js";
+import { closeContextMenu, useContextMenu } from "../../state/contextMenuStore.js";
 import { rememberObjectOperationReturnFocus } from "../dialogs/dialogReturnFocus.js";
-import { bindSelectionContextMenuActions } from "./appContextMenuBindings.js";
 import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { ContextMenuTargetFrame } from "./ContextMenuTargetFrame.js";
 import { SelectionContextMenuItems } from "./SelectionContextMenu.js";
@@ -28,7 +27,7 @@ export function SelectionContextMenuTrigger({
 			trigger={trigger}
 			onOpenChange={(open) => {
 				if (!open && ownsOpenMenu) {
-					layer.closeContextMenu();
+					closeContextMenu();
 				}
 			}}
 			onOpenChangeComplete={(open, returnFocusTarget) => {
@@ -46,9 +45,7 @@ export function SelectionContextMenuTrigger({
 				runAfterDismissal={(action, rememberReturnFocus) => {
 					afterDismissalActionRef.current = { action, rememberReturnFocus };
 				}}
-				selectedRows={ownsOpenMenu ? contextMenu.rows : []}
-				source={ownsOpenMenu ? contextMenu.source : undefined}
-				{...bindSelectionContextMenuActions(layer, ownsOpenMenu ? contextMenu : undefined)}
+				menu={ownsOpenMenu ? contextMenu : undefined}
 			/>
 		</ContextMenuTargetFrame>
 	);

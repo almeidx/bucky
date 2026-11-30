@@ -3,26 +3,20 @@ import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
-import { useDownloadAttempt } from "../../../state/requestLifecycleStore.js";
-import type { InspectorActions } from "./inspectorTypes.js";
+import { useDownloadAttempt, usePreviewPending } from "../../../state/requestLifecycleStore.js";
+import { requestDownload } from "../../transfers/downloadActions.js";
+import { previewShownObject } from "./inspectorActions.js";
 
-interface InspectorDetailsPrimaryActionsProps extends Pick<InspectorActions, "onDownload" | "onPreview"> {
-	previewPending: boolean;
-}
-
-export function InspectorDetailsPrimaryActions({
-	onDownload,
-	onPreview,
-	previewPending,
-}: InspectorDetailsPrimaryActionsProps): ReactElement {
+export function InspectorDetailsPrimaryActions(): ReactElement {
 	const downloadPending = Boolean(useDownloadAttempt());
+	const previewPending = usePreviewPending();
 	return (
 		<ButtonGroup aria-label="Primary object actions" className="min-w-0 flex-1">
 			<Button
 				aria-label={downloadPending ? "Preparing download" : "Download"}
 				className="flex-1"
 				disabled={downloadPending}
-				onClick={onDownload}
+				onClick={() => void requestDownload()}
 				size="sm"
 				type="button"
 			>
@@ -37,7 +31,7 @@ export function InspectorDetailsPrimaryActions({
 				aria-label="Preview object"
 				className="flex-1"
 				disabled={previewPending}
-				onClick={onPreview}
+				onClick={previewShownObject}
 				size="sm"
 				type="button"
 				variant="outline"

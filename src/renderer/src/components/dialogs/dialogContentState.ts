@@ -1,7 +1,9 @@
 import { downloadSelectionRoot } from "../../../../shared/modelLocalPaths.js";
 import type { DownloadRequest } from "../../../../shared/types.js";
-import { pluralize } from "../../formatters.js";
-import type { DownloadDialogState } from "../../state/dialogStore.js";
+import { pluralize } from "../../formatters/countFormatters.js";
+import { isSameDialogSource } from "../../state/dialogSourceComparisons.js";
+import { type DialogState, type DownloadDialogState, setDialog } from "../../state/dialogStore.js";
+import { areStringArraysEqual } from "../../state/dialogValueComparisons.js";
 import { localDownloadPath } from "../transfers/downloadPathHelpers.js";
 
 export type DownloadDestinationKind = NonNullable<DownloadRequest["destinationKind"]>;
@@ -92,4 +94,39 @@ function downloadDestinationDescription(dialog: DownloadDialogState, selectionRo
 	return dialog.pathLayout === "bucket"
 		? "Recreates each item's full bucket path inside this folder."
 		: "Files are saved into this folder; folders keep their contents.";
+}
+
+type DownloadDialogFormField = keyof Pick<
+	DownloadDialogState,
+	"alwaysAsk" | "conflictPolicy" | "destination" | "pathLayout" | "rememberDefault"
+>;
+
+export function updateDownloadDialogField<K extends DownloadDialogFormField>(
+	dialog: DownloadDialogState,
+	field: K,
+	value: DownloadDialogState[K],
+): void {
+	setDialog((current) => downloadDialogWithField(current, dialog, field, value));
+}
+
+export function downloadDialogWithField<K extends DownloadDialogFormField>(
+	current: DialogState,
+	expected: DownloadDialogState,
+	field: K,
+	value: DownloadDialogState[K],
+): DialogState {
+	return isSameDownloadDialogScope(current, expected) ? { ...current, [field]: value, error: undefined } : current;
+}
+
+export function isSameDownloadDialogScope(
+	current: DialogState,
+	expected: DownloadDialogState,
+): current is DownloadDialogState {
+	return (
+		current.kind === "download" &&
+		isSameDialogSource(current.source, expected.source) &&
+		areStringArraysEqual(current.keys, expected.keys) &&
+		areStringArraysEqual(current.prefixes, expected.prefixes) &&
+		current.destinationKind === expected.destinationKind
+	);
 }

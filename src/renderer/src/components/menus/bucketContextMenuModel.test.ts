@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest";
-import type { BucketSummary } from "../../../../shared/types.js";
-import { buildBucketContextMenuModel } from "./bucketContextMenuModel.js";
+/* @vitest-environment happy-dom */
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { BucketSummary, ConnectionId } from "../../../../shared/types.js";
+import { getDialogState } from "../../state/dialogStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
+import {
+	bucketContextMenuAction,
+	type BucketContextMenuItem,
+	buildBucketContextMenuModel,
+	runBucketMenuItem,
+} from "./bucketContextMenuModel.js";
+import { STALE_BUCKET_CONTEXT_MENU_STATUS } from "./contextMenuActionRunner.js";
+import { bucketMenu, openMenuWorkspace } from "./contextMenuTestFixtures.js";
 
 describe("bucketContextMenuModel", () => {
 	it("builds bucket action items in stable order", () => {
@@ -37,6 +48,88 @@ describe("bucketContextMenuModel", () => {
 				.groups.at(-1)
 				?.items.at(-1),
 		).toEqual({ id: "delete-provider", label: "Delete Bucket" });
+	});
+});
+
+describe("bucket menu item actions", () => {
+	const open: BucketContextMenuItem = { id: "open", label: "Open Bucket" };
+	const openNewTab: BucketContextMenuItem = { id: "open-new-tab", label: "Open in New Tab" };
+	const copyName: BucketContextMenuItem = { id: "copy-name", label: "Copy Bucket Name" };
+	const deleteProvider: BucketContextMenuItem = { id: "delete-provider", label: "Delete Bucket" };
+	const menu = { ...bucketMenu(), bucket: bucket({ name: "archive" }) };
+	let api: BuckyApi;
+	let clipboardWrite: Mock<(text: string) => Promise<void>>;
+	let openInNewTab: Mock<(bucketName: string) => void>;
+
+	beforeEach(() => {
+		clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
+		openInNewTab = vi.fn<(bucketName: string) => void>();
+		api = openMenuWorkspace();
+	});
+
+	it("opens the menu's bucket in the current tab", async () => {
+		bucketContextMenuAction(open, menu, { openInNewTab })();
+
+		await vi.waitFor(() =>
+			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "archive", prefix: "" })),
+		);
+		expect(openInNewTab).not.toHaveBeenCalled();
+	});
+
+	it("opens in the current tab the way its surface asks to", () => {
+		const openInCurrentTab = vi.fn<() => void>();
+
+		bucketContextMenuAction(open, menu, { openInCurrentTab, openInNewTab })();
+
+		expect(openInCurrentTab).toHaveBeenCalledOnce();
+		expect(api.updateTab).not.toHaveBeenCalled();
+	});
+
+	it("opens the menu's bucket in a new tab through its surface", () => {
+		bucketContextMenuAction(openNewTab, menu, { openInNewTab })();
+
+		expect(openInNewTab).toHaveBeenCalledWith("archive");
+	});
+
+	it("copies the menu's bucket name", async () => {
+		bucketContextMenuAction(copyName, menu, { openInNewTab })();
+
+		await vi.waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith("archive"));
+	});
+
+	it.each<BucketContextMenuItem>([deleteProvider, { id: "remove-pinned", label: "Remove Pinned Bucket" }])(
+		"asks to confirm $id for the menu's bucket and source",
+		(item) => {
+			bucketContextMenuAction(item, menu, { openInNewTab })();
+
+			expect(getDialogState()).toMatchObject({
+				kind: "confirm-delete-bucket",
+				bucket: menu.bucket,
+				source: menu.source,
+			});
+		},
+	);
+
+	it("reports a menu whose tab has moved to another connection instead of acting", () => {
+		openMenuWorkspace({ connectionId: "connection-2" as ConnectionId });
+
+		bucketContextMenuAction(deleteProvider, menu, { openInNewTab })();
+
+		expect(getDialogState().kind).toBe("none");
+		expect(getObjectPage().status).toBe(STALE_BUCKET_CONTEXT_MENU_STATUS);
+	});
+
+	it("does nothing without an open menu", () => {
+		bucketContextMenuAction(deleteProvider, undefined, { openInNewTab })();
+
+		expect(getDialogState().kind).toBe("none");
+	});
+
+	it("runs an item outside a context menu without the stale-menu check", () => {
+		runBucketMenuItem(deleteProvider, menu, { openInNewTab });
+
+		expect(getDialogState()).toMatchObject({ kind: "confirm-delete-bucket", bucket: menu.bucket });
 	});
 });
 

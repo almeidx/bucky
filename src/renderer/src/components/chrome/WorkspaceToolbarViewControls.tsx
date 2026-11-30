@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
-import { TRANSFER_DRAWER_REGION_ID } from "../transfers/transferDrawerSemantics.js";
+import { TRANSFER_DRAWER_REGION_ID } from "../transfers/TransferDrawer.js";
 import { Button } from "../ui/button.js";
 import {
 	DropdownMenu,
@@ -14,22 +14,14 @@ import {
 } from "../ui/dropdown-menu.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
+import { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer } from "./workspaceLayout.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
-import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
 interface WorkspaceToolbarViewControlsProps {
 	model: Pick<WorkspaceToolbarModel, "inspectorButton" | "transferButton">;
-	onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
-	onToggleInspector: WorkspaceToolbarProps["onToggleInspector"];
-	onToggleTransfers: WorkspaceToolbarProps["onToggleTransfers"];
 }
 
-export function WorkspaceToolbarViewControls({
-	model,
-	onOpenDiagnostics,
-	onToggleInspector,
-	onToggleTransfers,
-}: WorkspaceToolbarViewControlsProps): ReactElement {
+export function WorkspaceToolbarViewControls({ model }: WorkspaceToolbarViewControlsProps): ReactElement {
 	const value = [
 		...(model.inspectorButton.pressed ? ["inspector"] : []),
 		...(model.transferButton.pressed ? ["transfers"] : []),
@@ -45,10 +37,10 @@ export function WorkspaceToolbarViewControls({
 				variant="outline"
 				onValueChange={(nextValue) => {
 					if (nextValue.includes("inspector") !== model.inspectorButton.pressed) {
-						onToggleInspector();
+						void toggleInspector();
 					}
 					if (nextValue.includes("transfers") !== model.transferButton.pressed) {
-						onToggleTransfers();
+						void toggleTransferDrawer();
 					}
 				}}
 			>
@@ -94,7 +86,7 @@ export function WorkspaceToolbarViewControls({
 							size="icon-lg"
 							type="button"
 							variant="outline"
-							onClick={onOpenDiagnostics}
+							onClick={() => void setDiagnosticsOpen(true)}
 						/>
 					}
 				>

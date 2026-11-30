@@ -1,26 +1,39 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setPreviewRequest } from "../../../state/requestLifecycleStore.js";
 import { InspectorDetailsActions } from "./InspectorDetailsActions.js";
+import { objectDetails, seedSelection } from "./inspectorTestHelpers.js";
 
-afterEach(() => {
-	cleanup();
+beforeEach(() => {
+	vi.spyOn(toast, "success").mockImplementation(() => "toast-id");
+	return () => {
+		vi.restoreAllMocks();
+	};
 });
 
 describe("InspectorDetailsActions", () => {
 	it("copies the public URL from the inspector button", async () => {
-		const actions = actionCallbacks();
-		render(<InspectorDetailsActions previewPending={false} {...actions} />);
-		await userEvent.click(screen.getByRole("button", { name: "Copy public URL" }));
-		expect(actions.onCopyPublicUrl).toHaveBeenCalledOnce();
+		seedSelection(objectDetails);
+		const user = userEvent.setup();
+		const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+		render(<InspectorDetailsActions />);
+
+		await user.click(screen.getByRole("button", { name: "Copy public URL" }));
+
+		expect(writeText).toHaveBeenCalledOnce();
+		expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^https?:\/\/.*docs\/report\.txt$/u));
 	});
+
 	it("disables preview while a preview request is pending", async () => {
-		const actions = actionCallbacks();
+		const api = seedSelection(objectDetails);
+		setPreviewRequest({ canceling: false, key: objectDetails.key, requestId: "preview-1" });
 		const user = userEvent.setup();
 
-		render(<InspectorDetailsActions previewPending={true} {...actions} />);
+		render(<InspectorDetailsActions />);
 
 		expect(screen.getByRole("button", { name: "Preview object" })).toBeDisabled();
 		const spinner = screen.getByRole("status", { name: "Loading" });
@@ -28,22 +41,6 @@ describe("InspectorDetailsActions", () => {
 		expect(spinner).toHaveAttribute("data-slot", "spinner");
 		expect(screen.getByText("Previewing")).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Preview object" }));
-		expect(actions.onPreview).not.toHaveBeenCalled();
+		expect(api.preview).not.toHaveBeenCalled();
 	});
 });
-
-function actionCallbacks(): Omit<Parameters<typeof InspectorDetailsActions>[0], "previewPending"> {
-	return {
-		onCopyBucket: vi.fn<() => void>(),
-		onCopyRawKey: vi.fn<() => void>(),
-		onCopyPublicUrl: vi.fn<() => void>(),
-		onCopyS3Uri: vi.fn<() => void>(),
-		onDelete: vi.fn<() => void>(),
-		onDownload: vi.fn<() => void>(),
-		onMetadata: vi.fn<() => void>(),
-		onPresign: vi.fn<() => void>(),
-		onPreview: vi.fn<() => void>(),
-		onRename: vi.fn<() => void>(),
-		onTags: vi.fn<() => void>(),
-	};
-}

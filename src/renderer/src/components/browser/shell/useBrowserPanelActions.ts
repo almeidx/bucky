@@ -23,7 +23,8 @@ export interface BrowserPanelActions {
 }
 
 // TRANSITIONAL(untangle): remove with app/controller
-// `onTableScroll` stays injected: the throttled prefetch-on-scroll hook lives in app/browser.
+// Nothing renders these any more: the panel, table and status bar import the functions themselves, and the
+// table owns its prefetch-on-scroll hook (ObjectTableGrid). `onTableScroll` is only passed through for app/browser.
 export function useBrowserPanelActions({ onTableScroll }: { onTableScroll: () => void }): BrowserPanelActions {
 	return {
 		onCancelPageList: cancelPageListRequest,

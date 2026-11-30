@@ -6,9 +6,8 @@ import { Dialog, DialogContent } from "#components/ui/dialog";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { ConnectionFieldError } from "./ConnectionFieldError.js";
+import { ConnectionFormHeader } from "./ConnectionForm.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
-import { ConnectionFormHeader } from "./ConnectionFormSections.js";
-import { ConnectionImportWarningMessage } from "./ConnectionImportWarningMessage.js";
 import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
 
@@ -117,7 +116,7 @@ describe("connection presentation", () => {
 		expect(alerts[1]).toHaveTextContent("Connection snapshot refresh failed");
 	});
 
-	it("renders security and import warnings through shared alerts", () => {
+	it("renders security warnings through shared alerts", () => {
 		const { rerender } = render(
 			<ConnectionSecurityWarnings
 				acceptedHttpWarning={false}
@@ -152,11 +151,6 @@ describe("connection presentation", () => {
 		expect(screen.getByRole("alert", { name: "Unencrypted credential transport accepted" })).toHaveTextContent(
 			"HTTP credential risk accepted",
 		);
-
-		rerender(<ConnectionImportWarningMessage>Import unavailable.</ConnectionImportWarningMessage>);
-
-		expect(screen.getByRole("alert")).toHaveAttribute("data-slot", "alert");
-		expect(screen.getByText("Import unavailable.")).toHaveAttribute("data-slot", "alert-description");
 	});
 
 	it("renders field validation through the shared field error", () => {
@@ -169,14 +163,7 @@ describe("connection presentation", () => {
 	it("exposes connection-test progress while replacing the action icon with a spinner", () => {
 		render(
 			<Dialog defaultOpen>
-				<ConnectionFormActions
-					canSubmit
-					connection={connectionMetadata()}
-					isSubmitting={false}
-					testing
-					onRemove={() => {}}
-					onTest={async () => {}}
-				/>
+				<ConnectionFormActions canSubmit connection={connectionMetadata()} isSubmitting={false} testing />
 			</Dialog>,
 		);
 
@@ -187,14 +174,7 @@ describe("connection presentation", () => {
 	it("exposes connection-save progress and blocks competing actions", () => {
 		render(
 			<Dialog defaultOpen>
-				<ConnectionFormActions
-					canSubmit
-					connection={connectionMetadata()}
-					isSubmitting
-					testing={false}
-					onRemove={() => {}}
-					onTest={async () => {}}
-				/>
+				<ConnectionFormActions canSubmit connection={connectionMetadata()} isSubmitting testing={false} />
 			</Dialog>,
 		);
 

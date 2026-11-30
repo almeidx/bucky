@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SINGLE_COPY_LIMIT_BYTES } from "../../../../shared/constants.js";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import {
 	isSameRenameDialogScope,
 	renameDialogWithFieldValue,
@@ -182,40 +182,27 @@ describe("renameDialogSubmitState", () => {
 });
 
 describe("renameDialogFieldState", () => {
-	it("updates matching rename dialogs through the dialog setter", () => {
-		let current: DialogState = renameDialog();
+	it("updates matching rename dialogs in the dialog store", () => {
+		const current = renameDialog();
+		setDialog(current);
 
-		updateRenameDialogField(
-			setDialog(
-				() => current,
-				(next) => (current = next),
-			),
-			current,
-			"typed",
-			"source",
-		);
+		updateRenameDialogField(current, "typed", "source");
 
-		expect(current).toMatchObject({ typed: "source" });
+		expect(getDialogState()).toMatchObject({ typed: "source" });
 	});
 
 	it("ignores stale rename dialog updates outside the original scope", () => {
 		const expected = renameDialog();
-		let current: DialogState = renameDialog({
-			rows: [{ ...renameObjectRow, key: "docs/other.txt" }],
-			typed: "unchanged",
-		});
-
-		updateRenameDialogField(
-			setDialog(
-				() => current,
-				(next) => (current = next),
-			),
-			expected,
-			"typed",
-			"source",
+		setDialog(
+			renameDialog({
+				rows: [{ ...renameObjectRow, key: "docs/other.txt" }],
+				typed: "unchanged",
+			}),
 		);
 
-		expect(current).toMatchObject({ typed: "unchanged" });
+		updateRenameDialogField(expected, "typed", "source");
+
+		expect(getDialogState()).toMatchObject({ typed: "unchanged" });
 	});
 
 	it("keeps batch rename dialogs from receiving single-object names", () => {
@@ -302,9 +289,3 @@ describe("singleObjectRenameState", () => {
 		);
 	});
 });
-
-function setDialog(read: () => DialogState, assign: (next: DialogState) => void) {
-	return (update: DialogStateUpdater): void => {
-		assign(typeof update === "function" ? update(read()) : update);
-	};
-}

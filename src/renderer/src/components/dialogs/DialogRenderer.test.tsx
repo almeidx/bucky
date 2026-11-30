@@ -1,84 +1,41 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { resetDialog, setDialog } from "../../state/dialogStore.js";
-import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
-import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
-import { DialogRenderer } from "./DialogRenderer.js";
-import type { DialogRendererProps } from "./DialogRenderer.types.js";
+import { describe, expect, it } from "vitest";
+import { getDialogState } from "../../state/dialogStore.js";
+import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
+import { renderDialog } from "./dialogTestHarness.js";
 
 describe("DialogRenderer", () => {
-	afterEach(() => {
-		cleanup();
-		resetDialog();
-		resetRendererSnapshot();
-	});
-
 	it("renders connection edits in a plain dialog that removes the active tab's connection", async () => {
-		const connection = makeConnection();
-		const tab = makeTab(connection.id);
-		setRendererSnapshot(makeSnapshot(connection, tab));
-		setDialog({ kind: "connection", connection });
-		const props = dialogProps();
+		const connection = makeSnapshot(makeState()).config.connections[0]!;
 
-		render(<DialogRenderer {...props} />);
+		renderDialog({ kind: "connection", connection });
 
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 
 		await userEvent.setup().click(screen.getByRole("button", { name: "Remove connection" }));
 
-		expect(props.setDialog).toHaveBeenCalledWith({
+		expect(getDialogState()).toEqual({
 			kind: "confirm-remove-connection",
 			connection,
 			source: {
-				tabId: tab.id,
-				connectionId: tab.connectionId,
-				bucket: tab.bucket,
-				prefix: tab.prefix,
+				tabId,
+				connectionId,
+				bucket: "example-backups",
+				prefix: "",
 			},
 		});
 	});
 
 	it("routes destructive confirmations through the alert dialog frame", () => {
-		const connection = makeConnection();
-		setRendererSnapshot(makeSnapshot(connection, makeTab(connection.id)));
-		setDialog({ connection, kind: "confirm-remove-connection" });
+		const connection = makeSnapshot(makeState()).config.connections[0]!;
 
-		render(<DialogRenderer {...dialogProps()} />);
+		renderDialog({ connection, kind: "confirm-remove-connection" });
 
 		expect(screen.getByRole("alertdialog", { name: "Remove Connection" })).toBeInTheDocument();
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
-
-function dialogProps(): DialogRendererProps {
-	const action = vi.fn<() => Promise<undefined>>(async () => undefined);
-	return {
-		importUnavailableMessage: "Imports unavailable.",
-		setDialog: vi.fn<DialogRendererProps["setDialog"]>(),
-		saveConnection: action,
-		confirmDelete: action,
-		confirmCreateObject: action,
-		confirmRename: action,
-		confirmTags: action,
-		confirmMetadata: action,
-		confirmPresign: action,
-		copyPresignedUrl: vi.fn<DialogRendererProps["copyPresignedUrl"]>(),
-		chooseDownloadFileDestination: action,
-		chooseDownloadDestination: action,
-		confirmDownload: action,
-		confirmUpload: action,
-		confirmLoadAll: action,
-		confirmRowSoftCeiling: action,
-		confirmRegionAdoption: action,
-		confirmRemoveConnection: action,
-		confirmDeleteBucket: action,
-		importCandidate: action,
-		loadImportCandidates: action,
-		saveManualBucket: action,
-		testConnection: action,
-	};
-}

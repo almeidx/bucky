@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
+import { type MetadataDialogState, setDialog } from "../../state/dialogStore.js";
 import { FieldGroup } from "../ui/field.js";
 import { MetadataRewriteTextFields } from "./MetadataRewriteTextFields.js";
 import { MetadataRewriteUserMetadataField } from "./MetadataRewriteUserMetadataField.js";
@@ -9,7 +9,6 @@ interface MetadataRewriteFieldsProps {
 	disabled: boolean;
 	dialog: MetadataDialogState;
 	form: MetadataRewriteFormApi;
-	setDialog: (value: DialogStateUpdater) => void;
 	userMetadataWarnings: readonly string[];
 }
 
@@ -17,7 +16,6 @@ export function MetadataRewriteFields({
 	disabled,
 	dialog,
 	form,
-	setDialog,
 	userMetadataWarnings,
 }: MetadataRewriteFieldsProps): ReactElement {
 	function updateField<K extends keyof MetadataRewriteFormValues>(name: K, value: MetadataRewriteFormValues[K]): void {

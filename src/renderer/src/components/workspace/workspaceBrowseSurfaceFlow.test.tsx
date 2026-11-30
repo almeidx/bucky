@@ -2,9 +2,10 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
-import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
-import { row, secondRow, tab } from "./workspaceFlowTestFixtures.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import { getDialogState } from "../../state/dialogStore.js";
+import { secondRow, tab } from "./workspaceFlowTestFixtures.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
 describe("workspace browse surface flow", () => {
@@ -12,10 +13,15 @@ describe("workspace browse surface flow", () => {
 		cleanup();
 	});
 
-	it("keeps browser, topbar, and inspector data consistent and forwards events", async () => {
+	it("keeps browser, topbar, and inspector data consistent and runs their actions", async () => {
 		const user = userEvent.setup();
-		const actions = makeWorkspaceActions();
-		renderWorkspace({ actions });
+		// The file picker and the refresh stay pending so the listing under test keeps its rows.
+		const api = renderWorkspace({
+			api: {
+				chooseUploadPaths: vi.fn<BuckyApi["chooseUploadPaths"]>(() => new Promise(() => undefined)),
+				listPrefix: vi.fn<BuckyApi["listPrefix"]>(() => new Promise(() => undefined)),
+			},
+		});
 
 		expect(screen.getByText("2 items")).toBeInTheDocument();
 		expect(screen.getByText("1 selected")).toBeInTheDocument();
@@ -39,19 +45,23 @@ describe("workspace browse surface flow", () => {
 			}),
 		).toHaveAttribute("aria-sort", "ascending");
 
-		await user.click(screen.getByRole("button", { name: "Refresh objects" }));
-		await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
 		await user.click(screen.getByRole("button", { name: "Sort by Name, descending" }));
-		await user.click(screen.getByRole("button", { name: "Cancel load all rows" }));
-		await user.click(screen.getByRole("button", { name: "Preview object" }));
-		await user.dblClick(within(screen.getByRole("grid", { name: "Object list" })).getByText("app.log"));
+		expect(getDialogState()).toMatchObject({ kind: "load-all", reason: "sort", sort: { column: "name" } });
 
-		expect(actions.topBar.onRefresh).toHaveBeenCalledOnce();
-		expect(actions.topBar.onUpload).toHaveBeenCalledOnce();
-		expect(actions.browser.onSort).toHaveBeenCalledWith("name");
-		expect(actions.topBar.onCancelLoadAll).toHaveBeenCalledOnce();
-		expect(actions.inspector.onPreview).toHaveBeenCalledOnce();
-		expect(actions.browser.onOpenRow).toHaveBeenCalledWith(row);
+		await user.click(screen.getByRole("button", { name: "Cancel load all rows" }));
+		expect(api.cancelListPrefixRequest).toHaveBeenCalledExactlyOnceWith("load-all");
+
+		await user.click(screen.getByRole("button", { name: "Preview object" }));
+		expect(api.preview).toHaveBeenCalledOnce();
+
+		await user.dblClick(within(screen.getByRole("grid", { name: "Object list" })).getByText("app.log"));
+		expect(api.preview).toHaveBeenCalledTimes(2);
+
+		await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
+		expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
+
+		await user.click(screen.getByRole("button", { name: "Refresh objects" }));
+		expect(api.listPrefix).toHaveBeenCalledOnce();
 	});
 
 	it("renders the object grid from visible rows instead of all loaded page rows", () => {

@@ -1,5 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { useEffect, useState } from "react";
+import { saveManualBucket } from "../../app/buckets/manualBucket.js";
 import type { ManualBucketDialogState } from "../../state/dialogState.js";
 
 export interface ManualBucketDialogFormValues {
@@ -15,18 +16,13 @@ export type ManualBucketSubmitIntent = "save" | "save-and-open";
 interface UseManualBucketDialogFormOptions {
 	dialog: ManualBucketDialogState;
 	onSubmitStart?: () => void;
-	saveManualBucket: (openAfterSave?: boolean) => void | Promise<void>;
 }
 
 const DEFAULT_MANUAL_BUCKET_SUBMIT_META: ManualBucketSubmitMeta = {
 	openAfterSave: true,
 };
 
-export function useManualBucketDialogForm({
-	dialog,
-	onSubmitStart,
-	saveManualBucket,
-}: UseManualBucketDialogFormOptions) {
+export function useManualBucketDialogForm({ dialog, onSubmitStart }: UseManualBucketDialogFormOptions) {
 	const [submitIntent, setSubmitIntent] = useState<ManualBucketSubmitIntent>();
 	const form = useForm({
 		defaultValues: manualBucketDialogFormValues(dialog),

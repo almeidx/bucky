@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
 import { MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
 import { formatCount } from "../../../../shared/modelFormatting.js";
+import { confirmPresign } from "./objectDetailSubmit.js";
 
 export interface PresignDialogFormValues {
 	expires: number | "";
@@ -9,12 +10,11 @@ export interface PresignDialogFormValues {
 }
 
 interface UsePresignDialogFormOptions {
-	confirmPresign: () => void | Promise<void>;
 	expires: number;
 	filename: string;
 }
 
-export function usePresignDialogForm({ confirmPresign, expires, filename }: UsePresignDialogFormOptions) {
+export function usePresignDialogForm({ expires, filename }: UsePresignDialogFormOptions) {
 	const form = useForm({
 		defaultValues: presignDialogFormValues({ expires, filename }),
 		onSubmit: async () => {

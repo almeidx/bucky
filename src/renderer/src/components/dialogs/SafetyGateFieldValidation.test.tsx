@@ -1,22 +1,16 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
-import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
+import { describe, expect, it } from "vitest";
 import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
-import type { DialogState, RenameDialogState } from "../../state/dialogStore.js";
+import { type DialogState, type RenameDialogState, setDialog } from "../../state/dialogStore.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
-import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
-import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog.js";
+import { renderDialog } from "./dialogTestHarness.js";
 import { renameDialog, renameDialogSource } from "./renameDialogStateTestFixtures.js";
 import { SingleObjectRenameNameField } from "./SingleObjectRenameNameField.js";
 import { useRenameDialogForm } from "./useRenameDialogForm.js";
-
-afterEach(() => {
-	cleanup();
-});
 
 describe("safety-gate field validation", () => {
 	it("associates required and mismatch errors with batch rename confirmation", async () => {
@@ -78,26 +72,12 @@ describe("safety-gate field validation", () => {
 	});
 
 	it("associates exact-value errors with recursive object deletion", () => {
-		const { rerender } = renderConfirmation(
-			<ConfirmDeleteDialog
-				confirmDelete={async () => undefined}
-				dialog={deleteObjectDialog("")}
-				setDialog={() => {}}
-			/>,
-		);
+		renderDialog(deleteObjectDialog(""));
 		const confirmation = screen.getByRole("textbox", { name: "Confirmation" });
 		expect(confirmation).toBeRequired();
 		expectValidField(confirmation, "typed-delete-confirmation-error", "typed-delete-confirmation-description");
 
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteDialog
-					confirmDelete={async () => undefined}
-					dialog={deleteObjectDialog("wrong/")}
-					setDialog={() => {}}
-				/>
-			</ConfirmationHarness>,
-		);
+		act(() => setDialog(deleteObjectDialog("wrong/")));
 		expectInvalidField(
 			confirmation,
 			"Confirmation does not match.",
@@ -105,26 +85,12 @@ describe("safety-gate field validation", () => {
 			"typed-delete-confirmation-description",
 		);
 
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteDialog
-					confirmDelete={async () => undefined}
-					dialog={deleteObjectDialog("docs/")}
-					setDialog={() => {}}
-				/>
-			</ConfirmationHarness>,
-		);
+		act(() => setDialog(deleteObjectDialog("docs/")));
 		expectValidField(confirmation, "typed-delete-confirmation-error", "typed-delete-confirmation-description");
 	});
 
 	it("associates exact-value errors with bucket deletion", () => {
-		const { rerender } = renderConfirmation(
-			<ConfirmDeleteBucketDialog
-				confirmDeleteBucket={async () => undefined}
-				dialog={deleteBucketDialog("")}
-				setDialog={() => {}}
-			/>,
-		);
+		renderDialog(deleteBucketDialog(""));
 		const confirmation = screen.getByRole("textbox", {
 			name: "Confirmation",
 		});
@@ -135,15 +101,7 @@ describe("safety-gate field validation", () => {
 			"typed-bucket-delete-confirmation-description",
 		);
 
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteBucketDialog
-					confirmDeleteBucket={async () => undefined}
-					dialog={deleteBucketDialog("wrong-bucket")}
-					setDialog={() => {}}
-				/>
-			</ConfirmationHarness>,
-		);
+		act(() => setDialog(deleteBucketDialog("wrong-bucket")));
 		expectInvalidField(
 			confirmation,
 			"Confirmation does not match.",
@@ -151,15 +109,7 @@ describe("safety-gate field validation", () => {
 			"typed-bucket-delete-confirmation-description",
 		);
 
-		rerender(
-			<ConfirmationHarness>
-				<ConfirmDeleteBucketDialog
-					confirmDeleteBucket={async () => undefined}
-					dialog={deleteBucketDialog("source-bucket")}
-					setDialog={() => {}}
-				/>
-			</ConfirmationHarness>,
-		);
+		act(() => setDialog(deleteBucketDialog("source-bucket")));
 		expectValidField(
 			confirmation,
 			"typed-bucket-delete-confirmation-error",
@@ -169,12 +119,12 @@ describe("safety-gate field validation", () => {
 });
 
 function BatchRenameConfirmationProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
-	const form = useRenameDialogForm({ confirmRename: async () => undefined, dialog });
+	const form = useRenameDialogForm(dialog);
 	return <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={() => {}} />;
 }
 
 function SingleObjectRenameNameProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
-	const form = useRenameDialogForm({ confirmRename: async () => undefined, dialog });
+	const form = useRenameDialogForm(dialog);
 	return <SingleObjectRenameNameField disabled={false} dialog={dialog} form={form} onFieldChange={() => {}} />;
 }
 
@@ -205,18 +155,6 @@ function deleteBucketDialog(typed: string): DeleteBucketState {
 		},
 		typed,
 	};
-}
-
-function renderConfirmation(children: ReactElement): ReturnType<typeof render> {
-	return render(<ConfirmationHarness>{children}</ConfirmationHarness>);
-}
-
-function ConfirmationHarness({ children }: { children: ReactElement }): ReactElement {
-	return (
-		<AlertDialog defaultOpen>
-			<AlertDialogContent>{children}</AlertDialogContent>
-		</AlertDialog>
-	);
 }
 
 function expectInvalidField(control: HTMLElement, message: string, errorId: string, descriptionId?: string): void {

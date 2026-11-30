@@ -19,7 +19,8 @@ import { Spinner } from "#components/ui/spinner";
 import { Textarea } from "#components/ui/textarea";
 import { cn } from "#lib/utils";
 import { formatCount } from "../../../../shared/modelFormatting.js";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import { confirmDelete } from "../browser/object-actions/delete/objectDelete.js";
 import { isConfirmDeleteDisabled } from "./deleteDialogState.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
 import { typedConfirmationErrorMessage } from "./typedConfirmationValidation.js";
@@ -30,11 +31,9 @@ const TYPED_DELETE_CONFIRMATION_DESCRIPTION_ID = "typed-delete-confirmation-desc
 
 interface ConfirmDeleteDialogProps {
 	dialog: Extract<DialogState, { kind: "confirm-delete" }>;
-	setDialog: (value: DialogStateUpdater) => void;
-	confirmDelete: () => Promise<void>;
 }
 
-export function ConfirmDeleteDialog({ dialog, setDialog, confirmDelete }: ConfirmDeleteDialogProps): ReactElement {
+export function ConfirmDeleteDialog({ dialog }: ConfirmDeleteDialogProps): ReactElement {
 	const deleteDisabled = isConfirmDeleteDisabled(dialog);
 	const confirmationError = typedConfirmationErrorMessage(dialog.typed, dialog.plan.typedValue);
 	const confirmationMismatch = dialog.typed.length > 0 && Boolean(confirmationError);

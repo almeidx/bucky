@@ -16,43 +16,8 @@ import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import { InspectorDetailsActions } from "./InspectorDetailsActions.js";
 import { InspectorDetailsFieldList } from "./InspectorDetailsFieldList.js";
 import { buildInspectorDetailsModel } from "./inspectorDetailsModel.js";
-import type { InspectorActions } from "./inspectorTypes.js";
 
-interface InspectorDetailsProps extends Pick<
-	InspectorActions,
-	| "onCopyBucket"
-	| "onCopyField"
-	| "onCopyRawKey"
-	| "onCopyPublicUrl"
-	| "onCopyS3Uri"
-	| "onDelete"
-	| "onDownload"
-	| "onMetadata"
-	| "onPresign"
-	| "onPreview"
-	| "onRename"
-	| "onTags"
-> {
-	details: HeadObjectDetails;
-	previewPending: boolean;
-}
-
-export function InspectorDetails({
-	details,
-	previewPending,
-	onCopyBucket,
-	onCopyField,
-	onCopyRawKey,
-	onCopyPublicUrl,
-	onCopyS3Uri,
-	onDelete,
-	onDownload,
-	onMetadata,
-	onPresign,
-	onPreview,
-	onRename,
-	onTags,
-}: InspectorDetailsProps): ReactElement {
+export function InspectorDetails({ details }: { details: HeadObjectDetails }): ReactElement {
 	const model = buildInspectorDetailsModel(details);
 
 	return (
@@ -76,20 +41,7 @@ export function InspectorDetails({
 						</ItemActions>
 					</ItemHeader>
 					<ItemFooter className="min-w-0">
-						<InspectorDetailsActions
-							previewPending={previewPending}
-							onCopyBucket={onCopyBucket}
-							onCopyRawKey={onCopyRawKey}
-							onCopyPublicUrl={onCopyPublicUrl}
-							onCopyS3Uri={onCopyS3Uri}
-							onDelete={onDelete}
-							onDownload={onDownload}
-							onMetadata={onMetadata}
-							onPresign={onPresign}
-							onPreview={onPreview}
-							onRename={onRename}
-							onTags={onTags}
-						/>
+						<InspectorDetailsActions />
 					</ItemFooter>
 				</Item>
 			</div>
@@ -102,10 +54,7 @@ export function InspectorDetails({
 					</Alert>
 				</div>
 			)}
-			<InspectorDetailsFieldList
-				onCopyField={(field) => onCopyField(field.label, field.value)}
-				sections={model.sections}
-			/>
+			<InspectorDetailsFieldList sections={model.sections} />
 		</>
 	);
 }

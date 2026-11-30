@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { confirmLoadAll } from "../../app/load-all/loadAll.js";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 
 export type LoadAllReason = "filter" | "manual" | "sort";
@@ -8,12 +9,10 @@ export function LoadAllDialog({
 	estimateMessage,
 	filterText,
 	reason,
-	confirmLoadAll,
 }: {
 	estimateMessage: string;
 	filterText: string;
 	reason: LoadAllReason;
-	confirmLoadAll: () => void | Promise<void>;
 }): ReactElement {
 	const confirmLabel = loadAllConfirmLabel(reason);
 	return (

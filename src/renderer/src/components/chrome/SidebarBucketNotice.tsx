@@ -1,27 +1,25 @@
 import { AlertTriangle, Pencil, Plus, RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { refreshBuckets } from "../../app/buckets/bucketList.js";
+import { openManualBucketDialog } from "../../app/buckets/manualBucket.js";
+import { openConnectionEditor } from "../../app/connections/connectionEditor.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Button } from "../ui/button.js";
 import { Spinner } from "../ui/spinner.js";
 import { focusBucketActionsTrigger } from "./sidebarBucketFocus.js";
 import type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
-import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 
-interface SidebarBucketNoticeProps
-	extends
-		Pick<SidebarBucketActions, "onAddManualBucket" | "onRefreshBuckets">,
-		Pick<SidebarConnectionActions, "onEditConnection"> {
+interface SidebarBucketNoticeProps {
 	activeConnection?: ConnectionMetadata;
+	closeOverlay?: () => void;
 	notice?: SidebarBucketNoticeModel;
 }
 
 export function SidebarBucketNotice({
 	activeConnection,
+	closeOverlay,
 	notice,
-	onAddManualBucket,
-	onEditConnection,
-	onRefreshBuckets,
 }: SidebarBucketNoticeProps): ReactElement | null {
 	if (!notice) {
 		return null;
@@ -50,7 +48,15 @@ export function SidebarBucketNotice({
 			</AlertDescription>
 			{notice.showRetry && activeConnection && (
 				<div className="col-span-full mt-1 flex flex-wrap gap-1">
-					<Button onClick={() => onEditConnection(activeConnection)} size="sm" type="button" variant="secondary">
+					<Button
+						onClick={() => {
+							closeOverlay?.();
+							openConnectionEditor(activeConnection);
+						}}
+						size="sm"
+						type="button"
+						variant="secondary"
+					>
 						<Pencil data-icon="inline-start" />
 						Edit connection
 					</Button>
@@ -58,7 +64,7 @@ export function SidebarBucketNotice({
 						aria-label="Retry bucket refresh"
 						onClick={() => {
 							focusBucketActionsTrigger();
-							onRefreshBuckets(activeConnection);
+							void refreshBuckets(activeConnection);
 						}}
 						size="sm"
 						type="button"
@@ -67,7 +73,15 @@ export function SidebarBucketNotice({
 						<RefreshCw data-icon="inline-start" />
 						Retry
 					</Button>
-					<Button onClick={onAddManualBucket} size="sm" type="button" variant="outline">
+					<Button
+						onClick={() => {
+							closeOverlay?.();
+							openManualBucketDialog("sidebar");
+						}}
+						size="sm"
+						type="button"
+						variant="outline"
+					>
 						<Plus data-icon="inline-start" />
 						Add manual bucket
 					</Button>

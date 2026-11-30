@@ -4,10 +4,14 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type ReactElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setObjectPage } from "../../../state/objectPageStore.js";
+import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
+import { installMockApi } from "../../../test/appTestRender.js";
 import { useObjectTableModel } from "./ObjectTable.js";
 import { buildObjectTableResponsiveSortModel, ObjectTableResponsiveSortMenu } from "./ObjectTableResponsiveSortMenu.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
-import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
+import type { ObjectTableSortState } from "./objectTableTypes.js";
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 const NativeResizeObserver = globalThis.ResizeObserver;
@@ -217,10 +221,13 @@ describe("ObjectTableSortHeader responsive controls", () => {
 	});
 
 	it("uses a stock dropdown menu to apply hidden-column sorts", async () => {
-		const onSort = vi.fn<(column: ObjectTableSortColumn) => Promise<void>>(async () => undefined);
+		const snapshot = makeSnapshot(makeState({ loaded: true }));
+		setRendererSnapshot(snapshot);
+		setObjectPage({ rows: [], isTruncated: false, loading: false, status: "Ready.", fullyLoaded: true });
+		const api = installMockApi(snapshot);
 		const user = userEvent.setup();
 
-		render(<ObjectTableResponsiveSortMenuProbe sort={{ column: "lastModified", direction: "desc" }} onSort={onSort} />);
+		render(<ObjectTableResponsiveSortMenuProbe sort={{ column: "lastModified", direction: "desc" }} />);
 
 		const trigger = screen.getByRole("button", {
 			name: "Sort objects. Currently sorted by Last modified, descending. Open sort menu.",
@@ -232,15 +239,15 @@ describe("ObjectTableSortHeader responsive controls", () => {
 
 		expect(screen.getByRole("menu")).toBeInTheDocument();
 		await user.click(screen.getByRole("menuitem", { name: "Sort by Type, ascending" }));
-		expect(onSort).toHaveBeenCalledWith("type");
+		await vi.waitFor(() =>
+			expect(api.updateTab).toHaveBeenCalledWith(
+				expect.objectContaining({ sort: { column: "type", direction: "asc", complete: true } }),
+			),
+		);
 	});
 
 	it("names the unsorted state instead of implying an active column", () => {
-		render(
-			<ObjectTableResponsiveSortMenuProbe
-				onSort={vi.fn<(column: ObjectTableSortColumn) => Promise<void>>(async () => undefined)}
-			/>,
-		);
+		render(<ObjectTableResponsiveSortMenuProbe />);
 
 		expect(
 			screen.getByRole("button", {
@@ -250,13 +257,7 @@ describe("ObjectTableSortHeader responsive controls", () => {
 	});
 });
 
-function ObjectTableResponsiveSortMenuProbe({
-	sort,
-	onSort,
-}: {
-	sort?: ObjectTableSortState;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
-}): ReactElement {
+function ObjectTableResponsiveSortMenuProbe({ sort }: { sort?: ObjectTableSortState }): ReactElement {
 	const [open, setOpen] = useState(false);
 	return (
 		<ObjectTableResponsiveSortMenu
@@ -264,7 +265,6 @@ function ObjectTableResponsiveSortMenuProbe({
 			open={open}
 			sort={sort}
 			onOpenChange={setOpen}
-			onSort={onSort}
 		/>
 	);
 }
@@ -287,7 +287,6 @@ function ObjectTableSortHeaderProbe(): ReactElement {
 				headerGroups={headerGroups}
 				leafColumns={leafColumns}
 				sort={{ column: "size", direction: "asc" }}
-				onSort={vi.fn<(column: ObjectTableSortColumn) => Promise<void>>(async () => undefined)}
 			/>
 		</div>
 	);

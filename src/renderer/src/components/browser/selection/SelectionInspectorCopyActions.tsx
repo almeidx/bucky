@@ -4,13 +4,11 @@ import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
+import { copyBucketName, copySelection } from "../../../commands/clipboard.js";
 import type { SelectionActionAvailability } from "../../../commands/selectionActionAvailability.js";
-import type { InspectorActions } from "../details/inspectorTypes.js";
+import { calculateSelectedFolderSize } from "../details/inspectorActions.js";
 
-interface SelectionInspectorCopyActionsProps extends Pick<
-	InspectorActions,
-	"onCalculateSize" | "onCopyBucket" | "onCopyKeys" | "onCopyUris"
-> {
+interface SelectionInspectorCopyActionsProps {
 	availability: SelectionActionAvailability;
 	bucket?: string;
 }
@@ -18,10 +16,6 @@ interface SelectionInspectorCopyActionsProps extends Pick<
 export function SelectionInspectorCopyActions({
 	availability,
 	bucket,
-	onCalculateSize,
-	onCopyBucket,
-	onCopyKeys,
-	onCopyUris,
 }: SelectionInspectorCopyActionsProps): ReactElement {
 	const uriReasonId = useId();
 	const folderSizeReasonId = useId();
@@ -38,7 +32,7 @@ export function SelectionInspectorCopyActions({
 								className="flex-1 aria-disabled:opacity-50"
 								disabled={!bucket}
 								focusableWhenDisabled
-								onClick={onCopyBucket}
+								onClick={() => void copyBucketName()}
 								size="icon"
 								type="button"
 								variant="outline"
@@ -55,7 +49,7 @@ export function SelectionInspectorCopyActions({
 							<Button
 								aria-label="Copy selected keys"
 								className="flex-1"
-								onClick={onCopyKeys}
+								onClick={() => void copySelection("key")}
 								size="icon"
 								type="button"
 								variant="outline"
@@ -75,7 +69,7 @@ export function SelectionInspectorCopyActions({
 								className="flex-1 aria-disabled:opacity-50"
 								disabled={Boolean(availability.copyUris.disabledReason)}
 								focusableWhenDisabled
-								onClick={onCopyUris}
+								onClick={() => void copySelection("uri")}
 								size="icon"
 								type="button"
 								variant="outline"
@@ -97,7 +91,7 @@ export function SelectionInspectorCopyActions({
 									className="flex-1 aria-disabled:opacity-50"
 									disabled={folderSize.pending}
 									focusableWhenDisabled
-									onClick={onCalculateSize}
+									onClick={calculateSelectedFolderSize}
 									size="icon"
 									type="button"
 									variant="outline"

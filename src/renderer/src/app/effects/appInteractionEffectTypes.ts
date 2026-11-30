@@ -19,6 +19,7 @@ import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import type { FolderSizeActions } from "../objects/folderSizeActionRunner.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
 
+// TRANSITIONAL(untangle): remove with app/controller
 export interface AppInteractionEffectsOptions {
 	api: BuckyApi;
 	cleanupActions: Pick<BrowserCleanupActions, "shouldIgnoreHistoryMouseNavigation">;

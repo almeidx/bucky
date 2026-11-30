@@ -1,14 +1,15 @@
 /* @vitest-environment happy-dom */
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
+import { beginLoadAllRequest, setLoadAllPageRequest } from "../../app/request-guards/requestGuards.js";
 import { setInspector } from "../../state/objectDetailsStore.js";
 import { setObjectPage, type ObjectPageState } from "../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
-import { setLoadAllRequest } from "../../state/requestLifecycleStore.js";
+import { installMockApi } from "../../test/appTestRender.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import { Workspace } from "./Workspace.js";
-import { makeWorkspaceActions, type WorkspaceActions } from "./workspaceFlowTestActions.js";
 import {
 	connection as defaultConnection,
 	details,
@@ -17,8 +18,9 @@ import {
 	tab as defaultTab,
 } from "./workspaceFlowTestFixtures.js";
 
+/** Renders the workspace against the real stores and returns the mock api its actions call. */
 export function renderWorkspace({
-	actions = makeWorkspaceActions(),
+	api: apiOverrides = {},
 	connection = {},
 	layout = { inspectorOpen: true, transferDrawerOpen: true },
 	page: pageOverride = page,
@@ -26,24 +28,25 @@ export function renderWorkspace({
 	tab = defaultTab,
 	viewportWidth = 1440,
 }: {
-	actions?: WorkspaceActions;
+	api?: Partial<BuckyApi>;
 	connection?: Partial<ConnectionMetadata>;
 	layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
 	page?: ObjectPageState;
 	sidebarDefaultOpen?: boolean;
 	tab?: BrowseTabState;
 	viewportWidth?: number;
-} = {}): void {
-	setRendererSnapshot(
-		makeWorkspaceSnapshot({
-			connection: { ...defaultConnection, ...connection },
-			layout,
-			tab,
-		}),
-	);
+} = {}): BuckyApi {
+	const snapshot = makeWorkspaceSnapshot({
+		connection: { ...defaultConnection, ...connection },
+		layout,
+		tab,
+	});
+	setRendererSnapshot(snapshot);
+	// The mock api edits the snapshot it is given, so it gets its own copy.
+	const api = installMockApi(structuredClone(snapshot), apiOverrides);
 	setObjectPage(pageOverride);
 	setInspector(details);
-	setLoadAllRequest({ requestId: "load-all", loadedCount: 2, canceling: false });
+	setLoadAllPageRequest(beginLoadAllRequest(2), "load-all", 2);
 	installMatchMedia(viewportWidth);
 	Object.defineProperty(window, "innerWidth", {
 		configurable: true,
@@ -93,16 +96,10 @@ export function renderWorkspace({
 	});
 	render(
 		<SidebarProvider defaultOpen={sidebarDefaultOpen}>
-			<Workspace
-				actions={actions}
-				refs={{
-					filterInputRef: { current: null },
-					pathInputRef: { current: null },
-					tableRef: { current: null },
-				}}
-			/>
+			<Workspace />
 		</SidebarProvider>,
 	);
+	return api;
 }
 
 function installMatchMedia(viewportWidth: number): void {

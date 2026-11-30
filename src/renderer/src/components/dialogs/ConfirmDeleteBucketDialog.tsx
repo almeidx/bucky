@@ -12,7 +12,8 @@ import {
 } from "#components/ui/alert-dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#components/ui/field";
 import { Spinner } from "#components/ui/spinner";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { confirmDeleteBucket } from "../../app/buckets/bucketDelete.js";
+import { type DialogState, setDialog } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isDeleteBucketDisabled } from "./deleteDialogState.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
@@ -25,15 +26,9 @@ const TYPED_BUCKET_DELETE_CONFIRMATION_DESCRIPTION_ID = "typed-bucket-delete-con
 
 interface ConfirmDeleteBucketDialogProps {
 	dialog: Extract<DialogState, { kind: "confirm-delete-bucket" }>;
-	setDialog: (value: DialogStateUpdater) => void;
-	confirmDeleteBucket: () => Promise<void>;
 }
 
-export function ConfirmDeleteBucketDialog({
-	dialog,
-	setDialog,
-	confirmDeleteBucket,
-}: ConfirmDeleteBucketDialogProps): ReactElement {
+export function ConfirmDeleteBucketDialog({ dialog }: ConfirmDeleteBucketDialogProps): ReactElement {
 	const localPinRemoval = isLocalPinnedBucketRemoval(dialog.bucket);
 	const deleteDisabled = isDeleteBucketDisabled(dialog);
 	const confirmationError = dialog.typed ? typedConfirmationErrorMessage(dialog.typed, dialog.bucket.name) : undefined;

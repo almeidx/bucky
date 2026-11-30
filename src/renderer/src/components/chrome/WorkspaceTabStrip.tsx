@@ -8,8 +8,12 @@ import { ScrollArea } from "../ui/scroll-area.js";
 import { Spinner } from "../ui/spinner.js";
 import { TabsList, TabsTrigger } from "../ui/tabs.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
-import { buildWorkspaceTabStripModel } from "./workspaceTabStripModel.js";
-import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
+import { closeTab, closeTabFromAuxClick, openNewTab, useActivatingTabId, useCreatingNewTab } from "./tabLifecycle.js";
+
+interface WorkspaceTabStripProps {
+	activeTab?: BrowseTabState;
+	tabs: BrowseTabState[];
+}
 
 // Tab triggers register their Base UI composite index through a state update
 // that commits after the layout pass that mounted them; focusing a trigger
@@ -28,15 +32,9 @@ function scheduleTriggerFocusTask(task: () => void): () => void {
 	};
 }
 
-export function WorkspaceTabStrip({
-	activeTab,
-	activatingTabId,
-	creatingNewTab,
-	tabs,
-	onCloseTab,
-	onCloseTabAuxClick,
-	onNewTab,
-}: WorkspaceTabStripProps): ReactElement {
+export function WorkspaceTabStrip({ activeTab, tabs }: WorkspaceTabStripProps): ReactElement {
+	const activatingTabId = useActivatingTabId();
+	const creatingNewTab = useCreatingNewTab();
 	const tabItems = buildWorkspaceTabStripModel(tabs);
 	const newTabShortcut = paletteActionShortcut("new-tab", navigator.platform);
 	const newTabAriaShortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T";
@@ -141,7 +139,7 @@ export function WorkspaceTabStrip({
 		});
 	}, [activeTab, tabs]);
 
-	function closeTab(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {
+	function closeTabFromButton(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {
 		if (pendingCloseTabIds.has(tab.id)) {
 			return;
 		}
@@ -152,7 +150,7 @@ export function WorkspaceTabStrip({
 		}
 		setPendingCloseTabIds((current) => new Set(current).add(tab.id));
 
-		void onCloseTab(tab).finally(() => {
+		void closeTab(tab).finally(() => {
 			setPendingCloseTabIds((current) => {
 				const next = new Set(current);
 				next.delete(tab.id);
@@ -185,7 +183,7 @@ export function WorkspaceTabStrip({
 								aria-label={`${accessibleIdentity} tab controls`}
 								className="min-w-[118px] max-w-[220px] flex-none"
 								key={tab.id}
-								onAuxClick={(event) => onCloseTabAuxClick(tab, event)}
+								onAuxClick={(event) => closeTabFromAuxClick(tab, event)}
 							>
 								<Tooltip>
 									<TooltipTrigger
@@ -219,7 +217,7 @@ export function WorkspaceTabStrip({
 												aria-busy={closePending || undefined}
 												aria-label={`${closePending ? "Closing" : "Close"} tab ${accessibleIdentity}`}
 												disabled={closePending}
-												onClick={(event) => closeTab(tab, event)}
+												onClick={(event) => closeTabFromButton(tab, event)}
 												size="icon-sm"
 												tabIndex={tab.id === activeTab?.id ? 0 : -1}
 												type="button"
@@ -246,7 +244,7 @@ export function WorkspaceTabStrip({
 							aria-keyshortcuts={newTabAriaShortcut}
 							className="flex-none"
 							disabled={creatingNewTab}
-							onClick={onNewTab}
+							onClick={() => void openNewTab()}
 							ref={newTabButtonRef}
 							size="sm"
 							type="button"
@@ -265,4 +263,64 @@ export function WorkspaceTabStrip({
 			</Tooltip>
 		</div>
 	);
+}
+
+export interface WorkspaceTabStripItemModel {
+	accessibleIdentity: string;
+	label: string;
+	location: string;
+	tab: BrowseTabState;
+	tooltip: string;
+}
+
+interface WorkspaceTabStripItemCandidate {
+	label: string;
+	location: string;
+	tab: BrowseTabState;
+}
+
+export function buildWorkspaceTabStripModel(tabs: BrowseTabState[]): WorkspaceTabStripItemModel[] {
+	const candidates = tabs.map(workspaceTabStripItemCandidate);
+	const labels = uniqueLabels(candidates.map((item) => item.label));
+	const accessibleIdentities = uniqueLabels(candidates.map((item) => item.location));
+
+	return candidates.map((item, index) => ({
+		accessibleIdentity: accessibleIdentities[index]!,
+		label: labels[index]!,
+		location: item.location,
+		tab: item.tab,
+		tooltip: item.tab.bucket ? item.location : labels[index]!,
+	}));
+}
+
+function workspaceTabStripItemCandidate(tab: BrowseTabState): WorkspaceTabStripItemCandidate {
+	if (!tab.bucket) {
+		return {
+			label: "New tab",
+			location: "New tab",
+			tab,
+		};
+	}
+
+	const prefixSegment = tab.prefix.split("/").filter(Boolean).at(-1);
+	return {
+		label: prefixSegment ? `${tab.bucket} / ${prefixSegment}` : tab.bucket,
+		location: `s3://${tab.bucket}/${tab.prefix}`,
+		tab,
+	};
+}
+
+function uniqueLabels(labels: string[]): string[] {
+	const usedLabels = new Set<string>();
+
+	return labels.map((label) => {
+		let candidate = label;
+		let ordinal = 2;
+		while (usedLabels.has(candidate)) {
+			candidate = `${label} (${ordinal})`;
+			ordinal += 1;
+		}
+		usedLabels.add(candidate);
+		return candidate;
+	});
 }

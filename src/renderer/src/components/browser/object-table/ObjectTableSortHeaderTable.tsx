@@ -15,14 +15,12 @@ interface ObjectTableSortHeaderTableProps {
 	headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
 	leafColumns: Column<ObjectTableFeatures, ObjectRow>[];
 	sort?: ObjectTableSortState;
-	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
 export function ObjectTableSortHeaderTable({
 	headerGroups,
 	leafColumns,
 	sort,
-	onSort,
 }: ObjectTableSortHeaderTableProps): ReactElement {
 	const { attachSurface, compact, controlOwnerId, menuOpen, setMenuOpen } = useObjectTableSortLayout(sort?.column);
 
@@ -34,7 +32,6 @@ export function ObjectTableSortHeaderTable({
 					open={menuOpen}
 					sort={sort}
 					onOpenChange={setMenuOpen}
-					onSort={onSort}
 				/>
 			) : (
 				<table
@@ -43,7 +40,7 @@ export function ObjectTableSortHeaderTable({
 					role="presentation"
 				>
 					<ObjectTableColGroup leafColumns={leafColumns} />
-					<ObjectTableHeader controlOwnerId={controlOwnerId} headerGroups={headerGroups} sort={sort} onSort={onSort} />
+					<ObjectTableHeader controlOwnerId={controlOwnerId} headerGroups={headerGroups} sort={sort} />
 				</table>
 			)}
 		</div>

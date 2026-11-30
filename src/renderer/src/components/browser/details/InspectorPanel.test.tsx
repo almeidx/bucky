@@ -1,12 +1,13 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
 import { resetObjectDetails, setInspector } from "../../../state/objectDetailsStore.js";
 import { resetRequestLifecycle, setObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
+import { connectionId as fixtureConnectionId } from "../../../test/appTestFixtures.js";
 import { InspectorPanel } from "./InspectorPanel.js";
+import { objectDetails, seedSelection, selectedRow as seededRow } from "./inspectorTestHelpers.js";
 
 const connectionId = "connection-inspector" as ConnectionId;
 const bucket = "logs";
@@ -32,7 +33,7 @@ afterEach(() => {
 
 describe("InspectorPanel", () => {
 	it("keeps the inspector landmark and composes its empty state inside a scroll area", () => {
-		render(<InspectorPanel {...inspectorPanelProps()} />);
+		render(<InspectorPanel inspectorOpen selectedRows={[]} />);
 
 		const inspector = screen.getByRole("complementary");
 		expect(inspector).toHaveClass("inspector");
@@ -46,7 +47,7 @@ describe("InspectorPanel", () => {
 	it("renders the object details it reads from the object details store", () => {
 		setInspector(details);
 
-		render(<InspectorPanel {...inspectorPanelProps()} bucket={bucket} selectedRows={[selectedRow]} />);
+		render(<InspectorPanel bucket={bucket} inspectorOpen selectedRows={[selectedRow]} />);
 
 		expect(screen.getByRole("heading", { name: selectedRow.displayName })).toBeInTheDocument();
 	});
@@ -61,38 +62,32 @@ describe("InspectorPanel", () => {
 			message: "Head request failed.",
 		});
 
-		render(
-			<InspectorPanel
-				{...inspectorPanelProps()}
-				bucket={bucket}
-				connectionId={connectionId}
-				selectedRows={[selectedRow]}
-			/>,
-		);
+		render(<InspectorPanel bucket={bucket} connectionId={connectionId} inspectorOpen selectedRows={[selectedRow]} />);
 
 		expect(screen.getByText("Head request failed.")).toBeInTheDocument();
 	});
-});
 
-function inspectorPanelProps(): ComponentProps<typeof InspectorPanel> {
-	return {
-		inspectorOpen: true,
-		onCalculateSize: vi.fn<() => void>(),
-		selectedRows: [],
-		onCopyBucket: vi.fn<() => void>(),
-		onCopyField: vi.fn<(label: string, value: string) => void>(),
-		onCopyKeys: vi.fn<() => void>(),
-		onCopyRawKey: vi.fn<() => void>(),
-		onCopyPublicUrl: vi.fn<() => void>(),
-		onCopyS3Uri: vi.fn<() => void>(),
-		onCopyUris: vi.fn<() => void>(),
-		onDelete: vi.fn<() => void>(),
-		onDownload: vi.fn<() => void>(),
-		onMetadata: vi.fn<() => void>(),
-		onPresign: vi.fn<() => void>(),
-		onPreview: vi.fn<() => void>(),
-		onRename: vi.fn<() => void>(),
-		onRetryDetails: vi.fn<(key: string) => void>(),
-		onTags: vi.fn<() => void>(),
-	};
-}
+	it("retries loading the details that failed", () => {
+		const api = seedSelection();
+		setObjectDetailsRequest({
+			bucket: objectDetails.bucket,
+			connectionId: fixtureConnectionId,
+			key: objectDetails.key,
+			requestId: 1,
+			status: "error",
+			message: "Head request failed.",
+		});
+		render(
+			<InspectorPanel
+				bucket={objectDetails.bucket}
+				connectionId={fixtureConnectionId}
+				inspectorOpen
+				selectedRows={[seededRow]}
+			/>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: `Retry loading details for ${objectDetails.key}` }));
+
+		expect(api.headObject).toHaveBeenCalledWith(fixtureConnectionId, objectDetails.bucket, objectDetails.key, false);
+	});
+});

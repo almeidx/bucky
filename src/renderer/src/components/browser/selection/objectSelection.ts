@@ -64,11 +64,11 @@ onAppSessionReset(() => {
 	selectionMutations = idleSelectionMutations();
 });
 
-export async function applySelectedRows(selectedRows: ObjectRow[]): Promise<boolean> {
+async function applySelectedRows(selectedRows: ObjectRow[]): Promise<boolean> {
 	return applySelectedRowsByIds(selectedRows.map((row) => row.id));
 }
 
-export function applySelectedRowsByIds(rowIds: string[]): Promise<boolean> {
+function applySelectedRowsByIds(rowIds: string[]): Promise<boolean> {
 	return persistSelectedRowIds(rowIds, "Selection update failed").then(({ updated }) => updated);
 }
 
@@ -146,7 +146,7 @@ export async function openRowContextMenu(
  * Opens the selection menu at a point. A row outside the selection becomes the
  * selection first; a row inside it opens the menu for the whole selection.
  */
-export async function openContextMenuForRow(row: ObjectRow, x: number, y: number, triggerId?: string): Promise<void> {
+async function openContextMenuForRow(row: ObjectRow, x: number, y: number, triggerId?: string): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab) {
 		return;

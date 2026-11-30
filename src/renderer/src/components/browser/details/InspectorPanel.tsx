@@ -3,7 +3,7 @@ import { ScrollArea } from "#components/ui/scroll-area";
 import type { ConnectionId, ObjectRow } from "../../../../../shared/types.js";
 import { cn } from "../../../lib/utils.js";
 import { useInspectorDetails } from "../../../state/objectDetailsStore.js";
-import { useObjectDetailsRequest, usePreviewPending } from "../../../state/requestLifecycleStore.js";
+import { useObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
 import { Inspector } from "./Inspector.js";
 
 interface InspectorPanelProps {
@@ -11,22 +11,6 @@ interface InspectorPanelProps {
 	connectionId?: ConnectionId;
 	inspectorOpen: boolean;
 	selectedRows: ObjectRow[];
-	onCalculateSize: () => void;
-	onCopyBucket: () => void;
-	onCopyField: (label: string, value: string) => void;
-	onCopyKeys: () => void;
-	onCopyRawKey: () => void;
-	onCopyPublicUrl: () => void;
-	onCopyS3Uri: () => void;
-	onCopyUris: () => void;
-	onDelete: () => void;
-	onDownload: () => void;
-	onMetadata: () => void;
-	onPresign: () => void;
-	onPreview: () => void;
-	onRename: () => void;
-	onRetryDetails: (key: string) => void;
-	onTags: () => void;
 }
 
 // This is a persistent inline workspace region, not an overlay, so Sheet would change the
@@ -36,26 +20,9 @@ export function InspectorPanel({
 	connectionId,
 	inspectorOpen,
 	selectedRows,
-	onCalculateSize,
-	onCopyBucket,
-	onCopyField,
-	onCopyKeys,
-	onCopyRawKey,
-	onCopyPublicUrl,
-	onCopyS3Uri,
-	onCopyUris,
-	onDelete,
-	onDownload,
-	onMetadata,
-	onPresign,
-	onPreview,
-	onRename,
-	onRetryDetails,
-	onTags,
 }: InspectorPanelProps): ReactElement {
 	const details = useInspectorDetails();
 	const request = useObjectDetailsRequest();
-	const previewPending = usePreviewPending();
 
 	return (
 		<aside
@@ -69,25 +36,8 @@ export function InspectorPanel({
 					bucket={bucket}
 					connectionId={connectionId}
 					details={details}
-					previewPending={previewPending}
 					request={request}
 					selectedRows={selectedRows}
-					onCalculateSize={onCalculateSize}
-					onPreview={onPreview}
-					onDownload={onDownload}
-					onDelete={onDelete}
-					onRename={onRename}
-					onRetryDetails={onRetryDetails}
-					onTags={onTags}
-					onMetadata={onMetadata}
-					onPresign={onPresign}
-					onCopyBucket={onCopyBucket}
-					onCopyField={onCopyField}
-					onCopyRawKey={onCopyRawKey}
-					onCopyPublicUrl={onCopyPublicUrl}
-					onCopyS3Uri={onCopyS3Uri}
-					onCopyKeys={onCopyKeys}
-					onCopyUris={onCopyUris}
 				/>
 			</ScrollArea>
 		</aside>

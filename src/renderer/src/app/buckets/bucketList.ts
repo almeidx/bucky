@@ -1,6 +1,7 @@
-import type { BucketSummary, ConnectionId, NormalizedError } from "../../../../shared/types.js";
+import type { BucketSummary, ConnectionId, ConnectionMetadata, NormalizedError } from "../../../../shared/types.js";
 import { type BucketListNotice, setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
 import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { buckyApi } from "../buckyApi.js";
@@ -45,6 +46,14 @@ export async function loadBuckets(
 		}
 		setBucketListNotice(bucketDiscoveryFailedNotice(error, preserveOnError));
 	}
+}
+
+/** Rediscovers a connection's buckets, keeping the ones already listed when discovery fails. */
+export async function refreshBuckets(connection: ConnectionMetadata): Promise<void> {
+	await loadBuckets(connection.id, {
+		preserveOnError: true,
+		source: connectionDialogSourceFromTab(getRendererActiveTab()),
+	});
 }
 
 /** Loads the bucket list and keeps `bucket` in it even when discovery omits it or fails. */

@@ -42,44 +42,44 @@ const counts = vi.hoisted(() => ({
 vi.mock("./Workspace.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./Workspace.js")>();
 	return {
-		Workspace: (props: ComponentProps<typeof actual.Workspace>) => {
+		Workspace: () => {
 			useLayoutEffect(() => {
 				counts.workspace += 1;
 			});
-			return actual.Workspace(props);
+			return actual.Workspace();
 		},
 	};
 });
 vi.mock("./WorkspaceTopBarSection.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./WorkspaceTopBarSection.js")>();
 	return {
-		WorkspaceTopBarSection: (props: ComponentProps<typeof actual.WorkspaceTopBarSection>) => {
+		WorkspaceTopBarSection: () => {
 			useLayoutEffect(() => {
 				counts.topBar += 1;
 			});
-			return actual.WorkspaceTopBarSection(props);
+			return actual.WorkspaceTopBarSection();
 		},
 	};
 });
 vi.mock("./WorkspaceContentGrid.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./WorkspaceContentGrid.js")>();
 	return {
-		WorkspaceContentGrid: (props: ComponentProps<typeof actual.WorkspaceContentGrid>) => {
+		WorkspaceContentGrid: () => {
 			useLayoutEffect(() => {
 				counts.contentGrid += 1;
 			});
-			return actual.WorkspaceContentGrid(props);
+			return actual.WorkspaceContentGrid();
 		},
 	};
 });
 vi.mock("./WorkspaceTransferDrawer.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./WorkspaceTransferDrawer.js")>();
 	return {
-		WorkspaceTransferDrawer: (props: ComponentProps<typeof actual.WorkspaceTransferDrawer>) => {
+		WorkspaceTransferDrawer: () => {
 			useLayoutEffect(() => {
 				counts.transferDrawer += 1;
 			});
-			return actual.WorkspaceTransferDrawer(props);
+			return actual.WorkspaceTransferDrawer();
 		},
 	};
 });

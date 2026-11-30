@@ -1,8 +1,9 @@
 /* @vitest-environment happy-dom */
 import { render } from "@testing-library/react";
-import type { ReactElement, RefObject } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
+import { objectTableRef } from "../../../app/focusTargets.js";
 import { useObjectTableRenderModel } from "./ObjectTable.js";
 
 interface VirtualizerOptionsProbe {
@@ -35,18 +36,21 @@ vi.mock("@tanstack/react-virtual", () => ({
 }));
 
 describe("useObjectTableRenderModel", () => {
+	beforeEach(() => {
+		objectTableRef.current = document.createElement("div");
+	});
+
 	afterEach(() => {
+		objectTableRef.current = null;
 		scrollToIndexMock.mockClear();
 		useVirtualizerMock.mockClear();
 	});
 
 	it("combines TanStack Table rows with TanStack Virtual layout state", () => {
-		const scrollElement = document.createElement("div");
 		let model: ReturnType<typeof useObjectTableRenderModel> | undefined;
 
 		render(
 			<ObjectTableRenderModelProbe
-				focusedTableRef={{ current: scrollElement }}
 				navigationRowId="prefix:logs/"
 				rows={[objectRow("object:logs/app.log", "app.log"), objectRow("prefix:logs/", "logs/")]}
 				onModel={(nextModel) => {
@@ -69,7 +73,7 @@ describe("useObjectTableRenderModel", () => {
 		const options = useVirtualizerMock.mock.calls[0]![0];
 		expect(options.count).toBe(2);
 		expect(options.getItemKey(0)).toBe("object:logs/app.log");
-		expect(options.getScrollElement()).toBe(scrollElement);
+		expect(options.getScrollElement()).toBe(objectTableRef.current);
 		expect(scrollToIndexMock).toHaveBeenCalledWith(1, { align: "auto" });
 	});
 
@@ -78,7 +82,6 @@ describe("useObjectTableRenderModel", () => {
 
 		render(
 			<ObjectTableRenderModelProbe
-				focusedTableRef={{ current: document.createElement("div") }}
 				rows={[objectRow("object:logs/app.log", "app.log")]}
 				onModel={(nextModel) => {
 					model = nextModel;
@@ -95,7 +98,6 @@ describe("useObjectTableRenderModel", () => {
 
 		render(
 			<ObjectTableRenderModelProbe
-				focusedTableRef={{ current: document.createElement("div") }}
 				navigationRowId="object:logs/missing.log"
 				rows={[objectRow("object:logs/app.log", "app.log")]}
 				onModel={(nextModel) => {
@@ -110,17 +112,15 @@ describe("useObjectTableRenderModel", () => {
 });
 
 function ObjectTableRenderModelProbe({
-	focusedTableRef,
 	navigationRowId,
 	onModel,
 	rows,
 }: {
-	focusedTableRef: RefObject<HTMLDivElement | null>;
 	navigationRowId?: string;
 	onModel: (model: ReturnType<typeof useObjectTableRenderModel>) => void;
 	rows: ObjectRow[];
 }): ReactElement | null {
-	onModel(useObjectTableRenderModel({ focusedTableRef, navigationRowId, rows }));
+	onModel(useObjectTableRenderModel({ navigationRowId, rows }));
 	return null;
 }
 

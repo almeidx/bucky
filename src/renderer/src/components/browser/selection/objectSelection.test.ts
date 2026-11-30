@@ -19,12 +19,9 @@ import { installMockApi } from "../../../test/appTestRender.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import { getVisibleObjectRows } from "../shell/useBrowserViewModel.js";
 import {
-	applySelectedRows,
-	applySelectedRowsByIds,
 	clearSelectedRows,
 	currentKeyboardRowIndex,
 	handleTableKeyDown,
-	openContextMenuForRow,
 	openRowContextMenu,
 	selectAllLoaded,
 	selectRow,
@@ -47,9 +44,8 @@ describe("selection persistence", () => {
 		const { api } = setup();
 		seedDetails();
 
-		const updated = await applySelectedRowsByIds([objectRow("a").id, objectRow("a").id, "missing-row"]);
+		await selectRow(objectRow("a"), 0, modifiers());
 
-		expect(updated).toBe(true);
 		expect(api.updateTab).toHaveBeenCalledWith(
 			expect.objectContaining({ selectedKeys: ["reports/a.txt"], selectedRowIds: [objectRow("a").id] }),
 		);
@@ -66,13 +62,17 @@ describe("selection persistence", () => {
 		const { api } = setup();
 
 		seedDetails();
-		await applySelectedRowsByIds([prefixRow().id]);
+		await selectRow(prefixRow(), 1, modifiers());
 
 		expect(objectDetailsStore.state.inspector).toBeUndefined();
 		expect(objectDetailsStore.state.preview).toBeUndefined();
 
 		seedDetails();
-		await applySelectedRows([objectRow("a"), objectRow("b")]);
+		await selectRow(objectRow("b"), 2, modifiers({ ctrlKey: true }));
+
+		expect(api.updateTab).toHaveBeenLastCalledWith(
+			expect.objectContaining({ selectedRowIds: [prefixRow().id, objectRow("b").id] }),
+		);
 
 		expect(objectDetailsStore.state.inspector).toBeUndefined();
 		expect(objectDetailsStore.state.preview).toBeUndefined();
@@ -83,9 +83,8 @@ describe("selection persistence", () => {
 		const { api } = setup({ api: rejectedUpdateTab() });
 		seedDetails();
 
-		const updated = await applySelectedRowsByIds([objectRow("a").id]);
+		await selectRow(objectRow("a"), 0, modifiers());
 
-		expect(updated).toBe(false);
 		expect(getObjectPage().status).toBe("Selection update failed: disk full");
 		expect(api.headObject).not.toHaveBeenCalled();
 		expectSeededDetails();
@@ -259,7 +258,7 @@ describe("selection context menu", () => {
 		});
 		expect(getVisibleObjectRows()).toEqual([objectRow("b"), objectRow("a")]);
 
-		await openContextMenuForRow(objectRow("a"), 120, 240);
+		await openRowContextMenu(objectRow("a"), pointerAt(120, 240));
 
 		expect(getFocusedRowId()).toBe(objectRow("a").id);
 		expect(getSelectionAnchorRowId()).toBe(objectRow("a").id);
@@ -268,6 +267,7 @@ describe("selection context menu", () => {
 			x: 120,
 			y: 240,
 			source,
+			triggerId: objectRow("a").id,
 			rows: [objectRow("b"), objectRow("a")],
 		});
 	});
@@ -275,7 +275,7 @@ describe("selection context menu", () => {
 	it("selects unselected rows before opening a single-row context menu", async () => {
 		const { api } = setup({ tab: { selectedKeys: ["reports/a.txt"], selectedRowIds: [objectRow("a").id] } });
 
-		await openContextMenuForRow(objectRow("b"), 64, 96);
+		await openRowContextMenu(objectRow("b"), pointerAt(64, 96));
 
 		expect(getFocusedRowId()).toBe(objectRow("b").id);
 		expect(getSelectionAnchorRowId()).toBe(objectRow("b").id);
@@ -288,7 +288,7 @@ describe("selection context menu", () => {
 	it("does not open context menus when selection persistence fails", async () => {
 		const { api } = setup({ api: rejectedUpdateTab() });
 
-		await openContextMenuForRow(objectRow("b"), 64, 96);
+		await openRowContextMenu(objectRow("b"), pointerAt(64, 96));
 
 		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ selectedRowIds: [objectRow("b").id] }));
 		expect(contextMenuStore.state.contextMenu).toBeUndefined();
@@ -297,7 +297,7 @@ describe("selection context menu", () => {
 	it("does not mutate focus or selection without an active tab", async () => {
 		const { api } = setup({ tab: null });
 
-		await openContextMenuForRow(objectRow("a"), 24, 24);
+		await openRowContextMenu(objectRow("a"), pointerAt(24, 24));
 
 		expect(getFocusedRowId()).toBeUndefined();
 		expect(getSelectionAnchorRowId()).toBeUndefined();
@@ -308,7 +308,7 @@ describe("selection context menu", () => {
 	it("selects rows but does not open menus when the active tab has no object source", async () => {
 		const { api } = setup({ tab: { bucket: undefined, connectionId: undefined } });
 
-		await openContextMenuForRow(objectRow("a"), 24, 24);
+		await openRowContextMenu(objectRow("a"), pointerAt(24, 24));
 
 		expect(getFocusedRowId()).toBe(objectRow("a").id);
 		expect(getSelectionAnchorRowId()).toBe(objectRow("a").id);
@@ -566,6 +566,10 @@ function seedFocusAndMenu(): void {
 	setFocusedRowId(objectRow("a").id);
 	setSelectionAnchorRowId(objectRow("a").id);
 	showContextMenu({ x: 1, y: 1, source, rows: [objectRow("a")] });
+}
+
+function pointerAt(clientX: number, clientY: number): Parameters<typeof openRowContextMenu>[1] {
+	return { clientX, clientY, preventDefault: () => {}, stopPropagation: () => {} };
 }
 
 function modifiers(overrides: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) {

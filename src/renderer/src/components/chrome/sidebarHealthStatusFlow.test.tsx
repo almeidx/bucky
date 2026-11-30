@@ -80,10 +80,7 @@ function renderBucketList(): void {
 				buckets={buckets}
 				loading={false}
 				rows={rows}
-				onBucketAuxClick={vi.fn<() => void>()}
-				onBucketContextMenu={vi.fn<() => void>()}
 				onBucketFocus={vi.fn<(name: string) => void>()}
-				onChooseBucket={vi.fn<(name: string) => void>()}
 			/>
 		</SidebarProvider>,
 	);

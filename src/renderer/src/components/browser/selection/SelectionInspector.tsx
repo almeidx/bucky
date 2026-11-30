@@ -5,32 +5,18 @@ import { buildSelectionActionAvailability } from "../../../commands/selectionAct
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import { useRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { useFolderSizeRequestLifecycle } from "../../../state/requestLifecycleStore.js";
-import type { InspectorActions } from "../details/inspectorTypes.js";
 import { SelectionInspectorCopyActions } from "./SelectionInspectorCopyActions.js";
 import { buildSelectionInspectorModel } from "./selectionInspectorModel.js";
 import { SelectionInspectorPrimaryActions } from "./SelectionInspectorPrimaryActions.js";
 import { SelectionInspectorRowList } from "./SelectionInspectorRowList.js";
 import { SelectionInspectorSummary } from "./SelectionInspectorSummary.js";
 
-interface SelectionInspectorProps extends Pick<
-	InspectorActions,
-	"onCalculateSize" | "onCopyBucket" | "onCopyKeys" | "onCopyUris" | "onDelete" | "onDownload" | "onRename"
-> {
+interface SelectionInspectorProps {
 	bucket?: string;
 	rows: ObjectRow[];
 }
 
-export function SelectionInspector({
-	bucket,
-	rows,
-	onCalculateSize,
-	onCopyBucket,
-	onCopyKeys,
-	onCopyUris,
-	onDelete,
-	onDownload,
-	onRename,
-}: SelectionInspectorProps): ReactElement {
+export function SelectionInspector({ bucket, rows }: SelectionInspectorProps): ReactElement {
 	const model = buildSelectionInspectorModel(rows);
 	const activeTab = useRendererActiveTab();
 	const requestLifecycle = useFolderSizeRequestLifecycle();
@@ -44,15 +30,8 @@ export function SelectionInspector({
 	return (
 		<>
 			<div className="flex flex-col gap-2 p-3">
-				<SelectionInspectorPrimaryActions onDelete={onDelete} onDownload={onDownload} onRename={onRename} />
-				<SelectionInspectorCopyActions
-					availability={availability}
-					bucket={bucket}
-					onCalculateSize={onCalculateSize}
-					onCopyBucket={onCopyBucket}
-					onCopyKeys={onCopyKeys}
-					onCopyUris={onCopyUris}
-				/>
+				<SelectionInspectorPrimaryActions />
+				<SelectionInspectorCopyActions availability={availability} bucket={bucket} />
 			</div>
 			<Separator />
 			<SelectionInspectorSummary bucket={bucket} model={model} selectedCount={rows.length} />

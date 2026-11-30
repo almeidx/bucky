@@ -1,6 +1,7 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn Card has a fixed div root, so role=article preserves the report's previous landmark semantics. */
 import { ChevronDown, Download, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { isTerminalOperationStatus } from "../../../../shared/guards.js";
 import type { OperationReport } from "../../../../shared/types.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
 import { Badge } from "../ui/badge.js";
@@ -11,10 +12,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import { Spinner } from "../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { OperationReportDetails } from "./OperationReportDetails.js";
+import { cancelOperation, exportOperationReport, retryOperation } from "./transferActivityActions.js";
 import { buildOperationReportItemModel } from "./transferDrawerItemModel.js";
-import type { TransferDrawerOperationActions } from "./transferDrawerTypes.js";
 
-interface OperationReportItemProps extends TransferDrawerOperationActions {
+interface OperationReportItemProps {
 	report: OperationReport;
 	reportCount: number;
 	reportIndex: number;
@@ -22,14 +23,7 @@ interface OperationReportItemProps extends TransferDrawerOperationActions {
 
 type OperationReportAction = "cancel" | "retry";
 
-export function OperationReportItem({
-	report,
-	reportCount,
-	reportIndex,
-	onCancelOperation,
-	onExportOperation,
-	onRetryOperation,
-}: OperationReportItemProps): ReactElement {
+export function OperationReportItem({ report, reportCount, reportIndex }: OperationReportItemProps): ReactElement {
 	const model = buildOperationReportItemModel(report);
 	const [detailsOpen, setDetailsOpen] = useState(report.status === "failed");
 	const [pendingAction, setPendingAction] = useState<OperationReportAction | "export">();
@@ -50,11 +44,7 @@ export function OperationReportItem({
 	const renderCancelAction = Boolean(model.cancelAction || pendingAction === "cancel");
 	const renderRetryAction = Boolean(model.retryAction || pendingAction === "retry");
 	const renderedActionsRef = useRef({ cancel: renderCancelAction, retry: renderRetryAction });
-	const canExport =
-		report.status === "succeeded" ||
-		report.status === "failed" ||
-		report.status === "canceled" ||
-		report.status === "skipped";
+	const canExport = isTerminalOperationStatus(report.status);
 	const hasActions = renderCancelAction || renderRetryAction || hasDetails || canExport;
 	const reportIdentity = `${model.title} report ${reportIndex + 1} of ${reportCount}`;
 	const reportLabel = `${reportIdentity}, ${model.statusLabel}`;
@@ -95,10 +85,10 @@ export function OperationReportItem({
 		setPendingAction(action);
 		const result =
 			action === "cancel"
-				? await onCancelOperation(report.id)
+				? await cancelOperation(report.id)
 				: action === "retry"
-					? await onRetryOperation(report.id)
-					: await onExportOperation(report.id);
+					? await retryOperation(report.id)
+					: await exportOperationReport(report.id);
 		setActionFailure(result.failure ? { action, message: result.failure } : undefined);
 		setPendingAction(undefined);
 	}

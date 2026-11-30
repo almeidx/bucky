@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { BrowseTabState, ConnectionId } from "../../../../shared/types.js";
-import type { DownloadDialogState } from "../../state/dialogStore.js";
-import { downloadDialogModel } from "./dialogContentState.js";
+import { type DownloadDialogState, getDialogState, setDialog } from "../../state/dialogStore.js";
+import {
+	downloadDialogModel,
+	downloadDialogWithField,
+	isSameDownloadDialogScope,
+	updateDownloadDialogField,
+} from "./dialogContentState.js";
 
 describe("dialogContentState", () => {
 	it("builds the single-object download model with a selection-relative preview", () => {
@@ -90,6 +95,40 @@ describe("dialogContentState", () => {
 			pathLayoutOption: undefined,
 			showRememberDefault: false,
 		});
+	});
+});
+
+describe("download dialog field edits", () => {
+	it("updates fields only on matching download dialog scopes", () => {
+		const dialog = downloadDialog();
+
+		expect(downloadDialogWithField(dialog, dialog, "destination", "/tmp/other")).toEqual({
+			...dialog,
+			destination: "/tmp/other",
+		});
+		expect(
+			downloadDialogWithField(downloadDialog({ keys: ["logs/other.json"] }), dialog, "destination", "/tmp/other"),
+		).toEqual(downloadDialog({ keys: ["logs/other.json"] }));
+		expect(downloadDialogWithField({ kind: "none" }, dialog, "alwaysAsk", true)).toEqual({
+			kind: "none",
+		});
+	});
+
+	it("matches source, selected rows, prefixes, and destination mode", () => {
+		const dialog = downloadDialog();
+
+		expect(isSameDownloadDialogScope(dialog, dialog)).toBe(true);
+		expect(isSameDownloadDialogScope(downloadDialog({ prefixes: ["logs/"] }), dialog)).toBe(false);
+		expect(isSameDownloadDialogScope(downloadDialog({ destinationKind: "file" }), dialog)).toBe(false);
+	});
+
+	it("writes matching field updates to the dialog store", () => {
+		const dialog = downloadDialog();
+		setDialog(dialog);
+
+		updateDownloadDialogField(dialog, "rememberDefault", true);
+
+		expect(getDialogState()).toEqual({ ...dialog, rememberDefault: true });
 	});
 });
 

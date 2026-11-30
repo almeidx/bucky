@@ -2,8 +2,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { useDismissedWarningKeys } from "../../state/transferActivityStore.js";
 import { StatusWarningStack, type StatusWarning } from "./StatusWarningStack.js";
 
 const warnings: StatusWarning[] = [
@@ -30,7 +30,7 @@ describe("StatusWarningStack", () => {
 	});
 
 	it("groups simultaneous warnings with distinct alert labels and stock actions", () => {
-		render(<StatusWarningStack warnings={warnings} onDismiss={vi.fn<(key: string) => void>()} />);
+		render(<StatusWarningStack warnings={warnings} />);
 
 		const region = screen.getByRole("region", { name: "Workspace warnings" });
 		const alerts = within(region).getAllByRole("alert");
@@ -47,13 +47,8 @@ describe("StatusWarningStack", () => {
 		const user = userEvent.setup();
 
 		function WarningHarness() {
-			const [items, setItems] = useState(warnings);
-			return (
-				<StatusWarningStack
-					warnings={items}
-					onDismiss={(key) => setItems((current) => current.filter((item) => item.key !== key))}
-				/>
-			);
+			const dismissedKeys = useDismissedWarningKeys();
+			return <StatusWarningStack warnings={warnings.filter((item) => !dismissedKeys.has(item.key))} />;
 		}
 
 		render(<WarningHarness />);
@@ -74,7 +69,7 @@ describe("StatusWarningStack", () => {
 	});
 
 	it("does not render an empty warning region", () => {
-		const { container } = render(<StatusWarningStack warnings={[]} onDismiss={vi.fn<(key: string) => void>()} />);
+		const { container } = render(<StatusWarningStack warnings={[]} />);
 
 		expect(container).toBeEmptyDOMElement();
 		expect(screen.queryByRole("region", { name: "Workspace warnings" })).not.toBeInTheDocument();

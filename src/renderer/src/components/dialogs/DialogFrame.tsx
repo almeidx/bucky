@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { cn } from "#lib/utils";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import type { StandardDialogState } from "./DialogRenderer.types.js";
@@ -9,10 +9,9 @@ import { captureActiveElement, takeObjectOperationReturnFocus } from "./dialogRe
 interface DialogFrameProps {
 	children: ReactNode;
 	dialog: StandardDialogState;
-	setDialog: (value: DialogStateUpdater) => void;
 }
 
-export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
+export function DialogFrame({ children, dialog }: DialogFrameProps): ReactElement {
 	const contentRef = useRef<HTMLDivElement>(null);
 	const newConnection = isNewConnectionDialog(dialog);
 	const importMode = dialog.kind === "connection" && dialog.importMode === true;

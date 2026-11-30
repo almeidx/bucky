@@ -1,7 +1,11 @@
 /* @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
-import { activeConnection, activeTab } from "./commandActionRunnersTestHelpers.js";
-import { buildNativeMenuState, type NativeMenuStateContext } from "./nativeMenuState.js";
+import { makeSnapshot, makeState } from "../test/appTestFixtures.js";
+import { buildNativeMenuState, type NativeMenuStateContext } from "./nativeMenu.js";
+
+const snapshot = makeSnapshot(makeState({ loaded: true, prefix: "logs/" }));
+const activeConnection = snapshot.config.connections[0]!;
+const activeTab = snapshot.state.tabs[0]!;
 
 describe("native menu state", () => {
 	it("summarizes the active object workspace and layout", () => {

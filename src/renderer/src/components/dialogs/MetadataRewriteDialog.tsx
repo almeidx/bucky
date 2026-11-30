@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
-import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
+import type { MetadataDialogState } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
@@ -22,18 +22,8 @@ import {
 } from "./metadataRewriteValidationState.js";
 import { metadataDialogWithFormValues, useMetadataRewriteForm } from "./useMetadataRewriteForm.js";
 
-interface MetadataRewriteDialogProps {
-	dialog: MetadataDialogState;
-	setDialog: (value: DialogStateUpdater) => void;
-	confirmMetadata: () => Promise<void>;
-}
-
-export function MetadataRewriteDialog({
-	dialog,
-	setDialog,
-	confirmMetadata,
-}: MetadataRewriteDialogProps): ReactElement {
-	const form = useMetadataRewriteForm({ confirmMetadata, dialog });
+export function MetadataRewriteDialog({ dialog }: { dialog: MetadataDialogState }): ReactElement {
+	const form = useMetadataRewriteForm(dialog);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
 	return (
@@ -80,7 +70,6 @@ export function MetadataRewriteDialog({
 									disabled={isSubmitting}
 									dialog={dialog}
 									form={form}
-									setDialog={setDialog}
 									userMetadataWarnings={userMetadataWarnings}
 								/>
 								{blockingWarnings.map((warning) => (

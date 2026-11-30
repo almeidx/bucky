@@ -1,20 +1,18 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CreateObjectDialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import { CreateObjectDialog } from "./CreateObjectDialog.js";
-import { DialogFrame } from "./DialogFrame.js";
-
-afterEach(cleanup);
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { ObjectRow } from "../../../../shared/types.js";
+import type { CreateObjectDialogState } from "../../state/dialogStore.js";
+import { connectionId } from "../../test/appTestFixtures.js";
+import { activeDialogSource, renderDialog } from "./dialogTestHarness.js";
 
 describe("CreateObjectDialog", () => {
 	it("focuses and describes the name field, then exposes clear validation", async () => {
-		const confirmCreateObject = vi.fn<() => Promise<void>>(async () => undefined);
 		const user = userEvent.setup();
-		render(<DialogHarness confirmCreateObject={confirmCreateObject} />);
+		const api = renderDialog(createObjectDialog());
 
 		const dialog = screen.getByRole("dialog", { name: "New Folder" });
 		expect(dialog).toHaveAccessibleDescription("Creates an S3 folder marker without overwriting an existing object.");
@@ -27,7 +25,7 @@ describe("CreateObjectDialog", () => {
 		fireEvent.submit(form as HTMLFormElement);
 		expect(input).toHaveAttribute("aria-invalid", "true");
 		expect(screen.getByRole("alert")).toHaveTextContent("Enter a folder name.");
-		expect(confirmCreateObject).not.toHaveBeenCalled();
+		expect(api.createObject).not.toHaveBeenCalled();
 
 		await user.type(input, "nested/name");
 		expect(screen.getByRole("alert")).toHaveTextContent("Names cannot contain a slash.");
@@ -38,59 +36,42 @@ describe("CreateObjectDialog", () => {
 		expect(input).toHaveAttribute("aria-invalid", "false");
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "New Folder" }));
-		expect(confirmCreateObject).toHaveBeenCalledOnce();
+		expect(api.createObject).toHaveBeenCalledExactlyOnceWith({
+			connectionId,
+			bucket: "example-backups",
+			prefix: "",
+			name: "notes",
+			kind: "folder",
+			conflictPolicy: "cancel",
+		});
+		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 	});
 
 	it("disables dismissal and duplicate submits while creation is pending", async () => {
-		let resolveCreate: (() => void) | undefined;
-		const pending = new Promise<void>((resolve) => {
-			resolveCreate = resolve;
-		});
-		const confirmCreateObject = vi.fn<() => Promise<void>>(() => pending);
+		const pending = Promise.withResolvers<ObjectRow>();
 		const user = userEvent.setup();
-		render(<DialogHarness confirmCreateObject={confirmCreateObject} initialName="notes.txt" kind="text-file" />);
+		const api = renderDialog(createObjectDialog({ name: "notes.txt", objectKind: "text-file" }), {
+			createObject: vi.fn<BuckyApi["createObject"]>(() => pending.promise),
+		});
 
 		await user.click(screen.getByRole("button", { name: "New Text File" }));
 
 		expect(screen.getByLabelText("File name").closest("form")).toHaveAttribute("aria-busy", "true");
 		expect(screen.getByRole("button", { name: "Creating text file" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-		expect(confirmCreateObject).toHaveBeenCalledOnce();
+		expect(api.createObject).toHaveBeenCalledOnce();
 
-		resolveCreate?.();
+		await act(async () => pending.reject(new Error("Access denied")));
 		await waitFor(() => expect(screen.getByRole("button", { name: "New Text File" })).toBeEnabled());
 	});
 });
 
-function DialogHarness({
-	confirmCreateObject,
-	initialName = "",
-	kind = "folder",
-}: {
-	confirmCreateObject: () => Promise<void>;
-	initialName?: string;
-	kind?: CreateObjectDialogState["objectKind"];
-}) {
-	const [dialog, setDialogState] = useState<CreateObjectDialogState>({
+function createObjectDialog(patch: Partial<CreateObjectDialogState> = {}): CreateObjectDialogState {
+	return {
 		kind: "create-object",
-		objectKind: kind,
-		name: initialName,
-		source: {
-			tabId: "tab-1" as CreateObjectDialogState["source"]["tabId"],
-			connectionId: "connection-1" as CreateObjectDialogState["source"]["connectionId"],
-			bucket: "example-backups",
-			prefix: "",
-		},
-	});
-	const setDialog = (update: DialogStateUpdater): void => {
-		setDialogState((current) => {
-			const next = typeof update === "function" ? update(current) : update;
-			return next.kind === "create-object" ? next : current;
-		});
+		objectKind: "folder",
+		name: "",
+		source: activeDialogSource,
+		...patch,
 	};
-	return (
-		<DialogFrame dialog={dialog} setDialog={setDialog}>
-			<CreateObjectDialog confirmCreateObject={confirmCreateObject} dialog={dialog} setDialog={setDialog} />
-		</DialogFrame>
-	);
 }

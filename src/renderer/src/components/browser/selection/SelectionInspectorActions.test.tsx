@@ -2,26 +2,34 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "#components/ui/tooltip";
+import type { ObjectRow } from "../../../../../shared/types.js";
 import { buildSelectionActionAvailability } from "../../../commands/selectionActionAvailability.js";
+import { getDialogState, resetDialog } from "../../../state/dialogStore.js";
+import { seedSelection } from "../details/inspectorTestHelpers.js";
 import { SelectionInspectorCopyActions } from "./SelectionInspectorCopyActions.js";
 import { SelectionInspectorPrimaryActions } from "./SelectionInspectorPrimaryActions.js";
 
 afterEach(() => {
 	cleanup();
+	vi.restoreAllMocks();
 });
+
+const rows: ObjectRow[] = [
+	{ id: "object:one.txt", type: "object", key: "one.txt", displayName: "one.txt" },
+	{ id: "object:two.txt", type: "object", key: "two.txt", displayName: "two.txt" },
+];
 
 describe("SelectionInspectorActions", () => {
 	it("composes icon-only actions with shadcn buttons and tooltips", async () => {
-		const onDelete = vi.fn<() => void>();
-		const onDownload = vi.fn<() => void>();
-		const onRename = vi.fn<() => void>();
+		seedSelection(undefined, ...rows);
 		const user = userEvent.setup();
 
 		render(
 			<TooltipProvider>
-				<SelectionInspectorPrimaryActions onDelete={onDelete} onDownload={onDownload} onRename={onRename} />
+				<SelectionInspectorPrimaryActions />
 			</TooltipProvider>,
 		);
 
@@ -45,32 +53,26 @@ describe("SelectionInspectorActions", () => {
 			await user.unhover(button);
 		}
 		await user.click(download);
-		await user.click(rename);
-		await user.click(deleteButton);
+		expect(getDialogState()).toMatchObject({ kind: "download", keys: rows.map((row) => row.key) });
+		resetDialog();
 
-		expect(onDownload).toHaveBeenCalledOnce();
-		expect(onRename).toHaveBeenCalledOnce();
-		expect(onDelete).toHaveBeenCalledOnce();
+		await user.click(rename);
+		expect(getDialogState()).toMatchObject({ kind: "rename", rows, operation: "move" });
+		resetDialog();
+
+		await user.click(deleteButton);
+		await vi.waitFor(() =>
+			expect(getDialogState()).toMatchObject({ kind: "confirm-delete", keys: rows.map((row) => row.key) }),
+		);
 	});
 
 	it("preserves bucket-dependent copy action states and callbacks", async () => {
-		const rows = [
-			{ id: "object:one.txt", type: "object" as const, key: "one.txt", displayName: "one.txt" },
-			{ id: "object:two.txt", type: "object" as const, key: "two.txt", displayName: "two.txt" },
-		];
-		const onCalculateSize = vi.fn<() => void>();
-		const onCopyBucket = vi.fn<() => void>();
-		const onCopyKeys = vi.fn<() => void>();
-		const onCopyUris = vi.fn<() => void>();
+		seedSelection(undefined, ...rows);
+		const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+		vi.spyOn(toast, "success").mockImplementation(() => "toast-id");
 		const user = userEvent.setup();
 		const { rerender } = render(
-			<SelectionInspectorCopyActions
-				availability={buildSelectionActionAvailability({ rows })}
-				onCalculateSize={onCalculateSize}
-				onCopyBucket={onCopyBucket}
-				onCopyKeys={onCopyKeys}
-				onCopyUris={onCopyUris}
-			/>,
+			<SelectionInspectorCopyActions availability={buildSelectionActionAvailability({ rows })} />,
 		);
 
 		const unavailableBucket = screen.getByRole("button", { name: "Copy bucket name" });
@@ -85,10 +87,6 @@ describe("SelectionInspectorActions", () => {
 			<SelectionInspectorCopyActions
 				availability={buildSelectionActionAvailability({ bucket: "example-backups", rows })}
 				bucket="example-backups"
-				onCalculateSize={onCalculateSize}
-				onCopyBucket={onCopyBucket}
-				onCopyKeys={onCopyKeys}
-				onCopyUris={onCopyUris}
 			/>,
 		);
 
@@ -102,9 +100,11 @@ describe("SelectionInspectorActions", () => {
 		await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
 		await user.click(screen.getByRole("button", { name: "Copy selected S3 URIs" }));
 
-		expect(onCopyBucket).toHaveBeenCalledOnce();
-		expect(onCopyKeys).toHaveBeenCalledOnce();
-		expect(onCopyUris).toHaveBeenCalledOnce();
+		expect(writeText.mock.calls).toEqual([
+			["example-backups"],
+			["one.txt\ntwo.txt"],
+			["s3://example-backups/one.txt\ns3://example-backups/two.txt"],
+		]);
 	});
 
 	it("announces and disables folder-size work already in progress", () => {
@@ -131,14 +131,7 @@ describe("SelectionInspectorActions", () => {
 
 		render(
 			<TooltipProvider>
-				<SelectionInspectorCopyActions
-					availability={availability}
-					bucket={source.bucket}
-					onCalculateSize={vi.fn<() => void>()}
-					onCopyBucket={vi.fn<() => void>()}
-					onCopyKeys={vi.fn<() => void>()}
-					onCopyUris={vi.fn<() => void>()}
-				/>
+				<SelectionInspectorCopyActions availability={availability} bucket={source.bucket} />
 			</TooltipProvider>,
 		);
 

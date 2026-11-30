@@ -1,10 +1,22 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn Card has a fixed div root, so role=region preserves the transfer panel landmark. */
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactElement } from "react";
-import { Card, CardContent } from "../ui/card.js";
+import { ChevronUp } from "lucide-react";
+import {
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type MutableRefObject,
+	type ReactElement,
+	type ReactNode,
+} from "react";
+import type { OperationReport, TransferItem } from "../../../../shared/types.js";
+import { toggleTransferDrawer } from "../chrome/workspaceLayout.js";
+import { Button } from "../ui/button.js";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card.js";
 import { Tabs } from "../ui/tabs.js";
-import { pendingTransferRowAction } from "./transferActivityActions.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
+import { pendingTransferRowAction, usePendingTransferActionKeys } from "./transferActivityActions.js";
 import { TransferActivityEmpty, TransferActivityPanels, TransferActivityTabList } from "./TransferActivityTabs.js";
-import { TransferDrawerHeader } from "./TransferDrawerHeader.js";
 import {
 	defaultTransferActivityTab,
 	partitionTransferActivity,
@@ -13,25 +25,23 @@ import {
 	type TransferActivitySections,
 	type TransferActivityTab,
 } from "./transferDrawerListState.js";
-import { TRANSFER_DRAWER_REGION_ID } from "./transferDrawerSemantics.js";
-import type { TransferDrawerProps } from "./transferDrawerTypes.js";
+
+export const TRANSFER_DRAWER_REGION_ID = "workspace-activity";
+
+interface TransferDrawerProps {
+	connectionDisplayNames: ReadonlyMap<TransferItem["connectionId"], string>;
+	open: boolean;
+	transfers: TransferItem[];
+	reports: OperationReport[];
+}
 
 export function TransferDrawer({
 	open,
 	connectionDisplayNames,
 	transfers,
 	reports,
-	onToggle,
-	onCancel,
-	onCancelOperation,
-	onExportOperation,
-	onCopyPath,
-	onOpen,
-	onReveal,
-	onRetry,
-	onRetryOperation,
-	pendingActionKeys,
 }: TransferDrawerProps): ReactElement | null {
+	const pendingActionKeys = usePendingTransferActionKeys();
 	const [pendingTransferTabs] = useState(() => new Map<TransferItemId, TransferActivityTab>());
 	const sections = pinPendingTransferGroups(
 		partitionTransferActivity(transfers, reports),
@@ -115,23 +125,10 @@ export function TransferDrawer({
 				tabList={
 					hasActivity ? <TransferActivityTabList activeCount={activeCount} historyCount={historyCount} /> : undefined
 				}
-				onToggle={onToggle}
 			/>
 			<CardContent className="flex min-h-0 flex-1">
 				{hasActivity ? (
-					<TransferActivityPanels
-						connectionDisplayNames={connectionDisplayNames}
-						sections={sections}
-						pendingActionKeys={pendingActionKeys}
-						onCancel={onCancel}
-						onCancelOperation={onCancelOperation}
-						onExportOperation={onExportOperation}
-						onCopyPath={onCopyPath}
-						onOpen={onOpen}
-						onReveal={onReveal}
-						onRetry={onRetry}
-						onRetryOperation={onRetryOperation}
-					/>
+					<TransferActivityPanels connectionDisplayNames={connectionDisplayNames} sections={sections} />
 				) : (
 					<TransferActivityEmpty title="No activity yet" />
 				)}
@@ -152,12 +149,41 @@ export function TransferDrawer({
 	);
 }
 
+function TransferDrawerHeader({ summary, tabList }: { summary?: string; tabList?: ReactNode }): ReactElement {
+	return (
+		<CardHeader className="min-w-0">
+			<CardTitle>Activity</CardTitle>
+			{summary && <CardDescription className="min-w-0 truncate">{summary}</CardDescription>}
+			<CardAction className="flex items-center gap-2">
+				{tabList}
+				<Tooltip>
+					<TooltipTrigger
+						render={
+							<Button
+								aria-controls={TRANSFER_DRAWER_REGION_ID}
+								aria-label="Hide activity panel"
+								size="icon"
+								type="button"
+								variant="ghost"
+								onClick={() => void toggleTransferDrawer()}
+							/>
+						}
+					>
+						<ChevronUp data-icon="inline-start" />
+					</TooltipTrigger>
+					<TooltipContent>Hide activity panel</TooltipContent>
+				</Tooltip>
+			</CardAction>
+		</CardHeader>
+	);
+}
+
 interface FocusedTransferAction {
 	action: string;
 	transferId: string;
 }
 
-type TransferItemId = TransferDrawerProps["transfers"][number]["id"];
+type TransferItemId = TransferItem["id"];
 
 function pinPendingTransferGroups(
 	sections: TransferActivitySections,

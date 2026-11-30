@@ -1,6 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
 import type { MetadataDialogState } from "../../state/dialogStore.js";
+import { confirmMetadata } from "./objectDetailSubmit.js";
 
 export interface MetadataRewriteFormValues {
 	cacheControl: string;
@@ -10,12 +11,7 @@ export interface MetadataRewriteFormValues {
 	userMetadata: string;
 }
 
-interface UseMetadataRewriteFormOptions {
-	confirmMetadata: () => void | Promise<void>;
-	dialog: MetadataDialogState;
-}
-
-export function useMetadataRewriteForm({ confirmMetadata, dialog }: UseMetadataRewriteFormOptions) {
+export function useMetadataRewriteForm(dialog: MetadataDialogState) {
 	const form = useForm({
 		defaultValues: metadataRewriteFormValues(dialog),
 		onSubmit: async () => {

@@ -7,7 +7,6 @@ export interface ConnectionImportSectionModelOptions {
 	importError?: string;
 	importHttpWarningCandidate?: ImportCandidate;
 	importLoading: boolean;
-	importUnavailableMessage: string;
 	importingCandidateId?: string;
 }
 
@@ -41,7 +40,6 @@ export interface ConnectionImportSectionModel {
 	httpWarning?: ConnectionImportHttpWarningModel;
 	scanButton: ConnectionImportScanButtonModel;
 	statusMessage?: string;
-	unavailableWarning?: string;
 }
 
 export function buildConnectionImportSectionModel({
@@ -50,7 +48,6 @@ export function buildConnectionImportSectionModel({
 	importError,
 	importHttpWarningCandidate,
 	importLoading,
-	importUnavailableMessage,
 	importingCandidateId,
 }: ConnectionImportSectionModelOptions): ConnectionImportSectionModel {
 	return {
@@ -74,7 +71,6 @@ export function buildConnectionImportSectionModel({
 				: importLoading
 					? "Scanning readable profile files…"
 					: undefined,
-		unavailableWarning: importAvailable ? undefined : importUnavailableMessage,
 	};
 }
 

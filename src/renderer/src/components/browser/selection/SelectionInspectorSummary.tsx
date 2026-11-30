@@ -2,7 +2,9 @@ import type { ReactElement } from "react";
 import { DescriptionList, type DescriptionListItem } from "#components/DescriptionList";
 import { Item, ItemContent, ItemTitle } from "#components/ui/item";
 import { formatBytes } from "../../../../../shared/modelFormatting.js";
-import { formatRowTypeForDisplay, formatS3UriForDisplay, formatTimestamp, pluralize } from "../../../formatters.js";
+import { pluralize } from "../../../formatters/countFormatters.js";
+import { formatS3UriForDisplay, formatTimestamp } from "../../../formatters/objectDetailFormatters.js";
+import { formatRowTypeForDisplay } from "../../../formatters/objectRowFormatters.js";
 import type { SelectionInspectorModel } from "./selectionInspectorModel.js";
 
 interface SelectionInspectorSummaryProps {

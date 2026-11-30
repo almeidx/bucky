@@ -1,14 +1,10 @@
 import type { ReactElement } from "react";
 import { DescriptionList, type DescriptionListItem } from "#components/DescriptionList";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "#components/ui/accordion";
-import type { InspectorDetailsField, InspectorDetailsSection } from "./inspectorDetailsModel.js";
+import { copyInspectorField } from "../../../commands/clipboard.js";
+import type { InspectorDetailsSection } from "./inspectorDetailsModel.js";
 
-interface InspectorDetailsFieldListProps {
-	onCopyField: (field: InspectorDetailsField) => void;
-	sections: InspectorDetailsSection[];
-}
-
-export function InspectorDetailsFieldList({ onCopyField, sections }: InspectorDetailsFieldListProps): ReactElement {
+export function InspectorDetailsFieldList({ sections }: { sections: InspectorDetailsSection[] }): ReactElement {
 	return (
 		<Accordion className="mx-2 mb-2 w-[calc(100%-1rem)]" defaultValue={["overview"]}>
 			{sections.map((section) => (
@@ -19,7 +15,7 @@ export function InspectorDetailsFieldList({ onCopyField, sections }: InspectorDe
 							emphasis="value"
 							items={section.fields.map((field): DescriptionListItem => ({
 								label: field.label,
-								onCopy: field.copyable === false ? undefined : () => onCopyField(field),
+								onCopy: field.copyable === false ? undefined : () => void copyInspectorField(field.label, field.value),
 								value: field.value,
 							}))}
 							presentation={section.id === "overview" || section.id === "http" ? "table" : "items"}

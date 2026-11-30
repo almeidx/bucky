@@ -2,8 +2,11 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { getDialogState } from "../../state/dialogStore.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import { installMockApi } from "../../test/appTestRender.js";
 import { makeConnection } from "../app/appRenderPropsStateTestFixtures.js";
 import { SidebarBucketNotice } from "./SidebarBucketNotice.js";
 
@@ -21,9 +24,6 @@ describe("SidebarBucketNotice", () => {
 					refreshing: false,
 					showRetry: false,
 				}}
-				onAddManualBucket={vi.fn<() => void>()}
-				onEditConnection={vi.fn<(connection: ConnectionMetadata) => void>()}
-				onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
 			/>,
 		);
 
@@ -44,9 +44,6 @@ describe("SidebarBucketNotice", () => {
 					refreshing: true,
 					showRetry: false,
 				}}
-				onAddManualBucket={vi.fn<() => void>()}
-				onEditConnection={vi.fn<(connection: ConnectionMetadata) => void>()}
-				onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
 			/>,
 		);
 
@@ -58,9 +55,8 @@ describe("SidebarBucketNotice", () => {
 
 	it("renders an assertive failure alert and retries the active connection", async () => {
 		const activeConnection = makeConnection();
-		const onAddManualBucket = vi.fn<() => void>();
-		const onEditConnection = vi.fn<(connection: ConnectionMetadata) => void>();
-		const onRefreshBuckets = vi.fn<(connection: ConnectionMetadata) => void>();
+		setRendererSnapshot(makeSnapshot(makeState()));
+		const api = installMockApi();
 		const user = userEvent.setup();
 
 		render(
@@ -78,9 +74,6 @@ describe("SidebarBucketNotice", () => {
 						showRetry: true,
 						title: "Bucket discovery failed",
 					}}
-					onAddManualBucket={onAddManualBucket}
-					onEditConnection={onEditConnection}
-					onRefreshBuckets={onRefreshBuckets}
 				/>
 			</>,
 		);
@@ -98,16 +91,20 @@ describe("SidebarBucketNotice", () => {
 		);
 
 		await user.click(within(notice).getByRole("button", { name: "Edit connection" }));
-		expect(onEditConnection).toHaveBeenCalledWith(activeConnection);
+		expect(getDialogState()).toEqual({
+			kind: "connection",
+			connection: activeConnection,
+			validation: activeConnection.lastValidation,
+		});
 
 		const retry = within(notice).getByRole("button", { name: "Retry bucket refresh" });
 		expect(retry).toHaveAttribute("data-slot", "button");
 		await user.click(retry);
 
-		expect(onRefreshBuckets).toHaveBeenCalledWith(activeConnection);
+		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(activeConnection.id);
 		expect(screen.getByRole("button", { name: "Bucket actions" })).toHaveFocus();
 
 		await user.click(within(notice).getByRole("button", { name: "Add manual bucket" }));
-		expect(onAddManualBucket).toHaveBeenCalledOnce();
+		expect(getDialogState()).toMatchObject({ kind: "manual-bucket", bucket: "", origin: "sidebar" });
 	});
 });

@@ -1,6 +1,10 @@
 import { X } from "lucide-react";
 import { type ReactElement, type RefObject, useMemo, useRef, useState } from "react";
+import type { PreviewResult } from "../../../../shared/types.js";
 import { useControlOrMetaHotkeys } from "../../hooks/shortcuts/useControlOrMetaHotkeys.js";
+import { useObjectPreview } from "../../state/objectDetailsStore.js";
+import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
+import { cancelPreview, closePreviewOverlay } from "../browser/preview/objectPreview.js";
 import { Button } from "../ui/button.js";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../ui/dialog.js";
 import { Spinner } from "../ui/spinner.js";
@@ -9,15 +13,24 @@ import { PreviewOverlayBody } from "./PreviewOverlayBody.js";
 import { buildPreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 import { PreviewOverlayHeader } from "./PreviewOverlayHeader.js";
 import { buildPreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
-import type { PreviewOverlayProps, PreviewRequestView } from "./previewOverlayTypes.js";
+import type { PreviewRequestView } from "./previewOverlayTypes.js";
 
-export function PreviewOverlay({
-	preview,
-	previewRequest,
-	onCancel,
-	onClose,
-	onDownload,
-}: PreviewOverlayProps): ReactElement {
+export function PreviewOverlay(): ReactElement | null {
+	const preview = useObjectPreview();
+	const previewRequest = usePreviewRequest();
+
+	if (!preview && !previewRequest) {
+		return null;
+	}
+	return <PreviewOverlayDialog preview={preview} previewRequest={previewRequest} />;
+}
+
+interface PreviewOverlayDialogProps {
+	preview?: PreviewResult;
+	previewRequest?: PreviewRequestView;
+}
+
+function PreviewOverlayDialog({ preview, previewRequest }: PreviewOverlayDialogProps): ReactElement {
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const {
 		activeMatchIndex,
@@ -44,7 +57,7 @@ export function PreviewOverlay({
 			open
 			onOpenChange={(open) => {
 				if (!open) {
-					onClose();
+					closePreviewOverlay();
 				}
 			}}
 		>
@@ -63,13 +76,8 @@ export function PreviewOverlay({
 					onPreviousMatch={moveToPreviousMatch}
 					setFindQuery={setFindQuery}
 				/>
-				<PreviewOverlayBody
-					activeMatchIndex={activeMatchIndex}
-					matches={matches}
-					model={bodyModel}
-					onDownload={onDownload}
-				/>
-				<PreviewOverlayFooter model={footerModel} onCancel={onCancel} />
+				<PreviewOverlayBody activeMatchIndex={activeMatchIndex} matches={matches} model={bodyModel} />
+				<PreviewOverlayFooter model={footerModel} />
 				<DialogClose
 					render={
 						<Button
@@ -89,12 +97,7 @@ export function PreviewOverlay({
 	);
 }
 
-interface PreviewOverlayFooterProps {
-	model: PreviewOverlayFooterModel;
-	onCancel: () => void;
-}
-
-function PreviewOverlayFooter({ model, onCancel }: PreviewOverlayFooterProps): ReactElement | null {
+function PreviewOverlayFooter({ model }: { model: PreviewOverlayFooterModel }): ReactElement | null {
 	if (!model.cancelButton) {
 		return null;
 	}
@@ -103,7 +106,7 @@ function PreviewOverlayFooter({ model, onCancel }: PreviewOverlayFooterProps): R
 			<Button
 				aria-label={model.cancelButton.ariaLabel}
 				disabled={model.cancelButton.disabled}
-				onClick={onCancel}
+				onClick={cancelPreview}
 				type="button"
 				variant="secondary"
 			>

@@ -4,8 +4,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetDialog, setDialog } from "../../state/dialogStore.js";
-import { setDismissedWarningKeys } from "../../state/transferActivityStore.js";
-import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
+import { setDismissedWarningKeys, transferActivityStore } from "../../state/transferActivityStore.js";
 import { connection } from "./workspaceFlowTestFixtures.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
@@ -20,9 +19,7 @@ describe("workspace chrome status flow", () => {
 
 	it("wires inspector layout and warning dismissal", async () => {
 		const user = userEvent.setup();
-		const actions = makeWorkspaceActions();
-		renderWorkspace({
-			actions,
+		const api = renderWorkspace({
 			connection: { skipTlsVerify: true },
 			layout: { inspectorOpen: false, transferDrawerOpen: true },
 		});
@@ -42,13 +39,14 @@ describe("workspace chrome status flow", () => {
 		expect(warning).toHaveTextContent(tlsWarningMessage);
 
 		await user.click(inspectorToggle);
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ inspectorOpen: true }));
 		await user.click(transferToggle);
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ transferDrawerOpen: false }));
+		expect(api.setLayout).toHaveBeenCalledTimes(2);
 		await user.click(screen.getByRole("button", { name: `Dismiss warning: ${tlsWarningMessage}` }));
 
-		expect(actions.topBar.onToggleInspector).toHaveBeenCalledOnce();
-		expect(actions.topBar.onToggleTransfers).toHaveBeenCalledOnce();
-		expect(actions.onToggleTransfers).not.toHaveBeenCalled();
-		expect(actions.onDismissWarning).toHaveBeenCalledWith(tlsWarningKey);
+		expect(transferActivityStore.state.dismissedWarningKeys).toEqual(new Set([tlsWarningKey]));
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
 	it("hides a status warning the transfer activity store records as dismissed", () => {
@@ -85,9 +83,7 @@ describe("workspace chrome status flow", () => {
 		"stacks one persistent inspector below the browser at %ipx",
 		async (viewportWidth) => {
 			const user = userEvent.setup();
-			const actions = makeWorkspaceActions();
-			renderWorkspace({
-				actions,
+			const api = renderWorkspace({
 				layout: { inspectorOpen: true, transferDrawerOpen: false },
 				viewportWidth,
 			});
@@ -106,15 +102,13 @@ describe("workspace chrome status flow", () => {
 
 			await toggleInspectorFromToolbar(user);
 
-			expect(actions.topBar.onToggleInspector).toHaveBeenCalledOnce();
+			expect(api.setLayout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ inspectorOpen: false }));
 		},
 	);
 
 	it("prioritizes navigation, path, and filtering at the 960px minimum window", async () => {
 		const user = userEvent.setup();
-		const actions = makeWorkspaceActions();
-		renderWorkspace({
-			actions,
+		const api = renderWorkspace({
 			layout: { inspectorOpen: true, transferDrawerOpen: false },
 			viewportWidth: 960,
 		});
@@ -135,7 +129,7 @@ describe("workspace chrome status flow", () => {
 
 		expect(screen.queryByRole("menuitem", { name: /Refresh/u })).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Refresh objects" }));
-		expect(actions.topBar.onRefresh).toHaveBeenCalledOnce();
+		expect(api.listPrefix).toHaveBeenCalledOnce();
 	});
 
 	it("keeps the mobile inspector in the reserved vertical layout", () => {

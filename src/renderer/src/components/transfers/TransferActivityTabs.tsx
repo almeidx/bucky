@@ -14,10 +14,9 @@ import type {
 	TransferActivitySections,
 	TransferActivityTab,
 } from "./transferDrawerListState.js";
-import type { TransferDrawerOperationActions, TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 import { TransferList } from "./TransferList.js";
 
-interface TransferActivityPanelsProps extends TransferDrawerOperationActions, TransferDrawerTransferActions {
+interface TransferActivityPanelsProps {
 	connectionDisplayNames: ReadonlyMap<TransferItem["connectionId"], string>;
 	sections: TransferActivitySections;
 }
@@ -50,70 +49,26 @@ export function TransferActivityTabList({
 export function TransferActivityPanels({
 	connectionDisplayNames,
 	sections,
-	pendingActionKeys,
-	onCancel,
-	onCancelOperation,
-	onExportOperation,
-	onCopyPath,
-	onOpen,
-	onReveal,
-	onRetry,
-	onRetryOperation,
 }: TransferActivityPanelsProps): ReactElement {
 	return (
 		<>
-			<TransferActivityPanel
-				connectionDisplayNames={connectionDisplayNames}
-				section={sections.active}
-				pendingActionKeys={pendingActionKeys}
-				value="active"
-				onCancel={onCancel}
-				onCancelOperation={onCancelOperation}
-				onExportOperation={onExportOperation}
-				onCopyPath={onCopyPath}
-				onOpen={onOpen}
-				onReveal={onReveal}
-				onRetry={onRetry}
-				onRetryOperation={onRetryOperation}
-			/>
+			<TransferActivityPanel connectionDisplayNames={connectionDisplayNames} section={sections.active} value="active" />
 			<TransferActivityPanel
 				connectionDisplayNames={connectionDisplayNames}
 				section={sections.history}
-				pendingActionKeys={pendingActionKeys}
 				value="history"
-				onCancel={onCancel}
-				onCancelOperation={onCancelOperation}
-				onExportOperation={onExportOperation}
-				onCopyPath={onCopyPath}
-				onOpen={onOpen}
-				onReveal={onReveal}
-				onRetry={onRetry}
-				onRetryOperation={onRetryOperation}
 			/>
 		</>
 	);
 }
 
-interface TransferActivityPanelProps extends TransferDrawerOperationActions, TransferDrawerTransferActions {
+interface TransferActivityPanelProps {
 	connectionDisplayNames: TransferActivityPanelsProps["connectionDisplayNames"];
 	section: TransferActivitySection;
 	value: TransferActivityTab;
 }
 
-function TransferActivityPanel({
-	connectionDisplayNames,
-	section,
-	value,
-	pendingActionKeys,
-	onCancel,
-	onCancelOperation,
-	onExportOperation,
-	onCopyPath,
-	onOpen,
-	onReveal,
-	onRetry,
-	onRetryOperation,
-}: TransferActivityPanelProps): ReactElement {
+function TransferActivityPanel({ connectionDisplayNames, section, value }: TransferActivityPanelProps): ReactElement {
 	const { rows, reportCount } = useMemo(() => {
 		const rows: ActivityRow[] = [];
 		let reportCount = 0;
@@ -252,25 +207,13 @@ function TransferActivityPanel({
 								>
 									{row.separator && <Separator />}
 									{row.transfer ? (
-										<TransferList
-											connectionDisplayNames={connectionDisplayNames}
-											transfers={[row.transfer]}
-											pendingActionKeys={pendingActionKeys}
-											onCancel={onCancel}
-											onCopyPath={onCopyPath}
-											onOpen={onOpen}
-											onReveal={onReveal}
-											onRetry={onRetry}
-										/>
+										<TransferList connectionDisplayNames={connectionDisplayNames} transfers={[row.transfer]} />
 									) : (
 										row.group.report && (
 											<OperationReportItem
 												report={row.group.report}
 												reportCount={reportCount}
 												reportIndex={row.reportIndex ?? 0}
-												onCancelOperation={onCancelOperation}
-												onExportOperation={onExportOperation}
-												onRetryOperation={onRetryOperation}
 											/>
 										)
 									)}

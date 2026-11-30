@@ -1,7 +1,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import { type ReactElement, useEffect } from "react";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
@@ -13,6 +13,7 @@ import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { confirmTags } from "./objectDetailSubmit.js";
 import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
 
 const TAGS_ERROR_ID = "object-tags-error";
@@ -20,12 +21,10 @@ const TAGS_DESCRIPTION_ID = "object-tags-description";
 
 interface TagsDialogProps {
 	dialog: Extract<ActiveDialogState, { kind: "tags" }>;
-	setDialog: (value: DialogStateUpdater) => void;
-	confirmTags: () => Promise<void>;
 }
 
-export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps): ReactElement {
-	const form = useTagDialogForm({ confirmTags, tags: dialog.tags });
+export function TagsDialog({ dialog }: TagsDialogProps): ReactElement {
+	const form = useTagDialogForm(dialog.tags);
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
 	return (
@@ -116,12 +115,7 @@ export interface TagDialogFormValues {
 	tags: string;
 }
 
-interface UseTagDialogFormOptions {
-	confirmTags: () => void | Promise<void>;
-	tags: string;
-}
-
-function useTagDialogForm({ confirmTags, tags }: UseTagDialogFormOptions) {
+function useTagDialogForm(tags: string) {
 	const form = useForm({
 		defaultValues: tagDialogFormValues(tags),
 		onSubmit: async () => {

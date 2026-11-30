@@ -4,13 +4,16 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LoadAllReason } from "../../app/load-all/loadAllTypes.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import { refreshPrefix } from "../../app/prefixes/prefixListing.js";
+import { getDialogState } from "../../state/dialogStore.js";
+import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setThemeMode, themeModeStore } from "../../state/themeModeStore.js";
+import { installMockApi } from "../../test/appTestRender.js";
 import { TooltipProvider } from "../ui/tooltip.js";
-import { page, tab } from "../workspace/workspaceFlowTestFixtures.js";
-import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "./useWorkspaceToolbarLayout.js";
-import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
+import { connection, makeWorkspaceSnapshot, page, tab } from "../workspace/workspaceFlowTestFixtures.js";
+import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH, WorkspaceToolbar } from "./WorkspaceToolbar.js";
 import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 import type { WorkspaceToolbarModel, WorkspaceToolbarRefreshButtonModel } from "./workspaceToolbarModel.js";
@@ -132,10 +135,10 @@ describe("WorkspaceToolbar responsive focus", () => {
 
 describe("WorkspaceToolbarNavigationControls", () => {
 	it("keeps disabled tooltip triggers focusable, inert, and grouped as direct buttons", async () => {
-		const handlers = toolbarHandlers();
+		const api = seedWorkspace();
 		const user = userEvent.setup();
 
-		renderNavigationControls(handlers);
+		renderNavigationControls();
 
 		const group = screen.getByRole("group", { name: "Browser navigation" });
 		const groupedButtons = within(group).getAllByRole("button");
@@ -167,22 +170,24 @@ describe("WorkspaceToolbarNavigationControls", () => {
 		await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
 		await user.click(screen.getByRole("button", { name: "New Folder" }));
 		await user.click(screen.getByRole("button", { name: "New Text File" }));
-		expect(handlers.onNavigateHistory).not.toHaveBeenCalled();
-		expect(handlers.onNavigateUp).not.toHaveBeenCalled();
-		expect(handlers.onUpload).not.toHaveBeenCalled();
-		expect(handlers.onNewFolder).not.toHaveBeenCalled();
-		expect(handlers.onNewTextFile).not.toHaveBeenCalled();
+		expect(api.updateTab).not.toHaveBeenCalled();
+		expect(api.chooseUploadPaths).not.toHaveBeenCalled();
+		expect(getDialogState()).toEqual({ kind: "none" });
+		expect(api.listPrefix).not.toHaveBeenCalled();
 
 		await user.click(screen.getByRole("button", { name: "Refresh objects" }));
-		expect(handlers.onRefresh).toHaveBeenCalledOnce();
+		expect(api.listPrefix).toHaveBeenCalledOnce();
 	});
 });
 
 describe("WorkspaceToolbar refresh cancellation", () => {
 	it("keeps the focused pending action operable as cancel", async () => {
-		const handlers = toolbarHandlers();
+		const api = seedWorkspace({
+			listPrefix: vi.fn<BuckyApi["listPrefix"]>(() => new Promise(() => undefined)),
+		});
+		void refreshPrefix(tab);
 		const user = userEvent.setup();
-		renderNavigationControls(handlers, { refreshButton: refreshButton(true) });
+		renderNavigationControls({ refreshButton: refreshButton(true) });
 
 		const refresh = screen.getByRole("button", { name: "Cancel refresh" });
 		refresh.focus();
@@ -190,16 +195,17 @@ describe("WorkspaceToolbar refresh cancellation", () => {
 		expect(await screen.findByText("Cancel refresh")).toBeVisible();
 		await user.keyboard("{Enter}");
 
-		expect(handlers.onRefresh).toHaveBeenCalledOnce();
+		expect(api.cancelListPrefixRequest).toHaveBeenCalledOnce();
+		expect(api.listPrefix).toHaveBeenCalledOnce();
 	});
 });
 
 describe("WorkspaceToolbarViewControls", () => {
 	it("groups the independently controlled workspace view toggles", async () => {
-		const handlers = toolbarHandlers();
+		const api = seedWorkspace();
 		const user = userEvent.setup();
 
-		renderViewControls(handlers, { inspectorButton: toggleButton("Toggle inspector", true) });
+		renderViewControls({ inspectorButton: toggleButton("Toggle inspector", true) });
 
 		const group = screen.getByRole("group", { name: "Workspace views" });
 		const inspector = screen.getByRole("button", { name: "Toggle inspector" });
@@ -213,19 +219,19 @@ describe("WorkspaceToolbarViewControls", () => {
 		expect(transfers).toHaveAttribute("aria-controls", "workspace-activity");
 
 		await user.click(inspector);
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ inspectorOpen: false }));
 		await user.click(transfers);
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ transferDrawerOpen: true }));
 		await user.click(diagnostics);
-
-		expect(handlers.onToggleInspector).toHaveBeenCalledOnce();
-		expect(handlers.onToggleTransfers).toHaveBeenCalledOnce();
-		expect(handlers.onOpenDiagnostics).toHaveBeenCalledOnce();
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ diagnosticsOpen: true }));
+		expect(api.setLayout).toHaveBeenCalledTimes(3);
 	});
 
 	it("preserves each view control's disabled state", async () => {
-		const handlers = toolbarHandlers();
+		const api = seedWorkspace();
 		const user = userEvent.setup();
 
-		renderViewControls(handlers, {
+		renderViewControls({
 			inspectorButton: toggleButton("Toggle inspector", false, true),
 		});
 
@@ -237,24 +243,20 @@ describe("WorkspaceToolbarViewControls", () => {
 		await user.click(inspector);
 		await user.click(transfers);
 
-		expect(handlers.onToggleInspector).not.toHaveBeenCalled();
-		expect(handlers.onToggleTransfers).toHaveBeenCalledOnce();
+		expect(api.setLayout).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ inspectorOpen: true, transferDrawerOpen: true }),
+		);
 	});
 });
 
 describe("WorkspaceToolbarLoadStatus", () => {
 	it("renders the shadcn load action without changing its request reason", async () => {
-		const onRequestLoadAll = vi.fn<(reason: LoadAllReason) => void>();
+		seedWorkspace();
 		const user = userEvent.setup();
 
 		render(
 			<TooltipProvider>
-				<WorkspaceToolbarLoadStatus
-					filterText=""
-					onCancelLoadAll={vi.fn()}
-					onRequestLoadAll={onRequestLoadAll}
-					page={objectPage({ fullyLoaded: false, isTruncated: true })}
-				/>
+				<WorkspaceToolbarLoadStatus filterText="" page={objectPage({ fullyLoaded: false, isTruncated: true })} />
 			</TooltipProvider>,
 		);
 
@@ -263,16 +265,18 @@ describe("WorkspaceToolbarLoadStatus", () => {
 
 		await user.click(loadAll);
 
-		expect(onRequestLoadAll).toHaveBeenCalledWith("manual");
+		expect(getDialogState()).toMatchObject({ kind: "load-all", reason: "manual" });
 	});
 });
 
 describe("WorkspaceToolbarActionsMenu", () => {
 	it("composes compact actions and panel toggles without duplicate controls", async () => {
-		const handlers = toolbarHandlers();
+		const api = seedWorkspace({
+			chooseUploadPaths: vi.fn<BuckyApi["chooseUploadPaths"]>(() => new Promise(() => undefined)),
+		});
 		const user = userEvent.setup();
 
-		renderActionsMenu(handlers, { inspectorButton: menuButton(true) });
+		renderActionsMenu({ inspectorButton: menuButton(true) });
 
 		const trigger = screen.getByRole("button", { name: "More workspace actions" });
 		expect(trigger).toHaveAttribute("data-workspace-activity-control");
@@ -285,34 +289,35 @@ describe("WorkspaceToolbarActionsMenu", () => {
 		expect(screen.getByRole("menuitem", { name: "Theme: System" })).toBeInTheDocument();
 
 		await user.click(screen.getByRole("menuitemcheckbox", { name: "Activity" }));
-		expect(handlers.onToggleTransfers).toHaveBeenCalledOnce();
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ transferDrawerOpen: true }));
 		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
 		await openActionsMenu(user, trigger);
 		await user.click(screen.getByRole("menuitem", { name: "Upload files or folders" }));
-		expect(handlers.onUpload).toHaveBeenCalledOnce();
+		expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
 
 		await openActionsMenu(user, trigger);
 		await user.click(screen.getByRole("menuitem", { name: "New Folder" }));
-		expect(handlers.onNewFolder).toHaveBeenCalledOnce();
+		await waitFor(() => expect(getDialogState()).toMatchObject({ kind: "create-object", objectKind: "folder" }));
 
 		await openActionsMenu(user, trigger);
 		await user.click(screen.getByRole("menuitem", { name: "New Text File" }));
-		expect(handlers.onNewTextFile).toHaveBeenCalledOnce();
+		await waitFor(() => expect(getDialogState()).toMatchObject({ kind: "create-object", objectKind: "text-file" }));
 
 		await openActionsMenu(user, trigger);
 		await user.click(screen.getByRole("menuitem", { name: "Diagnostics" }));
-		expect(handlers.onOpenDiagnostics).toHaveBeenCalledOnce();
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ diagnosticsOpen: true }));
 
 		await openActionsMenu(user, trigger);
 		await user.click(screen.getByRole("menuitemcheckbox", { name: "Inspector" }));
-		expect(handlers.onToggleInspector).toHaveBeenCalledOnce();
+		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ inspectorOpen: false }));
+		expect(api.setLayout).toHaveBeenCalledTimes(3);
 	});
 
 	it("preserves the upload action's disabled state", async () => {
 		const user = userEvent.setup();
 
-		renderActionsMenu(toolbarHandlers(), {
+		renderActionsMenu({
 			createButton: menuButton(false, true),
 			uploadButton: menuButton(false, true),
 		});
@@ -328,7 +333,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
 	it("shows the current compact theme and selects a concise submenu choice", async () => {
 		const user = userEvent.setup();
 
-		renderActionsMenu(toolbarHandlers());
+		renderActionsMenu();
 
 		const trigger = screen.getByRole("button", { name: "More workspace actions" });
 		await openActionsMenu(user, trigger);
@@ -348,33 +353,19 @@ describe("WorkspaceToolbarActionsMenu", () => {
 	});
 });
 
-interface ToolbarHandlers {
-	onNavigateHistory: ReturnType<typeof vi.fn<(direction: "back" | "forward") => void>>;
-	onNavigateUp: ReturnType<typeof vi.fn<() => void>>;
-	onNewFolder: ReturnType<typeof vi.fn<() => void>>;
-	onNewTextFile: ReturnType<typeof vi.fn<() => void>>;
-	onOpenDiagnostics: ReturnType<typeof vi.fn<() => void>>;
-	onRefresh: ReturnType<typeof vi.fn<() => void>>;
-	onToggleInspector: ReturnType<typeof vi.fn<() => void>>;
-	onToggleTransfers: ReturnType<typeof vi.fn<() => void>>;
-	onUpload: ReturnType<typeof vi.fn<() => void>>;
+function seedWorkspace(overrides: Partial<BuckyApi> = {}): BuckyApi {
+	const snapshot = makeWorkspaceSnapshot({
+		connection,
+		layout: { inspectorOpen: true, transferDrawerOpen: false },
+		tab,
+	});
+	setRendererSnapshot(snapshot);
+	setObjectPage(page);
+	// The mock api edits the snapshot it is given, so it gets its own copy.
+	return installMockApi(structuredClone(snapshot), overrides);
 }
 
-function toolbarHandlers(): ToolbarHandlers {
-	return {
-		onNavigateHistory: vi.fn<(direction: "back" | "forward") => void>(),
-		onNavigateUp: vi.fn<() => void>(),
-		onNewFolder: vi.fn<() => void>(),
-		onNewTextFile: vi.fn<() => void>(),
-		onOpenDiagnostics: vi.fn<() => void>(),
-		onRefresh: vi.fn<() => void>(),
-		onToggleInspector: vi.fn<() => void>(),
-		onToggleTransfers: vi.fn<() => void>(),
-		onUpload: vi.fn<() => void>(),
-	};
-}
-
-function renderNavigationControls(handlers: ToolbarHandlers, model: Partial<WorkspaceToolbarModel> = {}): void {
+function renderNavigationControls(model: Partial<WorkspaceToolbarModel> = {}): void {
 	render(
 		<TooltipProvider>
 			<WorkspaceToolbarNavigationControls
@@ -387,18 +378,12 @@ function renderNavigationControls(handlers: ToolbarHandlers, model: Partial<Work
 					uploadButton: disabledButton("Upload files or folders"),
 					...model,
 				}}
-				onNavigateHistory={handlers.onNavigateHistory}
-				onNavigateUp={handlers.onNavigateUp}
-				onNewFolder={handlers.onNewFolder}
-				onNewTextFile={handlers.onNewTextFile}
-				onRefresh={handlers.onRefresh}
-				onUpload={handlers.onUpload}
 			/>
 		</TooltipProvider>,
 	);
 }
 
-function renderViewControls(handlers: ToolbarHandlers, model: Partial<WorkspaceToolbarModel> = {}): void {
+function renderViewControls(model: Partial<WorkspaceToolbarModel> = {}): void {
 	render(
 		<TooltipProvider>
 			<WorkspaceToolbarViewControls
@@ -407,15 +392,12 @@ function renderViewControls(handlers: ToolbarHandlers, model: Partial<WorkspaceT
 					transferButton: toggleButton("Show activity", false),
 					...model,
 				}}
-				onOpenDiagnostics={handlers.onOpenDiagnostics}
-				onToggleInspector={handlers.onToggleInspector}
-				onToggleTransfers={handlers.onToggleTransfers}
 			/>
 		</TooltipProvider>,
 	);
 }
 
-function renderActionsMenu(handlers: ToolbarHandlers, model: Partial<WorkspaceToolbarModel> = {}): void {
+function renderActionsMenu(model: Partial<WorkspaceToolbarModel> = {}): void {
 	render(
 		<WorkspaceToolbarActionsMenu
 			model={{
@@ -425,38 +407,15 @@ function renderActionsMenu(handlers: ToolbarHandlers, model: Partial<WorkspaceTo
 				uploadButton: menuButton(false),
 				...model,
 			}}
-			onOpenDiagnostics={handlers.onOpenDiagnostics}
-			onNewFolder={handlers.onNewFolder}
-			onNewTextFile={handlers.onNewTextFile}
-			onToggleInspector={handlers.onToggleInspector}
-			onToggleTransfers={handlers.onToggleTransfers}
-			onUpload={handlers.onUpload}
 		/>,
 	);
 }
 
 function renderToolbar(): void {
+	seedWorkspace();
 	render(
 		<TooltipProvider>
-			<WorkspaceToolbar
-				activeTab={tab}
-				inspectorOpen
-				page={page}
-				transferDrawerOpen={false}
-				onCancelLoadAll={vi.fn()}
-				onFilterTextChange={vi.fn()}
-				onNavigateHistory={vi.fn()}
-				onNavigateUp={vi.fn()}
-				onNewFolder={vi.fn()}
-				onNewTextFile={vi.fn()}
-				onOpenDiagnostics={vi.fn()}
-				onPathSubmit={vi.fn(async () => undefined)}
-				onRefresh={vi.fn()}
-				onRequestLoadAll={vi.fn()}
-				onToggleInspector={vi.fn()}
-				onToggleTransfers={vi.fn()}
-				onUpload={vi.fn()}
-			/>
+			<WorkspaceToolbar activeTab={tab} inspectorOpen page={page} transferDrawerOpen={false} />
 		</TooltipProvider>,
 	);
 }

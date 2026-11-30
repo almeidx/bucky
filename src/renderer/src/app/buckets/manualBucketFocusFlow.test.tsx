@@ -42,7 +42,7 @@ describe("manual bucket focus restoration", () => {
 			const captureFrame = (callback: FrameRequestCallback): number => pendingFrames.push(callback);
 			const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(captureFrame);
 			try {
-				await saveManualBucket(async () => undefined, openAfterSave);
+				await saveManualBucket(openAfterSave);
 			} finally {
 				requestFrame.mockRestore();
 			}

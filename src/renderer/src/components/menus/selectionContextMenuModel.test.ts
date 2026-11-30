@@ -1,7 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+/* @vitest-environment happy-dom */
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
 import type { ObjectRow, RowType } from "../../../../shared/types.js";
-import { selectionContextMenuAction, type SelectionContextMenuActionHandlers } from "./selectionContextMenuActions.js";
-import { buildSelectionContextMenuModel, type SelectionContextMenuItem } from "./selectionContextMenuModel.js";
+import type { ContextMenuState } from "../../state/contextMenuStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
+import { STALE_CONTEXT_MENU_STATUS } from "./contextMenuActionRunner.js";
+import { objectMenu, openMenuWorkspace } from "./contextMenuTestFixtures.js";
+import {
+	buildSelectionContextMenuModel,
+	selectionContextMenuAction,
+	type SelectionContextMenuItem,
+} from "./selectionContextMenuModel.js";
 
 describe("selectionContextMenuModel", () => {
 	it("builds base selection and copy sections for prefix selections", () => {
@@ -85,31 +95,139 @@ describe("selectionContextMenuModel", () => {
 });
 
 describe("selectionContextMenuAction", () => {
-	it("maps selection items to their handlers", () => {
-		const handlers = createHandlers();
+	let api: BuckyApi;
+	let clipboardWrite: Mock<(text: string) => Promise<void>>;
 
-		runAll(items([row("prefix:logs/", "prefix")]), handlers);
-
-		expect(handlers.onOpenNewTab).toHaveBeenCalledWith("logs/");
-		expect(handlers.onDownload).toHaveBeenCalledOnce();
-		expect(handlers.onDownloadOptions).toHaveBeenCalledOnce();
-		expect(handlers.onRename).toHaveBeenCalledOnce();
-		expect(handlers.onCopyRemote).toHaveBeenCalledOnce();
-		expect(handlers.onDelete).toHaveBeenCalledOnce();
-		expect(handlers.onCopyKeys).toHaveBeenCalledOnce();
-		expect(handlers.onCopyUris).toHaveBeenCalledOnce();
-		expect(handlers.onCalculateSize).toHaveBeenCalledOnce();
+	beforeEach(() => {
+		clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
+		// Nothing is selected in the tab: every row an item acts on comes from the menu.
+		api = openMenuWorkspace();
 	});
 
-	it("maps object-only items to keyed handlers", () => {
-		const handlers = createHandlers();
+	const objectRow = objectMenu().rows[0]!;
+	const firstPrefixRow = row("prefix:logs/2026/", "prefix");
+	const secondPrefixRow = row("prefix:logs/archives/", "prefix");
+	const prefixMenu: ContextMenuState = { ...objectMenu(), rows: [firstPrefixRow, objectRow, secondPrefixRow] };
 
-		runAll(items([row("object:logs/app.json", "object")]), handlers);
+	it.each<[SelectionContextMenuItem["id"], ContextMenuState, () => void]>([
+		["download", objectMenu(), () => expect(api.startDownload).toHaveBeenCalledOnce()],
+		[
+			"download-options",
+			objectMenu(),
+			() => {
+				expect(getDialogState().kind).toBe("download");
+				expect(api.startDownload).not.toHaveBeenCalled();
+			},
+		],
+		[
+			"rename",
+			objectMenu(),
+			() =>
+				expect(getDialogState()).toMatchObject({
+					kind: "rename",
+					operation: "move",
+					rows: [objectRow],
+					source: objectMenu().source,
+				}),
+		],
+		[
+			"copy-remote",
+			objectMenu(),
+			() =>
+				expect(getDialogState()).toMatchObject({
+					kind: "rename",
+					operation: "copy",
+					rows: [objectRow],
+					source: objectMenu().source,
+				}),
+		],
+		[
+			"delete",
+			objectMenu(),
+			() =>
+				expect(getDialogState()).toMatchObject({
+					kind: "confirm-delete",
+					keys: [objectRow.key],
+					source: objectMenu().source,
+				}),
+		],
+		["copy-keys", objectMenu(), () => expect(clipboardWrite).toHaveBeenCalledWith("logs/app.json")],
+		[
+			"copy-uris",
+			objectMenu(),
+			() => expect(clipboardWrite).toHaveBeenCalledWith("s3://example-backups/logs/app.json"),
+		],
+		[
+			"copy-public-url",
+			objectMenu(),
+			() => expect(clipboardWrite).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/.*logs\/app\.json$/u)),
+		],
+		[
+			"calculate-size",
+			prefixMenu,
+			() => {
+				expect(api.calculateFolderSize).toHaveBeenCalledTimes(2);
+				expect(api.calculateFolderSize).toHaveBeenCalledWith(expect.objectContaining({ prefix: "logs/2026/" }));
+				expect(api.calculateFolderSize).toHaveBeenCalledWith(expect.objectContaining({ prefix: "logs/archives/" }));
+			},
+		],
+		[
+			"open-new-tab",
+			{ ...objectMenu(), rows: [firstPrefixRow] },
+			() => expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ prefix: "logs/2026/" })),
+		],
+		["preview", objectMenu(), () => expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json")],
+		[
+			"tags",
+			objectMenu(),
+			() => {
+				expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json");
+				expect(getDialogState().kind).toBe("tags");
+			},
+		],
+		[
+			"metadata",
+			objectMenu(),
+			() => {
+				expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json");
+				expect(getDialogState().kind).toBe("metadata");
+			},
+		],
+		[
+			"presign",
+			objectMenu(),
+			() => {
+				expect(vi.mocked(api.headObject).mock.lastCall?.[2]).toBe("logs/app.json");
+				expect(getDialogState().kind).toBe("presign");
+			},
+		],
+	])("runs %s for the rows and source the menu captured", async (id, menu, expectEffect) => {
+		const item = items(menu.rows).find((candidate) => candidate.id === id);
+		expect(item).toBeDefined();
 
-		expect(handlers.onPreview).toHaveBeenCalledWith("logs/app.json");
-		expect(handlers.onTags).toHaveBeenCalledWith("logs/app.json");
-		expect(handlers.onMetadata).toHaveBeenCalledWith("logs/app.json");
-		expect(handlers.onPresign).toHaveBeenCalledWith("logs/app.json");
+		selectionContextMenuAction(item!, menu)();
+
+		await vi.waitFor(() => expectEffect());
+	});
+
+	it("reports a menu whose tab has moved on instead of acting", () => {
+		openMenuWorkspace({ prefix: "archive/" });
+		const menu = objectMenu();
+
+		selectionContextMenuAction(
+			items(menu.rows).find((item) => item.id === "delete")!,
+			menu,
+		)();
+
+		expect(getDialogState().kind).toBe("none");
+		expect(getObjectPage().status).toBe(STALE_CONTEXT_MENU_STATUS);
+	});
+
+	it("does nothing without an open menu", () => {
+		selectionContextMenuAction({ id: "delete", label: "Delete" }, undefined)();
+
+		expect(getDialogState().kind).toBe("none");
 	});
 });
 
@@ -133,29 +251,4 @@ function items(selectedRows: readonly ObjectRow[]): SelectionContextMenuItem[] {
 
 function itemsFromModel(model: ReturnType<typeof buildSelectionContextMenuModel>): SelectionContextMenuItem[] {
 	return model.sections.flat();
-}
-
-function runAll(menuItems: readonly SelectionContextMenuItem[], handlers: SelectionContextMenuActionHandlers): void {
-	for (const item of menuItems) {
-		selectionContextMenuAction(item, handlers)();
-	}
-}
-
-function createHandlers(): SelectionContextMenuActionHandlers {
-	return {
-		onCalculateSize: vi.fn<() => void>(),
-		onCopyKeys: vi.fn<() => void>(),
-		onCopyRemote: vi.fn<() => void>(),
-		onCopyPublicUrl: vi.fn<() => void>(),
-		onCopyUris: vi.fn<() => void>(),
-		onDelete: vi.fn<() => void>(),
-		onDownload: vi.fn<() => void>(),
-		onDownloadOptions: vi.fn<() => void>(),
-		onMetadata: vi.fn<(key: string) => void>(),
-		onOpenNewTab: vi.fn<(prefix: string) => void>(),
-		onPresign: vi.fn<(key: string) => void>(),
-		onPreview: vi.fn<(key: string) => void>(),
-		onRename: vi.fn<() => void>(),
-		onTags: vi.fn<(key: string) => void>(),
-	};
 }

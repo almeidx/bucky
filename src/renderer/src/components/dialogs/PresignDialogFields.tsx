@@ -1,6 +1,8 @@
 import type { ReactElement } from "react";
 import { MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
 import { formatCount } from "../../../../shared/modelFormatting.js";
+import type { PresignDialogState } from "../../state/dialogState.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import {
@@ -15,17 +17,24 @@ const PRESIGN_EXPIRY_ERROR_ID = "presign-expiration-seconds-error";
 
 interface PresignDialogFieldsProps {
 	disabled: boolean;
+	dialog: PresignDialogState;
 	form: PresignDialogFormApi;
-	onExpiresChange: (expires: number) => void;
-	onFilenameChange: (filename: string) => void;
 }
 
-export function PresignDialogFields({
-	disabled,
-	form,
-	onExpiresChange,
-	onFilenameChange,
-}: PresignDialogFieldsProps): ReactElement {
+export function PresignDialogFields({ disabled, dialog, form }: PresignDialogFieldsProps): ReactElement {
+	function updateField(patch: Pick<PresignDialogState, "expires"> | Pick<PresignDialogState, "filename">): void {
+		setDialog((current) =>
+			current.kind === "presign" &&
+			current.source.tabId === dialog.source.tabId &&
+			current.source.connectionId === dialog.source.connectionId &&
+			current.source.bucket === dialog.source.bucket &&
+			current.source.prefix === dialog.source.prefix &&
+			current.key === dialog.key
+				? { ...current, ...patch, error: undefined, requestRevision: undefined, result: undefined }
+				: current,
+		);
+	}
+
 	return (
 		<FieldGroup>
 			<form.Field name="expires">
@@ -52,7 +61,7 @@ export function PresignDialogFields({
 								onChange={(event) => {
 									const value = presignExpiryFieldValue(event.currentTarget.value);
 									field.handleChange(value);
-									onExpiresChange(presignExpiryDialogValue(value));
+									updateField({ expires: presignExpiryDialogValue(value) });
 								}}
 							/>
 							<FieldDescription id={PRESIGN_EXPIRY_DESCRIPTION_ID}>
@@ -77,7 +86,7 @@ export function PresignDialogFields({
 							onChange={(event) => {
 								const value = event.currentTarget.value;
 								field.handleChange(value);
-								onFilenameChange(value);
+								updateField({ filename: value });
 							}}
 						/>
 					</Field>

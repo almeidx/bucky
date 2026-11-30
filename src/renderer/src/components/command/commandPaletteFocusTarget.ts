@@ -1,3 +1,5 @@
+import { onAppSessionReset } from "../../state/appSession.js";
+
 let returnFocusTarget: HTMLElement | null = null;
 
 export function rememberCommandPaletteReturnFocus(target: HTMLElement | null): void {
@@ -17,3 +19,5 @@ export function takeCommandPaletteReturnFocus(): HTMLElement | null {
 export function resetCommandPaletteReturnFocus(): void {
 	returnFocusTarget = null;
 }
+
+onAppSessionReset(resetCommandPaletteReturnFocus);
