@@ -1,7 +1,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TabId } from "../../shared/types.js";
-import type { IpcContext } from "./ipc.js";
+import type { IpcContext } from "./ipcContext.js";
 import { electronMock, getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
 const mainWindowWebContents = Symbol("main-window-web-contents");

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { IpcPush } from "../../shared/ipc.js";
 import { defaultState } from "../../shared/modelDefaults.js";
 import type {
 	AppState,
@@ -8,8 +9,11 @@ import type {
 	TransferId,
 	TransferItem,
 } from "../../shared/types.js";
-import type { OperationQueueChange } from "../operations/operationQueueRuntime.js";
-import { installQueueBroadcast, type MainIpcSender, type QueueBroadcastQueue } from "./mainQueueBroadcast.js";
+import type { OperationQueue } from "../operations/operationQueue.js";
+import type { StateStore } from "../storage/stateStore.js";
+import { installQueueBroadcast } from "./mainQueueBroadcast.js";
+
+type ChangeListener = Parameters<OperationQueue["onChange"]>[0];
 
 describe("main queue broadcast", () => {
 	afterEach(() => {
@@ -241,7 +245,7 @@ describe("main queue broadcast", () => {
 		const error = new Error("renderer unavailable");
 		const queue = createQueue([], []);
 		const logger = { warn: vi.fn<(...args: unknown[]) => void>() };
-		const send = vi.fn<MainIpcSender>();
+		const send = vi.fn<IpcPush>();
 		send.mockImplementationOnce(() => {
 			throw error;
 		});
@@ -265,27 +269,27 @@ describe("main queue broadcast", () => {
 function createQueue(
 	transfers: TransferItem[],
 	reports: OperationReport[],
-): QueueBroadcastQueue & { emitChange: (change?: OperationQueueChange) => void } {
-	let listener: ((change?: OperationQueueChange) => void) | undefined;
+): OperationQueue & { emitChange: ChangeListener } {
+	let listener: ChangeListener | undefined;
 	return {
 		transfers,
 		reports,
-		onChange: vi.fn<(nextListener: (change?: OperationQueueChange) => void) => () => void>((nextListener) => {
+		onChange: vi.fn<OperationQueue["onChange"]>((nextListener) => {
 			listener = nextListener;
 			return () => {
 				listener = undefined;
 			};
 		}),
-		emitChange: (change) => listener?.(change),
-	};
+		pruneReportArchives: vi.fn<OperationQueue["pruneReportArchives"]>(),
+		emitChange: ((change) => listener?.(change)) satisfies ChangeListener,
+	} as unknown as OperationQueue & { emitChange: ChangeListener };
 }
 
-function createStateStore(recentReports: OperationReport[]): {
-	readonly snapshot: Pick<AppState, "recentReports">;
-	setRecentReports: ReturnType<typeof vi.fn<(reports: OperationReport[]) => Promise<AppState>>>;
-} {
+function createStateStore(
+	recentReports: OperationReport[],
+): StateStore & { setRecentReports: ReturnType<typeof vi.fn<StateStore["setRecentReports"]>> } {
 	let state = { ...defaultState(), recentReports };
-	const setRecentReports = vi.fn<(reports: OperationReport[]) => Promise<AppState>>(async (reports) => {
+	const setRecentReports = vi.fn<StateStore["setRecentReports"]>(async (reports) => {
 		state = { ...state, recentReports: reports };
 		return state;
 	});
@@ -294,10 +298,10 @@ function createStateStore(recentReports: OperationReport[]): {
 			return { recentReports: state.recentReports };
 		},
 		setRecentReports,
-	};
+	} as unknown as StateStore & { setRecentReports: typeof setRecentReports };
 }
 
-function collectSends(sends: Array<[string, unknown]>): MainIpcSender {
+function collectSends(sends: Array<[string, unknown]>): IpcPush {
 	return (channel, payload) => {
 		sends.push([channel, payload]);
 	};

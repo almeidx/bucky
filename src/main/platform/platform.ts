@@ -4,8 +4,12 @@ import { shell, dialog } from "electron";
 import type { DesktopIntegrationMode, LocalUploadEntry } from "../../shared/types.js";
 import { lstatIfExists } from "../storage/fsErrors.js";
 import { commandExists, runCommand } from "./platformCommands.js";
-import { chooseDirectoryWithPortal, chooseSavePathWithPortal, fullDesktopPortalAvailable } from "./platformPortal.js";
-import { openPathWithPortal } from "./platformPortalOpenUri.js";
+import {
+	chooseDirectoryWithPortal,
+	chooseSavePathWithPortal,
+	fullDesktopPortalAvailable,
+	openPathWithPortal,
+} from "./platformPortal.js";
 
 export async function detectDesktopIntegration(): Promise<DesktopIntegrationMode> {
 	if (await fullDesktopPortalAvailable()) {

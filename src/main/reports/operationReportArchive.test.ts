@@ -61,15 +61,15 @@ describe("operation report archive", () => {
 				message: "Done",
 			})),
 		};
-		const [preview] = archive.compactLegacyReports([report]);
+		const [preview] = await archive.compactLegacyReports([report]);
 		expect(preview?.details).toHaveLength(20);
 		expect(preview?.detailsArchived).toBe(true);
 		// Simulate a crash after archive replacement but before state.json is updated.
-		archive.compactLegacyReports([report]);
+		await archive.compactLegacyReports([report]);
 		let count = 0;
 		for await (const detail of archive.details(report.id)) expect(detail.key).toBe(String(count++));
 		expect(count).toBe(100);
-		expect(archive.compactLegacyReports([preview!])[0]).toBe(preview);
+		expect((await archive.compactLegacyReports([preview!]))[0]).toBe(preview);
 	});
 
 	it("keeps an open export readable after history retention removes its archive", async () => {

@@ -2,7 +2,7 @@ import type { IpcMainEvent, MenuItemConstructorOptions } from "electron";
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NativeMenuState } from "../../shared/types.js";
-import { INITIAL_NATIVE_MENU_STATE, parseNativeMenuState } from "./nativeMenuState.js";
+import { INITIAL_NATIVE_MENU_STATE, parseNativeMenuState } from "./menu.js";
 
 const electronMock = vi.hoisted(() => {
 	const listeners = new Map<string, (event: IpcMainEvent, value: unknown) => void>();
@@ -98,7 +98,7 @@ describe("application menu", () => {
 	});
 
 	it("disables unavailable object and navigation commands while retaining native edit roles", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menuTemplate.js");
+		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
 		const template = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
 			objectContextFocused: false,
@@ -114,7 +114,7 @@ describe("application menu", () => {
 	});
 
 	it("disables the native download command while preparation is pending", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menuTemplate.js");
+		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
 		const template = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
 			downloadPending: true,
@@ -124,7 +124,7 @@ describe("application menu", () => {
 	});
 
 	it("disables selected S3 URI copy when no bucket is open", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menuTemplate.js");
+		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
 		const template = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
 			bucketOpen: false,
@@ -135,7 +135,7 @@ describe("application menu", () => {
 	});
 
 	it("gives object accelerators precedence only while the object workspace has focus", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menuTemplate.js");
+		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
 		const objectTemplate = createApplicationMenuTemplate(vi.fn(), activeMenuState());
 		const locationTemplate = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
@@ -151,7 +151,7 @@ describe("application menu", () => {
 
 	it("updates contextual menu state only from the active renderer", async () => {
 		const { installApplicationMenu } = await import("./menu.js");
-		const { nativeMenuCommandId } = await import("./menuTemplate.js");
+		const { nativeMenuCommandId } = await import("./menu.js");
 		const webContents = { send: vi.fn() };
 		installApplicationMenu(() => ({ webContents }) as never);
 		const listener = electronMock.listeners.get("menu:state");

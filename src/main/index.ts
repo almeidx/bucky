@@ -1,22 +1,24 @@
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, dialog, shell } from "electron";
-import type { IpcEvents } from "../shared/types.js";
-import { configureAppMetadata } from "./app/appMetadata.js";
-import { createCapabilityCache } from "./app/capabilityCache.js";
-import { installCrashHandlers } from "./app/crashHandling.js";
+import type { IpcPushChannels } from "../shared/ipc.js";
+import { createCapabilityCache, loadMainCapabilities } from "./app/capabilities.js";
 import { markE2eRendererReady } from "./app/e2eReady.js";
-import { createBeforeQuitHandler, createGuardedBoot, installSingleInstanceGuard } from "./app/lifecycle.js";
-import { createMainCapabilities } from "./app/mainCapabilities.js";
+import {
+	configureAppMetadata,
+	createBeforeQuitHandler,
+	createGuardedBoot,
+	installCrashHandlers,
+	installSingleInstanceGuard,
+} from "./app/lifecycle.js";
 import { installQueueBroadcast } from "./app/mainQueueBroadcast.js";
 import { installApplicationMenu, type ApplicationMenuController } from "./app/menu.js";
 import { createAppPaths, sweepTemp } from "./app/paths.js";
-import { createMainWindowOptions } from "./app/windowOptions.js";
-import { installPermissionPolicy } from "./app/windowPermissions.js";
-import { installWindowSecurity } from "./app/windowSecurity.js";
+import { createMainWindowOptions, installPermissionPolicy, installWindowSecurity } from "./app/window.js";
 import { ConfigStore } from "./config/configStore.js";
 import { discoverImportCandidates } from "./importers/importers.js";
-import { registerIpc, snapshot } from "./ipc/ipc.js";
+import { registerIpc } from "./ipc/ipc.js";
+import { snapshot, type IpcContext } from "./ipc/ipcContext.js";
 import { Logger, warnBestEffort } from "./logging/logger.js";
 import { OperationQueue } from "./operations/operationQueue.js";
 import { detectDesktopIntegration } from "./platform/platform.js";
@@ -80,15 +82,15 @@ async function boot(): Promise<void> {
 		await sweepTemp(paths);
 	};
 	const reportArchive = new OperationReportArchive(join(paths.stateDir, "reports"));
-	const compactReports = reportArchive.compactLegacyReports(stateStore.snapshot.recentReports);
+	const compactReports = await reportArchive.compactLegacyReports(stateStore.snapshot.recentReports);
 	if (compactReports.some((report, index) => report !== stateStore.snapshot.recentReports[index])) {
 		await stateStore.setRecentReports(compactReports);
 	}
 	reportArchive.prune(new Set(stateStore.snapshot.recentReports.map((report) => report.id)));
 	const queue = new OperationQueue(s3, logger, partialRegistry, reportArchive, paths.tempDir);
 	appQueue = queue;
-	const capabilityCache = createCapabilityCache(
-		createMainCapabilities({
+	const capabilityCache = createCapabilityCache(() =>
+		loadMainCapabilities({
 			discoverImportCandidates,
 			isKeyringAvailable: () => secretStore.isSecureStorageAvailable(),
 			detectDesktopIntegration,
@@ -103,7 +105,7 @@ async function boot(): Promise<void> {
 		send("state:changed", current.state);
 		send("diagnostics:changed", current.diagnostics);
 	};
-	const context = {
+	const context: IpcContext = {
 		configStore,
 		stateStore,
 		secretStore,
@@ -157,7 +159,7 @@ async function createAndShowMainWindow(): Promise<void> {
 	});
 }
 
-function send<TName extends keyof IpcEvents>(channel: TName, payload: IpcEvents[TName]): void {
+function send<Channel extends keyof IpcPushChannels>(channel: Channel, payload: IpcPushChannels[Channel]): void {
 	mainWindow?.webContents.send(channel, structuredClone(payload));
 }
 

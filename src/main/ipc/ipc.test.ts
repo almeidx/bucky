@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { IPC_INVOKE } from "../../shared/ipc.js";
 import type { BrowseTabState } from "../../shared/types.js";
-import { setupCoreDelegationHarness } from "./ipcCoreDelegationTestHarness.js";
-import { electronMock, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
+import { electronMock, resetIpcTestHarnessMocks, setupCoreDelegationHarness } from "./ipcTestHarness.js";
 
-describe("IPC core delegation registration", () => {
+describe("IPC registration", () => {
 	const originalPath = process.env.PATH;
 
 	beforeEach(() => {
@@ -13,6 +13,16 @@ describe("IPC core delegation registration", () => {
 
 	afterEach(() => {
 		process.env.PATH = originalPath;
+	});
+
+	it("registers one handler for every invoke channel of the contract", async () => {
+		await setupCoreDelegationHarness();
+
+		expect([...electronMock.handlers.keys()].toSorted()).toEqual(
+			Object.values(IPC_INVOKE)
+				.map((entry) => entry.channel)
+				.toSorted(),
+		);
 	});
 
 	it("delegates snapshot, provider, capability, connection, and import handlers", async () => {

@@ -1,7 +1,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { vi } from "vitest";
 import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
-import type { IpcContext } from "./ipc.js";
+import type { IpcContext } from "./ipcContext.js";
 
 export function makeConnection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
 	return {
@@ -88,7 +88,7 @@ export function makeIpcConnectionInputHarness({
 	return { configStore, connection, context, s3, secretStore };
 }
 
-export interface IpcConnectionInputHarness {
+interface IpcConnectionInputHarness {
 	configStore: {
 		findConnection: ReturnType<typeof vi.fn>;
 		removeConnection: ReturnType<typeof vi.fn>;

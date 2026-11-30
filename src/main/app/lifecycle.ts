@@ -1,4 +1,18 @@
-export interface MainWindowLike {
+import type { App } from "electron";
+import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
+import { warnBestEffort, type Logger } from "../logging/logger.js";
+
+type MetadataApp = Pick<App, "setAboutPanelOptions" | "setName">;
+
+export function configureAppMetadata(app: MetadataApp): void {
+	app.setName(APP_NAME);
+	app.setAboutPanelOptions({
+		applicationName: APP_NAME,
+		applicationVersion: APP_VERSION,
+	});
+}
+
+interface MainWindowLike {
 	isMinimized: () => boolean;
 	isVisible?: () => boolean;
 	restore: () => void;
@@ -6,17 +20,17 @@ export interface MainWindowLike {
 	focus: () => void;
 }
 
-export interface SingleInstanceAppLike {
+interface SingleInstanceAppLike {
 	requestSingleInstanceLock: () => boolean;
 	quit: () => void;
 	on: (event: "second-instance", listener: () => void) => void;
 }
 
-export interface ShutdownQueueLike {
+interface ShutdownQueueLike {
 	shutdown: () => Promise<void>;
 }
 
-export interface BeforeQuitEventLike {
+interface BeforeQuitEventLike {
 	preventDefault: () => void;
 }
 
@@ -46,7 +60,7 @@ export function installSingleInstanceGuard(input: {
 	return true;
 }
 
-export interface BootFailureDialogLike {
+interface BootFailureDialogLike {
 	showErrorBox: (title: string, content: string) => void;
 }
 
@@ -116,4 +130,47 @@ export function createBeforeQuitHandler(input: {
 			}
 		})().finally(() => input.quit());
 	};
+}
+
+export type CrashEvent = "uncaughtException" | "unhandledRejection";
+
+export interface CrashProcessLike {
+	on: (event: CrashEvent, listener: (error: unknown) => void) => void;
+}
+
+export interface CrashDialogLike {
+	showErrorBox: (title: string, content: string) => void;
+}
+
+export function installCrashHandlers(input: {
+	process: CrashProcessLike;
+	logger: Logger;
+	dialog: CrashDialogLike;
+}): void {
+	const reportCrash = (error: unknown): void => {
+		void input.logger
+			.crash(error)
+			.then((path) => {
+				showCrashDialog(input.dialog, "Bucky crashed", `A local redacted crash log was written to ${path}.`);
+			})
+			.catch((crashError) => {
+				warnBestEffort(input.logger, "Failed to write crash log", crashError);
+				showCrashDialog(
+					input.dialog,
+					"Bucky crashed",
+					"Bucky caught an unrecoverable error, but writing the local crash log failed.",
+				);
+			});
+	};
+
+	input.process.on("uncaughtException", reportCrash);
+	input.process.on("unhandledRejection", reportCrash);
+}
+
+function showCrashDialog(dialog: CrashDialogLike, title: string, content: string): void {
+	try {
+		dialog.showErrorBox(title, content);
+	} catch {
+		// A crash dialog failure must not recurse into crash handling.
+	}
 }

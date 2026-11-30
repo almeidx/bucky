@@ -1,8 +1,13 @@
 import { REPORT_DETAIL_PREVIEW_LIMIT } from "../../shared/constants.js";
-import type { OperationId, OperationKind, OperationReport, OperationStatus } from "../../shared/types.js";
-import { redactText } from "../security/redaction.js";
-import { detailBackedCounts, statusForDetails } from "./reportPersistenceDetailCounts.js";
-import { normalizeOperationDetails } from "./reportPersistenceRestoredDetails.js";
+import type {
+	OperationDetail,
+	OperationId,
+	OperationKind,
+	OperationReport,
+	OperationStatus,
+} from "../../shared/types.js";
+import { normalizeRestoredError } from "../errors/normalizedErrorRestore.js";
+import { redact, redactText } from "../security/redaction.js";
 
 export function normalizeOperationReport(
 	input: unknown,
@@ -55,6 +60,86 @@ export function normalizeOperationReport(
 		normalized.retryable = true;
 	}
 	return normalized;
+}
+
+export function normalizeOperationDetails(input: unknown): OperationDetail[] {
+	if (!Array.isArray(input)) {
+		return [];
+	}
+	return input.map(normalizeOperationDetail).filter((detail): detail is OperationDetail => Boolean(detail));
+}
+
+function normalizeOperationDetail(input: unknown): OperationDetail | undefined {
+	if (!input || typeof input !== "object" || Array.isArray(input)) {
+		return undefined;
+	}
+	const detail = input as Partial<OperationDetail>;
+	if (!isOperationDetailStatus(detail.status) || !isNonEmptyString(detail.key)) {
+		return undefined;
+	}
+	return {
+		key: redact(detail.key),
+		targetKey: isNonEmptyString(detail.targetKey) ? redact(detail.targetKey) : undefined,
+		status: detail.status,
+		message: redactText(detail.message),
+		error: normalizeRestoredError(detail.error),
+	};
+}
+
+function isOperationDetailStatus(value: unknown): value is OperationDetail["status"] {
+	return value === "succeeded" || value === "failed" || value === "skipped" || value === "canceled";
+}
+
+function isNonEmptyString(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0;
+}
+
+interface OperationReportCounts {
+	itemCount: number;
+	succeeded: number;
+	failed: number;
+	canceled: number;
+}
+
+function statusForDetails(
+	restoredStatus: OperationStatus,
+	details: OperationDetail[],
+	counts: Pick<OperationReportCounts, "succeeded" | "failed" | "canceled">,
+	aggregateCounts: Pick<OperationReportCounts, "itemCount">,
+): OperationStatus {
+	if (!isTerminalOperationStatus(restoredStatus)) {
+		return restoredStatus;
+	}
+	const skipped = details.filter((detail) => detail.status === "skipped").length;
+	if (counts.failed > 0) {
+		return "failed";
+	}
+	if (counts.canceled > 0 || (restoredStatus === "canceled" && aggregateCounts.itemCount === details.length)) {
+		return "canceled";
+	}
+	if (counts.succeeded === 0 && skipped > 0) {
+		return "skipped";
+	}
+	return "succeeded";
+}
+
+function detailBackedCounts(
+	details: OperationDetail[],
+	aggregateCounts: Pick<OperationReportCounts, "itemCount" | "failed" | "canceled">,
+): OperationReportCounts {
+	const detailFailed = details.filter((detail) => detail.status === "failed").length;
+	const detailCanceled = details.filter((detail) => detail.status === "canceled").length;
+	const preserveOperationLevelCounts = aggregateCounts.itemCount === details.length;
+	return {
+		itemCount: details.length,
+		succeeded: details.filter((detail) => detail.status === "succeeded").length,
+		failed: preserveOperationLevelCounts ? Math.max(detailFailed, aggregateCounts.failed) : detailFailed,
+		canceled: preserveOperationLevelCounts ? Math.max(detailCanceled, aggregateCounts.canceled) : detailCanceled,
+	};
+}
+
+export function isTerminalOperationStatus(status: OperationStatus): boolean {
+	return status === "succeeded" || status === "failed" || status === "canceled" || status === "skipped";
 }
 
 function isOperationKind(value: unknown): value is OperationKind {

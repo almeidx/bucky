@@ -1,6 +1,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { E2E_BOOT_RELEASE_CHANNEL, NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
+import { E2E_BOOT_RELEASE_CHANNEL } from "../shared/constants.js";
+import { IPC_INVOKE } from "../shared/ipc.js";
 import type { NormalizedError } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
 import {
@@ -27,138 +28,47 @@ describe("preload bridge", () => {
 	it("exposes the IPC-backed API through context isolation", async () => {
 		const api = await loadPreloadApi();
 
-		await api.snapshot();
-		await api.providers();
-		await api.capabilities();
-		await api.createConnection({ displayName: "New" } as Parameters<BuckyApi["createConnection"]>[0]);
-		await api.updateConnection({ id: "conn" } as Parameters<BuckyApi["updateConnection"]>[0]);
-		await api.removeConnection("conn" as Parameters<BuckyApi["removeConnection"]>[0]);
-		await api.importCandidates();
-		await api.importConnection("aws:default", true, true);
-		await api.testConnection("conn" as Parameters<BuckyApi["testConnection"]>[0]);
-		await api.listBuckets("conn" as Parameters<BuckyApi["listBuckets"]>[0]);
-		await api.deleteBucket("conn" as Parameters<BuckyApi["deleteBucket"]>[0], "bucket");
-		await api.rememberBucketRegion("conn" as Parameters<BuckyApi["rememberBucketRegion"]>[0], "bucket", "eu-west-1");
-		await api.bucketVersioning("conn" as Parameters<BuckyApi["bucketVersioning"]>[0], "bucket");
-		await api.listPrefix(listPrefixRequest);
-		const createRequest = {
-			connectionId: "conn",
-			bucket: "bucket",
-			prefix: "",
-			name: "notes.txt",
-			kind: "text-file",
-			conflictPolicy: "cancel",
-		} as Parameters<BuckyApi["createObject"]>[0];
-		await api.createObject(createRequest);
-		await api.cancelListPrefixRequest("list-1");
-		await api.calculateFolderSize({ prefix: "logs/" } as Parameters<BuckyApi["calculateFolderSize"]>[0]);
-		await api.directJump("conn" as Parameters<BuckyApi["directJump"]>[0], "bucket", "logs/");
-		await api.headObject("conn" as Parameters<BuckyApi["headObject"]>[0], "bucket", "object.txt", true);
-		await api.preview({ key: "object.txt" } as Parameters<BuckyApi["preview"]>[0]);
-		await api.cancelPreviewRequest("preview-1");
-		await api.presign({ key: "object.txt" } as Parameters<BuckyApi["presign"]>[0]);
-		await api.startDownload({ bucket: "bucket" } as Parameters<BuckyApi["startDownload"]>[0]);
-		await api.startUpload({ bucket: "bucket" } as Parameters<BuckyApi["startUpload"]>[0]);
-		await api.startDelete({
-			connectionId: "conn",
-			bucket: "bucket",
-			keys: [],
-			prefixes: [],
-		} as unknown as Parameters<BuckyApi["startDelete"]>[0]);
-		await api.startRename(
-			"conn" as Parameters<BuckyApi["startRename"]>[0],
-			{ items: [] } as unknown as Parameters<BuckyApi["startRename"]>[1],
+		expect(e2eMock.createE2eMockApi).not.toHaveBeenCalled();
+		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledExactlyOnceWith("bucky", api);
+		expect(Object.keys(api).toSorted()).toEqual(
+			[
+				...Object.keys(IPC_INVOKE),
+				"droppedFilePaths",
+				"setNativeMenuState",
+				"onTransfersChanged",
+				"onReportsChanged",
+				"onSnapshotChanged",
+				"onNativeMenuCommand",
+			].toSorted(),
 		);
-		await api.startTagEdit({ key: "object.txt", tags: {} } as Parameters<BuckyApi["startTagEdit"]>[0]);
-		await api.startMetadataRewrite({ key: "object.txt", userMetadata: {} } as Parameters<
-			BuckyApi["startMetadataRewrite"]
-		>[0]);
-		await api.cancelTransfer("transfer-1" as Parameters<BuckyApi["cancelTransfer"]>[0]);
-		await api.retryTransfer("transfer-2" as Parameters<BuckyApi["retryTransfer"]>[0]);
-		await api.cancelOperation("operation-1" as Parameters<BuckyApi["cancelOperation"]>[0]);
-		await api.retryOperation("operation-2" as Parameters<BuckyApi["retryOperation"]>[0]);
-		await api.exportOperationReport("operation-3" as Parameters<BuckyApi["exportOperationReport"]>[0]);
-		await api.setDownloadPreferences("/tmp/downloads", false);
-		await api.setRowSoftCeiling(500_000);
-		await api.setVerboseLogging(true);
-		await api.chooseDirectory("/tmp");
-		await api.chooseSavePath("/tmp/object.txt");
-		await api.chooseUploadPaths();
+	});
+
+	it.each(Object.entries(IPC_INVOKE))(
+		"%s invokes its contract channel with the caller's arguments",
+		async (method, { channel, normalized }) => {
+			const api = await loadPreloadApi();
+			const result = { from: channel };
+			electronMock.ipcRenderer.invoke.mockResolvedValueOnce(normalized ? { ok: true, value: result } : result);
+			const invoke = api[method as keyof typeof IPC_INVOKE] as (...args: unknown[]) => Promise<unknown>;
+
+			await expect(invoke("first", { second: true })).resolves.toBe(result);
+
+			expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith(channel, "first", { second: true });
+		},
+	);
+
+	it("resolves dropped files locally and sends native menu state one-way", async () => {
+		const api = await loadPreloadApi();
+
 		await expect(api.droppedFilePaths([new File(["x"], "object.txt")])).resolves.toEqual([
 			{ path: "/tmp/uploads/object.txt", kind: "file" },
 		]);
-		await api.localPathExists("/tmp/object.txt");
-		await api.revealPath("/tmp/object.txt");
-		await api.openPath("/tmp/object.txt");
-		await api.updateTab({ id: "tab" } as Parameters<BuckyApi["updateTab"]>[0]);
-		await api.closeTab("tab" as Parameters<BuckyApi["closeTab"]>[0]);
-		await api.setLayout({ diagnosticsOpen: true } as Parameters<BuckyApi["setLayout"]>[0]);
 		const menuState = { ready: true } as Parameters<BuckyApi["setNativeMenuState"]>[0];
 		api.setNativeMenuState(menuState);
 
-		expect(e2eMock.createE2eMockApi).not.toHaveBeenCalled();
-		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
-		expect(electronMock.ipcRenderer.invoke.mock.calls.map((call) => call[0])).toEqual([
-			"snapshot",
-			"providers",
-			"capabilities",
-			"connection:create",
-			"connection:update",
-			"connection:remove",
-			"import:candidates",
-			"import:connection",
-			"connection:test",
-			"bucket:list",
-			"bucket:delete",
-			"bucket:remember-region",
-			"bucket:versioning",
-			"prefix:list",
-			"object:create",
-			"prefix:list:cancel",
-			"prefix:size",
-			"path:jump",
-			"object:head",
-			"object:preview",
-			"object:preview:cancel",
-			"object:presign",
-			"operation:download",
-			"operation:upload",
-			"operation:delete",
-			"operation:rename",
-			"operation:tag-edit",
-			"operation:metadata-rewrite",
-			"transfer:cancel",
-			"transfer:retry",
-			"operation:cancel",
-			"operation:retry",
-			"operation:export-report",
-			"config:set-download-preferences",
-			"config:set-row-soft-ceiling",
-			"config:set-verbose-logging",
-			"platform:choose-directory",
-			"platform:choose-save-path",
-			"platform:choose-upload-paths",
-			"platform:path-exists",
-			"platform:reveal",
-			"platform:open",
-			"state:update-tab",
-			"state:close-tab",
-			"state:set-layout",
-		]);
-		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("bucket:delete", "conn", "bucket");
-		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("object:create", createRequest);
-		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("import:connection", "aws:default", true, true);
-		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith(
-			"bucket:remember-region",
-			"conn",
-			"bucket",
-			"eu-west-1",
-		);
-		expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("operation:rename", "conn", {
-			items: [],
-		});
 		expect(electronMock.webUtils.getPathForFile).toHaveBeenCalledWith(expect.any(File));
 		expect(electronMock.ipcRenderer.send).toHaveBeenCalledWith("menu:state", menuState);
+		expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
 	});
 
 	it("uses the E2E mock API only when explicitly enabled under test", async () => {
@@ -304,17 +214,14 @@ describe("preload bridge", () => {
 		});
 
 		it.each([
-			{ name: "ordinary Error rejections", rejection: new Error("plain failure") },
+			{ name: "Error rejections", rejection: new Error("plain failure") },
 			{ name: "primitive rejections", rejection: "plain failure" },
-			{
-				name: "malformed normalized payloads",
-				rejection: new Error(`Error invoking remote method 'prefix:list': ${NORMALIZED_IPC_ERROR_PREFIX}{not-json`),
-			},
-		])("preserves $name without normalized payloads", async ({ rejection }) => {
+		])("passes $name through unchanged on normalized and plain channels", async ({ rejection }) => {
 			const api = await loadPreloadApi();
-			electronMock.ipcRenderer.invoke.mockRejectedValueOnce(rejection);
+			electronMock.ipcRenderer.invoke.mockRejectedValue(rejection);
 
 			await expect(api.listPrefix(listPrefixRequest)).rejects.toBe(rejection);
+			await expect(api.snapshot()).rejects.toBe(rejection);
 		});
 	});
 });

@@ -1,15 +1,6 @@
 import { TERMINAL_REPORT_LIMIT } from "../../shared/constants.js";
 import type { OperationReport } from "../../shared/types.js";
-import { normalizeOperationReport } from "./reportPersistenceNormalization.js";
-
-function isTerminalOperationReport(report: OperationReport): boolean {
-	return (
-		report.status === "succeeded" ||
-		report.status === "failed" ||
-		report.status === "canceled" ||
-		report.status === "skipped"
-	);
-}
+import { isTerminalOperationStatus, normalizeOperationReport } from "./reportPersistenceNormalization.js";
 
 export function mergeRecentReports(
 	liveReports: readonly unknown[],
@@ -19,7 +10,7 @@ export function mergeRecentReports(
 	const reportsById = new Map<string, OperationReport>();
 	for (const report of [...liveReports, ...persistedReports]) {
 		const normalized = normalizeOperationReport(report);
-		if (normalized && isTerminalOperationReport(normalized) && !reportsById.has(normalized.id)) {
+		if (normalized && isTerminalOperationStatus(normalized.status) && !reportsById.has(normalized.id)) {
 			reportsById.set(normalized.id, normalized);
 		}
 	}
@@ -40,12 +31,14 @@ export function reportDrawerItems(
 	}
 	for (const report of persistedReports) {
 		const normalized = normalizeOperationReport(report);
-		if (normalized && isTerminalOperationReport(normalized) && !reportsById.has(normalized.id)) {
+		if (normalized && isTerminalOperationStatus(normalized.status) && !reportsById.has(normalized.id)) {
 			reportsById.set(normalized.id, normalized);
 		}
 	}
 	let terminalCount = 0;
-	return [...reportsById.values()].filter((report) => !isTerminalOperationReport(report) || ++terminalCount <= limit);
+	return [...reportsById.values()].filter(
+		(report) => !isTerminalOperationStatus(report.status) || ++terminalCount <= limit,
+	);
 }
 
 export function operationReportsEqual(left: OperationReport[], right: OperationReport[]): boolean {

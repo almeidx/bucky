@@ -1,7 +1,8 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
 import type { ConnectionId, NormalizedError, PresignRequest } from "../../shared/types.js";
-import type { IpcContext } from "./ipc.js";
+import type { IpcContext } from "./ipcContext.js";
 import { electronMock, getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
 type PreviewResult = { kind: "text"; title: string; bytesFetched: number };
@@ -25,10 +26,24 @@ function makeBrowserHarness(
 			expiresInSeconds: 900,
 			warnings: [],
 		}));
+	const createObject = vi.fn(async () => ({ id: "object:notes", type: "object", key: "notes" }));
+	const directJump = vi.fn(async () => ({ treatedAs: "prefix", rows: { rows: [] } }));
 	const context = {
-		s3: { listBuckets, listPrefix, preview, presign },
+		s3: { listBuckets, listPrefix, preview, presign, createObject, directJump },
 	} as unknown as IpcContext;
-	return { context, listBuckets, listPrefix, preview, presign };
+	return { context, listBuckets, listPrefix, preview, presign, createObject, directJump };
+}
+
+/** The request a handler hands to the adapter for one raw IPC input. */
+async function adapterRequest(
+	channel: string,
+	method: "listPrefix" | "preview" | "presign" | "createObject",
+	input: unknown,
+): Promise<unknown> {
+	const harness = makeBrowserHarness();
+	await register(harness.context);
+	await call(channel, input);
+	return harness[method].mock.calls[0]?.[0];
 }
 
 async function register(context: IpcContext): Promise<void> {
@@ -127,6 +142,235 @@ describe("IPC browser handlers", () => {
 			});
 			expect(presign).toHaveBeenCalledWith(request);
 			expect(electronMock.clipboard.writeText).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("adapter request shapes", () => {
+		it("validates safe create object requests", async () => {
+			expect(
+				await adapterRequest("object:create", "createObject", {
+					connectionId: " conn ",
+					bucket: " bucket ",
+					prefix: "projects/",
+					name: "notes",
+					kind: "folder",
+					conflictPolicy: "cancel",
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				prefix: "projects/",
+				name: "notes",
+				kind: "folder",
+				conflictPolicy: "cancel",
+			});
+		});
+
+		it.each([
+			[undefined, "Create object request input must be an object."],
+			[
+				{
+					connectionId: "conn",
+					bucket: "bucket",
+					prefix: "",
+					name: "notes",
+					kind: "object",
+					conflictPolicy: "cancel",
+				},
+				"Create object kind must be folder or text-file.",
+			],
+			[
+				{
+					connectionId: "conn",
+					bucket: "bucket",
+					prefix: "",
+					name: "nested/name",
+					kind: "folder",
+					conflictPolicy: "cancel",
+				},
+				"Names cannot contain a slash.",
+			],
+			[
+				{
+					connectionId: "conn",
+					bucket: "bucket",
+					prefix: "",
+					name: "notes",
+					kind: "folder",
+					conflictPolicy: "overwrite",
+				},
+				"Create object conflict policy must be cancel.",
+			],
+		])("rejects unsafe create object input %#", async (input, message) => {
+			const { context, createObject } = makeBrowserHarness();
+			await register(context);
+
+			await expect(call("object:create", input)).rejects.toThrow(message);
+			expect(createObject).not.toHaveBeenCalled();
+		});
+
+		it("normalizes prefix list input while preserving literal prefixes", async () => {
+			expect(
+				await adapterRequest("prefix:list", "listPrefix", {
+					connectionId: " conn ",
+					bucket: " bucket ",
+					prefix: " logs/ ",
+					continuationToken: " token ",
+					requestId: " list-1 ",
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				prefix: " logs/ ",
+				continuationToken: "token",
+				requestId: "list-1",
+			});
+			expect(
+				await adapterRequest("prefix:list", "listPrefix", {
+					connectionId: "conn",
+					bucket: "bucket",
+					prefix: "",
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				prefix: "",
+			});
+		});
+
+		it("normalizes preview input while preserving literal object keys", async () => {
+			expect(
+				await adapterRequest("object:preview", "preview", {
+					connectionId: " conn ",
+					bucket: " bucket ",
+					key: " manifest.json ",
+					requestId: " preview-1 ",
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				key: " manifest.json ",
+				requestId: "preview-1",
+			});
+			expect(
+				await adapterRequest("object:preview", "preview", {
+					connectionId: "conn",
+					bucket: "bucket",
+					key: "",
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				key: "",
+			});
+		});
+
+		it("normalizes presign input expiry bounds and optional filenames", async () => {
+			expect(
+				await adapterRequest("object:presign", "presign", {
+					connectionId: " conn ",
+					bucket: " bucket ",
+					key: " manifest.json ",
+					expiresInSeconds: "900",
+					filename: 123,
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				key: " manifest.json ",
+				expiresInSeconds: 900,
+			});
+			expect(
+				await adapterRequest("object:presign", "presign", {
+					connectionId: "conn",
+					bucket: "bucket",
+					key: "manifest.json",
+					expiresInSeconds: MAX_SIGV4_PRESIGN_SECONDS + 120,
+					filename: 'report "final".json',
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				key: "manifest.json",
+				expiresInSeconds: MAX_SIGV4_PRESIGN_SECONDS,
+				filename: 'report "final".json',
+			});
+			expect(
+				await adapterRequest("object:presign", "presign", {
+					connectionId: "conn",
+					bucket: "bucket",
+					key: "manifest.json",
+					expiresInSeconds: 0.5,
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				key: "manifest.json",
+				expiresInSeconds: 1,
+			});
+			expect(
+				await adapterRequest("object:presign", "presign", {
+					connectionId: "conn",
+					bucket: "bucket",
+					key: "manifest.json",
+					expiresInSeconds: Number.NaN,
+				}),
+			).toEqual({
+				connectionId: "conn",
+				bucket: "bucket",
+				key: "manifest.json",
+				expiresInSeconds: DEFAULT_PRESIGN_SECONDS,
+			});
+		});
+
+		it.each([
+			["prefix:list", undefined, "Prefix list input must be an object."],
+			["prefix:list", { connectionId: "conn", bucket: "bucket", prefix: 123 }, "Prefix must be a string."],
+			[
+				"prefix:list",
+				{ connectionId: "conn", bucket: "bucket", prefix: "", continuationToken: " " },
+				"Continuation token must be a non-empty string.",
+			],
+			["object:preview", null, "Preview request input must be an object."],
+			["object:preview", { connectionId: "conn", bucket: "bucket", key: 123 }, "Object key must be a string."],
+			["object:presign", [], "Presign request input must be an object."],
+			["prefix:list:cancel", " ", "Request id must be a non-empty string."],
+			["prefix:list:cancel", 123, "Request id must be a non-empty string."],
+		])("rejects malformed %s input with a stable message (%#)", async (channel, input, message) => {
+			const { context, listPrefix, preview, presign } = makeBrowserHarness();
+			await register(context);
+
+			await expect(call(channel, input)).rejects.toThrow(message);
+			expect(listPrefix).not.toHaveBeenCalled();
+			expect(preview).not.toHaveBeenCalled();
+			expect(presign).not.toHaveBeenCalled();
+		});
+
+		it("trims cancellable request ids and keeps direct-jump paths literal", async () => {
+			const gate = Promise.withResolvers<{ rows: unknown[] }>();
+			let capturedSignal: AbortSignal | undefined;
+			const { context, directJump } = makeBrowserHarness({
+				listPrefix: vi.fn((_input, options?: { abortSignal?: AbortSignal }) => {
+					capturedSignal = options?.abortSignal;
+					return gate.promise;
+				}),
+			});
+			await register(context);
+
+			const pending = call("prefix:list", {
+				connectionId: "conn",
+				bucket: "bucket",
+				prefix: "",
+				requestId: "request-1",
+			});
+			await call("prefix:list:cancel", " request-1 ");
+			expect(capturedSignal?.aborted).toBe(true);
+			gate.resolve({ rows: [] });
+			await pending;
+
+			await call("path:jump", "conn", "bucket", " logs/ ");
+			expect(directJump).toHaveBeenCalledWith("conn", "bucket", " logs/ ");
+			await expect(call("path:jump", "conn", "bucket", 123)).rejects.toThrow("Path must be a string.");
 		});
 	});
 

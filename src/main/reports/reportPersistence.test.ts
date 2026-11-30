@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
-import type { ErrorCategory, OperationId } from "../../shared/types.js";
+import type { ErrorCategory, OperationId, OperationReport } from "../../shared/types.js";
 import { mergeRecentReports, reportDrawerItems } from "./reportPersistence.js";
-import { makeReport } from "./reportPersistenceTestHarness.js";
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+function makeReport(id: string, status: OperationReport["status"]): OperationReport {
+	return {
+		id: id as OperationId,
+		kind: "download",
+		status,
+		createdAt: "2026-06-06T00:00:00.000Z",
+		updatedAt: "2026-06-06T00:00:01.000Z",
+		summary: `${id} ${status}`,
+		itemCount: 0,
+		succeeded: status === "succeeded" ? 1 : 0,
+		failed: status === "failed" ? 1 : 0,
+		canceled: status === "canceled" ? 1 : 0,
+		details: [],
+	};
+}
 
 function reportIds(reports: readonly { id: string }[]): string[] {
 	return reports.map((report) => report.id);

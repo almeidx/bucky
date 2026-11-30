@@ -1,6 +1,69 @@
 import { vi } from "vitest";
-import type { DbusMock, FakeBus, PortalCall, PortalProxy } from "./platformTestHarnessDbusTypes.js";
-import { MockEmitter } from "./platformTestHarnessEmitter.js";
+import type { Mock } from "vitest";
+
+type Listener = (...args: unknown[]) => void;
+
+class MockEmitter {
+	private readonly listeners = new Map<string, Set<Listener>>();
+
+	once(event: string, listener: Listener): this {
+		const wrapped = (...args: unknown[]) => {
+			this.off(event, wrapped);
+			listener(...args);
+		};
+		return this.on(event, wrapped);
+	}
+
+	on(event: string, listener: Listener): this {
+		let listeners = this.listeners.get(event);
+		if (!listeners) {
+			listeners = new Set();
+			this.listeners.set(event, listeners);
+		}
+		listeners.add(listener);
+		return this;
+	}
+
+	off(event: string, listener: Listener): this {
+		this.listeners.get(event)?.delete(listener);
+		return this;
+	}
+
+	emit(event: string, ...args: unknown[]): void {
+		for (const listener of this.listeners.get(event) ?? []) {
+			listener(...args);
+		}
+	}
+}
+
+type PortalCall = {
+	args: unknown[];
+	method: string;
+};
+
+type PortalProxy = {
+	getInterface: (name: string) => unknown;
+};
+
+type FakeBus = MockEmitter & {
+	disconnect: () => void;
+	getProxyObject: (destination: string, path: string) => Promise<PortalProxy>;
+};
+
+type DbusMock = {
+	Variant: new (signature: string, value: unknown) => { signature: string; value: unknown };
+	calls: PortalCall[];
+	failNextCall: () => void;
+	failNextRequest: () => void;
+	failNextRequestWithError: () => void;
+	overrideNextStringVariant: (signature: string, value: unknown) => void;
+	queueResponse: (uris: unknown, response?: number) => void;
+	reset: () => void;
+	returnArrayHandleOnce: () => void;
+	returnMalformedHandleOnce: () => void;
+	sessionBus: Mock<() => FakeBus>;
+	suppressNextResponseOnce: () => void;
+};
 
 const dbusMock: DbusMock = vi.hoisted(() => {
 	class Variant {

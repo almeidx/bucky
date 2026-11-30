@@ -2,13 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { AppState, ConnectionId, ConnectionMetadata, CreateConnectionInput } from "../../shared/types.js";
-import type { IpcContext } from "./ipc.js";
-import {
-	assertAcceptedTlsWarningForCreate,
-	assertAcceptedTlsWarningForUpdate,
-	requiresTlsCredentialWarning,
-} from "./ipcConnectionHttpWarnings.js";
-import { makeConnection, makeIpcConnectionInputHarness } from "./ipcConnectionInputsTestHarness.js";
+import { makeConnection, makeIpcConnectionInputHarness } from "./ipcConnectionHandlersTestHarness.js";
+import type { IpcContext } from "./ipcContext.js";
 import { getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
 const HTTP_ENDPOINT = "http://127.0.0.1:9000";
@@ -477,56 +472,73 @@ describe("IPC connection handlers", () => {
 	});
 
 	describe("TLS warning gate", () => {
-		it("requires explicit TLS warning acceptance for credentialed create inputs", () => {
-			const input = createTlsInput();
+		it("allows credentialed creates while TLS verification remains enabled", async () => {
+			const { configStore, context } = makeIpcConnectionInputHarness();
+			await register(context);
 
-			expect(() => assertAcceptedTlsWarningForCreate(input)).toThrow(
-				"explicit acceptance of the disabled TLS verification warning",
+			await call("connection:create", createTlsInput({ skipTlsVerify: false }));
+
+			expect(configStore.upsertConnection).toHaveBeenCalledWith(
+				expect.objectContaining({ skipTlsVerify: false, acceptedTlsWarning: false }),
 			);
-			expect(() => assertAcceptedTlsWarningForCreate({ ...input, acceptedTlsWarning: true })).not.toThrow();
 		});
 
-		it("allows create inputs when TLS verification remains enabled or secrets are absent", () => {
-			expect(() => assertAcceptedTlsWarningForCreate(createTlsInput({ skipTlsVerify: false }))).not.toThrow();
-			expect(() =>
-				assertAcceptedTlsWarningForCreate(createTlsInput({ secret: { accessKeyId: "", secretAccessKey: "" } })),
-			).not.toThrow();
-			expect(requiresTlsCredentialWarning(true, true)).toBe(true);
-			expect(requiresTlsCredentialWarning(true, false)).toBe(false);
-			expect(requiresTlsCredentialWarning(false, true)).toBe(false);
-		});
-
-		it("gates relevant updates without blocking unrelated metadata changes", () => {
+		it("gates relevant updates without blocking unrelated metadata changes", async () => {
 			const connection = makeConnection({ acceptedTlsWarning: false, skipTlsVerify: false });
 			const skipTlsConnection = makeConnection({
 				acceptedTlsWarning: false,
 				skipTlsVerify: true,
 			});
+			const update = async (existing: ConnectionMetadata, input: Record<string, unknown>) => {
+				const harness = makeIpcConnectionInputHarness({ connection: existing });
+				await register(harness.context);
+				return { ...harness, result: call("connection:update", { id: existing.id, ...input }) };
+			};
 
-			expect(() => assertAcceptedTlsWarningForUpdate({ id: connection.id, skipTlsVerify: true }, connection)).toThrow(
+			const enablingSkipTls = await update(connection, { skipTlsVerify: true });
+			await expect(enablingSkipTls.result).rejects.toThrow(
 				"explicit acceptance of the disabled TLS verification warning",
 			);
-			expect(() =>
-				assertAcceptedTlsWarningForUpdate(
-					{
-						id: skipTlsConnection.id,
-						secret: { accessKeyId: "ROTATED", secretAccessKey: "rotated-secret" },
-					},
-					skipTlsConnection,
-				),
-			).toThrow("explicit acceptance of the disabled TLS verification warning");
-			expect(() =>
-				assertAcceptedTlsWarningForUpdate(
-					{ id: skipTlsConnection.id, displayName: "Renamed connection" },
-					skipTlsConnection,
-				),
-			).not.toThrow();
-			expect(() =>
-				assertAcceptedTlsWarningForUpdate(
-					{ id: connection.id, skipTlsVerify: true, acceptedTlsWarning: true },
-					connection,
-				),
-			).not.toThrow();
+			expect(enablingSkipTls.configStore.upsertConnection).not.toHaveBeenCalled();
+
+			const rotatingSecret = await update(skipTlsConnection, {
+				secret: { accessKeyId: "ROTATED", secretAccessKey: "rotated-secret" },
+			});
+			await expect(rotatingSecret.result).rejects.toThrow(
+				"explicit acceptance of the disabled TLS verification warning",
+			);
+			expect(rotatingSecret.configStore.upsertConnection).not.toHaveBeenCalled();
+			expect(rotatingSecret.secretStore.saveSecret).not.toHaveBeenCalled();
+
+			const renaming = await update(skipTlsConnection, { displayName: "Renamed connection" });
+			await renaming.result;
+			expect(renaming.configStore.upsertConnection).toHaveBeenCalledWith({
+				id: skipTlsConnection.id,
+				displayName: "Renamed connection",
+			});
+
+			const accepting = await update(connection, { skipTlsVerify: true, acceptedTlsWarning: true });
+			await accepting.result;
+			expect(accepting.configStore.upsertConnection).toHaveBeenCalledWith({
+				id: connection.id,
+				skipTlsVerify: true,
+				acceptedTlsWarning: true,
+			});
+		});
+
+		it("does not gate skip-TLS updates on connections that hold no credentials", async () => {
+			const connection = makeConnection({
+				acceptedTlsWarning: false,
+				skipTlsVerify: false,
+				secretStorage: "keyring",
+				maskedAccessKeyId: "",
+			});
+			const { configStore, context } = makeIpcConnectionInputHarness({ connection });
+			await register(context);
+
+			await call("connection:update", { id: connection.id, skipTlsVerify: true });
+
+			expect(configStore.upsertConnection).toHaveBeenCalledWith({ id: connection.id, skipTlsVerify: true });
 		});
 
 		it("rejects credentialed create handlers before persistence until acceptance is explicit", async () => {

@@ -3,9 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OperationId, OperationReport } from "../../shared/types.js";
-import { OperationReportArchive } from "../reports/operationReportArchive.js";
-import { setupCoreDelegationHarness } from "./ipcCoreDelegationTestHarness.js";
-import { electronMock, getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
+import { electronMock, getIpcHandler, resetIpcTestHarnessMocks, setupCoreDelegationHarness } from "./ipcTestHarness.js";
 
 const openMock = vi.fn<typeof import("node:fs/promises").open>();
 vi.doMock("node:fs/promises", async (importOriginal) => {
@@ -30,6 +28,8 @@ async function fixture() {
 	const root = await mkdtemp(join(tmpdir(), "bucky-report-export-"));
 	roots.push(root);
 	const harness = await setupCoreDelegationHarness();
+	// Loaded after the `open` mock above so the archive's export writer sees it.
+	const { OperationReportArchive } = await import("../reports/operationReportArchive.js");
 	const archive = new OperationReportArchive(join(root, "archive"));
 	const report: OperationReport = {
 		id: "op-export" as OperationId,

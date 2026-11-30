@@ -1,9 +1,67 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
-import { createImportConnectionIpcContext } from "./ipcImportConnectionsTestHarness.js";
+import type { IpcContext } from "./ipcContext.js";
 import { getIpcHandler, importersMock, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
+
+function createImportConnectionIpcContext(
+	options: {
+		connections?: unknown[];
+		upsertConnectionResult?: unknown;
+	} = {},
+) {
+	const configStore = {
+		snapshot: {
+			schemaVersion: 1,
+			connections: options.connections ?? [],
+			rowSoftCeiling: 250_000,
+			alwaysAskDownloadDirectory: false,
+			verboseLogging: false,
+		},
+		removeConnection: vi.fn<(id: ConnectionId) => Promise<void>>(async () => undefined),
+		upsertConnection: vi.fn<() => Promise<unknown>>(async () => options.upsertConnectionResult),
+	};
+	const secretStore = { saveSecret: vi.fn<() => Promise<void>>(async () => undefined) };
+	const context = {
+		configStore,
+		stateStore: {
+			snapshot: {
+				schemaVersion: 1,
+				tabs: [],
+				layout: {
+					inspectorOpen: true,
+					transferDrawerOpen: true,
+					diagnosticsOpen: false,
+				},
+				recentReports: [],
+			},
+		},
+		secretStore,
+		s3: {
+			invalidateClientCache: vi.fn<(connectionId: ConnectionId) => void>(),
+		},
+		queue: { transfers: [] },
+		logger: { diagnostics: [] },
+		capabilities: vi.fn<
+			() => Promise<{
+				keyringAvailable: boolean;
+				importAwsReadable: boolean;
+				importRcloneReadable: boolean;
+				desktopIntegration: "electron-shell";
+				warnings: unknown[];
+			}>
+		>(async () => ({
+			keyringAvailable: true,
+			importAwsReadable: true,
+			importRcloneReadable: true,
+			desktopIntegration: "electron-shell",
+			warnings: [],
+		})),
+		broadcast: vi.fn<() => Promise<void>>(async () => undefined),
+	} as unknown as IpcContext;
+	return { context, configStore, secretStore };
+}
 
 describe("IPC imported connection registration", () => {
 	const originalPath = process.env.PATH;

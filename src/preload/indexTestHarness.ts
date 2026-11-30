@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { vi } from "vitest";
-import type { IpcEvents } from "../shared/types.js";
+import type { IpcPushChannels } from "../shared/ipc.js";
 import type { BuckyApi } from "./api.js";
 
 const mocks = vi.hoisted(() => {
@@ -112,7 +112,7 @@ export async function loadPreloadApi(): Promise<BuckyApi> {
 	return api as BuckyApi;
 }
 
-export async function emitPreloadEvent<TName extends keyof IpcEvents>(channel: TName, payload: unknown): Promise<void> {
+export async function emitPreloadEvent(channel: keyof IpcPushChannels, payload: unknown): Promise<void> {
 	for (const listener of electronMock.listeners.get(channel) ?? []) {
 		listener({}, payload);
 	}

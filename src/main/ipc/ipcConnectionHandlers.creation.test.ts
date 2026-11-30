@@ -5,7 +5,7 @@ import { ConfigStore } from "../config/configStore.js";
 import { createConnectionInput, useTempConfigDir } from "../config/configStoreTestHarness.js";
 import { SecretStore } from "../security/secretStore.js";
 import { makeSafeStorage } from "../security/secretStoreTestHarness.js";
-import { makeIpcConnectionInputHarness } from "./ipcConnectionInputsTestHarness.js";
+import { makeIpcConnectionInputHarness } from "./ipcConnectionHandlersTestHarness.js";
 import { getIpcHandler, importersMock, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
 describe.each(["manual", "import"] as const)("%s connection creation persistence", (source) => {

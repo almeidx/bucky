@@ -1,36 +1,24 @@
-import type { AppState, IpcEvents, OperationId, OperationReport, TransferItem } from "../../shared/types.js";
+import type { IpcPush } from "../../shared/ipc.js";
+import type { OperationReport } from "../../shared/types.js";
 import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
-import type { OperationQueueChange } from "../operations/operationQueueRuntime.js";
+import type { OperationQueue } from "../operations/operationQueue.js";
 import { mergeRecentReports, operationReportsEqual, reportDrawerItems } from "../reports/reportPersistence.js";
 import { redactText } from "../security/redaction.js";
-
-type ChangeListener = (change?: OperationQueueChange) => void;
+import type { StateStore } from "../storage/stateStore.js";
 
 const PROGRESS_BROADCAST_INTERVAL_MS = 100;
 
-export type MainIpcSender = <TName extends keyof IpcEvents>(channel: TName, payload: IpcEvents[TName]) => void;
-
-export interface QueueBroadcastQueue {
-	readonly transfers: TransferItem[];
-	readonly reports: OperationReport[];
-	onChange: (listener: ChangeListener) => () => void;
-	pruneReportArchives?: (retainedIds: ReadonlySet<OperationId>) => void;
-}
-
-export interface QueueBroadcastStateStore {
-	readonly snapshot: Pick<AppState, "recentReports">;
-	setRecentReports: (reports: OperationReport[]) => Promise<AppState>;
-}
-
-export interface QueueBroadcastOptions {
-	queue: QueueBroadcastQueue;
-	stateStore: QueueBroadcastStateStore;
+export function installQueueBroadcast({
+	queue,
+	stateStore,
+	logger,
+	send,
+}: {
+	queue: OperationQueue;
+	stateStore: StateStore;
 	logger: WarningLogger;
-	send: MainIpcSender;
-}
-
-export function installQueueBroadcast(options: QueueBroadcastOptions): () => void {
-	const { queue, stateStore, logger, send } = options;
+	send: IpcPush;
+}): () => void {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let reportsChanged = false;
 	let drawerReports: OperationReport[] | undefined;
@@ -76,7 +64,7 @@ export function installQueueBroadcast(options: QueueBroadcastOptions): () => voi
 				try {
 					const state = await stateStore.setRecentReports(nextRecentReports);
 					if (disposed) return;
-					queue.pruneReportArchives?.(new Set([...queue.reports, ...state.recentReports].map((report) => report.id)));
+					queue.pruneReportArchives(new Set([...queue.reports, ...state.recentReports].map((report) => report.id)));
 					send("state:changed", state);
 					reportsChanged = true;
 					publishReports();
