@@ -138,19 +138,6 @@ describe("copySelection", () => {
 		expect(navigator.clipboard.writeText).toHaveBeenCalledWith("s3://example-backups/alpha.txt");
 	});
 
-	it("copies an unsigned URL using the selected file and connection endpoint", async () => {
-		showSelection(
-			{ selectedRowIds: ["object:alpha.txt"] },
-			{ endpoint: "https://objects.example.test", addressing: "path" },
-		);
-
-		await copySelection("public-url");
-
-		expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-			"https://objects.example.test/example-backups/alpha.txt",
-		);
-	});
-
 	it("uses explicit context-menu rows and source over store defaults", async () => {
 		const rows = showSelection({ selectedRowIds: [] });
 		const row = rows[0];

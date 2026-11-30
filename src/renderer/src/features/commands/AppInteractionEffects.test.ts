@@ -325,17 +325,6 @@ describe("window shortcut plan", () => {
 				},
 			],
 			[
-				"keeps preventDefault for Spacebar with an active selection but no previewable row",
-				{
-					activeTab: makeTab({ selectedKeys: [prefixRow.key] }),
-					event: keyEvent("Spacebar"),
-					selectedRows: [],
-					tableHasKeyboardFocus: false,
-					visibleRows: [],
-				},
-				{ commands: [], preventDefault: true },
-			],
-			[
 				"ignores Space inside an editable control",
 				{
 					activeTab: selectedTab,

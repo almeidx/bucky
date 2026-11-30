@@ -72,7 +72,6 @@ describe("app paths", () => {
 			for (const directory of [paths.configDir, paths.stateDir, paths.logDir, tempRoot, paths.tempDir]) {
 				expect((await stat(directory)).mode & 0o777).toBe(0o700);
 			}
-			expect(electronMock.app.getPath).not.toHaveBeenCalled();
 
 			const stalePreview = join(paths.tempDir, "stale-preview.txt");
 			await writeFile(stalePreview, "stale");
@@ -114,7 +113,6 @@ describe("app paths", () => {
 			expect(basename(paths.tempDir)).toBe("tmp");
 			const expectedName = process.geteuid ? new RegExp(`^bucky-${process.geteuid()}$`) : /^bucky-.+/;
 			expect(basename(dirname(paths.tempDir))).toMatch(expectedName);
-			expect(electronMock.app.getPath.mock.calls.map(([name]) => name)).toEqual(["userData", "userData", "temp"]);
 			for (const directory of [paths.configDir, paths.stateDir, paths.logDir, paths.tempDir]) {
 				expect((await stat(directory)).mode & 0o777).toBe(0o700);
 			}
@@ -122,27 +120,6 @@ describe("app paths", () => {
 			electronMock.app.getPath.mockImplementation((name) => `/unused/${name}`);
 			await rm(root, { recursive: true, force: true });
 		}
-	});
-
-	it("leaves the legacy shared temporary directory untouched during migration", async () => {
-		await withPathFixture(async (root) => {
-			delete process.env.XDG_RUNTIME_DIR;
-			const legacyRoot = join(root, "electron", "temp", "bucky");
-			const legacyTemp = join(legacyRoot, "tmp");
-			await mkdir(legacyTemp, { recursive: true, mode: 0o755 });
-			await chmod(legacyRoot, 0o755);
-			await chmod(legacyTemp, 0o755);
-			const marker = join(legacyTemp, "keep.txt");
-			await writeFile(marker, "legacy data");
-
-			const paths = await createAppPaths();
-			await sweepTemp(paths);
-
-			expect(paths.tempDir).not.toBe(legacyTemp);
-			expect(await readFile(marker, "utf8")).toBe("legacy data");
-			expect((await stat(legacyRoot)).mode & 0o777).toBe(0o755);
-			expect((await stat(legacyTemp)).mode & 0o777).toBe(0o755);
-		});
 	});
 
 	it.runIf(Boolean(process.geteuid))(

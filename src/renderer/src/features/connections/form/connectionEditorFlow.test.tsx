@@ -338,7 +338,6 @@ describe("connection editor flow", () => {
 			const refreshAlert = screen.getByText("Workspace refresh failed").closest<HTMLElement>('[data-slot="alert"]');
 			expect(refreshAlert).toBeInTheDocument();
 			const feedbackRegion = screen.getByRole("region", { name: "Connection test feedback" });
-			expect(feedbackRegion.querySelector('[data-slot="scroll-area"]')).toHaveClass("max-h-[min(12rem,30vh)]");
 			const feedbackScrollTarget = screen.getByRole("group", {
 				name: "Scrollable connection test feedback",
 			});

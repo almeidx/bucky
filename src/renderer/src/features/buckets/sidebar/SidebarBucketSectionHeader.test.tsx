@@ -35,15 +35,12 @@ describe("SidebarBucketSectionHeader", () => {
 			/>,
 		);
 
-		expect(screen.getByLabelText("Bucket count: 2")).toHaveAttribute("data-slot", "badge");
 		expect(screen.getByLabelText("Bucket count: 2")).toHaveTextContent("2");
 
 		const actions = screen.getByRole("button", { name: "Bucket actions" });
-		expect(actions).toHaveAttribute("type", "button");
 
 		await user.click(actions);
 		await screen.findByRole("menu");
-		expect(screen.getByText("Bucket actions", { selector: '[data-slot="dropdown-menu-label"]' })).toBeInTheDocument();
 
 		await user.click(screen.getByRole("menuitem", { name: "Refresh buckets" }));
 		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(activeConnection.id);
@@ -72,7 +69,7 @@ describe("SidebarBucketSectionHeader", () => {
 	it("omits connection-scoped actions when there is no active connection", () => {
 		render(<SidebarBucketSectionHeader announceCount countLabel="0" refreshing={false} />);
 
-		expect(screen.getByLabelText("Bucket count: 0")).toHaveAttribute("data-slot", "badge");
+		expect(screen.getByLabelText("Bucket count: 0")).toHaveTextContent("0");
 		expect(screen.queryByRole("button", { name: "Bucket actions" })).not.toBeInTheDocument();
 	});
 
@@ -85,13 +82,11 @@ describe("SidebarBucketSectionHeader", () => {
 
 		expect(screen.queryByLabelText(/Bucket count:/u)).not.toBeInTheDocument();
 		const actions = screen.getByRole("button", { name: "Bucket actions" });
-		expect(actions).toHaveClass("size-7");
 
 		await user.click(actions);
 		const refresh = screen.getByRole("menuitem", { name: "Refresh buckets" });
 		expect(refresh).toHaveAttribute("data-disabled");
 		expect(refresh.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
-		expect(refresh.closest('[data-slot="dropdown-menu-content"]')).toHaveClass("min-w-44");
 		await user.click(refresh);
 		expect(api.listBuckets).not.toHaveBeenCalled();
 	});

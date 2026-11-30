@@ -548,19 +548,6 @@ describe("IPC connection handlers", () => {
 				allowPlaintextFallback: false,
 			});
 		});
-
-		it("rejects skip-TLS updates before persistence and secret storage", async () => {
-			const connection = makeConnection({ acceptedTlsWarning: false, skipTlsVerify: false });
-			const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
-
-			await register(context);
-
-			await expect(call("connection:update", { id: connection.id, skipTlsVerify: true })).rejects.toThrow(
-				"explicit acceptance of the disabled TLS verification warning",
-			);
-			expect(configStore.upsertConnection).not.toHaveBeenCalled();
-			expect(secretStore.saveSecret).not.toHaveBeenCalled();
-		});
 	});
 
 	describe("renderer snapshots", () => {

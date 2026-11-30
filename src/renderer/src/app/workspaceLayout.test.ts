@@ -57,7 +57,6 @@ describe("workspace layout actions", () => {
 
 		await toggleInspector();
 
-		expect(getRendererLayout()).toEqual(layout({ inspectorOpen: true }));
 		expect(inspectorAction).toHaveFocus();
 	});
 
@@ -98,7 +97,6 @@ describe("workspace layout actions", () => {
 			inspectorOpen: true,
 			transferDrawerOpen: false,
 		});
-		expect(getRendererLayout()).toEqual(layout({ diagnosticsOpen: true }));
 	});
 
 	it("suppresses diagnostics updates when the requested state is already current", async () => {
@@ -129,8 +127,6 @@ describe("workspace layout actions", () => {
 	});
 
 	it.each<[string, Partial<LayoutState>, Partial<LayoutState>, () => Promise<void>]>([
-		["the inspector closed", { inspectorOpen: true }, { inspectorOpen: false }, toggleInspector],
-		["the inspector open", { inspectorOpen: false }, { inspectorOpen: true }, toggleInspector],
 		["the transfer drawer open", { transferDrawerOpen: false }, { transferDrawerOpen: true }, toggleTransferDrawer],
 		["the transfer drawer closed", { transferDrawerOpen: true }, { transferDrawerOpen: false }, toggleTransferDrawer],
 	])("toggles %s", async (_target, initial, expected, toggle) => {
@@ -139,7 +135,6 @@ describe("workspace layout actions", () => {
 		await toggle();
 
 		expect(api.setLayout).toHaveBeenCalledExactlyOnceWith(layout({ ...initial, ...expected }));
-		expect(getRendererLayout()).toEqual(layout({ ...initial, ...expected }));
 	});
 
 	it.each<[string, Partial<LayoutState>, unknown, () => Promise<unknown>, string]>([

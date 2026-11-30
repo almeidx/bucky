@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { connectionId, installAppTestHooks } from "../../../test/appTestHarness.js";
@@ -43,9 +43,7 @@ describe("queued single-file rename flow", () => {
 
 		const objectList = await findObjectList();
 		await selectSourceRow(user, objectList);
-		const inspectorPane = document.querySelector(".inspector");
-		expect(inspectorPane).toBeInstanceOf(HTMLElement);
-		const inspectorView = within(inspectorPane as HTMLElement);
+		const inspectorView = within(screen.getByRole("complementary", { name: "Inspector" }));
 		await user.click(inspectorView.getByRole("button", { name: "Object address" }));
 		expect(await inspectorView.findByText("s3://example-backups/api/meta.json")).toBeInTheDocument();
 		clearRenameMocks(api);

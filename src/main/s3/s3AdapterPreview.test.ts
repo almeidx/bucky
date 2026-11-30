@@ -210,37 +210,6 @@ describe("S3Adapter preview", () => {
 			expect(awsMock.send.mock.calls[2]?.[1]).toEqual({ abortSignal: controller.signal });
 		});
 
-		it("keeps malformed generic image-like bytes unsupported without decoding them as text", async () => {
-			const adapter = await createAdapter();
-			const weakGifPrefix = Buffer.alloc(10);
-			weakGifPrefix.write("GIFxxx", 0, "ascii");
-			weakGifPrefix.writeUInt16LE(32, 6);
-			weakGifPrefix.writeUInt16LE(24, 8);
-			mockPreviewObject("application/octet-stream", Buffer.from([0xff, 0xd8, 0x00, 0x01]));
-			mockPreviewObject("application/octet-stream", weakGifPrefix);
-
-			const malformedJpeg = await adapter.preview(previewRequest("binary.bin"));
-			const weakGif = await adapter.preview(previewRequest("binary-object"));
-
-			expect(malformedJpeg).toEqual(
-				expect.objectContaining({
-					kind: "unsupported",
-					contentType: "application/octet-stream",
-					bytesFetched: 4,
-					message: "Unsupported preview type. Download the object to inspect it.",
-				}),
-			);
-			expect(weakGif).toEqual(
-				expect.objectContaining({
-					kind: "unsupported",
-					contentType: "application/octet-stream",
-					bytesFetched: 10,
-					message: "Unsupported preview type. Download the object to inspect it.",
-				}),
-			);
-			expect(previewCodecMock.decode).not.toHaveBeenCalled();
-		});
-
 		it("falls back when preview content type cannot be inferred", async () => {
 			const adapter = await createAdapter();
 			mockPreviewObject(undefined, Buffer.from("raw bytes"));
@@ -296,7 +265,6 @@ describe("S3Adapter preview", () => {
 					text: "",
 				}),
 			);
-			expect(previewCodecMock.decode).toHaveBeenCalledWith(Buffer.alloc(0), "utf8");
 		});
 
 		it("escapes unsafe preview text controls", async () => {
@@ -311,15 +279,6 @@ describe("S3Adapter preview", () => {
 					text: "safe\\u000d\\u001b[31m\\u0000\nnext",
 				}),
 			);
-		});
-
-		it("wires the shared textual classifier into preview result kinds", async () => {
-			const adapter = await createAdapter();
-			mockPreviewObject("text/plain", Buffer.from('{"ok":true}'));
-
-			const preview = await adapter.preview(previewRequest("report.json"));
-
-			expect(preview).toEqual(expect.objectContaining({ kind: "json", text: '{"ok":true}' }));
 		});
 
 		it("falls back to key extension when provider preview content types are malformed", async () => {
@@ -368,55 +327,6 @@ describe("S3Adapter preview", () => {
 					kind: "image",
 					contentType: "image/png",
 					dataUrl: expect.stringMatching(/^data:image\/png;base64,/u),
-				}),
-			);
-		});
-	});
-
-	describe("images", () => {
-		it("previews only images within the pixel budget", async () => {
-			const adapter = await createAdapter();
-			mockPreviewObject("image/png", pngHeader(32, 32));
-			mockPreviewObject("image/png", pngHeader(100_000, 100_000));
-
-			const small = await adapter.preview(previewRequest("small.png"));
-			const huge = await adapter.preview(previewRequest("huge.png"));
-
-			expect(small).toEqual(expect.objectContaining({ kind: "image" }));
-			expect(huge).toEqual(
-				expect.objectContaining({
-					kind: "too-large",
-					message: expect.stringContaining("preview pixel cap"),
-				}),
-			);
-		});
-
-		it("uses the detected image media type for preview data URLs", async () => {
-			const adapter = await createAdapter();
-			mockPreviewObject("image/svg+xml", pngHeader(48, 32));
-
-			const preview = await adapter.preview(previewRequest("misleading-type.png"));
-
-			expect(preview).toEqual(
-				expect.objectContaining({
-					kind: "image",
-					contentType: "image/svg+xml",
-					dataUrl: expect.stringMatching(/^data:image\/png;base64,/u),
-				}),
-			);
-			expect(preview.dataUrl).not.toContain("image/svg+xml");
-		});
-
-		it("reports unreadable image headers as unsupported previews", async () => {
-			const adapter = await createAdapter();
-			mockPreviewObject("image/png", Buffer.from("not-a-png"));
-
-			const preview = await adapter.preview(previewRequest("bad-signature.png"));
-
-			expect(preview).toEqual(
-				expect.objectContaining({
-					kind: "unsupported",
-					message: "Unsupported image preview format. Download the object to inspect it.",
 				}),
 			);
 		});

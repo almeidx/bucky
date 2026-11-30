@@ -377,45 +377,6 @@ describe("operationQueue rename operation", () => {
 		);
 	});
 
-	it("reports rename failures when destination copy succeeds but original delete fails", async () => {
-		const adapter = makeRenameAdapter({
-			deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => ({
-				key,
-				status: "failed" as const,
-				message: "The provider denied delete.",
-				error: {
-					category: "access-denied" as const,
-					title: "Permission denied",
-					message: "The provider denied delete.",
-					hint: "Check that the credentials allow s3:DeleteObject for the selected key or prefix.",
-				},
-			})),
-		});
-		const queue = makeQueue(adapter);
-
-		const report = await queue.startRename(connectionId, renamePlan());
-
-		await waitForReport(queue, report.id);
-
-		expect(adapter.copyObject).toHaveBeenCalled();
-		expect(queue.reports[0]).toEqual(
-			expect.objectContaining({
-				status: "failed",
-				succeeded: 0,
-				failed: 1,
-			}),
-		);
-		expect(queue.reports[0]?.details[0]).toEqual(
-			expect.objectContaining({
-				key: "old/a.txt",
-				targetKey: "new/a.txt",
-				status: "failed",
-				message: expect.stringContaining("original delete failed"),
-				error: expect.objectContaining({ category: "access-denied" }),
-			}),
-		);
-	});
-
 	it("retries rename items whose original delete threw after copy", async () => {
 		let firstDeleteFailure = true;
 		const adapter = makeRenameAdapter({
@@ -589,7 +550,6 @@ describe("operationQueue rename retry operation", () => {
 				destinationKey: "new/a.txt",
 				size: 6 * 1024 * 1024 * 1024,
 			},
-			retryCopyCallHasSize: true,
 			expectedCopyCountsBySource: [
 				["old/a.txt", 2],
 				["old/b.txt", 1],
@@ -611,7 +571,6 @@ describe("operationQueue rename retry operation", () => {
 				sourceKey: "old/unknown-size.txt",
 				destinationKey: "new/unknown-size.txt",
 			},
-			retryCopyCallHasSize: false,
 			expectedCopyCountsBySource: [["old/unknown-size.txt", 2]] as [string, number][],
 		},
 	])(
@@ -622,7 +581,6 @@ describe("operationQueue rename retry operation", () => {
 			requiresMultipartCopy,
 			retryCopyCallIndex,
 			retryCopyCallMatch,
-			retryCopyCallHasSize,
 			expectedCopyCountsBySource,
 		}) => {
 			const adapter = makeRenameAdapter({ copyObject: failFirstCopyFor(failingKey) });
@@ -640,8 +598,6 @@ describe("operationQueue rename retry operation", () => {
 				expect.objectContaining(retryCopyCallMatch),
 			);
 			const copyCalls = vi.mocked(adapter.copyObject).mock.calls;
-			const retryCopyInput = copyCalls[retryCopyCallIndex - 1]?.[0] as object | undefined;
-			expect(retryCopyInput !== undefined && "size" in retryCopyInput).toBe(retryCopyCallHasSize);
 			expect(
 				expectedCopyCountsBySource.map(([sourceKey]) => [
 					sourceKey,

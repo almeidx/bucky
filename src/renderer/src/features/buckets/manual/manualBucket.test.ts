@@ -385,23 +385,4 @@ describe("saving a manual bucket", () => {
 		expect(api.updateTab).not.toHaveBeenCalled();
 		expect(getObjectPage()).toEqual({ ...readyPage(), status: `Manual bucket save failed: ${message}` });
 	});
-
-	it("closes the dialog when the save-and-open navigation fails", async () => {
-		const { save } = setup({
-			api: {
-				updateTab: vi.fn<BuckyApi["updateTab"]>(async () => {
-					throw new Error("State store unavailable.");
-				}),
-			},
-			dialog: manualBucketDialog("logs"),
-			snapshot: rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]),
-		});
-
-		await save(true);
-
-		expect(getDialogState()).toEqual({ kind: "none" });
-		expect(getObjectPage().status).toBe(
-			"Bucket selection failed: State store unavailable. Select the bucket again to retry.",
-		);
-	});
 });

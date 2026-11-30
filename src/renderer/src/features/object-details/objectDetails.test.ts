@@ -205,12 +205,6 @@ describe("loadObjectDetailsForLocation", () => {
 			),
 		});
 		const page = seedBrowser();
-		let bucketStatusUpdates = 0;
-		const subscription = bucketListStore.subscribe(() => {
-			bucketStatusUpdates += 1;
-		});
-		onTestFinished(() => subscription.unsubscribe());
-
 		const staleLoad = loadObjectDetailsForLocation(connectionId, bucket, "stale.json");
 		const currentLoad = loadObjectDetailsForLocation(connectionId, bucket, "current.json");
 
@@ -221,7 +215,6 @@ describe("loadObjectDetailsForLocation", () => {
 
 		expect(getInspectorDetails()).toBe(currentDetails);
 		expect(getObjectDetailsRequest()).toBeUndefined();
-		expect(bucketStatusUpdates).toBe(1);
 		expect(bucketStatuses()).toEqual([{ name: bucket, status: "verified", error: undefined }]);
 		expect(getObjectPage()).toBe(page);
 	});

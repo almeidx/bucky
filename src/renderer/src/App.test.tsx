@@ -20,8 +20,6 @@ describe("Bucky renderer", () => {
 		const user = userEvent.setup();
 
 		await screen.findByText("Connections");
-		expect(document.querySelector('[data-slot="sidebar-wrapper"].app-shell')).toBeInstanceOf(HTMLElement);
-		expect(document.querySelector('main[data-slot="sidebar-inset"]')).toBeInstanceOf(HTMLElement);
 		expect(document.querySelector("main.boot")).not.toBeInTheDocument();
 
 		const sidebar = document.querySelector(".sidebar");

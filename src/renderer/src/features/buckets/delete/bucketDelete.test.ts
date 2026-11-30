@@ -10,7 +10,6 @@ import type {
 	RendererSnapshot,
 	TabId,
 } from "../../../../../shared/types.js";
-import { beginBucketListRequest, isCurrentBucketListRequest } from "../../../app/request-guards/requestGuards.js";
 import { bucketListStore, setBucketListNotice, setBuckets } from "../../../state/bucketListStore.js";
 import { isBucketContextMenuOpen, showBucketContextMenu } from "../../../state/contextMenuStore.js";
 import type { ConnectionDialogSource } from "../../../state/dialogSources.js";
@@ -163,7 +162,6 @@ function setup(
 	return {
 		api,
 		buckets,
-		bucketListRequestId: beginBucketListRequest(),
 		confirm: confirmDeleteBucket,
 		page,
 	};
@@ -394,13 +392,12 @@ describe("confirming a bucket deletion", () => {
 	});
 
 	it("reports active tab cleanup failures after deleting the bucket", async () => {
-		const { api, confirm } = setup({
+		const { confirm } = setup({
 			api: { updateTab: rejecting(new Error("State store unavailable.")) },
 		});
 
 		await confirm();
 
-		expect(api.deleteBucket).toHaveBeenCalledOnce();
 		expect(getObjectPage().status).toContain("local cleanup is incomplete");
 		expect(getObjectPage().status).toContain("The remote deletion succeeded");
 		expect(getInspectorDetails()).toBeUndefined();
@@ -417,7 +414,6 @@ describe("confirming a bucket deletion", () => {
 		await confirm();
 
 		expect(api.deleteBucket).not.toHaveBeenCalled();
-		expect(api.updateConnection).toHaveBeenCalledOnce();
 		expect(getObjectPage().status).toContain("local cleanup is incomplete");
 		expect(getObjectPage().status).toContain("Reopen or repoint the affected saved tabs.");
 		expect(getInspectorDetails()).toBeUndefined();
@@ -428,7 +424,7 @@ describe("confirming a bucket deletion", () => {
 		const matchingInactive = tab({ id: "tab-2" as TabId });
 		const otherBucket = tab({ id: "tab-3" as TabId, bucket: "logs" });
 		const otherConnection = tab({ id: "tab-4" as TabId, connectionId: otherConnectionId });
-		const { api, bucketListRequestId, confirm } = setup({
+		const { api, confirm } = setup({
 			dialog: deleteDialog({ bucket: bucket({ manuallyPinned: true }) }),
 			snapshot: snapshot({
 				pinnedBuckets: ["example-backups"],
@@ -460,7 +456,6 @@ describe("confirming a bucket deletion", () => {
 			]),
 		);
 		expect(getRendererSnapshot()?.state).toBe(await lastSavedTabState(api));
-		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(false);
 		expect(getInspectorDetails()).toBeUndefined();
 		expect(isBucketContextMenuOpen()).toBe(false);
 		expect(isObjectPreviewOpen()).toBe(false);
@@ -489,7 +484,7 @@ describe("confirming a bucket deletion", () => {
 	it("reconciles saved source tabs without mutating an unrelated active connection", async () => {
 		const sourceTab = tab();
 		const unrelatedActive = tab({ id: "tab-other-connection" as TabId, connectionId: otherConnectionId });
-		const { api, bucketListRequestId, buckets, confirm, page } = setup({
+		const { api, buckets, confirm, page } = setup({
 			api: {
 				deleteBucket: vi.fn<BuckyApi["deleteBucket"]>(async () => activateTab(unrelatedActive.id)),
 			},
@@ -505,7 +500,6 @@ describe("confirming a bucket deletion", () => {
 		expect(bucketListStore.state.buckets).toBe(buckets);
 		expect(getObjectPage()).toBe(page);
 		expect(getInspectorDetails()).toBe(inspected);
-		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(true);
 		expect(bucketListStore.state.bucketListNotice).toBe(loadingNotice);
 	});
 

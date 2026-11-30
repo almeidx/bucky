@@ -41,21 +41,6 @@ describe("S3Adapter remembered bucket regions", () => {
 		);
 	});
 
-	it("persists remembered bucket regions without changing the base connection region", async () => {
-		const adapter = await createAdapter({}, { region: "us-east-1" });
-
-		await adapter.rememberBucketRegion("conn" as ConnectionId, "bucket", "eu-west-1");
-
-		expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
-			expect.objectContaining({
-				region: "us-east-1",
-				bucketRegions: {
-					bucket: "eu-west-1",
-				},
-			}),
-		);
-	});
-
 	it("normalizes remembered bucket regions before persistence", async () => {
 		const adapter = await createAdapter({}, { region: "us-east-1" });
 

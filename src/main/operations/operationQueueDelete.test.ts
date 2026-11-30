@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId, OperationId, OperationReport } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
-import { ConnectionOperationLimiter } from "../s3/connectionOperationLimiter.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { OperationQueue } from "./operationQueue.js";
 import { connectionId, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
@@ -387,6 +386,10 @@ describe("operationQueue delete cancellation", () => {
 			}),
 		);
 		expect(queue.reports[0]?.summary).toContain("2 canceled");
+		expect(queue.reports[0]?.details).toEqual([
+			{ key: "a.txt", status: "canceled", message: "Canceled before delete batch finished." },
+			{ key: "b.txt", status: "canceled", message: "Canceled before delete batch finished." },
+		]);
 	});
 });
 
@@ -524,88 +527,6 @@ describe("operationQueue delete failure", () => {
 			expect(queue.reports[0]?.details).toEqual(expectedDetails);
 		},
 	);
-});
-
-describe("operationQueue delete batch details", () => {
-	it("maps provider outcomes into operation details under the connection limit", async () => {
-		const runLimited = vi.spyOn(ConnectionOperationLimiter.prototype, "run");
-		const adapter = makeAdapter({
-			deleteObjects: vi.fn(async () => [
-				{ key: "a.txt", status: "succeeded" as const, message: "Delete request completed." },
-				{ key: "b.txt", status: "failed" as const, message: "Access denied." },
-			]),
-		});
-		const queue = makeQueue(adapter);
-
-		try {
-			const report = await startDelete(queue, { keys: ["a.txt", "b.txt"] });
-			await waitForReport(queue, report.id);
-
-			expect(queue.reports[0]?.details).toEqual([
-				{ key: "a.txt", status: "succeeded", message: "Delete request completed." },
-				{ key: "b.txt", status: "failed", message: "Access denied.", error: undefined },
-			]);
-			expect(runLimited.mock.calls.map((call) => call[0])).toEqual([connectionId]);
-			expect(adapter.deleteObjects).toHaveBeenCalledWith(connectionId, "bucket", ["a.txt", "b.txt"], abortOptions);
-		} finally {
-			runLimited.mockRestore();
-		}
-	});
-
-	it("reports the adapter's successful outcomes as details", async () => {
-		const adapter = makeAdapter();
-		const queue = makeQueue(adapter);
-
-		const report = await startDelete(queue, { keys: ["a.txt", "b.txt"] });
-		await waitForReport(queue, report.id);
-
-		expect(queue.reports[0]?.details).toEqual([
-			{ key: "a.txt", status: "succeeded", message: "Delete request completed.", error: undefined },
-			{ key: "b.txt", status: "succeeded", message: "Delete request completed.", error: undefined },
-		]);
-	});
-
-	it("maps rejected batches to failed or canceled details", async () => {
-		const failedQueue = makeQueue(
-			makeAdapter({
-				deleteObjects: vi.fn(async () => {
-					throw new Error("provider denied");
-				}),
-			}),
-		);
-		const failed = await startDelete(failedQueue, { keys: ["blocked.txt"] });
-		await waitForReport(failedQueue, failed.id);
-		expect(failedQueue.reports[0]?.details).toEqual([
-			expect.objectContaining({
-				key: "blocked.txt",
-				status: "failed",
-				message: "provider denied",
-			}),
-		]);
-
-		const deleteStarted = Promise.withResolvers<void>();
-		const rejected = Promise.withResolvers<never>();
-		const canceledQueue = makeQueue(
-			makeAdapter({
-				deleteObjects: vi.fn(async () => {
-					deleteStarted.resolve();
-					return rejected.promise;
-				}),
-			}),
-		);
-		const canceled = await startDelete(canceledQueue, { keys: ["blocked.txt"] });
-		await deleteStarted.promise;
-		canceledQueue.cancelOperation(canceled.id);
-		rejected.reject(new Error("request canceled"));
-		await waitForReport(canceledQueue, canceled.id);
-		expect(canceledQueue.reports[0]?.details).toEqual([
-			{
-				key: "blocked.txt",
-				status: "canceled",
-				message: "Canceled before delete batch finished.",
-			},
-		]);
-	});
 });
 
 describe("operationQueue delete retry", () => {

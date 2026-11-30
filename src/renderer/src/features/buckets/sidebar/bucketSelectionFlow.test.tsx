@@ -288,10 +288,6 @@ describe("bucket selection flow", () => {
 		expect(logs).toHaveAttribute("aria-busy", "true");
 		expect(logs).toHaveAttribute("aria-disabled", "true");
 		expect(within(navigation).getByRole("status", { name: "Bucket status: opening" })).toHaveAttribute(
-			"data-bucket-status",
-			"opening",
-		);
-		expect(within(navigation).getByRole("status", { name: "Bucket status: opening" })).toHaveAttribute(
 			"aria-live",
 			"polite",
 		);

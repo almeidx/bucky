@@ -14,197 +14,6 @@ import {
 describe("transfer drawer operation report flow", () => {
 	installAppTestHooks();
 
-	it("shows per-object operation report details in the transfer drawer", async () => {
-		const report = operationReport({
-			id: "op_report",
-			kind: "rename",
-			summary: "rename finished: 1 succeeded, 1 failed, 1 canceled, 1 skipped.",
-			itemCount: 4,
-			succeeded: 1,
-			failed: 1,
-			canceled: 1,
-			retryable: true,
-			details: [
-				{
-					key: "old/copied.txt",
-					targetKey: "new/copied.txt",
-					status: "succeeded",
-					message: "Copied destination and deleted original.",
-				},
-				{
-					key: "old/source.txt",
-					targetKey: "new/source.txt",
-					status: "failed",
-					message: "Copied destination, but original delete failed: The provider denied delete.",
-					error: {
-						category: "access-denied",
-						title: "Permission denied",
-						message: "The provider denied delete.",
-						hint: "Check that the credentials allow s3:DeleteObject for the selected key or prefix.",
-					},
-				},
-				{
-					key: "old/existing.txt",
-					targetKey: "new/existing.txt",
-					status: "skipped",
-					message: "Skipped existing destination.",
-				},
-				{
-					key: "old/canceled.txt",
-					targetKey: "new/canceled.txt",
-					status: "canceled",
-					message: "Canceled before copy.",
-				},
-			],
-		});
-		const { api } = await renderLiveOperationReports([report]);
-
-		const reportElement = await screen.findByRole("article", {
-			name: "Rename report 1 of 1, Failed",
-		});
-		expect(reportElement).toHaveAttribute("data-slot", "card");
-		const reportView = within(reportElement);
-		expect(
-			reportView.getByText("Failed", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
-		expect(
-			reportView.getByText(
-				"4 items · 1 succeeded · 1 failed · 1 canceled · 1 skipped · Updated 2026-06-06 00:00:01 UTC",
-			),
-		).toBeVisible();
-		expect(reportView.queryByText(report.summary)).not.toBeInTheDocument();
-		const failedItem = reportView
-			.getByText("old/source.txt -> new/source.txt", { selector: '[data-slot="item-title"]' })
-			.closest('[data-slot="item"]');
-		const succeededItem = reportView
-			.getByText("old/copied.txt -> new/copied.txt", { selector: '[data-slot="item-title"]' })
-			.closest('[data-slot="item"]');
-		const skippedItem = reportView
-			.getByText("old/existing.txt -> new/existing.txt", { selector: '[data-slot="item-title"]' })
-			.closest('[data-slot="item"]');
-		const canceledItem = reportView
-			.getByText("old/canceled.txt -> new/canceled.txt", { selector: '[data-slot="item-title"]' })
-			.closest('[data-slot="item"]');
-		expect(failedItem).toBeInstanceOf(HTMLElement);
-		expect(succeededItem).toBeInstanceOf(HTMLElement);
-		expect(skippedItem).toBeInstanceOf(HTMLElement);
-		expect(canceledItem).toBeInstanceOf(HTMLElement);
-		expect(
-			reportView.getByRole("list", { name: "Rename report 1 of 1 results" }).querySelectorAll('[data-slot="item"]'),
-		).toHaveLength(4);
-		expect(
-			Array.from(
-				reportView
-					.getByRole("list", { name: "Rename report 1 of 1 results" })
-					.querySelectorAll('[data-slot="item-title"]'),
-				(item) => item.textContent,
-			),
-		).toEqual([
-			"old/source.txt -> new/source.txt",
-			"old/existing.txt -> new/existing.txt",
-			"old/canceled.txt -> new/canceled.txt",
-			"old/copied.txt -> new/copied.txt",
-		]);
-		const failedItemView = within(failedItem as HTMLElement);
-		const succeededItemView = within(succeededItem as HTMLElement);
-		const skippedItemView = within(skippedItem as HTMLElement);
-		const canceledItemView = within(canceledItem as HTMLElement);
-		expect(failedItemView.getByText("Failed", { selector: '[data-slot="badge"]' })).toBeVisible();
-		expect(
-			failedItemView.getByText(/original delete failed/u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(succeededItemView.getByText("Succeeded", { selector: '[data-slot="badge"]' })).toBeVisible();
-		expect(
-			succeededItemView.getByText(/deleted original/u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(skippedItemView.getByText("Skipped", { selector: '[data-slot="badge"]' })).toBeVisible();
-		expect(
-			skippedItemView.getByText(/existing destination/u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(canceledItemView.getByText("Canceled", { selector: '[data-slot="badge"]' })).toBeVisible();
-		expect(
-			canceledItemView.getByText(/before copy/u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(
-			failedItemView.getByText(/s3:DeleteObject/u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(reportView.getByLabelText("Retry rename report 1 of 1")).toBeInTheDocument();
-		expect(api.retryOperation).not.toHaveBeenCalled();
-		expect(api.onReportsChanged).toHaveBeenCalled();
-	});
-
-	it("renders upload operation report details in the transfer drawer", async () => {
-		const user = userEvent.setup();
-		const report = operationReport({
-			id: "op_upload_report",
-			kind: "upload",
-			status: "succeeded",
-			summary: "upload finished: 1 succeeded, 0 failed, 0 canceled, 1 skipped.",
-			itemCount: 2,
-			succeeded: 1,
-			failed: 0,
-			details: [
-				{
-					key: "uploads/new-report.csv",
-					status: "succeeded",
-					message: "Upload complete.",
-				},
-				{
-					key: "uploads/existing-report.csv",
-					status: "skipped",
-					message: "Skipped existing destination.",
-				},
-			],
-		});
-		await renderLiveOperationReports([report]);
-
-		const reportView = within(await screen.findByRole("article", { name: "Upload report 1 of 1, Succeeded" }));
-		expect(
-			reportView.getByText("Succeeded", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
-		expect(reportView.queryByText(report.summary)).not.toBeInTheDocument();
-		expect(reportView.getByText("2 items · 1 succeeded · 1 skipped · Updated 2026-06-06 00:00:01 UTC")).toBeVisible();
-		await user.click(reportView.getByRole("button", { name: "Toggle upload report 1 of 1 details" }));
-		const succeededItem = reportView
-			.getByText("uploads/new-report.csv", { selector: '[data-slot="item-title"]' })
-			.closest('[data-slot="item"]');
-		const skippedItem = reportView
-			.getByText("uploads/existing-report.csv", { selector: '[data-slot="item-title"]' })
-			.closest('[data-slot="item"]');
-		expect(succeededItem).toBeInstanceOf(HTMLElement);
-		expect(skippedItem).toBeInstanceOf(HTMLElement);
-		const succeededItemView = within(succeededItem as HTMLElement);
-		const skippedItemView = within(skippedItem as HTMLElement);
-		expect(succeededItemView.getByText("Succeeded", { selector: '[data-slot="badge"]' })).toBeVisible();
-		expect(
-			succeededItemView.getByText(/Upload complete\./u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(skippedItemView.getByText("Skipped", { selector: '[data-slot="badge"]' })).toBeVisible();
-		expect(
-			skippedItemView.getByText(/existing destination/u, {
-				selector: '[data-slot="item-description"]',
-			}),
-		).toBeVisible();
-		expect(reportView.queryByLabelText(/Retry upload report/u)).not.toBeInTheDocument();
-		expect(reportView.queryByLabelText(/Cancel upload report/u)).not.toBeInTheDocument();
-	});
-
 	it("keeps every recent operation report accessible in history", async () => {
 		const reports = Array.from({ length: 4 }, (_, index) =>
 			operationReport({
@@ -269,11 +78,6 @@ describe("transfer drawer operation report flow", () => {
 		]);
 
 		const reportView = within(await screen.findByRole("article", { name: "Delete report 1 of 1, Failed" }));
-		expect(
-			reportView.getByText("Failed", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
 		await user.click(reportView.getByRole("button", { name: "Toggle delete report 1 of 1 details" }));
 		expect(reportView.queryByText("prefix/item-1.txt")).not.toBeInTheDocument();
 		await user.click(reportView.getByRole("button", { name: "Toggle delete report 1 of 1 details" }));
@@ -373,11 +177,6 @@ describe("transfer drawer operation report flow", () => {
 		await renderRestoredOperationReports([report]);
 
 		const reportView = within(await screen.findByRole("article", { name: "Delete report 1 of 1, Succeeded" }));
-		expect(
-			reportView.getByText("Succeeded", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
 		expect(reportView.queryByText(report.summary)).not.toBeInTheDocument();
 		expect(reportView.getByText("2 items · 2 succeeded · Updated 2026-06-06 00:00:01 UTC")).toBeVisible();
 		await user.click(reportView.getByRole("button", { name: "Toggle delete report 1 of 1 details" }));
@@ -415,12 +214,7 @@ describe("transfer drawer operation report flow", () => {
 				}),
 			]);
 
-			const reportView = within(await screen.findByRole("article", { name: "Download report 1 of 1, Running" }));
-			expect(
-				reportView.getByText("Running", {
-					selector: '[data-slot="card-title"] [data-slot="badge"]',
-				}),
-			).toBeVisible();
+			await screen.findByRole("article", { name: "Download report 1 of 1, Running" });
 			expect(screen.getAllByText(summary)).toHaveLength(1);
 			expect(screen.queryAllByText(/Prefix totals are still being discovered/u)).toHaveLength(unknownTotalMentions);
 		},

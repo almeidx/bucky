@@ -5,17 +5,17 @@ import { bodyToReadable, progressTransform } from "./operationQueueTransferBodyS
 
 describe("operation queue transfer body streams", () => {
 	it.each([
-		["Buffer", Buffer.from("buffer")],
-		["Uint8Array", new Uint8Array(Buffer.from("uint8"))],
-		["ArrayBuffer", Uint8Array.from(Buffer.from("array")).buffer],
-		["DataView", new DataView(Uint8Array.from(Buffer.from("view")).buffer)],
-		["string", "string"],
-		["Node stream", Readable.from(["node"])],
-		["Web stream", webStreamFrom("web")],
-		["Blob-like stream", { stream: () => webStreamFrom("blob") }],
-		["sync iterable", [Buffer.from("sync")]],
-	])("converts %s bodies into readable streams", async (_label, body) => {
-		await expect(readBody(body)).resolves.toBe(body instanceof DataView ? "view" : expectedBodyText(body));
+		["Buffer", Buffer.from("buffer"), "buffer"],
+		["Uint8Array", new Uint8Array(Buffer.from("uint8")), "uint8"],
+		["ArrayBuffer", Uint8Array.from(Buffer.from("array")).buffer, "array"],
+		["DataView", new DataView(Uint8Array.from(Buffer.from("view")).buffer), "view"],
+		["string", "string", "string"],
+		["Node stream", Readable.from(["node"]), "node"],
+		["Web stream", webStreamFrom("web"), "web"],
+		["Blob-like stream", { stream: () => webStreamFrom("blob") }, "blob"],
+		["sync iterable", [Buffer.from("sync")], "sync"],
+	])("converts %s bodies into readable streams", async (_label, body, expected) => {
+		await expect(readBody(body)).resolves.toBe(expected);
 	});
 
 	it.each([
@@ -89,39 +89,4 @@ function webStreamFrom(text: string): ReadableStream<Uint8Array> {
 			controller.close();
 		},
 	});
-}
-
-function expectedBodyText(body: unknown): string {
-	if (typeof body === "string") {
-		return body;
-	}
-	if (Array.isArray(body)) {
-		return Buffer.concat(body).toString("utf8");
-	}
-	if (body instanceof Readable) {
-		return "node";
-	}
-	if (isReadableStream(body)) {
-		return "web";
-	}
-	if (isBlobLike(body)) {
-		return "blob";
-	}
-	if (body instanceof ArrayBuffer) {
-		return Buffer.from(body).toString("utf8");
-	}
-	if (ArrayBuffer.isView(body)) {
-		return Buffer.from(body.buffer, body.byteOffset, body.byteLength).toString("utf8");
-	}
-	throw new Error("Unexpected body fixture.");
-}
-
-function isReadableStream(value: unknown): value is ReadableStream<Uint8Array> {
-	return Boolean(
-		value && typeof value === "object" && typeof (value as { getReader?: unknown }).getReader === "function",
-	);
-}
-
-function isBlobLike(value: unknown): value is { stream: () => ReadableStream<Uint8Array> } {
-	return Boolean(value && typeof value === "object" && typeof (value as { stream?: unknown }).stream === "function");
 }

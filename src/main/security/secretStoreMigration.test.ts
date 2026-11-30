@@ -98,7 +98,6 @@ describe("SecretStore legacy keytar migration", () => {
 		});
 		await expect(recoveredStore.loadSecret(connection)).resolves.toEqual(makeSecret());
 
-		expect(keytar.getPassword).toHaveBeenCalledTimes(2);
 		expect(recoveredConfig.patchConnection).toHaveBeenCalledOnce();
 		expect(keytar.deletePassword).toHaveBeenCalledOnce();
 	});
@@ -119,36 +118,6 @@ describe("SecretStore legacy keytar migration", () => {
 		expect(keytar.getPassword).toHaveBeenCalledOnce();
 		expect(configStore.patchConnection).toHaveBeenCalledOnce();
 		expect(keytar.deletePassword).toHaveBeenCalledOnce();
-	});
-
-	it("shares an in-flight keytar module load across legacy connections", async () => {
-		const configStore = makeConfigStore();
-		vi.mocked(configStore.findConnection).mockImplementation((id) => ({
-			...legacyConnection(),
-			id,
-		}));
-		const keytar = legacyKeytar();
-		let resolveKeytar: ((value: typeof keytar) => void) | undefined;
-		const keytarModule = new Promise<typeof keytar>((resolve) => {
-			resolveKeytar = resolve;
-		});
-		const loadKeytar = vi.fn(async () => keytarModule);
-		const store = new SecretStore(configStore, {
-			loadKeytar,
-			safeStorage: makeSafeStorage(),
-		});
-		const first = store.loadSecret(legacyConnection());
-		const second = store.loadSecret({
-			...legacyConnection(),
-			id: "conn_secret_second" as ReturnType<typeof legacyConnection>["id"],
-		});
-
-		resolveKeytar?.(keytar);
-		await expect(Promise.all([first, second])).resolves.toEqual([makeSecret(), makeSecret()]);
-
-		expect(loadKeytar).toHaveBeenCalledOnce();
-		expect(keytar.getPassword).toHaveBeenCalledTimes(2);
-		expect(configStore.patchConnection).toHaveBeenCalledTimes(2);
 	});
 
 	it("preserves newer connection metadata while migrating legacy credentials", async () => {

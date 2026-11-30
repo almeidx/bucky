@@ -35,10 +35,6 @@ test("activates restored tabs with keyboard and pointer continuity", async ({ la
 	await expect(page.getByLabel("Browser status")).toContainText("Loading items");
 	await expect(page.getByLabel("Browser status")).not.toContainText("5 items");
 	await expect(page.getByLabel("Path or S3 URI")).toHaveValue(e2eRestoredPrefix);
-	await expect(page.getByRole("button", { name: `Open bucket ${e2eRestoredBucket}` })).toHaveAttribute(
-		"data-active",
-		"",
-	);
 
 	await expect(snapshotsTab).not.toHaveAttribute("aria-busy", "true");
 	await expect(page.getByText("No matches in loaded rows", { exact: true })).toBeVisible();
@@ -50,7 +46,6 @@ test("activates restored tabs with keyboard and pointer continuity", async ({ la
 	await expect(exampleTab).toBeFocused();
 	await expect(page.getByLabel("Browser status")).toContainText("Loading items");
 	await expect(page.getByLabel("Path or S3 URI")).toHaveValue("");
-	await expect(page.getByRole("button", { name: `Open bucket ${e2eBucket}` })).toHaveAttribute("data-active", "");
 
 	await expect(exampleTab).not.toHaveAttribute("aria-busy", "true");
 	await expect(page.getByRole("row").filter({ hasText: e2eReadmeKey })).toBeVisible();

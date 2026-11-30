@@ -66,7 +66,6 @@ test("restores a persisted workspace without contradictory loading or stale sele
 	await expect(browserStatus.getByText("Refreshing", { exact: true })).toHaveCount(0);
 
 	await page.setViewportSize({ width: 960, height: 640 });
-	await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
 	await expect(refresh).toHaveAccessibleName("Cancel refresh");
 	await expect(refresh).toBeFocused();
 	await expect(restoredRow).toHaveAttribute("aria-selected", "true");

@@ -199,15 +199,11 @@ describe("requestDelete", () => {
 		});
 
 		const firstRequest = requestDelete([objectRow], source);
-		const firstAttempt = openDeleteAttemptId();
 		const secondRequest = requestDelete([prefixRow], source);
-		const secondAttempt = openDeleteAttemptId();
-		expect(secondAttempt).toBeGreaterThan(firstAttempt);
 
 		second.resolve(undefined);
 		await secondRequest;
 		expect(getDialogState()).toMatchObject({
-			attemptId: secondAttempt,
 			prefixes: [prefixRow.key],
 			versioningStatus: "unversioned",
 		});
@@ -215,7 +211,7 @@ describe("requestDelete", () => {
 		first.resolve("Enabled");
 		await firstRequest;
 		expect(getDialogState()).toMatchObject({
-			attemptId: secondAttempt,
+			prefixes: [prefixRow.key],
 			plan: { versioningWarning: undefined },
 			versioningStatus: "unversioned",
 		});
@@ -256,7 +252,7 @@ describe("requestDelete", () => {
 	});
 
 	it("closes the matching attempt when its captured location changes", async () => {
-		const api = seed({
+		seed({
 			api: {
 				bucketVersioning: vi.fn<BucketVersioning>(async () => {
 					showTab({ bucket: "other-bucket" });
@@ -267,7 +263,6 @@ describe("requestDelete", () => {
 
 		await requestDelete();
 
-		expect(api.bucketVersioning).toHaveBeenCalledOnce();
 		expect(getDialogState()).toEqual({ kind: "none" });
 		expect(getObjectPage().status).toBe(DELETE_LOCATION_CHANGED_STATUS);
 	});
@@ -697,11 +692,6 @@ function seed(
 
 function showTab(overrides: Partial<BrowseTabState>): void {
 	setRendererSnapshot(makeSnapshot(makeState({ prefix: source.prefix, loaded: true, ...overrides })));
-}
-
-function openDeleteAttemptId(): number {
-	const dialog = getDialogState();
-	return dialog.kind === "confirm-delete" ? dialog.attemptId : -1;
 }
 
 function openBucketContextMenu(): void {

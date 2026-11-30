@@ -11,7 +11,6 @@ test("selects, restores, and follows themes across toolbar, compact menu, and pa
 	await systemTheme.focus();
 	await page.keyboard.press("ArrowDown");
 	await expect(page.getByRole("menuitemradio", { name: "System" })).toHaveAttribute("aria-checked", "true");
-	await expect(page.getByText("Match your operating system")).toHaveClass(/\bsr-only\b/u);
 	await expect(page.getByRole("menuitemradio", { name: "System" })).toBeFocused();
 	await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Enter");

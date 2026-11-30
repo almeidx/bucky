@@ -179,7 +179,6 @@ describe("workspace tab close flow", () => {
 		});
 
 		activeClose.focus();
-		expect(activeClose).toHaveFocus();
 		await user.keyboard("{Enter}");
 
 		await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(activeTab.id));

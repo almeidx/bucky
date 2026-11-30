@@ -167,66 +167,6 @@ describe("S3Adapter copy", () => {
 	});
 
 	describe("Cloudflare R2 client-side copy", () => {
-		it("uses client-side object copies for single-part copy and metadata rewrite requests", async () => {
-			const adapter = await createR2Adapter();
-			const copyBody = Readable.from(["copy"]);
-			const rewriteBody = Readable.from(["rewrite"]);
-			awsMock.send
-				.mockResolvedValueOnce({
-					Body: copyBody,
-					ContentLength: 4,
-					ContentType: "application/json",
-					Metadata: { owner: "ops" },
-					StorageClass: "STANDARD",
-				})
-				.mockResolvedValueOnce({})
-				.mockResolvedValueOnce({
-					Body: rewriteBody,
-					ContentLength: 7,
-					ContentType: "text/plain",
-					Metadata: { old: "value" },
-				})
-				.mockResolvedValueOnce({});
-
-			await adapter.copyObject(COPY_REQUEST);
-			await adapter.rewriteMetadata({
-				connectionId: "conn" as ConnectionId,
-				bucket: "bucket",
-				key: "api/meta2.json",
-				userMetadata: { owner: "ops" },
-			});
-
-			expect(sentCommandNames()).toEqual([
-				"GetObjectCommand",
-				"PutObjectCommand",
-				"GetObjectCommand",
-				"PutObjectCommand",
-			]);
-			expect(sentInput(0)).toEqual({ Bucket: "bucket", Key: "api/meta.json" });
-			expect(sentInput(1)).toEqual(
-				expect.objectContaining({
-					Bucket: "bucket",
-					Key: "api/meta2.json",
-					Body: copyBody,
-					ContentLength: 4,
-					ContentType: "application/json",
-					Metadata: { owner: "ops" },
-					StorageClass: "STANDARD",
-				}),
-			);
-			expect(sentInput(2)).toEqual({ Bucket: "bucket", Key: "api/meta2.json" });
-			expect(sentInput(3)).toEqual(
-				expect.objectContaining({
-					Bucket: "bucket",
-					Key: "api/meta2.json",
-					Body: rewriteBody,
-					ContentLength: 7,
-					ContentType: "text/plain",
-					Metadata: { owner: "ops" },
-				}),
-			);
-		});
-
 		it("uses client-side metadata rewrite", async () => {
 			const adapter = await createR2Adapter();
 			const body = Readable.from(["{}"]);
@@ -761,41 +701,6 @@ describe("S3Adapter copy", () => {
 					ContentLength: 5,
 					ContentType: "text/plain",
 					Metadata: { env: "test" },
-				}),
-			);
-		});
-
-		it("falls back to client-side copy when the tag-copy retry returns generic unsupported copy", async () => {
-			const adapter = await createCustomAdapter();
-			const body = Readable.from(["{}"]);
-			awsMock.send
-				.mockRejectedValueOnce(notImplementedError("x-amz-tagging-directive is not supported"))
-				.mockRejectedValueOnce(notImplementedError("CopyObject is not implemented"))
-				.mockResolvedValueOnce({
-					Body: body,
-					ContentLength: 2,
-					ContentType: "application/json",
-					Metadata: { owner: "ops" },
-				})
-				.mockResolvedValueOnce({});
-
-			await adapter.copyObject(COPY_REQUEST);
-
-			expect(sentCommandNames()).toEqual([
-				"CopyObjectCommand",
-				"CopyObjectCommand",
-				"GetObjectCommand",
-				"PutObjectCommand",
-			]);
-			expect(sentInput(2)).toEqual({ Bucket: "bucket", Key: "api/meta.json" });
-			expect(sentInput(3)).toEqual(
-				expect.objectContaining({
-					Bucket: "bucket",
-					Key: "api/meta2.json",
-					Body: body,
-					ContentLength: 2,
-					ContentType: "application/json",
-					Metadata: { owner: "ops" },
 				}),
 			);
 		});

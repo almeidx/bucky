@@ -79,7 +79,6 @@ test("imports a selected masked profile with pending lockout, completion, and fo
 			name: `Importing: ${e2eImportProfileNames.aws} from AWS CLI`,
 		}),
 	).toBeDisabled();
-	await expect(dialog.locator('[data-slot="spinner"]')).toHaveCount(1);
 
 	await page.keyboard.press("Escape");
 	await expect(dialog).toBeVisible();

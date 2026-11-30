@@ -50,11 +50,9 @@ describe("safety-gate field validation", () => {
 
 		const name = screen.getByRole("textbox", { name: "New name" });
 		const guidance = screen.getByText("Enter a different file name to make a change.");
-		expect(guidance).toHaveAttribute("data-slot", "field-description");
 		expect(guidance).toHaveAttribute("id", "single-object-rename-name-description");
 		expect(name).toHaveAttribute("aria-describedby", guidance.id);
 		expect(name).toHaveAttribute("aria-invalid", "false");
-		expect(name.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "false");
 
 		await user.clear(name);
 		expectInvalidField(name, "Enter a file name.", "single-object-rename-name-error");
@@ -110,16 +108,13 @@ function deleteBucketDialog(typed: string): DeleteBucketState {
 
 function expectInvalidField(control: HTMLElement, message: string, errorId: string, descriptionId?: string): void {
 	const error = screen.getByText(message);
-	expect(error).toHaveAttribute("data-slot", "field-error");
 	expect(error).toHaveAttribute("id", errorId);
 	expect(control).toHaveAttribute("aria-describedby", descriptionId ? `${descriptionId} ${errorId}` : errorId);
 	expect(control).toHaveAttribute("aria-invalid", "true");
-	expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
 }
 
 function expectValidField(control: HTMLElement, errorId: string, descriptionId?: string): void {
 	expect(control.getAttribute("aria-describedby")).toBe(descriptionId ?? null);
 	expect(control).toHaveAttribute("aria-invalid", "false");
-	expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "false");
 	expect(document.getElementById(errorId)).not.toBeInTheDocument();
 }

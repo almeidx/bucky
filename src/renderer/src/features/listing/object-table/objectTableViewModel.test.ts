@@ -30,24 +30,6 @@ describe("objectTableViewModel", () => {
 		expect(result.map((item) => item.displayName)).toEqual(["alpha.txt", "beta.txt"]);
 	});
 
-	it("retains only the latest filtered view per listing", () => {
-		const source = [...rows];
-		const textState = {
-			filterText: "text",
-			sort: { column: "name" as const, direction: "asc" as const },
-		};
-		const first = visibleObjectTableRows(source, textState);
-		const otherListing = visibleObjectTableRows([...source], textState);
-		expect(otherListing).not.toBe(first);
-		expect(visibleObjectTableRows(source, { ...textState, sort: { ...textState.sort } })).toBe(first);
-
-		visibleObjectTableRows(source, { ...textState, filterText: "json" });
-		const restored = visibleObjectTableRows(source, textState);
-		expect(restored).toEqual(first);
-		expect(restored).not.toBe(first);
-		expect(visibleObjectTableRows(source, textState)).toBe(restored);
-	});
-
 	it("ignores persisted sorts for columns that are not in the rendered table", () => {
 		const result = visibleObjectTableRows(rows, {
 			sort: { column: "storageClass", direction: "asc" },

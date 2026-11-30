@@ -11,7 +11,6 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
 	const drawer = page.getByRole("region", { name: "Activity" });
 	for (const width of [960, 1280, 1360, 1580]) {
 		await page.setViewportSize({ width, height: 640 });
-		await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", width < 1528 ? "column" : "row");
 		const drawerBox = await drawer.boundingBox();
 		expect(drawerBox?.height).toBeLessThanOrEqual(145);
 		const browserBox = await page.locator(".browser-panel").boundingBox();

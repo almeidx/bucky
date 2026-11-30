@@ -18,9 +18,7 @@ import {
 } from "../../test/appTestHarness.js";
 
 function getInspectorView(): ReturnType<typeof within> {
-	const inspectorPane = document.querySelector(".inspector");
-	expect(inspectorPane).toBeInstanceOf(HTMLElement);
-	return within(inspectorPane as HTMLElement);
+	return within(screen.getByRole("complementary", { name: "Inspector" }));
 }
 
 type HeadObjectDetails = Awaited<ReturnType<BuckyApi["headObject"]>>;
@@ -165,38 +163,21 @@ describe("object details flow", () => {
 		expect(screen.getByRole("heading", { name: "README.md" })).toBeInTheDocument();
 	});
 
-	it("composes the compact object summary and actions before the details accordion", async () => {
+	it("shows object identity copy actions inline instead of in the more-actions menu", async () => {
 		await renderWithMockApi();
 		const user = userEvent.setup();
 
 		await user.click(await screen.findByText("manifest.json"));
 
 		const inspectorView = getInspectorView();
-		const heading = await inspectorView.findByRole("heading", { name: "manifest.json" });
-		const summary = heading.closest('[data-slot="item"]');
-		expect(summary).toHaveAttribute("data-size", "xs");
-		expect(summary).toHaveAttribute("data-variant", "muted");
-		expect(summary?.querySelector('[data-slot="item-header"]')).toContainElement(heading);
-
-		const footer = summary?.querySelector('[data-slot="item-footer"]');
-		const primaryActions = inspectorView.getByRole("group", {
-			name: "Primary object actions",
-		});
-		expect(primaryActions).toHaveAttribute("data-slot", "button-group");
-		expect(footer).toContainElement(primaryActions);
-		const moreActions = inspectorView.getByRole("button", { name: "More object actions" });
-		expect(footer).toContainElement(moreActions);
+		await inspectorView.findByRole("heading", { name: "manifest.json" });
 		const identityActions = inspectorView.getByRole("group", { name: "Copy object identity" });
-		expect(footer).toContainElement(identityActions);
 		expect(within(identityActions).getByRole("button", { name: "Copy key" })).toBeVisible();
 		expect(within(identityActions).getByRole("button", { name: "Copy S3 URI" })).toBeVisible();
-		await user.click(moreActions);
+		await user.click(inspectorView.getByRole("button", { name: "More object actions" }));
+		expect(await screen.findByRole("menuitem", { name: "Edit tags" })).toBeInTheDocument();
 		expect(screen.queryByRole("menuitem", { name: "Copy raw key" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("menuitem", { name: "Copy S3 URI" })).not.toBeInTheDocument();
-		await user.keyboard("{Escape}");
-
-		const overviewTrigger = inspectorView.getByRole("button", { name: "Overview" });
-		expect(overviewTrigger.closest('[data-slot="accordion"]')).toHaveAttribute("data-slot", "accordion");
 	});
 
 	it("renders provider HEAD metadata headers and versioning warnings in the inspector", async () => {
@@ -223,7 +204,6 @@ describe("object details flow", () => {
 
 		const inspectorView = getInspectorView();
 		const alert = await inspectorView.findByRole("alert");
-		expect(alert).toHaveAttribute("data-slot", "alert");
 		expect(alert).toHaveTextContent("Versioning notice");
 		expect(
 			inspectorView.getByText(/Deletes create delete markers and metadata rewrites create new versions/u),

@@ -81,15 +81,13 @@ describe("metadata dialog validation flow", () => {
 
 		expect(screen.queryByText("No metadata changes were provided.")).not.toBeInTheDocument();
 		await expectMetadataRewriteBlocked({ api, user, warning: message });
-		const error = screen.getByText(message);
-		expect(error).toHaveAttribute("id", "metadata-rewrite-user-metadata-error");
 		expect(userMetadata).toHaveAttribute("aria-invalid", "true");
-		expect(userMetadata).toHaveAttribute("aria-describedby", error.id);
+		expect(userMetadata).toHaveAccessibleDescription(expect.stringContaining(message));
 		expect(screen.getAllByText(message)).toHaveLength(1);
 
 		fireEvent.change(userMetadata, { target: { value: "owner=ops" } });
 		expect(userMetadata).toHaveAttribute("aria-invalid", "false");
-		expect(userMetadata).not.toHaveAttribute("aria-describedby");
+		expect(userMetadata).not.toHaveAccessibleDescription(expect.stringContaining(message));
 		expect(screen.queryByText(message)).not.toBeInTheDocument();
 	});
 

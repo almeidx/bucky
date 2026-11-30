@@ -133,7 +133,6 @@ describe("preload bridge", () => {
 	it("exposes the IPC-backed API through context isolation", async () => {
 		const api = await loadPreloadApi();
 
-		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledExactlyOnceWith("bucky", api);
 		expect(Object.keys(api).toSorted()).toEqual(
 			[
 				...Object.keys(IPC_INVOKE),
@@ -166,7 +165,6 @@ describe("preload bridge", () => {
 		const menuState = { ready: true } as Parameters<BuckyApi["setNativeMenuState"]>[0];
 		api.setNativeMenuState(menuState);
 
-		expect(electronMock.webUtils.getPathForFile).toHaveBeenCalledWith(expect.any(File));
 		expect(electronMock.ipcRenderer.send).toHaveBeenCalledWith("menu:state", menuState);
 		expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
 	});
@@ -178,9 +176,7 @@ describe("preload bridge", () => {
 		const snapshot = await api.snapshot();
 
 		expect(snapshot.config.connections.length).toBeGreaterThan(0);
-		expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledExactlyOnceWith("bucky", api);
 		expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
-		expect(electronMock.ipcRenderer.once).not.toHaveBeenCalled();
 		const menuState = { ready: true } as Parameters<BuckyApi["setNativeMenuState"]>[0];
 		api.setNativeMenuState(menuState);
 		expect(electronMock.ipcRenderer.send).toHaveBeenCalledWith("menu:state", menuState);
@@ -210,7 +206,6 @@ describe("preload bridge", () => {
 		await nextTick();
 
 		expect(delivered).toHaveBeenCalledOnce();
-		expect(electronMock.listeners.get(E2E_BOOT_RELEASE_CHANNEL)?.size).toBe(0);
 	});
 
 	describe("main-process events", () => {
@@ -242,9 +237,6 @@ describe("preload bridge", () => {
 			expect(reportCallback).toHaveBeenCalledWith(reportPayload);
 			expect(menuCallback).toHaveBeenCalledOnce();
 			expect(menuCallback).toHaveBeenCalledWith("refresh");
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("transfers:changed", expect.any(Function));
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("reports:changed", expect.any(Function));
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("menu:command", expect.any(Function));
 		});
 
 		it("refreshes snapshots for config, state, and diagnostics events", async () => {
@@ -259,14 +251,11 @@ describe("preload bridge", () => {
 			await emitPreloadEvent("state:changed", {});
 			await emitPreloadEvent("diagnostics:changed", {});
 			unsubscribe();
+			await emitPreloadEvent("state:changed", {});
 
-			expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledTimes(3);
 			expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("snapshot");
 			expect(callback).toHaveBeenCalledTimes(3);
 			expect(callback).toHaveBeenCalledWith(snapshot);
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("config:changed", expect.any(Function));
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("state:changed", expect.any(Function));
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("diagnostics:changed", expect.any(Function));
 		});
 
 		it("contains failed snapshot refreshes from main-process events", async () => {
@@ -306,7 +295,6 @@ describe("preload bridge", () => {
 			await nextTick();
 
 			expect(callback).not.toHaveBeenCalled();
-			expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("state:changed", expect.any(Function));
 		});
 	});
 

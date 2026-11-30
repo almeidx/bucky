@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SINGLE_COPY_LIMIT_BYTES } from "../../../../../shared/constants.js";
 import { getDialogState, setDialog } from "../../../state/dialogStore.js";
 import { updateRenameDialogField } from "./objectRename.js";
-import {
-	isRenameDisabled,
-	isSameRenameDialogScope,
-	renameDialogWithFieldValue,
-	singleObjectRenameNameError,
-	singleObjectRenamePlan,
-} from "./renameDialogState.js";
+import { isRenameDisabled, singleObjectRenameNameError, singleObjectRenamePlan } from "./renameDialogState.js";
 import { renameDialog, renameObjectRow } from "./renameDialogStateTestFixtures.js";
 
 describe("rename submit gating", () => {
@@ -179,17 +173,11 @@ describe("rename field edits", () => {
 
 	it("keeps batch rename dialogs from receiving single-object names", () => {
 		const dialog = renameDialog({ singleObjectName: undefined });
+		setDialog(dialog);
 
-		expect(renameDialogWithFieldValue(dialog, "singleObjectName", "ignored.txt")).toBe(dialog);
-	});
+		updateRenameDialogField(dialog, "singleObjectName", "ignored.txt");
 
-	it("matches rename scope by attempt, source, rows, operation, and typed target", () => {
-		const dialog = renameDialog({ typedTarget: "prefix", typedValue: "docs/" });
-
-		expect(isSameRenameDialogScope(dialog, dialog)).toBe(true);
-		expect(isSameRenameDialogScope(renameDialog({ attemptId: 2 }), dialog)).toBe(false);
-		expect(isSameRenameDialogScope(renameDialog({ operation: "copy" }), dialog)).toBe(false);
-		expect(isSameRenameDialogScope(renameDialog({ typedTarget: "bucket" }), dialog)).toBe(false);
+		expect(getDialogState()).toMatchObject({ singleObjectName: undefined });
 	});
 });
 

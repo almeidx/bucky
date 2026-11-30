@@ -77,8 +77,6 @@ describe("diagnostics layout flow", () => {
 		const rejections = trackUnhandledRejections();
 		try {
 			const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
-			expect(panel).toHaveAttribute("data-slot", "sheet-content");
-			expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeInTheDocument();
 
 			await user.click(screen.getByRole("button", { name: "Close" }));
 

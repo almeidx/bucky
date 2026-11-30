@@ -28,17 +28,6 @@ describe("workspace browse surface flow", () => {
 		expect(screen.getByText("Workspace · us-east-1")).toBeInTheDocument();
 		expect(screen.getByRole("heading", { name: "app.log" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Hide inspector" })).toHaveAttribute("aria-pressed", "true");
-		expect(screen.getByRole("button", { name: "Toggle Sidebar" })).toHaveAttribute("data-slot", "sidebar-trigger");
-		expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveClass(
-			"grid",
-			"xl:grid-cols-[auto_minmax(0,1fr)_minmax(200px,320px)_auto_auto]",
-		);
-		expect(screen.getByRole("group", { name: "Browser navigation" })).toHaveAttribute("data-slot", "button-group");
-		expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveAttribute("data-slot", "input-group-control");
-		const filterInput = screen.getByRole("textbox", { name: "Toolbar filter loaded rows" });
-		expect(filterInput).toHaveAttribute("data-slot", "input-group-control");
-		expect(filterInput.closest(".bucket-filter")?.tagName).toBe("DIV");
-		expect(filterInput.closest("label")).toBeNull();
 		expect(
 			within(screen.getByRole("grid", { name: "Object list" })).getByRole("columnheader", {
 				name: "Name",

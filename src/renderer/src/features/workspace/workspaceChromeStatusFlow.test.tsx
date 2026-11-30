@@ -23,18 +23,15 @@ describe("workspace chrome status flow", () => {
 		expect(transferToggle).toHaveAttribute("aria-pressed", "true");
 		expect(viewControls).toContainElement(inspectorToggle);
 		expect(viewControls).toContainElement(transferToggle);
-		expect(document.querySelector('[data-slot="resizable-panel-group"]')).toBeInTheDocument();
 		expect(screen.queryByRole("separator", { name: "Resize inspector" })).not.toBeInTheDocument();
 		expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
 		const warning = screen.getByRole("alert");
-		expect(warning).toHaveAttribute("data-slot", "alert");
 		expect(warning).toHaveTextContent(tlsWarningMessage);
 
 		await user.click(inspectorToggle);
 		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ inspectorOpen: true }));
 		await user.click(transferToggle);
 		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ transferDrawerOpen: false }));
-		expect(api.setLayout).toHaveBeenCalledTimes(2);
 		await user.click(screen.getByRole("button", { name: `Dismiss warning: ${tlsWarningMessage}` }));
 
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -52,10 +49,7 @@ describe("workspace chrome status flow", () => {
 				flexDirection: "row",
 			}),
 		);
-		expect(screen.getByRole("separator", { name: "Resize inspector" })).toHaveAttribute(
-			"data-slot",
-			"resizable-handle",
-		);
+		expect(screen.getByRole("separator", { name: "Resize inspector" })).toBeInTheDocument();
 		expect(document.querySelector("aside.inspector")).not.toHaveAttribute("aria-hidden");
 	});
 

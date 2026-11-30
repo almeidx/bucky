@@ -149,10 +149,6 @@ describe("objectSelectionKeyboardPlan", () => {
 		).toEqual({ kind: "clear-selection", preventDefault: true, stopPropagation: true });
 	});
 
-	it("returns noop for keys outside the dispatcher", () => {
-		expect(objectSelectionKeyboardPlan(keyboardPlanOptions({ key: "F10" }))).toEqual(noopPlan);
-	});
-
 	it.each(["ContextMenu", "ArrowDown", "Enter"])("ignores %s without an active tab or visible rows", (key) => {
 		expect(objectSelectionKeyboardPlan(keyboardPlanOptions({ activeTab: undefined, key }))).toEqual(noopPlan);
 		expect(objectSelectionKeyboardPlan(keyboardPlanOptions({ key, visibleRows: [] }))).toEqual(noopPlan);

@@ -57,6 +57,7 @@ describe("RowCeilingDialog", () => {
 		const user = userEvent.setup();
 		const dialog = rowCeilingDialog({ nextCeiling: 20_000 });
 		const api = renderDialog(dialog);
+		await waitFor(() => expect(screen.getByLabelText("Maximum rows to load")).toHaveFocus());
 
 		await user.click(screen.getByRole("button", { name: "Keep current limit" }));
 

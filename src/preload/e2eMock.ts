@@ -113,7 +113,6 @@ export function createE2eMockApi(snapshotReady: Promise<void>): BuckyApi {
 		removeConnection: async (id) =>
 			setConfig({ connections: snapshot.config.connections.filter((connection) => connection.id !== id) }),
 		importCandidates: async () => {
-			await delayFromEnv("BUCKY_E2E_IMPORT_SCAN_DELAY_MS");
 			if (failsOnce("BUCKY_E2E_IMPORT_SCAN_FAILURE_ONCE")) {
 				throw new Error("The profile file could not be read.");
 			}

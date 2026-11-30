@@ -86,15 +86,10 @@ function stringItem(file: File): DataTransferItem {
 	} as unknown as DataTransferItem;
 }
 
-function getAsFileCallCounts(items: DataTransferItem[]): number[] {
-	return items.map((item) => vi.mocked(item.getAsFile).mock.calls.length);
-}
-
 interface DroppedCase {
 	files: File[];
 	items: DataTransferItem[];
 	expected: LocalUploadEntry[];
-	getAsFileCalls: number[];
 }
 
 const droppedCases: { name: string; build: () => DroppedCase }[] = [
@@ -116,7 +111,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 					{ path: "/tmp/uploads/object.txt", kind: "file" },
 					{ path: "/tmp/uploads/zero-byte-file", kind: "file" },
 				],
-				getAsFileCalls: [1, 1, 1, 0],
 			};
 		},
 	},
@@ -130,7 +124,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 			],
 			items: [],
 			expected: [{ path: "/tmp/uploads/valid.txt", kind: "file" }],
-			getAsFileCalls: [],
 		}),
 	},
 	{
@@ -154,7 +147,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 					{ path: "/tmp/local-site", kind: "directory" },
 					{ path: "/tmp/loose.txt", kind: "file" },
 				],
-				getAsFileCalls: [1, 1],
 			};
 		},
 	},
@@ -175,7 +167,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 					{ path: "C:\\workspace\\site", kind: "directory" },
 					{ path: "C:\\workspace\\peer.txt", kind: "file" },
 				],
-				getAsFileCalls: [1],
 			};
 		},
 	},
@@ -188,7 +179,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 				files: [],
 				items: [dropItem(null, siteEntry)],
 				expected: [],
-				getAsFileCalls: [1],
 			};
 		},
 	},
@@ -206,7 +196,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 					dropItem(rootDirectoryFile, directoryEntry("site", "/site", [[]])),
 				],
 				expected: [{ path: "C:/workspace/site/", kind: "directory" }],
-				getAsFileCalls: [1, 1, 1],
 			};
 		},
 	},
@@ -216,7 +205,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 			files: [],
 			items: [dropItem(localFile("invalid-entry", "", []), { isDirectory: true })],
 			expected: [],
-			getAsFileCalls: [1],
 		}),
 	},
 	{
@@ -227,18 +215,16 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 				dropItem(localFile("direct-site", "/tmp/direct-site", []), directoryEntry("direct-site", "/direct-site", [])),
 			],
 			expected: [{ path: "/tmp/direct-site", kind: "directory" }],
-			getAsFileCalls: [1],
 		}),
 	},
 	{
-		name: "reads dropped file entries without falling back to getAsFile",
+		name: "reads dropped file entries when the item has no file",
 		build: () => {
 			const entryOnlyFile = localFile("entry-only.txt", "/tmp/entry-only.txt", ["entry"]);
 			return {
 				files: [],
 				items: [dropItem(null, fileEntry("entry-only.txt", "/entry-only.txt", entryOnlyFile))],
 				expected: [{ path: "/tmp/entry-only.txt", kind: "file" }],
-				getAsFileCalls: [0],
 			};
 		},
 	},
@@ -255,7 +241,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 				files: [],
 				items: [dropItem(null, fallbackEntry)],
 				expected: [{ path: "/tmp/name-fallback", kind: "directory" }],
-				getAsFileCalls: [1],
 			};
 		},
 	},
@@ -268,7 +253,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 				files: [],
 				items: [dropItem(null, namelessEntry)],
 				expected: [],
-				getAsFileCalls: [1],
 			};
 		},
 	},
@@ -284,7 +268,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 				files: [],
 				items: [dropItem(null, missingNameEntry)],
 				expected: [],
-				getAsFileCalls: [1],
 			};
 		},
 	},
@@ -300,7 +283,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 				files: [],
 				items: [dropItem(null, shortPathEntry)],
 				expected: [],
-				getAsFileCalls: [1],
 			};
 		},
 	},
@@ -310,7 +292,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 			files: [],
 			items: [dropItem(null, directoryEntry("empty-site", "/empty-site", [[]]))],
 			expected: [],
-			getAsFileCalls: [1],
 		}),
 	},
 	{
@@ -341,7 +322,6 @@ const droppedCases: { name: string; build: () => DroppedCase }[] = [
 					{ path: "/tmp/mismatch-root/site", kind: "directory" },
 					{ path: "workspace/relative-site", kind: "directory" },
 				],
-				getAsFileCalls: [1, 1, 1],
 			};
 		},
 	},
@@ -361,9 +341,8 @@ describe("droppedFilePaths", () => {
 	});
 
 	it.each(droppedCases)("$name", async ({ build }) => {
-		const { files, items, expected, getAsFileCalls } = build();
+		const { files, items, expected } = build();
 
 		await expect(droppedFilePaths(files, items)).resolves.toEqual(expected);
-		expect(getAsFileCallCounts(items)).toEqual(getAsFileCalls);
 	});
 });

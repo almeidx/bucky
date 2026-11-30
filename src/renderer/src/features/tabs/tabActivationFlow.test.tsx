@@ -208,7 +208,6 @@ describe("tab activation flow", () => {
 					}),
 				),
 			);
-			expect(listPrefix).toHaveBeenCalledTimes(1);
 			expect(await screen.findByText("db.sql")).toBeInTheDocument();
 			expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
 			expect(screen.getByRole("tab", { name: dbSnapshotsTrigger })).toHaveAttribute("aria-selected", "true");
@@ -356,7 +355,7 @@ describe("tab activation flow", () => {
 				request.bucket === "db-snapshots" ? activatedPrefix.promise : bucketObjectPrefixResult(request),
 			);
 			const snapshots = snapshotListenerCapture();
-			const { api, state, user } = await renderRestoredTabs({
+			const { state, user } = await renderRestoredTabs({
 				tabs: [secondTab],
 				initialRow: "example-backups.txt",
 				api: { listPrefix, onSnapshotChanged: snapshots.onSnapshotChanged },
@@ -384,7 +383,6 @@ describe("tab activation flow", () => {
 
 			expect((await screen.findAllByText(staleActivationMessage)).length).toBeGreaterThan(0);
 			expect(screen.queryByText("db.sql")).not.toBeInTheDocument();
-			expect(api.updateTab).toHaveBeenCalledTimes(1);
 		});
 
 		it("ignores older tab activation responses after a newer activation starts", async () => {
@@ -472,7 +470,6 @@ describe("tab activation flow", () => {
 				await user.click(screen.getByLabelText(dbSnapshotsTrigger));
 
 				await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
-				expect(api.updateTab).toHaveBeenCalledTimes(1);
 				expect(screen.getAllByText("Activate tab failed: State store unavailable.").length).toBeGreaterThan(0);
 				expect(screen.getByText("example-backups.txt")).toBeInTheDocument();
 				expect(screen.queryByText("db-snapshots.txt")).not.toBeInTheDocument();

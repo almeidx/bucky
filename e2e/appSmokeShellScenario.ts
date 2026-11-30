@@ -22,8 +22,6 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
 	await expect(bucketMenu.getByRole("menuitem", { name: "Open in New Tab" })).toBeVisible();
 	await expect(bucketMenu.getByRole("menuitem", { name: "Copy Bucket Name" })).toBeVisible();
 	await expect(bucketMenu.getByRole("menuitem", { name: "Delete Bucket" })).toBeVisible();
-	await expect(bucketMenu.locator('[data-slot="context-menu-group"]')).toHaveCount(3);
-	await expect(bucketMenu.locator('[data-slot="context-menu-separator"]')).toHaveCount(2);
 	await expectBucketContextMenuLayout(page);
 	await page.mouse.click(1000, 500);
 	await expect(bucketMenu).toHaveCount(0);
@@ -342,7 +340,6 @@ async function selectManifestAndVerifyShellLayout(page: Page): Promise<void> {
 async function expectActiveBucketRowLayout(page: Page): Promise<void> {
 	const activeBucket = page.getByRole("button", { name: `Open bucket ${e2eBucket}` });
 	await expect(activeBucket).toBeVisible();
-	await expect(activeBucket).toHaveAttribute("data-active", "");
 	await expectNoHorizontalOverflow(activeBucket);
 }
 
@@ -354,14 +351,12 @@ async function expectBucketContextMenuLayout(page: Page): Promise<void> {
 		return {
 			clientHeight: element.clientHeight,
 			clientWidth: element.clientWidth,
-			itemCount: items.length,
 			scrollHeight: element.scrollHeight,
 			scrollWidth: element.scrollWidth,
 			textScrollWidths: items.map((item) => item.scrollWidth),
 			textWidths: items.map((item) => item.clientWidth),
 		};
 	});
-	expect(metrics.itemCount).toBe(4);
 	expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 	expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
 	for (let index = 0; index < metrics.textWidths.length; index += 1) {
@@ -372,25 +367,17 @@ async function expectBucketContextMenuLayout(page: Page): Promise<void> {
 async function expectConnectionDialogLayout(dialog: Locator): Promise<void> {
 	await expect(dialog).toBeVisible();
 	const metrics = await dialog.evaluate((element) => {
-		const close = element.querySelector("[data-slot='dialog-close']");
 		const scrollViewport = element.querySelector("[data-slot='scroll-area-viewport']");
 		if (!(element instanceof HTMLElement)) {
 			throw new Error("Connection dialog should be an HTML element.");
 		}
-		if (!(close instanceof HTMLElement)) {
-			throw new Error("Connection dialog should expose a close button.");
-		}
 		if (!(scrollViewport instanceof HTMLElement)) {
 			throw new Error("Connection dialog should expose a scrollable form viewport.");
 		}
-		const style = getComputedStyle(element);
 		const scrollViewportStyle = getComputedStyle(scrollViewport);
 		return {
-			cancelText: close.textContent?.trim(),
 			clientHeight: element.clientHeight,
 			clientWidth: element.clientWidth,
-			nativeSelectCount: element.querySelectorAll("[data-slot='native-select']").length,
-			overflowY: style.overflowY,
 			scrollHeight: element.scrollHeight,
 			scrollViewportClientHeight: scrollViewport.clientHeight,
 			scrollViewportClientWidth: scrollViewport.clientWidth,
@@ -398,27 +385,19 @@ async function expectConnectionDialogLayout(dialog: Locator): Promise<void> {
 			scrollViewportScrollHeight: scrollViewport.scrollHeight,
 			scrollViewportScrollWidth: scrollViewport.scrollWidth,
 			scrollWidth: element.scrollWidth,
-			sectionCount: element.querySelectorAll("[data-slot='field-set']").length,
 		};
 	});
 	// The dialog itself must not scroll; its form viewport is the only scroller.
 	expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
 	expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-	expect(metrics.overflowY).toBe("hidden");
 	expect(metrics.scrollViewportScrollHeight).toBeGreaterThan(metrics.scrollViewportClientHeight);
 	expect(metrics.scrollViewportScrollWidth).toBeLessThanOrEqual(metrics.scrollViewportClientWidth + 1);
 	expect(["auto", "scroll"]).toContain(metrics.scrollViewportOverflowY);
-	expect(metrics.cancelText).toBe("Cancel");
-	expect(metrics.nativeSelectCount).toBe(2);
-	expect(metrics.sectionCount).toBeGreaterThanOrEqual(4);
 }
 
 async function expectToolbarFilterLayout(page: Page): Promise<void> {
 	const toolbar = page.getByRole("toolbar", { name: "Object browser" });
 	await expect(toolbar).toBeVisible();
-	await expect(page.locator(".bucket-filter")).toHaveCount(1);
-	await expect(page.getByRole("textbox", { name: "Toolbar filter loaded rows" })).toHaveCount(1);
-	await expect(page.getByPlaceholder("Filter loaded rows")).toHaveCount(1);
 	const metrics = await toolbar.evaluate((element) => {
 		const filterElement = element.querySelector(".bucket-filter");
 		const pathbar = element.querySelector("form[aria-label='Path navigation']");

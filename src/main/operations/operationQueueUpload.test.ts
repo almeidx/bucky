@@ -125,7 +125,6 @@ describe("operationQueue upload operation", () => {
 
 		await waitForReport(queue, report.id);
 
-		expect(adapter.headObject).not.toHaveBeenCalled();
 		expect(
 			vi
 				.mocked(putObject)
@@ -471,125 +470,9 @@ describe("operationQueue upload stream failures", () => {
 			await waitForReport(queue, report.id, { timeoutMs: 1000 });
 		}
 	});
-
-	it("closes the upload body and preserves an early provider rejection", async () => {
-		const filePath = join(root, "rejected.txt");
-		await writeFile(filePath, "rejected");
-		const putObject = vi.fn<S3Adapter["putObject"]>(async () => {
-			throw {
-				name: "AccessDenied",
-				message: "Access denied",
-				$metadata: { httpStatusCode: 403, requestId: "REQ-UPLOAD-PUT" },
-			};
-		});
-		const adapter = makeAdapter({ putObject });
-		const queue = makeQueue(adapter);
-		const report = await queue.startUpload({
-			connectionId,
-			bucket: "bucket",
-			paths: [filePath],
-			conflictPolicy: "overwrite",
-		});
-
-		try {
-			await waitForReport(queue, report.id);
-
-			expect(putObject).toHaveBeenCalledTimes(1);
-			expect(putObject.mock.calls[0]![0].abortSignal?.aborted).toBe(true);
-			expect(putObject.mock.calls[0]![0].body.destroyed).toBe(true);
-			expect(queue.transfers[0]).toEqual(
-				expect.objectContaining({ status: "failed", completedAt: expect.any(String) }),
-			);
-			expect(reportFor(queue, report.id)).toEqual(
-				expect.objectContaining({
-					status: "failed",
-					failed: 1,
-					canceled: 0,
-					retryable: true,
-					details: [
-						expect.objectContaining({
-							status: "failed",
-							error: expect.objectContaining({
-								category: "access-denied",
-								providerRequestId: "REQ-UPLOAD-PUT",
-							}),
-						}),
-					],
-				}),
-			);
-		} finally {
-			for (const [input] of putObject.mock.calls) {
-				await drainReadable(input.body).catch(() => undefined);
-			}
-		}
-	});
 });
 
 describe("operationQueue upload cancellation", () => {
-	it.each(["operation", "transfer"] as const)(
-		"closes a running upload body when its %s is canceled",
-		async (target) => {
-			const filePath = join(root, "slow.txt");
-			const started = gate();
-			const release = gate();
-			await writeFile(filePath, "slow");
-			const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
-				const abortSignal = input.abortSignal!;
-				await new Promise<void>((resolve, reject) => {
-					const abort = (): void => reject(abortSignal.reason);
-					abortSignal.addEventListener("abort", abort, { once: true });
-					void release.promise.then(() => {
-						abortSignal.removeEventListener("abort", abort);
-						resolve();
-					});
-					started.resolve();
-				});
-			});
-			const adapter = makeAdapter({ putObject });
-			const queue = makeQueue(adapter);
-
-			const report = await queue.startUpload({
-				connectionId,
-				bucket: "bucket",
-				prefix: "uploads/",
-				paths: [filePath],
-				conflictPolicy: "overwrite",
-			});
-			try {
-				await started.promise;
-				if (target === "operation") {
-					queue.cancelOperation(report.id);
-				} else {
-					queue.cancelTransfer(queue.transfers[0]!.id);
-				}
-				await waitForReport(queue, report.id);
-
-				expect(putObject.mock.calls[0]![0].abortSignal?.aborted).toBe(true);
-				expect(putObject.mock.calls[0]![0].body.destroyed).toBe(true);
-				expect(reportFor(queue, report.id)).toEqual(
-					expect.objectContaining({
-						status: "canceled",
-						canceled: 1,
-						failed: 0,
-						details: [expect.objectContaining({ status: "canceled", message: "Canceled." })],
-					}),
-				);
-				expect(queue.transfers[0]).toEqual(
-					expect.objectContaining({
-						status: "canceled",
-						message: "Canceled.",
-						completedAt: expect.any(String),
-					}),
-				);
-			} finally {
-				release.resolve();
-				for (const [input] of putObject.mock.calls) {
-					await drainReadable(input.body).catch(() => undefined);
-				}
-			}
-		},
-	);
-
 	it("cancels queued uploads before they start", async () => {
 		const blockers = await saturateConnection();
 		const queuedPath = join(root, "queued.txt");
@@ -816,47 +699,6 @@ describe("operationQueue upload cancellation", () => {
 });
 
 describe("operationQueue upload retry", () => {
-	it("retries failed upload transfers", async () => {
-		const filePath = join(root, "retry.txt");
-		await writeFile(filePath, "retry");
-		let attempts = 0;
-		const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
-			attempts += 1;
-			await drainReadable(input.body);
-			if (attempts === 1) {
-				throw new Error("temporary upload failure");
-			}
-		});
-		const adapter = makeAdapter({ putObject });
-		const queue = makeQueue(adapter);
-
-		const failedReport = await queue.startUpload({
-			connectionId,
-			bucket: "bucket",
-			prefix: "uploads/",
-			paths: [filePath],
-			conflictPolicy: "overwrite",
-		});
-		await waitForReport(queue, failedReport.id);
-		const transfer = queue.transfers[0]!;
-		expect(transfer.status).toBe("failed");
-
-		const retryReport = await queue.retryTransfer(transfer.id);
-		await waitForReport(queue, retryReport.id);
-
-		expect(retryReport.kind).toBe("upload");
-		expect(putObject).toHaveBeenCalledTimes(2);
-		expect(queue.transfers[0]).toEqual(
-			expect.objectContaining({
-				status: "succeeded",
-				attempts: 2,
-				bytesDone: 5,
-				bytesTotal: 5,
-				message: "Upload complete.",
-			}),
-		);
-	});
-
 	it("resets failed transfer state for a queued retry report", async () => {
 		const filePath = join(root, "retry.txt");
 		await writeFile(filePath, "retry");

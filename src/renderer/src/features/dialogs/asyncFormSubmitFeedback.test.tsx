@@ -33,10 +33,9 @@ describe("async form submit feedback", () => {
 		expect(pendingButton).toHaveTextContent("Starting");
 		await waitFor(() => expect(dialog).toHaveFocus());
 		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-		expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+		expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
 		const conflictPolicy = screen.getByLabelText("Remote conflict policy");
 		expect(conflictPolicy).toBeDisabled();
-		expect(conflictPolicy.closest("[data-slot='field']")).toHaveAttribute("data-disabled", "true");
 		await user.selectOptions(conflictPolicy, "skip");
 		expect(conflictPolicy).toHaveValue("overwrite");
 
@@ -83,7 +82,6 @@ describe("async form submit feedback", () => {
 		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Save and open manual bucket" })).toBeDisabled();
 		expect(bucketInput).toBeDisabled();
-		expect(bucketInput.closest("[data-slot='field']")).toHaveAttribute("data-disabled", "true");
 		await user.type(bucketInput, "-changed");
 		expect(bucketInput).toHaveValue("logs");
 		expect(api.updateConnection).toHaveBeenCalledExactlyOnceWith({

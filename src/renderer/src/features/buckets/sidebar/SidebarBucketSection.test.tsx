@@ -58,9 +58,6 @@ describe("SidebarBucketSection", () => {
 		const pinnedBucket = bucketButton("manual-archive");
 		expect(pinnedBucket).toHaveTextContent("pinned · us-west-2");
 		expect(pinnedBucket).toHaveAccessibleDescription("pinned · us-west-2 not verified");
-		const descriptionIds = pinnedBucket.getAttribute("aria-describedby")?.split(" ") ?? [];
-		expect(descriptionIds).toHaveLength(2);
-		expect(document.getElementById(descriptionIds[0] ?? "")).toHaveTextContent("pinned · us-west-2");
 		const status = within(menuItemOf(pinnedBucket)).getByLabelText("Bucket status: not verified");
 		expect(status).toHaveTextContent("not verified");
 		expect(status.querySelector('[data-bucket-status-icon="unverified"]')).toBeVisible();
@@ -91,7 +88,6 @@ describe("SidebarBucketSection", () => {
 
 		const plainBucket = bucketButton("plain-data");
 		expect(plainBucket).toHaveAccessibleDescription("verified");
-		expect(plainBucket.getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);
 		expect(
 			within(menuItemOf(plainBucket))
 				.getByLabelText("Bucket status: verified")

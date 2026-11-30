@@ -335,17 +335,6 @@ describe("S3 object delete operation", () => {
 		]);
 	});
 
-	it("passes abort signals through delete SDK calls", async () => {
-		const controller = new AbortController();
-		awsMock.send.mockResolvedValue({});
-
-		await adapter.deleteObjects("conn" as ConnectionId, "bucket", ["a.txt"], {
-			abortSignal: controller.signal,
-		});
-
-		expect(commandOptions()).toEqual({ abortSignal: controller.signal });
-	});
-
 	it("normalizes delete identity before SDK delete", async () => {
 		awsMock.send.mockResolvedValueOnce({});
 

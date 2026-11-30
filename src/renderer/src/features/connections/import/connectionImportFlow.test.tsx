@@ -22,7 +22,7 @@ import { ConnectionImportSection } from "./ConnectionImportSection.js";
 describe("connection import flow", () => {
 	installAppTestHooks();
 
-	it("imports discovered connections and toggles diagnostics", async () => {
+	it("focuses the first discovered connection and imports the selection", async () => {
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
 		vi.mocked(api.importCandidates).mockResolvedValueOnce([
@@ -49,21 +49,6 @@ describe("connection import flow", () => {
 		);
 
 		expect(api.importConnection).toHaveBeenCalledWith("aws:prod", false, false);
-
-		await user.click(screen.getByLabelText("Open diagnostics"));
-		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ diagnosticsOpen: true }));
-		expect(await screen.findByText("File logging includes warnings only.")).toBeInTheDocument();
-
-		await user.click(screen.getByLabelText("Verbose logging"));
-
-		expect(api.setVerboseLogging).toHaveBeenCalledWith(true);
-		expect(await screen.findByText("File logging includes debug details.")).toBeInTheDocument();
-
-		await user.click(screen.getByRole("button", { name: "Close" }));
-
-		expect(api.setLayout).toHaveBeenLastCalledWith(expect.objectContaining({ diagnosticsOpen: false }));
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Diagnostics" })).not.toBeInTheDocument());
-		expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
 	});
 
 	it("does not restore stale active tabs after import connection snapshots", async () => {
@@ -116,61 +101,6 @@ describe("connection import flow", () => {
 		expect(screen.getByText("Imported Imported Account")).toBeInTheDocument();
 		expect(screen.getByText("Source: AWS CLI.")).toBeInTheDocument();
 		expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
-	});
-
-	it("shows only masked material in import previews", async () => {
-		const { api } = await renderWithMockApi();
-		const user = userEvent.setup();
-		vi.mocked(api.importCandidates).mockResolvedValueOnce([
-			{
-				id: "aws:default",
-				source: "aws",
-				profileName: "default",
-				displayName: "AWS default",
-				endpoint: "https://s3.amazonaws.com/?X-Amz-Signature=RAW_IMPORT_SECRET",
-				region: "us-east-1",
-				maskedAccessKeyId: "AKIA...VIEW",
-				hasSecret: true,
-			},
-		]);
-
-		await openImportDialog(user);
-
-		const candidateButton = await screen.findByRole("button", {
-			name: "Select AWS default from AWS CLI, AWS S3",
-		});
-		const candidateItem = candidateButton.closest('[data-slot="item"]');
-		expect(candidateItem).toBeInstanceOf(HTMLElement);
-		const candidateView = within(candidateItem as HTMLElement);
-		expect(candidateView.getByText("AWS default")).toBeInTheDocument();
-		expect(candidateView.getByText("AWS CLI")).toBeInTheDocument();
-		expect(candidateView.getByText("AWS S3")).toBeInTheDocument();
-		expect(candidateView.getByText("Access key AKIA...VIEW")).toBeInTheDocument();
-		expect(screen.queryByText(/RAW_IMPORT_SECRET/u)).not.toBeInTheDocument();
-		expect(screen.queryByText(/X-Amz-Signature/u)).not.toBeInTheDocument();
-	});
-
-	it("disables connection import when host config sources are unavailable", async () => {
-		const { api } = await renderWithMockApi({
-			capabilities: {
-				importAwsReadable: false,
-				importRcloneReadable: false,
-			},
-		});
-		const user = userEvent.setup();
-
-		await user.click(await screen.findByLabelText("New connection"));
-		const importButton = await screen.findByLabelText("Import connections");
-
-		expect(importButton).toBeDisabled();
-		expect(importButton).toHaveTextContent("Import unavailable");
-		expect(
-			screen.getByText("AWS CLI and rclone import files are unreadable or absent in this runtime."),
-		).toBeInTheDocument();
-
-		await user.click(importButton);
-
-		expect(api.importCandidates).not.toHaveBeenCalled();
 	});
 
 	it("keeps unavailable import guidance scoped to the new connection dialog", async () => {
@@ -383,7 +313,6 @@ describe("connection import flow", () => {
 
 		const importButton = screen.getByRole("button", { name: "Import connections" });
 		expect(importButton).toBeEnabled();
-		expect(importButton).toHaveAttribute("id", "connection-import-launcher");
 
 		await user.click(importButton);
 

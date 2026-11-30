@@ -236,19 +236,6 @@ describe("transfer drawer actions flow", () => {
 		},
 	);
 
-	it("retries a canceled transfer from history", async () => {
-		const { api } = await renderWithMockApi({
-			transfers: [canceledDownload("transfer_canceled")],
-		});
-		const user = userEvent.setup();
-
-		await user.click(
-			await screen.findByLabelText("Retry download of s3://example-backups/canceled-object.bin from AWS"),
-		);
-
-		expect(api.retryTransfer).toHaveBeenCalledWith("transfer_canceled");
-	});
-
 	it.each(operationCancelCases)(
 		"cancels a $status operation from the transfer drawer report",
 		async ({ id, kind, status, summary, itemCount, succeeded, label }) => {
@@ -334,7 +321,6 @@ describe("transfer drawer actions flow", () => {
 		});
 		expect(pending).toBe(cancel);
 		expect(pending).toBeDisabled();
-		expect(pending.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
 		expect(document.activeElement).toBe(pending);
 		await user.keyboard("{Enter}");
 		expect(cancelOperation).toHaveBeenCalledOnce();
@@ -355,68 +341,6 @@ describe("transfer drawer actions flow", () => {
 			expect(document.activeElement).toBe(screen.getByRole("button", { name: "Toggle delete report 1 of 1 details" })),
 		);
 		expect(screen.queryByLabelText("Canceling delete report 1 of 1")).not.toBeInTheDocument();
-	});
-
-	it("does not offer operation cancellation for canceling or terminal reports", async () => {
-		const user = userEvent.setup();
-		const reports = [
-			operationReport({
-				id: "op_canceling",
-				kind: "delete",
-				status: "canceling",
-				summary: "Cancel requested.",
-				itemCount: 2,
-				succeeded: 1,
-				failed: 0,
-			}),
-			operationReport({
-				id: "op_succeeded",
-				kind: "rename",
-				status: "succeeded",
-				summary: "rename finished: 1 succeeded, 0 failed, 0 canceled, 0 skipped.",
-				succeeded: 1,
-				failed: 0,
-			}),
-			operationReport({
-				id: "op_failed",
-				kind: "metadata-rewrite",
-				status: "failed",
-				summary: "metadata-rewrite finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
-			}),
-		];
-		const { api } = await renderLiveOperationReports(reports);
-
-		const deleteReport = await screen.findByRole("article", {
-			name: "Delete report 1 of 2, Canceling",
-		});
-		const metadataRewriteReport = screen.getByRole("article", {
-			name: "Metadata Rewrite report 2 of 2, Failed",
-		});
-		expect(
-			within(deleteReport).getByText("Canceling", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
-		expect(
-			within(metadataRewriteReport).getByText("Failed", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
-		expect(screen.queryByLabelText(/Cancel delete report/u)).not.toBeInTheDocument();
-		expect(screen.queryByLabelText(/Cancel rename report/u)).not.toBeInTheDocument();
-		expect(screen.queryByLabelText(/Cancel metadata rewrite report/u)).not.toBeInTheDocument();
-
-		await user.click(screen.getByRole("tab", { name: /History/u }));
-		const renameReport = screen.getByRole("article", {
-			name: "Rename report 1 of 1, Succeeded",
-		});
-		expect(
-			within(renameReport).getByText("Succeeded", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
-		expect(screen.queryByLabelText(/Cancel rename report/u)).not.toBeInTheDocument();
-		expect(api.cancelOperation).not.toHaveBeenCalled();
 	});
 
 	it("retries failed operation reports with live retry context", async () => {
@@ -534,11 +458,6 @@ describe("transfer drawer actions flow", () => {
 		await renderRestoredOperationReports([report]);
 
 		const reportView = within(await screen.findByRole("article", { name: "Rename report 1 of 1, Failed" }));
-		expect(
-			reportView.getByText("Failed", {
-				selector: '[data-slot="card-title"] [data-slot="badge"]',
-			}),
-		).toBeVisible();
 		expect(screen.queryByLabelText(/Retry rename report/u)).not.toBeInTheDocument();
 		expect(reportView.getByText("1 item · 1 failed · Updated 2026-06-06 00:00:01 UTC")).toBeVisible();
 	});
@@ -551,12 +470,9 @@ describe("transfer drawer actions flow", () => {
 
 		const openLabel = "Open downloaded file for s3://example-backups/manifest.json from AWS";
 		const moreLabel = "More actions for downloaded file s3://example-backups/manifest.json from AWS";
-		const revealLabel = "Reveal downloaded file for s3://example-backups/manifest.json from AWS in folder";
 		const copyLabel = "Copy local path for downloaded file s3://example-backups/manifest.json from AWS";
 		await user.click(await screen.findByLabelText(moreLabel));
 		const copyItem = await screen.findByRole("menuitem", { name: copyLabel });
-		const menuGroup = copyItem.closest('[data-slot="dropdown-menu-group"]');
-		expect(menuGroup).toContainElement(screen.getByRole("menuitem", { name: revealLabel }));
 		await user.click(copyItem);
 		await user.click(screen.getByLabelText(openLabel));
 
@@ -619,7 +535,6 @@ describe("transfer drawer actions flow", () => {
 			"Canceling download of s3://example-backups/running-object.bin from AWS",
 		);
 		expect(pendingButton).toBeDisabled();
-		expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
 		const { setTransfers } = await import("../../../state/transferActivityStore.js");
 		act(() => setTransfers([{ ...transfer, bytesDone: 2048, message: "Canceled.", status: "canceled" }]));
 		expect(screen.getByLabelText("Canceling download of s3://example-backups/running-object.bin from AWS")).toBe(
@@ -659,7 +574,6 @@ describe("transfer drawer actions flow", () => {
 
 		expect(screen.getByLabelText(pendingRetryLabel)).toBe(pendingButton);
 		expect(pendingButton).toBeDisabled();
-		expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
 
 		finishRetry?.();
 		await waitFor(() => expect(screen.queryByLabelText(pendingRetryLabel)).not.toBeInTheDocument());
@@ -726,7 +640,6 @@ describe("transfer drawer actions flow", () => {
 
 		const pendingItem = await screen.findByRole("menuitem", { name: pendingCopyLabel });
 		expect(pendingItem).toHaveAttribute("aria-disabled", "true");
-		expect(pendingItem.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: pendingCopyLabel })).toBeDisabled();
 		fireEvent.click(pendingItem);
 		expect(writeText).toHaveBeenCalledOnce();

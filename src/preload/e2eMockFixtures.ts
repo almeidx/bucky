@@ -41,8 +41,6 @@ export interface E2eMockEnv {
 	BUCKY_E2E_LARGE_LIST?: string;
 	/** `1`: three importable profiles exist (AWS, rclone over HTTP, rclone without a secret). */
 	BUCKY_E2E_IMPORT_PROFILES?: string;
-	/** Milliseconds to hold each import scan. */
-	BUCKY_E2E_IMPORT_SCAN_DELAY_MS?: string;
 	/** `1`: the first import scan fails. */
 	BUCKY_E2E_IMPORT_SCAN_FAILURE_ONCE?: string;
 	/** Milliseconds to hold each profile import. */

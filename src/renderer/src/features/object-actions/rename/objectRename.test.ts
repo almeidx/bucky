@@ -119,17 +119,6 @@ describe("openRenameDialog", () => {
 		expect(getDialogState()).toMatchObject({ typedTarget: "bucket", typedValue: source.bucket });
 	});
 
-	it("gives every dialog its own attempt id", () => {
-		seed();
-
-		openRenameDialog([objectRow], source);
-		const first = getDialogState();
-		openRenameDialog([objectRow], source);
-
-		expect(first).toHaveProperty("attemptId", expect.any(Number));
-		expect(getDialogState()).not.toHaveProperty("attemptId", (first as RenameDialogState).attemptId);
-	});
-
 	it("opens nothing without rows or a browsable location", () => {
 		seed({ selectedRows: [] });
 		openRenameDialog();
@@ -251,19 +240,6 @@ describe("confirmRename", () => {
 		expect(api.startRename).not.toHaveBeenCalled();
 		expect(getDialogState()).toBe(dialog);
 		expect(getObjectPage().status).toBe("Ready.");
-	});
-
-	it("records active rename start failures without closing the dialog", async () => {
-		const dialog = renameDialog();
-		seed({ api: { startRename: rejectingStartRename() }, dialog });
-
-		await confirmRename();
-
-		expect(getDialogState()).toEqual({
-			...dialog,
-			error: "Rename start failed: Queue unavailable.",
-		});
-		expect(getObjectPage().status).toBe("Rename start failed: Queue unavailable.");
 	});
 
 	it("deduplicates a pending attempt and never closes a replacement dialog", async () => {

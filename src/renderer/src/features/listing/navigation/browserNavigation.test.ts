@@ -517,21 +517,11 @@ describe("browser navigation persistence", () => {
 });
 
 describe("browser history mouse navigation", () => {
-	function mouseEvent({
-		button,
-		onPreventDefault,
-		timeStamp = 0,
-	}: {
-		button: number;
-		onPreventDefault?: () => void;
-		timeStamp?: number;
-	}): HistoryMouseEvent {
+	function mouseEvent({ button, timeStamp = 0 }: { button: number; timeStamp?: number }): HistoryMouseEvent {
 		return {
 			button,
 			timeStamp,
-			preventDefault: vi.fn<HistoryMouseEvent["preventDefault"]>(() => {
-				onPreventDefault?.();
-			}),
+			preventDefault: vi.fn<HistoryMouseEvent["preventDefault"]>(),
 		};
 	}
 
@@ -591,31 +581,6 @@ describe("browser history mouse navigation", () => {
 		expect(navigatedPrefixes(api)).toEqual([]);
 	});
 
-	it("prevents default before cleanup gating history mouse navigation", async () => {
-		const api = setupHistory();
-		const order: string[] = [];
-		const overlay = document.createElement("div");
-		overlay.setAttribute("data-preview-overlay", "");
-		document.body.append(overlay);
-		onTestFinished(() => overlay.remove());
-		const querySelector = document.querySelector.bind(document);
-		const overlayCheck = vi.spyOn(document, "querySelector").mockImplementation((selectors: string) => {
-			order.push("ignore-check");
-			return querySelector(selectors);
-		});
-
-		await press(mouseEvent({ button: 3, timeStamp: 1_000, onPreventDefault: () => order.push("prevent") }));
-
-		expect(order).toEqual(["prevent", "ignore-check"]);
-		expect(navigatedPrefixes(api)).toEqual([]);
-
-		overlayCheck.mockRestore();
-		overlay.remove();
-		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
-
-		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
-	});
-
 	it("ignores history mouse navigation while modal or overlay surfaces are active", async () => {
 		const api = setupHistory();
 		const overlay = document.createElement("div");
@@ -658,16 +623,6 @@ describe("browser history mouse navigation", () => {
 		setDialog({ kind: "none" });
 		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
 
-		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
-	});
-
-	it("navigates back for the back history mouse button", async () => {
-		const api = setupHistory();
-		const event = mouseEvent({ button: 3, timeStamp: 1_000 });
-
-		await press(event);
-
-		expect(event.preventDefault).toHaveBeenCalledOnce();
 		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
 	});
 

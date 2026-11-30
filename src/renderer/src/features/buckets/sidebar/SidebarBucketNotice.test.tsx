@@ -29,7 +29,6 @@ describe("SidebarBucketNotice", () => {
 		const notice = screen.getByRole("status");
 		expect(notice).toHaveTextContent("Loading buckets.");
 		expect(notice).toHaveClass("sr-only");
-		expect(notice).not.toHaveAttribute("data-slot", "alert");
 		expect(notice.querySelector('[data-slot="spinner"]')).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Retry bucket refresh" })).not.toBeInTheDocument();
 	});
@@ -76,16 +75,9 @@ describe("SidebarBucketNotice", () => {
 		);
 
 		const notice = screen.getByRole("alert");
-		expect(within(notice).getByText("Bucket discovery failed")).toHaveAttribute("data-slot", "alert-title");
-		expect(within(notice).getByText("Bucket discovery denied.").parentElement).toHaveAttribute(
-			"data-slot",
-			"alert-description",
-		);
+		expect(within(notice).getByText("Bucket discovery failed")).toBeInTheDocument();
+		expect(within(notice).getByText("Bucket discovery denied.")).toBeInTheDocument();
 		expect(within(notice).getByText(/ListBuckets is unavailable/u)).toBeInTheDocument();
-		expect(within(notice).getByText("Bucket discovery denied.").parentElement).toHaveClass(
-			"break-words",
-			"[overflow-wrap:anywhere]",
-		);
 
 		await user.click(within(notice).getByRole("button", { name: "Edit connection" }));
 		expect(getDialogState()).toEqual({
@@ -95,7 +87,6 @@ describe("SidebarBucketNotice", () => {
 		});
 
 		const retry = within(notice).getByRole("button", { name: "Retry bucket refresh" });
-		expect(retry).toHaveAttribute("data-slot", "button");
 		await user.click(retry);
 
 		expect(api.listBuckets).toHaveBeenCalledExactlyOnceWith(activeConnection.id);

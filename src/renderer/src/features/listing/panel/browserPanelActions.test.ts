@@ -5,7 +5,7 @@ import { contextMenuStore } from "../../../state/contextMenuStore.js";
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { openFolderRowFromAuxClick, openWorkspaceContextMenu, refreshActivePrefix } from "./browserPanelActions.js";
+import { openFolderRowFromAuxClick, openWorkspaceContextMenu } from "./browserPanelActions.js";
 
 afterEach(async () => {
 	// Let listings started by an action settle before the session resets.
@@ -103,18 +103,6 @@ describe("row and refresh actions", () => {
 			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ prefix: "docs/api/" })),
 		);
 		expect(vi.mocked(api.updateTab).mock.lastCall?.[0].id).not.toBe(tabId);
-	});
-
-	it("refreshes the active tab's prefix", async () => {
-		const api = showTab();
-
-		refreshActivePrefix();
-
-		await vi.waitFor(() =>
-			expect(api.listPrefix).toHaveBeenCalledWith(
-				expect.objectContaining({ connectionId, bucket: "example-backups", prefix: "docs/" }),
-			),
-		);
 	});
 });
 

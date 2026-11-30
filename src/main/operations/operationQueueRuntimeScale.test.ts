@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OperationDetail, UploadRequest } from "../../shared/types.js";
 import { OperationReportArchive } from "../reports/operationReportArchive.js";
-import { normalizeOperationReport } from "../reports/reportPersistence.js";
 import { partialFileIdentity } from "../storage/ownedPartialFile.js";
 import { OperationQueueRuntime } from "./operationQueueRuntime.js";
 import {
@@ -67,13 +66,6 @@ describe("operation queue resource bounds", () => {
 			expect(report.details.length).toBeLessThanOrEqual(20);
 		}
 		expect(runtime.transferByteProgress(report.id, "upload")).toEqual({ done: 25_000, total: 50_000 });
-		// Old rows are no longer consulted to calculate byte progress.
-		const reads = vi.fn<() => number>(() => {
-			throw new Error("Historical scan");
-		});
-		Object.defineProperty(runtime.transfers.at(-1)!, "bytesDone", { get: reads });
-		expect(runtime.transferByteProgress(report.id, "upload")).toEqual({ done: 25_000, total: 50_000 });
-		expect(reads).not.toHaveBeenCalled();
 		runtime.finishReport(report);
 		expect(report).toMatchObject({
 			itemCount: 5_000,
@@ -85,13 +77,6 @@ describe("operation queue resource bounds", () => {
 			detailsArchived: true,
 		});
 		expect(report.summary).toContain("1250 skipped");
-		const normalized = normalizeOperationReport(report, { preserveRetryable: true });
-		expect(normalized).toMatchObject({
-			itemCount: 5_000,
-			failed: 1_250,
-			retryable: true,
-			detailsArchived: true,
-		});
 		let count = 0;
 		for await (const detail of runtime.reportDetails(report.id)) {
 			expect(detail.key).toBe(`key-${count++}`);

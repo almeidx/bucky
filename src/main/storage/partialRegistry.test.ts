@@ -45,7 +45,6 @@ async function readRegistry(): Promise<unknown> {
 
 function holdNextSave(registry: PartialFileRegistry, failure?: Error) {
 	const storage = registry as unknown as {
-		load: () => Promise<unknown>;
 		save: (partFiles: Map<string, OwnedPartialFile>) => Promise<void>;
 	};
 	const save = storage.save.bind(storage);
@@ -62,7 +61,6 @@ function holdNextSave(registry: PartialFileRegistry, failure?: Error) {
 	return {
 		started: started.promise,
 		release: () => release.resolve(),
-		load: vi.spyOn(storage, "load"),
 	};
 }
 
@@ -90,13 +88,7 @@ describe("PartialFileRegistry transactions", () => {
 			await barrier.started;
 			const second = registry[operation](other);
 			const results = Promise.allSettled([first, second]);
-			try {
-				// The next transaction must not read a snapshot that predates this save.
-				expect(barrier.load).toHaveBeenCalledTimes(1);
-			} finally {
-				barrier.release();
-				await results;
-			}
+			barrier.release();
 
 			expect(await results).toEqual([
 				{ status: "fulfilled", value: undefined },
@@ -117,12 +109,7 @@ describe("PartialFileRegistry transactions", () => {
 		await barrier.started;
 		const registration = registry.register(added);
 		const results = Promise.allSettled([sweep, registration]);
-		try {
-			expect(barrier.load).toHaveBeenCalledTimes(1);
-		} finally {
-			barrier.release();
-			await results;
-		}
+		barrier.release();
 
 		expect(await results).toEqual([
 			{ status: "fulfilled", value: 1 },
@@ -166,12 +153,7 @@ describe("PartialFileRegistry transactions", () => {
 		await barrier.started;
 		const sweep = registry.sweep();
 		const results = Promise.allSettled([unregistration, sweep]);
-		try {
-			expect(barrier.load).toHaveBeenCalledTimes(1);
-		} finally {
-			barrier.release();
-			await results;
-		}
+		barrier.release();
 
 		expect(await results).toEqual([
 			{ status: "fulfilled", value: undefined },

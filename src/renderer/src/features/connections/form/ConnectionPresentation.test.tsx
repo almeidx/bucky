@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { Dialog } from "#components/ui/dialog";
 import type { ConnectionMetadata } from "../../../../../shared/types.js";
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
-import { ConnectionFieldError } from "./ConnectionFieldError.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
 import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
@@ -133,13 +132,6 @@ describe("connection presentation", () => {
 		);
 	});
 
-	it("renders field validation through the shared field error", () => {
-		render(<ConnectionFieldError errors={["Endpoint is required."]} id="endpoint-error" />);
-
-		expect(screen.getByRole("alert")).toHaveAttribute("data-slot", "field-error");
-		expect(screen.getByRole("alert")).toHaveAttribute("id", "endpoint-error");
-	});
-
 	it("exposes connection-test progress while replacing the action icon with a spinner", () => {
 		render(
 			<Dialog defaultOpen>
@@ -161,7 +153,7 @@ describe("connection presentation", () => {
 		const save = screen.getByRole("button", { name: "Saving connection" });
 		expect(save).toBeDisabled();
 		expect(save).toHaveTextContent("Saving");
-		expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+		expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Remove connection" })).toBeDisabled();
 	});

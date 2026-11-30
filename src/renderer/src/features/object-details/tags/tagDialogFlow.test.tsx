@@ -32,14 +32,9 @@ describe("tag dialog flow", () => {
 		);
 		expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
 		expect(screen.getByRole("heading", { name: "Edit tags" })).toBeInTheDocument();
-		expect(screen.getByText("Object").parentElement).toHaveTextContent("manifest.json");
-		expect(screen.getByText("One per line as key=value. Empty values are allowed.")).toHaveAttribute(
-			"id",
-			"object-tags-description",
-		);
-		expect(screen.getByRole("textbox", { name: "Tags" })).toHaveAttribute(
-			"aria-describedby",
-			"object-tags-description",
+		expect(within(screen.getByRole("dialog", { name: "Edit tags" })).getByText("manifest.json")).toBeInTheDocument();
+		expect(screen.getByRole("textbox", { name: "Tags" })).toHaveAccessibleDescription(
+			"One per line as key=value. Empty values are allowed.",
 		);
 		expect(screen.getByLabelText("Save Tags")).toBeDisabled();
 

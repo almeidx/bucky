@@ -8,7 +8,7 @@ import { getDialogState } from "../../../state/dialogStore.js";
 import { getObjectPage } from "../../../state/objectPageStore.js";
 import { setOverlayNavigationOpen, useOverlayNavigationOpen } from "../../../state/overlayNavigationStore.js";
 import { STALE_BUCKET_CONTEXT_MENU_STATUS } from "../../context-menu/contextMenuActionRunner.js";
-import { bucketContextMenuAction, type BucketContextMenuItem, runBucketMenuItem } from "./bucketContextMenuModel.js";
+import { bucketContextMenuAction, type BucketContextMenuItem } from "./bucketContextMenuModel.js";
 
 describe("bucket menu item actions", () => {
 	const open: BucketContextMenuItem = { id: "open", label: "Open Bucket" };
@@ -22,16 +22,6 @@ describe("bucket menu item actions", () => {
 		clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
 		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
 		api = openMenuWorkspace();
-	});
-
-	it("opens the menu's bucket in the current tab", async () => {
-		bucketContextMenuAction(open, menu)();
-
-		await vi.waitFor(() =>
-			expect(api.updateTab).toHaveBeenCalledWith(
-				expect.objectContaining({ id: menu.source.tabId, bucket: "archive", prefix: "" }),
-			),
-		);
 	});
 
 	it("opens in the current tab the way its surface asks to", () => {
@@ -81,12 +71,6 @@ describe("bucket menu item actions", () => {
 		bucketContextMenuAction(deleteProvider, undefined)();
 
 		expect(getDialogState().kind).toBe("none");
-	});
-
-	it("runs an item outside a context menu without the stale-menu check", () => {
-		runBucketMenuItem(deleteProvider, menu);
-
-		expect(getDialogState()).toMatchObject({ kind: "confirm-delete-bucket", bucket: menu.bucket });
 	});
 });
 

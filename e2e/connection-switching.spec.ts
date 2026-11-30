@@ -17,7 +17,6 @@ test("switches connections from the palette and narrow Navigation without losing
 	await expect(palette.getByRole("button", { name: "Close dialog" })).toBeVisible();
 	const currentConnection = palette.getByRole("option", { name: e2eConnectionName });
 	await expect(currentConnection).toHaveAttribute("aria-current", "true");
-	await expect(currentConnection).toHaveAttribute("data-checked", "true");
 	await expect(currentConnection).toHaveAccessibleDescription(`AWS S3 · us-east-1 · ${e2eMaskedAccessKeyId}`);
 	await currentConnection.click();
 

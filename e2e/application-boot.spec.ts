@@ -51,8 +51,6 @@ test("restores the Electron shell from an accessible, stable loading scaffold", 
 		}
 		window.webContents.send(channel);
 	}, E2E_BOOT_RELEASE_CHANNEL);
-	const shell = page.locator('[data-slot="sidebar-wrapper"].app-shell');
-	await expect(shell).toBeVisible();
 	await expect(loadingStatus).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Toggle Sidebar" })).toBeVisible();
 	await expect(page.getByLabel("Object list")).toBeVisible();

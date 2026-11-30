@@ -78,13 +78,7 @@ test("polishes manual bucket entry across wide and narrow desktop flows", async 
 	await page.getByRole("option", { name: "Add Manual Bucket" }).click();
 	dialog = page.getByRole("dialog", { name: "Manual Bucket" });
 	await dialog.getByRole("button", { name: "Cancel" }).click();
-	expect(
-		await page.evaluate(() => ({
-			ariaLabel: document.activeElement?.getAttribute("aria-label"),
-			id: document.activeElement?.id,
-			tag: document.activeElement?.tagName,
-		})),
-	).toEqual({ ariaLabel: "Path or S3 URI", id: "workspace-path", tag: "INPUT" });
+	await expect(pathInput).toBeFocused();
 
 	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 	await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");

@@ -17,7 +17,6 @@ test("confirms remote bucket deletion across wide and narrow windows", async ({ 
 	const menu = page.getByRole("menu");
 	const deleteBucket = menu.getByRole("menuitem", { name: "Delete Bucket" });
 	await expect(deleteBucket).toBeVisible();
-	await expect(deleteBucket).toHaveAttribute("data-variant", "destructive");
 	await deleteBucket.click();
 
 	const dialog = page.getByRole("alertdialog", { name: "Delete Bucket" });
@@ -48,7 +47,6 @@ test("confirms remote bucket deletion across wide and narrow windows", async ({ 
 	await compactActions.click();
 	const compactDelete = page.getByRole("menuitem", { name: "Delete Bucket" });
 	await expect(compactDelete).toBeVisible();
-	await expect(compactDelete).toHaveCSS("white-space", "nowrap");
 	expect((await compactDelete.boundingBox())?.height).toBeLessThanOrEqual(36);
 	await compactDelete.click();
 	await expect(dialog).toBeVisible();

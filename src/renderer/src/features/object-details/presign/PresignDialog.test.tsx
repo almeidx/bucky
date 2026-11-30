@@ -22,8 +22,6 @@ describe("PresignDialog", () => {
 			act(() => setDialog({ ...dialog, requestRevision, result: { expiresInSeconds: 120, url, warnings: [] } }));
 		const api = renderDialog(dialog);
 
-		expect(screen.getByText("Expiration seconds")).toHaveAttribute("for", "presign-expiration-seconds");
-		expect(screen.getByText("Download filename")).toHaveAttribute("for", "presign-download-filename");
 		expect(screen.getByText("example-backups")).toBeInTheDocument();
 		expect(screen.getByText("reports/manifest.json")).toBeInTheDocument();
 		let resultStatus = screen.getByRole("status", { name: "Presigned URL status" });

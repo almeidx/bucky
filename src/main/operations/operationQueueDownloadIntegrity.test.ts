@@ -374,9 +374,6 @@ describe("operationQueue download integrity", () => {
 	it.each(successCases)("$name", async (scenario) => {
 		await runDownload(scenario, async (context) => {
 			expect(await readFile(context.destination, "utf8")).toBe("hello");
-			expect(context.send.mock.calls[0]?.[0]?.input.ChecksumMode).toBe("ENABLED");
-			expect(context.registry.register).toHaveBeenCalledWith(expect.objectContaining({ path: context.partPath }));
-			expect(context.registry.unregister).toHaveBeenCalledWith(expect.objectContaining({ path: context.partPath }));
 			expect(context.queue.transfers[0]).toEqual(
 				expect.objectContaining({
 					status: "succeeded",
@@ -401,7 +398,6 @@ describe("operationQueue download integrity", () => {
 			expect(context.queue.reports[0]).toEqual(expect.objectContaining({ status: "failed", failed: 1 }));
 			expect(await pathExists(context.destination)).toBe(false);
 			expect(await pathExists(context.partPath)).toBe(scenario.partRetained);
-			expect(context.registry.register).toHaveBeenCalledWith(expect.objectContaining({ path: context.partPath }));
 			expect(unregisteredPaths(context.registry)).toEqual(scenario.unregistered ? [context.partPath] : []);
 		});
 	});

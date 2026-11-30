@@ -52,9 +52,7 @@ describe("object operation dialog preview flow", () => {
 
 		const warning = screen
 			.getByText(/Overwrite policy may replace existing destination objects/u)
-			.closest('[data-slot="alert"]');
-		expect(warning).toBeInstanceOf(HTMLElement);
-		expect(warning).toHaveAttribute("role", "alert");
+			.closest('[role="alert"]');
 		const warningView = within(warning as HTMLElement);
 		expect(warningView.getByText("archive/object-1.txt")).toBeInTheDocument();
 		expect(warningView.getByText("archive/object-2.txt")).toBeInTheDocument();

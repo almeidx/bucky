@@ -64,8 +64,6 @@ describe("diagnostics verbose logging flow", () => {
 			expect(await screen.findByText("File logging includes warnings only.")).toBeInTheDocument();
 
 			const verboseLogging = screen.getByRole("switch", { name: "Verbose logging" });
-			expect(verboseLogging).toHaveAttribute("data-slot", "switch");
-			expect(verboseLogging.closest('[data-slot="field"]')).toHaveAttribute("data-orientation", "horizontal");
 			await user.click(verboseLogging);
 
 			expect(api.setVerboseLogging).toHaveBeenCalledWith(true);

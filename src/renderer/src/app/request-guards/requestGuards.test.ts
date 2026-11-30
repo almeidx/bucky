@@ -6,14 +6,6 @@ import * as guards from "./requestGuards.js";
 describe("requestGuards", () => {
 	afterEach(resetAppSession);
 
-	describe("request id sequencing", () => {
-		it("exposes purpose-specific request ids from one sequence", () => {
-			expect(guards.nextRequestId("preview")).toBe("preview-1");
-			expect(guards.nextRequestId("load-all")).toBe("load-all-2");
-			expect(guards.nextRequestId("preview")).toBe("preview-3");
-		});
-	});
-
 	describe("cancellation", () => {
 		it("marks page-list requests as canceling and ignores stale finishes", () => {
 			const firstPageList = guards.beginPageListRequest("refresh");

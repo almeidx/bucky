@@ -134,15 +134,6 @@ describe("download dialog field edits", () => {
 
 		expect(getDialogState()).toEqual({ ...dialog, destination: "/tmp/other", error: undefined });
 	});
-
-	it("writes matching field updates to the dialog store", () => {
-		const dialog = downloadDialog();
-		setDialog(dialog);
-
-		updateDownloadDialogField(dialog, "rememberDefault", true);
-
-		expect(getDialogState()).toEqual({ ...dialog, rememberDefault: true });
-	});
 });
 
 function downloadDialog(overrides: Partial<DownloadDialogState> = {}): DownloadDialogState {

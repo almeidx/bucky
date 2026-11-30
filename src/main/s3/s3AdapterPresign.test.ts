@@ -22,18 +22,11 @@ describe("S3Adapter presign", () => {
 				bucket: "bucket",
 				key: "manifest.json",
 				expiresInSeconds: 10_000,
-				filename: 'résumé"\nreport.json',
 			});
 
 			expect(result.url).toBe("https://signed.example.test");
 			expect(result.expiresInSeconds).toBe(60);
-			expect(result.warnings.length).toBeGreaterThan(0);
-			expect(awsMock.signedUrl.mock.calls[0]?.[1]?.input).toEqual(
-				expect.objectContaining({
-					ResponseContentDisposition:
-						'attachment; filename="r_sum_\\"_report.json"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9%22_report.json',
-				}),
-			);
+			expect(result.warnings).toContain("Expiry was clamped to 1m.");
 		} finally {
 			vi.useRealTimers();
 		}

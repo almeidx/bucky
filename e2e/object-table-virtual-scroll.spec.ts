@@ -41,7 +41,6 @@ test("virtualized object table scrolls a large mock listing without React flushS
 	expect(metrics.renderedRows).toBeGreaterThan(8);
 	expect(metrics.renderedRows).toBeLessThan(MAX_RENDERED_ROWS);
 	expect(metrics.lastIndex).toBeLessThan(e2eLargeListRowCount);
-	expect(metrics.paddingRows).toBeGreaterThanOrEqual(1);
 	expect(metrics.scrollTop).toBeGreaterThan(0);
 
 	expect(consoleMessages.filter(isFlushSyncWarning)).toEqual([]);
@@ -135,7 +134,6 @@ async function objectTableMetrics(objectTable: Locator): Promise<{
 	clientHeight: number;
 	firstIndex: number;
 	lastIndex: number;
-	paddingRows: number;
 	renderedRows: number;
 	scrollHeight: number;
 	scrollTop: number;
@@ -147,7 +145,6 @@ async function objectTableMetrics(objectTable: Locator): Promise<{
 			clientHeight: element.clientHeight,
 			firstIndex: indexes.length > 0 ? Math.min(...indexes) : -1,
 			lastIndex: indexes.length > 0 ? Math.max(...indexes) : -1,
-			paddingRows: element.querySelectorAll(".virtual-padding-row").length,
 			renderedRows: rows.length,
 			scrollHeight: element.scrollHeight,
 			scrollTop: element.scrollTop,

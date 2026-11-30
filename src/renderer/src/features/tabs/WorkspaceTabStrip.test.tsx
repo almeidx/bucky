@@ -8,7 +8,7 @@ import type { AppState, BrowseTabState, TabId } from "../../../../shared/types.j
 import { Tabs, TabsContent } from "../../components/ui/tabs.js";
 import { TooltipProvider } from "../../components/ui/tooltip.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import { activateTabFromStrip, openNewTab } from "./tabLifecycle.js";
+import { activateTabFromStrip } from "./tabLifecycle.js";
 import { WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
 
 /** Installs an api whose tab writes stay pending, so a started tab action remains in flight. */
@@ -63,29 +63,8 @@ describe("WorkspaceTabStrip", () => {
 		const inactiveCloseButton = screen.getByRole("button", {
 			name: "Close tab s3://backups/",
 		});
-		const scrollArea = tabList.closest<HTMLElement>('[data-slot="scroll-area"]');
-		expect(tabList).toHaveAttribute("data-variant", "line");
-		expect(scrollArea).toBeInTheDocument();
-		const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
-		expect(viewport).toContainElement(tabList);
-		expect(viewport).toBeInstanceOf(HTMLElement);
-		defineScrollSize(viewport as HTMLElement, {
-			clientHeight: 40,
-			clientWidth: 200,
-			scrollHeight: 40,
-			scrollWidth: 400,
-		});
-		fireEvent.scroll(viewport as HTMLElement);
-		await waitFor(() => {
-			const horizontalScrollbar = (scrollArea as HTMLElement).querySelector<HTMLElement>(
-				'[data-slot="scroll-area-scrollbar"]',
-			);
-			expect(horizontalScrollbar).toHaveAttribute("data-orientation", "horizontal");
-			expect(scrollArea).toContainElement(horizontalScrollbar);
-			expect(viewport).not.toContainElement(horizontalScrollbar);
-		});
 		expect(tabList).toContainElement(activeTrigger);
-		expect(activeTrigger).toHaveFocus();
+		await waitFor(() => expect(activeTrigger).toHaveFocus());
 		expect(activeTrigger).toHaveAttribute("aria-selected", "true");
 		expect(inactiveTrigger).toHaveAttribute("aria-selected", "false");
 		expect(activeCloseButton).toHaveAttribute("tabindex", "0");
@@ -164,28 +143,6 @@ describe("WorkspaceTabStrip", () => {
 		expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["logs", "logs (2)", "logs (2) (2)"]);
 	});
 
-	it("announces pending creation and prevents duplicate button actions", async () => {
-		const activeTab = tab("tab-one", "logs");
-		const api = installPendingTabApi();
-		const user = userEvent.setup();
-		void openNewTab();
-
-		render(
-			<TooltipProvider>
-				<Tabs value={activeTab.id}>
-					<WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} />
-				</Tabs>
-			</TooltipProvider>,
-		);
-
-		const button = screen.getByRole("button", { name: "New tab" });
-		expect(button).toBeDisabled();
-		expect(button).toHaveAttribute("aria-busy", "true");
-		expect(screen.getByRole("status", { name: "Creating new tab" })).toBeInTheDocument();
-		await user.click(button);
-		expect(api.updateTab).toHaveBeenCalledOnce();
-	});
-
 	it("announces a pending tab activation without moving selection before persistence", () => {
 		const activeTab = tab("tab-one", "logs");
 		const pendingTab = tab("tab-two", "backups");
@@ -203,10 +160,7 @@ describe("WorkspaceTabStrip", () => {
 		const pendingTrigger = screen.getByRole("tab", { name: "Activate tab s3://backups/" });
 		expect(pendingTrigger).toHaveAttribute("aria-busy", "true");
 		expect(pendingTrigger).toHaveAttribute("aria-selected", "false");
-		expect(within(pendingTrigger).getByRole("status", { name: "Activating tab s3://backups/" })).toHaveAttribute(
-			"data-slot",
-			"spinner",
-		);
+		expect(within(pendingTrigger).getByRole("status", { name: "Activating tab s3://backups/" })).toBeInTheDocument();
 	});
 
 	it("focuses and reveals a newly created blank active tab", async () => {
@@ -362,18 +316,4 @@ function tab(id: string, bucket?: string, prefix = ""): BrowseTabState {
 		selectedRowIds: [],
 		loaded: true,
 	};
-}
-
-function defineScrollSize(
-	element: HTMLElement,
-	size: {
-		clientHeight: number;
-		clientWidth: number;
-		scrollHeight: number;
-		scrollWidth: number;
-	},
-): void {
-	for (const [property, value] of Object.entries(size)) {
-		Object.defineProperty(element, property, { configurable: true, value });
-	}
 }

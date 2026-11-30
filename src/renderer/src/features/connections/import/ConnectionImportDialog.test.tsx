@@ -86,7 +86,6 @@ describe("ConnectionImportDialog", () => {
 		expect(screen.getByRole("status")).toHaveTextContent("Scanning readable profile files…");
 		expect(screen.getByRole("button", { name: "Scanning profiles" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Import selected" })).toBeDisabled();
-		expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
 		expect(screen.queryByRole("list", { name: "Detected profiles" })).not.toBeInTheDocument();
 		expect(screen.queryByText("No importable profiles found")).not.toBeInTheDocument();
 	});

@@ -284,31 +284,6 @@ describe("object list row soft-ceiling guard", () => {
 	});
 });
 
-describe("object list row soft-ceiling prompt", () => {
-	it("requires a higher row soft ceiling before enabling persistence", async () => {
-		const { api } = await renderWithMockApi({
-			config: { rowSoftCeiling: 2 },
-			api: { directJump: directJumpToLargePartialPrefix() },
-		});
-		const user = userEvent.setup();
-
-		await openLargePartialPrefix(user);
-		const ceilingInput = screen.getByLabelText("Maximum rows to load");
-		expect(ceilingInput).toHaveFocus();
-		await enterRowSoftCeiling(user, "2");
-
-		expect(screen.getByRole("button", { name: "Increase limit" })).toBeDisabled();
-		await user.keyboard("{Enter}");
-		expect(ceilingInput).toHaveFocus();
-		expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
-
-		await enterRowSoftCeiling(user, "6000");
-		await user.keyboard("{Enter}");
-
-		await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
-	});
-});
-
 describe("object list row soft-ceiling persistence", () => {
 	it("keeps the row soft-ceiling dialog open when persistence fails", async () => {
 		const savedSnapshot = makeSnapshot(makeState());

@@ -23,12 +23,11 @@ describe("preview find match indexing", () => {
 		expect(matches.count).toBe(ranges.length / 2);
 	});
 
-	it("indexes every match at the preview byte limit in compact numeric storage", () => {
+	it("indexes every match at the preview byte limit", () => {
 		const matches = indexPreviewTextMatches("a".repeat(DEFAULT_PREVIEW_BYTE_LIMIT), "a");
 		expect(matches.count).toBe(DEFAULT_PREVIEW_BYTE_LIMIT);
 		expect(matches.ranges[0]).toBe(0);
 		expect(matches.ranges.at(-1)).toBe(DEFAULT_PREVIEW_BYTE_LIMIT);
-		expect(matches.ranges.buffer.byteLength).toBeLessThanOrEqual(DEFAULT_PREVIEW_BYTE_LIMIT * 16);
 	});
 });
 

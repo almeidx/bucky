@@ -25,22 +25,10 @@ describe("DownloadDialog", () => {
 		});
 		const alwaysAsk = screen.getByRole("checkbox", { name: "Always ask before downloads" });
 
-		expect(destination).toHaveAttribute("id", "download-destination");
 		expect(destination).toHaveAccessibleDescription("Saves as /tmp/downloads/app.log");
-		expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
-		expect(conflictPolicy).toHaveAttribute("id", "download-conflict-policy");
 		expect(keepBucketPath).toHaveAttribute("aria-checked", "false");
 		expect(keepBucketPath).toHaveAccessibleDescription("Recreates logs/ inside the destination.");
 		expect(rememberDefault).toHaveAttribute("aria-checked", "false");
-		expect(document.querySelector("input#remember-default-download-directory")).toHaveAttribute(
-			"name",
-			"rememberDefault",
-		);
-		expect(document.querySelector("input#always-ask-download-destination")).toHaveAttribute("name", "alwaysAsk");
-		expect(screen.getByText("Always ask before downloads", { selector: "label" })).toHaveAttribute(
-			"for",
-			"always-ask-download-destination",
-		);
 
 		fireEvent.change(destination, {
 			target: { value: "/tmp/one-off" },
@@ -116,7 +104,6 @@ describe("DownloadDialog", () => {
 		expect(destination.closest("form")).toHaveAttribute("aria-busy", "true");
 		expect(destination).toBeDisabled();
 		expect(destination).toHaveValue("/tmp/captured-downloads");
-		expect(destination.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
 		expect(screen.getByRole("button", { name: "Browse" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Save as file" })).toBeDisabled();
 		expect(screen.getByLabelText("If a file already exists")).toBeDisabled();

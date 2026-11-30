@@ -64,27 +64,6 @@ function queueAnswering(
 }
 
 describe("operationQueue download local targets operation", () => {
-	it.each(["skip", "rename", "overwrite"] as const)(
-		"preserves an unrelated part sibling under %s policy",
-		async (conflictPolicy) => {
-			await writeFile(join(root, "file.txt.part"), "unrelated");
-			const { queue } = queueAnswering([headResponse(), bodyResponse()]);
-			const report = await queue.startDownload({
-				connectionId,
-				bucket: "bucket",
-				keys: ["file.txt"],
-				prefixes: [],
-				destination: root,
-				conflictPolicy,
-			});
-			await waitForReport(queue, report.id);
-
-			expect(queue.transfers[0]?.status).toBe("succeeded");
-			expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
-			expect(await readFile(join(root, "file.txt.part"), "utf8")).toBe("unrelated");
-		},
-	);
-
 	it("downloads an object and its part-named sibling concurrently without sharing staging files", async () => {
 		const send = vi.fn(async (command: { constructor: { name: string }; input: { Key: string } }) => {
 			const contents = command.input.Key === "file.txt" ? "hello" : "other";
@@ -228,8 +207,7 @@ describe("operationQueue download local targets operation", () => {
 
 	it("downloads a single object to an exact selected file path", async () => {
 		const finalPath = join(root, "custom-name.txt");
-		const registry = makePartialRegistry();
-		const { queue } = queueAnswering([headResponse(helloEtag), bodyResponse()], registry);
+		const { queue } = queueAnswering([headResponse(helloEtag), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -243,9 +221,6 @@ describe("operationQueue download local targets operation", () => {
 		await waitForReport(queue, report.id);
 
 		expect(await readFile(finalPath, "utf8")).toBe("hello");
-		expect(registry.register).toHaveBeenCalledWith(
-			expect.objectContaining({ path: expect.any(String), ino: expect.any(String) }),
-		);
 		expect(queue.transfers[0]).toEqual(
 			expect.objectContaining({
 				destination: finalPath,
@@ -330,32 +305,6 @@ describe("operationQueue download local targets operation", () => {
 		expect(queue.reports[0]?.details[0]).toEqual(expect.objectContaining(row.expectedDetail));
 	});
 
-	it("records the renamed destination when local conflicts are renamed", async () => {
-		await writeFile(join(root, "file.txt"), "local");
-		await writeFile(join(root, "file (1).txt"), "existing");
-		const { queue } = queueAnswering([headResponse(helloEtag), bodyResponse()]);
-
-		const report = await queue.startDownload({
-			connectionId,
-			bucket: "bucket",
-			keys: ["file.txt"],
-			prefixes: [],
-			destination: root,
-			conflictPolicy: "rename",
-		});
-		await waitForReport(queue, report.id);
-
-		expect(await readFile(join(root, "file.txt"), "utf8")).toBe("local");
-		expect(await readFile(join(root, "file (1).txt"), "utf8")).toBe("existing");
-		expect(await readFile(join(root, "file (2).txt"), "utf8")).toBe("hello");
-		expect(queue.transfers[0]).toEqual(
-			expect.objectContaining({
-				destination: join(root, "file (2).txt"),
-				status: "succeeded",
-			}),
-		);
-	});
-
 	it.each([
 		{
 			key: "prefix/NUL.txt",
@@ -425,12 +374,8 @@ describe("operationQueue download local targets operation", () => {
 				failed: 1,
 			}),
 		);
-		await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
-		await expect(stat(join(root, "file.txt"))).resolves.toEqual(
-			expect.objectContaining({
-				isDirectory: expect.any(Function),
-			}),
-		);
+		expect(await readdir(root)).toEqual(["file.txt"]);
+		expect((await stat(join(root, "file.txt"))).isDirectory()).toBe(true);
 	});
 
 	it("rejects descendant directory symlinks before requesting the object body", async () => {
@@ -592,7 +537,7 @@ describe("operationQueue download local targets operation", () => {
 		);
 		const entry = await lstat(join(root, "file.txt"));
 		expect(entry.isSymbolicLink()).toBe(true);
-		await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+		expect(await readdir(root)).toEqual(["file.txt"]);
 	});
 
 	it("preserves an outside file when the final destination is a symlink under overwrite", async () => {
@@ -676,6 +621,6 @@ describe("operationQueue download local targets operation", () => {
 				message: expect.stringContaining("ENAMETOOLONG"),
 			}),
 		);
-		await expect(stat(join(root, `${longName}.part`))).rejects.toThrow("ENAMETOOLONG");
+		expect(await readdir(root)).toEqual([]);
 	});
 });

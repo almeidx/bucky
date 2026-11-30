@@ -109,8 +109,6 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
 		await rememberDefaultDownloadDirectory.uncheck();
 		await expect(rememberDefaultDownloadDirectory).not.toBeChecked();
 	}
-	const downloadCheckboxCount = await downloadDialog.locator("[data-slot='checkbox']").count();
-	expect(downloadCheckboxCount).toBeGreaterThanOrEqual(1);
 	await downloadDialog.getByLabel("Start download").click();
 
 	const downloadReport = page.getByRole("article", {
@@ -245,7 +243,6 @@ async function expectMetadataRewriteDialogLayout(dialog: Locator): Promise<void>
 		return {
 			clientHeight: element.clientHeight,
 			clientWidth: element.clientWidth,
-			inputCount: element.querySelectorAll("input").length,
 			scrollHeight: element.scrollHeight,
 			scrollWidth: element.scrollWidth,
 			textareaHeight: Math.round(textarea.getBoundingClientRect().height),
@@ -254,7 +251,6 @@ async function expectMetadataRewriteDialogLayout(dialog: Locator): Promise<void>
 	});
 	expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 	expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
-	expect(metrics.inputCount).toBe(4);
 	// Two metadata lines were typed in; the textarea must grow to hold them.
 	expect(metrics.textareaScrollHeight).toBeLessThanOrEqual(metrics.textareaHeight + 8);
 }

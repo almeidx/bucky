@@ -167,7 +167,7 @@ function isPressed(chord: Chord, event: KeyPress): boolean {
 		return false;
 	}
 	if (chord.key === "Space") {
-		return event.key === " " || event.key === "Spacebar";
+		return event.key === " ";
 	}
 	return chord.key.length === 1 ? event.key.toLowerCase() === chord.key.toLowerCase() : event.key === chord.key;
 }

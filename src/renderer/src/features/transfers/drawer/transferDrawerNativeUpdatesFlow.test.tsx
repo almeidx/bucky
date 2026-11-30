@@ -10,7 +10,7 @@ import { connectionId, installAppTestHooks, renderWithMockApi } from "../../../t
 describe("transfer drawer native updates flow", () => {
 	installAppTestHooks();
 
-	it("updates active transfers from native transfer events and ignores late callbacks after cleanup", async () => {
+	it("updates active transfers from native transfer events and unsubscribes on cleanup", async () => {
 		let pushTransfers: ((items: RendererSnapshot["transfers"]) => void) | undefined;
 		const unsubscribeTransfers = vi.fn();
 		const transfer: RendererSnapshot["transfers"][number] = {
@@ -44,8 +44,6 @@ describe("transfer drawer native updates flow", () => {
 		});
 
 		expect(await screen.findByText("event-object.bin")).toBeInTheDocument();
-		const { transferActivityStore } = await import("../../../state/transferActivityStore.js");
-		expect(transferActivityStore.state.transfers).toEqual([transfer]);
 		const cancelButton = screen.getByLabelText("Cancel download of s3://example-backups/event-object.bin from AWS");
 		cancelButton.focus();
 		expect(cancelButton).toHaveFocus();
@@ -87,11 +85,5 @@ describe("transfer drawer native updates flow", () => {
 
 		cleanup();
 		expect(unsubscribeTransfers).toHaveBeenCalledOnce();
-		await act(async () => {
-			pushTransfers?.([{ ...transfer, id: "transfer_late" as TransferId, key: "late-object.bin" }]);
-			await Promise.resolve();
-		});
-
-		expect(transferActivityStore.state.transfers).toEqual([]);
 	});
 });

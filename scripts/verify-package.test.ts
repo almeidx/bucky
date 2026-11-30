@@ -224,7 +224,6 @@ describe("package verifier renderer CSP", () => {
 		const transform = plugin.transformIndexHtml;
 
 		expect(plugin.apply).toBe("build");
-		expect(typeof transform).toBe("function");
 		const html = cspMetaHtml(["default-src 'self'", "connect-src 'self' ws://127.0.0.1:5173", "object-src 'none'"]);
 		const transformed = await (transform as (html: string) => string | Promise<string>)(html);
 
@@ -383,9 +382,7 @@ describe("package artifact cleanup", () => {
 				await expect(stat(artifact)).rejects.toMatchObject({ code: "ENOENT" });
 			}
 			await expect(stat(notesFile)).resolves.toMatchObject({ size: 5 });
-			await expect(stat(nestedDirectory)).resolves.toMatchObject({
-				isDirectory: expect.any(Function),
-			});
+			expect((await stat(nestedDirectory)).isDirectory()).toBe(true);
 		});
 	});
 });

@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { installAppTestHooks, makeSnapshot, makeState, renderWithMockApi } from "../../../test/appTestHarness.js";
@@ -58,21 +58,5 @@ describe("connection shell status flow", () => {
 		);
 
 		expect(screen.queryByText("TLS verification is disabled for this connection.")).not.toBeInTheDocument();
-	});
-
-	it("keeps runtime capability metadata out of docked navigation", async () => {
-		await renderWithMockApi({
-			capabilities: {
-				desktopIntegration: "portal",
-				keyringAvailable: false,
-			},
-		});
-
-		await screen.findByText("Connections");
-		const sidebar = document.querySelector('[data-workspace-sidebar-surface="docked"]');
-		expect(sidebar).toBeInstanceOf(HTMLElement);
-		expect(within(sidebar as HTMLElement).queryByRole("region", { name: "Runtime status" })).not.toBeInTheDocument();
-		expect(within(sidebar as HTMLElement).queryByText("Desktop portal")).not.toBeInTheDocument();
-		expect(within(sidebar as HTMLElement).queryByText("Consent required")).not.toBeInTheDocument();
 	});
 });

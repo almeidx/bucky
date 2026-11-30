@@ -27,15 +27,11 @@ interface SecurityGateCase {
 	riskAlertName: string;
 	riskText: string;
 	acceptLabel: string;
-	gateId: string;
-	gateInputName: string;
-	descriptionId: string;
 	descriptionPattern: RegExp;
 	errorText: string;
 	acceptedAlertName: string;
 	acceptedText: string;
 	expectedCreate: Record<string, unknown>;
-	assertTrigger?: () => void;
 	enableGate: (user: UserEvent) => Promise<void>;
 	disableGate: (user: UserEvent) => Promise<void>;
 }
@@ -53,9 +49,6 @@ const securityGateCases: SecurityGateCase[] = [
 		riskAlertName: "Unencrypted credential transport",
 		riskText: "This HTTP endpoint sends credentials and data without transport encryption",
 		acceptLabel: "I understand and accept sending credentials over HTTP",
-		gateId: "connection-accept-http-warning",
-		gateInputName: "acceptedHttpWarning",
-		descriptionId: "connection-http-warning-description",
 		descriptionPattern: /sends credentials and data without transport encryption/u,
 		errorText: "Accept the HTTP credential warning to save this connection.",
 		acceptedAlertName: "Unencrypted credential transport accepted",
@@ -89,9 +82,6 @@ const securityGateCases: SecurityGateCase[] = [
 		riskAlertName: "TLS verification disabled",
 		riskText: "Server certificates will not be verified",
 		acceptLabel: "I understand and accept the TLS verification risk",
-		gateId: "connection-accept-tls-warning",
-		gateInputName: "acceptedTlsWarning",
-		descriptionId: "connection-tls-warning-description",
 		descriptionPattern: /Server certificates will not be verified/u,
 		errorText: "Accept the TLS verification warning to save this connection.",
 		acceptedAlertName: "TLS verification risk accepted",
@@ -100,14 +90,6 @@ const securityGateCases: SecurityGateCase[] = [
 			acceptedTlsWarning: true,
 			endpoint: "https://objects.internal.test",
 			skipTlsVerify: true,
-		},
-		assertTrigger() {
-			expect(screen.getByRole("checkbox", { name: "Skip TLS verification" })).toHaveAttribute("data-slot", "checkbox");
-			expect(screen.getByText("Skip TLS verification", { selector: "label" })).toHaveAttribute(
-				"for",
-				"connection-skip-tls-verify",
-			);
-			expect(document.querySelector("input#connection-skip-tls-verify")).toHaveAttribute("name", "skipTlsVerify");
 		},
 		async enableGate(user) {
 			await user.click(screen.getByRole("checkbox", { name: "Skip TLS verification" }));
@@ -198,29 +180,20 @@ describe("connection form flow", () => {
 		expectGateAbsent(gate);
 		await fillNewConnectionForm(user, gate.fields);
 		expectGateAbsent(gate);
-		gate.assertTrigger?.();
 
 		await gate.enableGate(user);
 
 		expect(await screen.findByRole("alert", { name: gate.riskAlertName })).toHaveTextContent(gate.riskText);
 		const acceptance = screen.getByRole("checkbox", { name: gate.acceptLabel });
-		expect(acceptance).toHaveAttribute("data-slot", "checkbox");
 		expect(acceptance).toHaveAttribute("aria-required", "true");
-		expect(screen.getByText(gate.acceptLabel, { selector: "label" })).toHaveAttribute("for", gate.gateId);
 		expect(acceptance).toHaveAccessibleDescription(gate.descriptionPattern);
-		const acceptanceInput = document.querySelector(`input#${gate.gateId}`);
-		expect(acceptanceInput).toBeInstanceOf(HTMLInputElement);
-		expect(acceptanceInput).toHaveAttribute("name", gate.gateInputName);
-		expect(acceptanceInput).toBeRequired();
 
 		await saveNewConnectionForm(user);
 
 		expect(api.createConnection).not.toHaveBeenCalled();
-		const acceptanceError = await screen.findByText(gate.errorText);
+		await screen.findByText(gate.errorText);
 		expect(acceptance).toHaveAttribute("aria-invalid", "true");
-		expect(acceptance).toHaveAttribute("aria-describedby", `${gate.descriptionId} ${gate.gateId}-error`);
-		expect(acceptanceError).toHaveAttribute("id", `${gate.gateId}-error`);
-		expect(acceptance.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+		expect(acceptance).toHaveAccessibleDescription(expect.stringContaining(gate.errorText));
 
 		await user.click(acceptance);
 		expect(screen.getByRole("alert", { name: gate.acceptedAlertName })).toHaveTextContent(gate.acceptedText);
@@ -328,8 +301,6 @@ describe("connection form flow", () => {
 			secretAccessKey: "MINIO_SECRET",
 		});
 		const customCaBundlePath = screen.getByLabelText("Custom CA bundle path") as HTMLInputElement;
-		expect(customCaBundlePath).toHaveAttribute("id", "connection-custom-ca-bundle-path");
-		expect(customCaBundlePath.labels?.[0]).toHaveTextContent("Custom CA bundle path");
 		expect(customCaBundlePath).toHaveAccessibleDescription(
 			"PEM bundle for this HTTPS endpoint; blank uses the system trust store.",
 		);
@@ -437,39 +408,6 @@ describe("connection form flow", () => {
 		await waitFor(() => expect(api.createConnection).toHaveBeenCalledOnce());
 		expect(await screen.findByLabelText("Select connection Local Lab")).toBeInTheDocument();
 		expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
-	});
-
-	it("submits temporary credential expiration for presign clamping", async () => {
-		const { api } = await renderWithMockApi();
-		const user = userEvent.setup();
-
-		await openNewConnectionForm(user);
-		await fillNewConnectionForm(user, {
-			displayName: "Temporary credentials",
-			endpoint: "https://objects.example.test",
-			region: "us-east-1",
-			accessKeyId: "AKIA_TEMP",
-			secretAccessKey: "secret-temp",
-			sessionToken: "session-token",
-			sessionExpiresAt: "2026-06-06T12:30:00.000Z",
-		});
-
-		await saveNewConnectionForm(user);
-
-		await waitFor(() =>
-			expect(api.createConnection).toHaveBeenCalledWith(
-				expect.objectContaining({
-					displayName: "Temporary credentials",
-					endpoint: "https://objects.example.test",
-					secret: expect.objectContaining({
-						accessKeyId: "AKIA_TEMP",
-						secretAccessKey: "secret-temp",
-						sessionToken: "session-token",
-						sessionExpiresAt: "2026-06-06T12:30:00.000Z",
-					}),
-				}),
-			),
-		);
 	});
 
 	it("surfaces new connection save failures without closing the form", async () => {

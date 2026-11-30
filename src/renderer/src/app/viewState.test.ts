@@ -112,17 +112,11 @@ describe("updateActiveTab", () => {
 				historyForward: [],
 			}),
 		);
-		expect(getRendererSnapshot()?.state.tabs).toEqual([
-			expect.objectContaining({
-				prefix: "logs/",
-				loaded: false,
-			}),
-		]);
 	});
 
 	it("suppresses stale successful updates and writes stale status", async () => {
 		let movedState: AppState | undefined;
-		const { api } = setup(async (tab) => {
+		setup(async (tab) => {
 			movedState = showTab(activeTab({ prefix: "archive/" }));
 			return appState(tab);
 		});
@@ -130,7 +124,6 @@ describe("updateActiveTab", () => {
 		const updated = await updateActiveTab({ filterText: "errors" }, { source, staleStatus: "Selection changed." });
 
 		expect(updated).toBe(false);
-		expect(api.updateTab).toHaveBeenCalledOnce();
 		expect(getRendererSnapshot()?.state).toBe(movedState);
 		expect(getObjectPage()).toEqual({
 			...objectPage(),

@@ -45,5 +45,4 @@ async function expectBucketRowLayout(page: Page, scope: Locator, bucket: string)
 	expect(metrics.actionRight).toBeLessThanOrEqual(metrics.statusLeft + 1);
 	expect(metrics.statusWidth).toBeLessThanOrEqual(20);
 	expect(metrics.itemScrollWidth).toBeLessThanOrEqual(metrics.itemClientWidth + 1);
-	await expect(item.getByText("verified", { exact: true })).toHaveClass(/sr-only/u);
 }

@@ -138,13 +138,11 @@ function cssDurationMilliseconds(duration: string): number {
 }
 
 async function verifyBrowserWidthAcrossLayoutTransitions(page: Page): Promise<void> {
-	const contentGrid = page.locator(".content-grid");
 	const browser = page.locator(".browser-panel");
 	const compactSort = page.getByRole("button", { name: /Sort objects\./u });
 	const wideSort = page.getByRole("button", { name: "Sort by Size, ascending" });
 
 	await page.setViewportSize({ width: 1280, height: 640 });
-	await expect(contentGrid).toHaveCSS("flex-direction", "column");
 	await expect(wideSort).toBeVisible();
 
 	await page.setViewportSize({ width: 960, height: 640 });
@@ -157,24 +155,18 @@ async function verifyBrowserWidthAcrossLayoutTransitions(page: Page): Promise<vo
 	await expect(wideSort).toHaveCount(0);
 
 	await page.setViewportSize({ width: 1580, height: 640 });
-	await expect(contentGrid).toHaveCSS("flex-direction", "row");
 	await expect(wideSort).toBeVisible();
 	await expect(compactSort).toHaveCount(0);
 	await expect.poll(async () => (await browser.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(895);
 
 	await page.setViewportSize({ width: 1360, height: 640 });
-	await expect(contentGrid).toHaveCSS("flex-direction", "column");
 	const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
-	const sidebarState = page.locator("[data-slot='sidebar'][data-state]");
 	await sidebarTrigger.click();
-	await expect(sidebarState).toHaveAttribute("data-state", "collapsed");
-	await expect(contentGrid).toHaveCSS("flex-direction", "row");
 	await expect(wideSort).toBeVisible();
 	await expect(compactSort).toHaveCount(0);
 	await expect.poll(async () => (await browser.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(895);
 
 	await sidebarTrigger.click();
-	await expect(sidebarState).toHaveAttribute("data-state", "expanded");
 	await expect.poll(async () => (await page.locator(".workspace").boundingBox())?.x ?? 0).toBeGreaterThan(250);
 	await page.setViewportSize({ width: 1580, height: 1045 });
 }

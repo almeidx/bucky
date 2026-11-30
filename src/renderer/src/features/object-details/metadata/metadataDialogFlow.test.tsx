@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -22,10 +22,10 @@ describe("metadata dialog flow", () => {
 
 		await chooseInspectorAction(user, "Rewrite metadata");
 		expect(await screen.findByRole("heading", { name: "Rewrite metadata" })).toBeInTheDocument();
-		expect(screen.getByText("Object").parentElement).toHaveTextContent("manifest.json");
-		expect(screen.getByText("Rewrites this object").closest('[data-slot="alert"]')).toHaveTextContent(
-			"May change the ETag and create a new version.",
-		);
+		expect(
+			within(screen.getByRole("dialog", { name: "Rewrite metadata" })).getByText("manifest.json"),
+		).toBeInTheDocument();
+		expect(screen.getByText(/May change the ETag and create a new version\./u)).toBeInTheDocument();
 		expect(screen.queryByText(/CopyObject|MetadataDirective=REPLACE/u)).not.toBeInTheDocument();
 		fireEvent.change(screen.getByLabelText("Content type"), {
 			target: { value: "application/vnd.bucky+json" },

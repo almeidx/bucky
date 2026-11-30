@@ -19,8 +19,7 @@ describe("ObjectTableEmptyState", () => {
 			/>,
 		);
 
-		expect(screen.getByText("No objects found.")).toHaveAttribute("data-slot", "empty-description");
-		expect(screen.getByText("No objects found.").closest('[data-slot="empty"]')).toBeInTheDocument();
+		expect(screen.getByText("No objects found.")).toBeVisible();
 
 		await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
@@ -41,7 +40,7 @@ describe("ObjectTableEmptyState", () => {
 		expect(screen.getByText("Loading objects")).toBeVisible();
 	});
 
-	it("uses the stock empty title and description for zero loaded-row filter matches", () => {
+	it("shows the title and description for zero loaded-row filter matches", () => {
 		render(
 			<ObjectTableEmptyState
 				canRefreshEmptyState={false}
@@ -56,12 +55,12 @@ describe("ObjectTableEmptyState", () => {
 			/>,
 		);
 
-		expect(screen.getByText("No matches in loaded rows")).toHaveAttribute("data-slot", "empty-title");
+		expect(screen.getByText("No matches in loaded rows")).toBeVisible();
 		expect(screen.getByRole("status")).toHaveAttribute("aria-atomic", "true");
-		expect(screen.getByText("Try another filter or clear it.")).toHaveAttribute("data-slot", "empty-description");
+		expect(screen.getByText("Try another filter or clear it.")).toBeVisible();
 	});
 
-	it("uses stock icon media, a title, and sidebar guidance for an unbound tab", () => {
+	it("shows a title and sidebar guidance without a refresh action for an unbound tab", () => {
 		render(
 			<ObjectTableEmptyState
 				canRefreshEmptyState={false}
@@ -76,16 +75,8 @@ describe("ObjectTableEmptyState", () => {
 			/>,
 		);
 
-		const title = screen.getByText("Choose a connection.");
-		const emptyState = title.closest('[data-slot="empty"]');
-
-		expect(title).toHaveAttribute("data-slot", "empty-title");
-		expect(screen.getByText("Select a connection in the sidebar to browse its buckets and objects.")).toHaveAttribute(
-			"data-slot",
-			"empty-description",
-		);
-		expect(emptyState?.querySelector('[data-slot="empty-icon"]')).toHaveAttribute("data-variant", "icon");
-		expect(emptyState?.querySelector('[data-slot="empty-icon"] svg')).toHaveAttribute("aria-hidden", "true");
+		expect(screen.getByText("Choose a connection.")).toBeVisible();
+		expect(screen.getByText("Select a connection in the sidebar to browse its buckets and objects.")).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Retry refresh" })).not.toBeInTheDocument();
 	});
 });

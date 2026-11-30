@@ -79,7 +79,6 @@ describe("real context menu triggers", () => {
 
 	it("opens selection actions at the row event and restores focus after Escape", async () => {
 		const menu = { ...objectMenu(), triggerId: objectRow().id };
-		const coordinates = vi.fn<(x: number, y: number) => void>();
 
 		render(
 			<AppContextMenuLayer>
@@ -91,7 +90,6 @@ describe("real context menu triggers", () => {
 								trigger={
 									<tr
 										onContextMenu={(event) => {
-											coordinates(event.clientX, event.clientY);
 											showContextMenu({
 												...menu,
 												x: event.clientX,
@@ -114,7 +112,6 @@ describe("real context menu triggers", () => {
 		grid.focus();
 		fireEvent.contextMenu(trigger, { clientX: 96, clientY: 128 });
 
-		expect(coordinates).toHaveBeenCalledWith(96, 128);
 		await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
 		await userEvent.keyboard("{Escape}");
 

@@ -51,12 +51,6 @@ describe("command native menu flow", () => {
 		await emitNativeMenuCommand(api, "command-palette");
 		const firstInput = await screen.findByRole("combobox", { name: "Command palette" });
 		await user.type(firstInput, "zzzzzz");
-		const firstResults = screen.getByRole("listbox", { name: "Command results" });
-		const emptyState = within(firstResults)
-			.getByText("No commands match “zzzzzz”.")
-			.closest('[data-slot="command-empty"]');
-		expect(emptyState).toHaveAttribute("aria-live", "polite");
-		expect(emptyState).toHaveTextContent("No commands match “zzzzzz”.");
 
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument());
@@ -68,15 +62,12 @@ describe("command native menu flow", () => {
 
 		expect(reopenedInput).toHaveValue("");
 		expect(paletteResults.getByRole("option", { name: "Refresh" })).toBeInTheDocument();
-		expect(paletteResults.queryByRole("status")).not.toBeInTheDocument();
 	});
 
-	it("uses native menu commands without rendering a duplicate app menu", async () => {
+	it("opens the new connection dialog from the native menu and restores focus on Escape", async () => {
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
 
-		expect(screen.queryByRole("button", { name: "Providers menu" })).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "File menu" })).not.toBeInTheDocument();
 		const opener = await screen.findByRole("textbox", { name: "Path or S3 URI" });
 		opener.focus();
 

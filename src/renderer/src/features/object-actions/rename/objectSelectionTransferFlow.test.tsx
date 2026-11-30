@@ -93,9 +93,6 @@ describe("object selection transfer flow", () => {
 				expect(dialog).toHaveAccessibleDescription(
 					"Review the destination and conflict handling before queueing this move.",
 				);
-				expect(screen.getByText("Review the destination and conflict handling before queueing this move.")).toHaveClass(
-					"sr-only",
-				);
 				expect(screen.getByText(/not atomic/u)).toBeInTheDocument();
 				expect(screen.getByText(/partial failure can leave objects in both locations/u)).toBeInTheDocument();
 			},

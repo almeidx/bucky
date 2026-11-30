@@ -186,20 +186,6 @@ describe("Logger", () => {
 	});
 
 	describe("diagnostics", () => {
-		it("records diagnostics without raw detail", async () => {
-			await withLoggerPaths(async ({ root, paths }) => {
-				const logger = new Logger(paths);
-
-				const diagnostic = logger.addDiagnostic({
-					operation: "list",
-					message: "safe diagnostic",
-				});
-
-				expect(diagnostic.raw).toBeUndefined();
-				await expectLogToContain(root, "safe diagnostic");
-			});
-		});
-
 		it("redacts diagnostic fields and drops implausible metadata", async () => {
 			await withLoggerPaths(async ({ root, paths }) => {
 				const logger = new Logger(paths);

@@ -22,17 +22,6 @@ describe("S3Adapter direct jump", () => {
 		resetS3AdapterTestHarnessMocks();
 	});
 
-	it("resolves direct jumps to an exact object", async () => {
-		const adapter = await createAdapter();
-		mockExactObjectHit("folder/manifest.json");
-
-		const result = await adapter.directJump("conn" as ConnectionId, "bucket", "folder/manifest.json");
-
-		expect(result.treatedAs).toBe("object");
-		expect(result.prefix).toBe("folder/");
-		expect(result.selectedKey).toBe("folder/manifest.json");
-	});
-
 	it("normalizes connection and bucket identity while preserving literal key spaces", async () => {
 		const adapter = await createAdapter();
 		mockExactObjectHit(" report.txt ");

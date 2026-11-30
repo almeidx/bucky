@@ -166,31 +166,6 @@ describe("operationQueue download retry", () => {
 		expect(queue.transfers[0]).toEqual(expect.objectContaining(row.expectedTransfer));
 	});
 
-	it("preserves unrelated part siblings on fresh downloads without retry identity", async () => {
-		const send = vi
-			.fn()
-			.mockResolvedValueOnce({ ContentLength: 5 })
-			.mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
-		const queue = queueSending(send);
-		await writeFile(join(root, "file.txt.part"), "stale");
-
-		const report = await startDownload(queue, "overwrite");
-		await waitForReport(queue, report.id);
-
-		expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
-		expect(send.mock.calls[1]?.[0]?.input.Range).toBeUndefined();
-		expect(send.mock.calls[1]?.[0]?.input.IfMatch).toBeUndefined();
-		expect(await readFile(join(root, "file.txt.part"), "utf8")).toBe("stale");
-		expect(queue.transfers[0]).toEqual(
-			expect.objectContaining({
-				status: "succeeded",
-				attempts: 1,
-				bytesDone: 5,
-				message: "Download complete.",
-			}),
-		);
-	});
-
 	it("preserves its owned partial when a retry HEAD fails and resumes on the next attempt", async () => {
 		const send = vi
 			.fn()

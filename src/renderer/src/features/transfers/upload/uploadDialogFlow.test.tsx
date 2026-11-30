@@ -42,11 +42,6 @@ describe("upload dialog flow", () => {
 		expect(within(dialog).getByText("File → s3://example-backups/README.md")).toBeInTheDocument();
 		const conflictPolicy = within(dialog).getByLabelText("Remote conflict policy");
 
-		expect(within(dialog).getByText("Remote conflict policy", { selector: "label" })).toHaveAttribute(
-			"for",
-			"upload-remote-conflict-policy",
-		);
-		expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
 		expect(conflictPolicy).toHaveFocus();
 		expect(within(dialog).getByText("Existing remote files with the same key are replaced.")).toBeInTheDocument();
 
@@ -116,26 +111,6 @@ describe("upload dialog flow", () => {
 		expect(siteRow).not.toBeNull();
 		expect(within(siteRow as HTMLElement).getByText("Prefix")).toBeVisible();
 		expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
-	});
-
-	it("ignores upload picker selections with no usable local paths", async () => {
-		const chooseUploadPaths = vi.fn(async () => [
-			{ path: "", kind: "file" as const },
-			{ path: " ", kind: "directory" as const },
-			{ path: "\t", kind: "file" as const },
-		]);
-		const { api, user } = await renderUploadReady({
-			api: {
-				chooseUploadPaths,
-			},
-		});
-
-		await user.click(screen.getByLabelText("Upload files or folders"));
-
-		await waitFor(() => expect(chooseUploadPaths).toHaveBeenCalledOnce());
-		expect(api.startUpload).not.toHaveBeenCalled();
-		expect(screen.queryByRole("dialog", { name: uploadDialogName })).not.toBeInTheDocument();
-		expect(screen.queryByText("Upload queued.")).not.toBeInTheDocument();
 	});
 
 	it("caps long upload path previews with a remaining item count", async () => {

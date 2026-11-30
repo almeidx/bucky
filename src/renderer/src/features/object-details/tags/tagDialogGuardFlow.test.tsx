@@ -177,7 +177,6 @@ describe("tag dialog guard flow", () => {
 		await expectStageTagEditStarted(api);
 		const tags = screen.getByRole("textbox", { name: "Tags" });
 		expect(tags).toBeDisabled();
-		expect(tags.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
 		expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
 		expect(tags).toHaveValue("env=stage");
 		await act(async () => {
@@ -189,7 +188,6 @@ describe("tag dialog guard flow", () => {
 		);
 		expect(screen.getByRole("dialog", { name: tagsDialogName })).toBeInTheDocument();
 		expect(tags).toBeEnabled();
-		expect(tags.closest('[data-slot="field"]')).not.toHaveAttribute("data-disabled");
 		expect(tags).toHaveValue("env=stage");
 		expect(screen.getByLabelText("Save Tags")).toBeEnabled();
 		await nextTick();

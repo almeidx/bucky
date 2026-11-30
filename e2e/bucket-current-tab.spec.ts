@@ -23,7 +23,6 @@ test("opens the current bucket from the palette and narrow Navigation with keybo
 		name: `Open Bucket: ${e2eBucket}`,
 	});
 	await expect(currentBucket).toHaveAttribute("aria-current", "true");
-	await expect(currentBucket).toHaveAttribute("data-checked", "true");
 	await expect(currentBucket).toHaveAttribute("aria-selected", "true");
 	await page.keyboard.press("Enter");
 

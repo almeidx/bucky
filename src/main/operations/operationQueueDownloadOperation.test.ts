@@ -125,7 +125,6 @@ describe("operationQueue download operation", () => {
 
 		expect(queue.reports).toHaveLength(0);
 		expect(adapter.listObjectsRecursive).not.toHaveBeenCalled();
-		expect(adapter.deleteObjects).not.toHaveBeenCalled();
 	});
 
 	it("preserves selected prefix directories during recursive downloads", async () => {
@@ -501,7 +500,6 @@ describe("operationQueue download operation", () => {
 		const secondaryConnectionId = "conn-secondary" as ConnectionId;
 		const primaryGate = Promise.withResolvers<void>();
 		let activePrimaryGets = 0;
-		let primaryGateReleased = false;
 		let secondaryGetStarted = false;
 		const sendForConnection = (id: ConnectionId) =>
 			vi.fn(async (command: { constructor: { name: string } }) => {
@@ -549,15 +547,12 @@ describe("operationQueue download operation", () => {
 			});
 
 			await waitForCondition(() => secondaryGetStarted);
-			expect(primaryGateReleased).toBe(false);
 			await waitForReport(queue, secondaryReport.id);
 			expect(queue.reports.find((report) => report.id === secondaryReport.id)?.status).toBe("succeeded");
 
-			primaryGateReleased = true;
 			primaryGate.resolve();
 			await waitForReport(queue, primaryReport.id);
 		} finally {
-			primaryGateReleased = true;
 			primaryGate.resolve();
 		}
 	});

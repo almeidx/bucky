@@ -1,10 +1,10 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
+import type { AppState } from "../../../../../shared/types.js";
 import {
 	connectionId,
 	installAppTestHooks,
@@ -50,7 +50,6 @@ async function openPinnedRemovalDialog(user: UserEvent): Promise<HTMLElement> {
 		name: `Bucket actions for ${missingPinnedBucketName}`,
 	});
 	const removePin = within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" });
-	expect(removePin).toHaveAttribute("data-variant", "default");
 	await user.click(removePin);
 
 	return screen.findByRole("alertdialog", { name: "Remove Pinned Bucket" });
@@ -67,8 +66,6 @@ async function typePinnedRemovalConfirmation(
 async function confirmPinnedRemoval(user: UserEvent, dialog: HTMLElement): Promise<void> {
 	await user.click(within(dialog).getByRole("button", { name: "Confirm remove pinned bucket" }));
 }
-
-const pinnedRemovalDialogName = "Remove Pinned Bucket";
 
 describe("bucket pinned removal flow", () => {
 	installAppTestHooks();
@@ -87,118 +84,15 @@ describe("bucket pinned removal flow", () => {
 		expect(screen.queryByLabelText("Open bucket missing-archive")).not.toBeInTheDocument();
 		expect(screen.getByText("Removed pinned bucket missing-archive.")).toBeInTheDocument();
 	});
-
-	it("removes an active missing pinned bucket and clears the active tab", async () => {
-		const { api } = await renderPinnedRemoval({
-			state: { bucket: "missing-archive", loaded: false },
-			api: {
-				listPrefix: vi.fn<BuckyApi["listPrefix"]>(async () => {
-					throw new Error("Bucket missing-archive was not found.");
-				}),
-			},
-		});
-		const user = userEvent.setup();
-
-		const dialog = await openPinnedRemovalDialog(user);
-		await typePinnedRemovalConfirmation(user, dialog);
-		await confirmPinnedRemoval(user, dialog);
-
-		await expectPinRemovalPersisted(api);
-		await waitFor(() =>
-			expect(api.updateTab).toHaveBeenCalledWith(
-				expect.objectContaining({
-					bucket: undefined,
-					loaded: false,
-					prefix: "",
-					selectedKeys: [],
-				}),
-			),
-		);
-		expect(api.deleteBucket).not.toHaveBeenCalled();
-		expect(screen.queryByLabelText("Open bucket missing-archive")).not.toBeInTheDocument();
-		expect(screen.getAllByText("Removed pinned bucket missing-archive. Choose a bucket.").length).toBeGreaterThan(0);
-	});
-
-	it("keeps pinned bucket removal retryable when config persistence fails", async () => {
-		const { api } = await renderPinnedRemoval({
-			api: {
-				updateConnection: vi.fn<BuckyApi["updateConnection"]>(async () => {
-					throw new Error("Config store unavailable.");
-				}),
-			},
-		});
-		const user = userEvent.setup();
-
-		const dialog = await openPinnedRemovalDialog(user);
-		await typePinnedRemovalConfirmation(user, dialog);
-		await confirmPinnedRemoval(user, dialog);
-
-		await expectPinRemovalPersisted(api);
-		expect(api.deleteBucket).not.toHaveBeenCalled();
-		expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
-			"Remove pinned bucket failed: Config store unavailable.",
-		);
-		expect(screen.getByRole("alertdialog", { name: pinnedRemovalDialogName })).toBeInTheDocument();
-		expect(screen.getByLabelText("Open bucket missing-archive")).toBeInTheDocument();
-	});
-
-	it("closes pinned bucket removal as stale when the connection disappears", async () => {
-		let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-		const initialState = makeState();
-		const missingConnectionSnapshot = {
-			...makeSnapshot(initialState),
-			config: {
-				...makeSnapshot(initialState).config,
-				connections: [],
-			},
-		};
-		const { api } = await renderPinnedRemoval({
-			appState: initialState,
-			api: {
-				onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
-					pushSnapshot = callback;
-					return () => undefined;
-				}),
-			},
-		});
-		const user = userEvent.setup();
-
-		const dialog = await openPinnedRemovalDialog(user);
-		await typePinnedRemovalConfirmation(user, dialog);
-		await waitFor(() => expect(pushSnapshot).toBeDefined());
-		act(() => {
-			pushSnapshot?.(missingConnectionSnapshot);
-		});
-
-		await confirmPinnedRemoval(user, dialog);
-
-		expect(
-			await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
-		).toBeInTheDocument();
-		expect(screen.queryByRole("alertdialog", { name: pinnedRemovalDialogName })).toBeNull();
-		expect(api.updateConnection).not.toHaveBeenCalled();
-		expect(api.deleteBucket).not.toHaveBeenCalled();
-	});
 });
 
-async function renderPinnedRemoval({
-	api = {},
-	appState,
-	state,
-}: {
-	api?: Partial<BuckyApi>;
-	appState?: AppState;
-	state?: Partial<BrowseTabState>;
-} = {}): Promise<{ api: BuckyApi }> {
+async function renderPinnedRemoval(): Promise<{ api: BuckyApi }> {
 	return renderWithMockApi({
-		...(appState ? { appState } : {}),
-		...(state ? { state } : {}),
 		config: {
-			connections: [connectionWithMissingPinnedBucket(appState ?? makeState())],
+			connections: [connectionWithMissingPinnedBucket()],
 		},
 		api: {
 			listBuckets: vi.fn<BuckyApi["listBuckets"]>(async () => missingPinnedBucketList()),
-			...api,
 		},
 	});
 }

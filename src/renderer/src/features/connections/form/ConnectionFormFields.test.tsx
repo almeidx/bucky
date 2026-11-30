@@ -4,16 +4,12 @@ import { useForm } from "@tanstack/react-form";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
 import { ConnectionCredentialsSection } from "./ConnectionCredentialsSection.js";
 import { ConnectionEndpointSection } from "./ConnectionEndpointSection.js";
-import {
-	connectionFormDefaultValues,
-	type ConnectionFormValues,
-	type ProviderTemplateFieldUpdates,
-} from "./connectionFormState.js";
-import type { ConnectionFormApi, ConnectionFormEditor } from "./useConnectionForm.js";
+import { connectionFormDefaultValues, type ConnectionFormValues } from "./connectionFormState.js";
+import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 describe("ConnectionCredentialsSection", () => {
 	afterEach(cleanup);
@@ -146,15 +142,14 @@ describe("ConnectionCredentialsSection", () => {
 describe("Connection endpoint fields", () => {
 	afterEach(cleanup);
 
-	it("updates identity fields and applies provider templates", async () => {
+	it("updates identity fields", async () => {
 		const user = userEvent.setup();
-		const applyProviderTemplate = vi.fn<(_provider: ConnectionFormValues["provider"]) => ProviderTemplateFieldUpdates>(
-			() => ({}),
-		);
 
 		render(
 			<ConnectionFieldHarness>
-				{(form) => <ConnectionEndpointSection editor={{ form, applyProviderTemplate, markEdited: () => {} }} />}
+				{(form) => (
+					<ConnectionEndpointSection editor={{ form, applyProviderTemplate: () => ({}), markEdited: () => {} }} />
+				)}
 			</ConnectionFieldHarness>,
 		);
 
@@ -173,16 +168,16 @@ describe("Connection endpoint fields", () => {
 				provider: "cloudflare-r2",
 			}),
 		);
-		expect(applyProviderTemplate).toHaveBeenCalledWith("cloudflare-r2");
 	});
 
-	it("updates endpoint fields and marks edited template-managed values", async () => {
+	it("updates endpoint fields", async () => {
 		const user = userEvent.setup();
-		const markEdited = vi.fn<ConnectionFormEditor["markEdited"]>();
 
 		render(
 			<ConnectionFieldHarness>
-				{(form) => <ConnectionEndpointSection editor={{ form, applyProviderTemplate: () => ({}), markEdited }} />}
+				{(form) => (
+					<ConnectionEndpointSection editor={{ form, applyProviderTemplate: () => ({}), markEdited: () => {} }} />
+				)}
 			</ConnectionFieldHarness>,
 		);
 
@@ -208,9 +203,6 @@ describe("Connection endpoint fields", () => {
 				region: "eu-custom-1",
 			}),
 		);
-		expect(markEdited).toHaveBeenCalledWith("endpoint");
-		expect(markEdited).toHaveBeenCalledWith("region");
-		expect(markEdited).toHaveBeenCalledWith("addressing");
 	});
 
 	it("links endpoint validation errors to the invalid shadcn field", async () => {

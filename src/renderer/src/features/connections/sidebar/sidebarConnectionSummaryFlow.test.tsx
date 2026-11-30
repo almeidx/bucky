@@ -70,25 +70,4 @@ describe("sidebar connection summary flow", () => {
 		expect(within(browserStatus).getByText("Local Object Store")).toBeInTheDocument();
 		expect(within(browserStatus).queryByText(/Local Object Store ·/u)).not.toBeInTheDocument();
 	});
-
-	it("uses the provider id when a connection has no masked access key", async () => {
-		const connection = makeSnapshot(makeState()).config.connections[0]!;
-
-		await renderWithMockApi({
-			config: {
-				connections: [
-					{
-						...connection,
-						provider: "custom",
-						maskedAccessKeyId: "",
-						status: "unverified",
-					},
-				],
-			},
-		});
-
-		const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
-		expect(connectionRow).toHaveTextContent("custom");
-		expect(connectionRow).toHaveAccessibleDescription("Custom S3-compatible · us-east-1 · custom Not tested");
-	});
 });

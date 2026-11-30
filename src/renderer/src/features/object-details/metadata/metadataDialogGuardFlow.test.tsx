@@ -183,7 +183,6 @@ describe("metadata dialog guard flow", () => {
 			expect(controls).toHaveLength(5);
 			for (const control of controls) {
 				expect(control).toBeDisabled();
-				expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
 			}
 			expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
 			await act(async () => {
@@ -198,7 +197,6 @@ describe("metadata dialog guard flow", () => {
 			expect(screen.getByRole("button", { name: "Rewrite metadata" })).toBeEnabled();
 			for (const control of controls) {
 				expect(control).toBeEnabled();
-				expect(control.closest('[data-slot="field"]')).not.toHaveAttribute("data-disabled");
 			}
 			await nextTick();
 			expect(rejections.unhandled).toEqual([]);

@@ -108,11 +108,7 @@ describe("transfer drawer transfer list flow", () => {
 		});
 
 		await screen.findByText("running\\n\\u202e-object.bin");
-		const transferLists = document.querySelectorAll(".transfer-list");
-		expect(transferLists).toHaveLength(6);
 		const transferView = within(within(screen.getByRole("region", { name: "Activity" })).getByRole("tabpanel"));
-
-		expect(transferLists[0]?.querySelector('[data-slot="item-group"]')).toBeInTheDocument();
 		expect(transferView.getAllByRole("listitem")).toHaveLength(6);
 		expect(transferView.getByText("Download · example-backups · 1.00 KiB of 4.00 KiB")).toBeInTheDocument();
 		expect(

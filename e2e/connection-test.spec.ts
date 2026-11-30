@@ -19,15 +19,6 @@ test("keeps connection-test feedback and focus visible across responsive layouts
 	await expect(result).toContainText("Saved settings checked 2026-06-06 00:00:00 UTC");
 	await expect(testConnection).toBeFocused();
 	await expectValidationAboveFooter(dialog, result);
-	await expect
-		.poll(() =>
-			dialog.evaluate((element) => {
-				const viewport = element.querySelector('[data-slot="scroll-area-viewport"]');
-				const validation = element.querySelector('[data-slot="alert"]');
-				return Boolean(viewport && validation && !viewport.contains(validation));
-			}),
-		)
-		.toBe(true);
 
 	await page.setViewportSize({ width: 375, height: 700 });
 	await expectValidationAboveFooter(dialog, result);

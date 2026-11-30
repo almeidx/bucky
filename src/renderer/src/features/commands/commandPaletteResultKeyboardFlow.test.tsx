@@ -42,7 +42,6 @@ describe("command palette result keyboard flow", () => {
 		});
 		expect(testConnection).toHaveAccessibleDescription("Tests saved settings; unsaved edits are excluded.");
 		const testDescription = within(testConnection).getByText("Tests saved settings; unsaved edits are excluded.");
-		expect(testDescription).toHaveClass("line-clamp-1");
 		expect(testDescription).not.toHaveClass("sr-only");
 		await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", testConnection.id));
 		expect(testConnection).toHaveAttribute("aria-selected", "true");

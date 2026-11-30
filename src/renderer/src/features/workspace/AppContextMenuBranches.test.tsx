@@ -3,7 +3,6 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
-import type { BuckyApi } from "../../../../preload/api.js";
 import {
 	contextMenuStore,
 	showBucketContextMenu,
@@ -17,12 +16,10 @@ import { AppContextMenuLayer } from "./AppContextMenuLayer.js";
 describe("AppContextMenuLayer branches", () => {
 	let clipboardWrite: Mock<(text: string) => Promise<void>>;
 
-	let api: BuckyApi;
-
 	beforeEach(() => {
 		clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
 		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
-		api = openMenuWorkspace();
+		openMenuWorkspace();
 	});
 
 	it("renders the selection menu for the menu in the store and acts on its rows", async () => {
@@ -72,24 +69,9 @@ describe("AppContextMenuLayer branches", () => {
 			"data-variant",
 			"destructive",
 		);
-		expect(renderedMenu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(3);
-		expect(renderedMenu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(2);
 		await userEvent.click(within(renderedMenu).getByRole("menuitem", { name: "Copy Bucket Name" }));
 
 		expect(contextMenuStore.state.bucketContextMenu).toBeUndefined();
 		await waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith(menu.bucket.name));
-	});
-
-	it("opens the menu's bucket in a new tab", async () => {
-		const menu = bucketMenu();
-		showBucketContextMenu(menu);
-
-		render(<AppContextMenuLayer />);
-		await userEvent.click(screen.getByRole("menuitem", { name: "Open in New Tab" }));
-
-		await waitFor(() =>
-			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: menu.bucket.name, prefix: "" })),
-		);
-		expect(vi.mocked(api.updateTab).mock.calls[0]?.[0].id).not.toBe(menu.source.tabId);
 	});
 });

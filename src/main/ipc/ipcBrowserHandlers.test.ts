@@ -27,11 +27,10 @@ function makeBrowserHarness(
 			warnings: [],
 		}));
 	const createObject = vi.fn(async () => ({ id: "object:notes", type: "object", key: "notes" }));
-	const directJump = vi.fn(async () => ({ treatedAs: "prefix", rows: { rows: [] } }));
 	const context = {
-		s3: { listBuckets, listPrefix, preview, presign, createObject, directJump },
+		s3: { listBuckets, listPrefix, preview, presign, createObject },
 	} as unknown as IpcContext;
-	return { context, listBuckets, listPrefix, preview, presign, createObject, directJump };
+	return { context, listBuckets, listPrefix, preview, presign, createObject };
 }
 
 /** The request a handler hands to the adapter for one raw IPC input. */
@@ -281,73 +280,27 @@ describe("IPC browser handlers", () => {
 			["object:presign", [], "Presign request input must be an object."],
 			["prefix:list:cancel", " ", "Request id must be a non-empty string."],
 			["prefix:list:cancel", 123, "Request id must be a non-empty string."],
+			[
+				"prefix:list",
+				{ connectionId: "conn", bucket: "bucket", prefix: "", continuationToken: 123 },
+				"Continuation token must be a non-empty string.",
+			],
+			[
+				"object:presign",
+				{ connectionId: "conn", bucket: " ", key: "manifest.json", expiresInSeconds: 900 },
+				"Bucket must not be empty.",
+			],
+			[
+				"object:presign",
+				{ connectionId: "conn", bucket: "bucket", key: 123, expiresInSeconds: 900 },
+				"Object key must be a string.",
+			],
+			["object:preview:cancel", {}, "Request id must be a non-empty string."],
 		])("rejects malformed %s input with a stable message (%#)", async (channel, input, message) => {
 			const { context, listPrefix, preview, presign } = makeBrowserHarness();
 			await register(context);
 
 			await expect(call(channel, input)).rejects.toThrow(message);
-			expect(listPrefix).not.toHaveBeenCalled();
-			expect(preview).not.toHaveBeenCalled();
-			expect(presign).not.toHaveBeenCalled();
-		});
-
-		it("trims cancellable request ids and keeps direct-jump paths literal", async () => {
-			const gate = Promise.withResolvers<{ rows: unknown[] }>();
-			let capturedSignal: AbortSignal | undefined;
-			const { context, directJump } = makeBrowserHarness({
-				listPrefix: vi.fn((_input, options?: { abortSignal?: AbortSignal }) => {
-					capturedSignal = options?.abortSignal;
-					return gate.promise;
-				}),
-			});
-			await register(context);
-
-			const pending = call("prefix:list", {
-				connectionId: "conn",
-				bucket: "bucket",
-				prefix: "",
-				requestId: "request-1",
-			});
-			await call("prefix:list:cancel", " request-1 ");
-			expect(capturedSignal?.aborted).toBe(true);
-			gate.resolve({ rows: [] });
-			await pending;
-
-			await call("path:jump", "conn", "bucket", " logs/ ");
-			expect(directJump).toHaveBeenCalledWith("conn", "bucket", " logs/ ");
-			await expect(call("path:jump", "conn", "bucket", 123)).rejects.toThrow("Path must be a string.");
-		});
-	});
-
-	describe("input rejection", () => {
-		it.each([
-			["prefix:list", undefined, "Prefix list input must be an object"],
-			[
-				"prefix:list",
-				{ connectionId: "conn", bucket: "bucket", prefix: "", continuationToken: 123 },
-				"Continuation token must be a non-empty string",
-			],
-			["object:preview", undefined, "Preview request input must be an object"],
-			["object:presign", undefined, "Presign request input must be an object"],
-			[
-				"object:presign",
-				{ connectionId: "conn", bucket: " ", key: "manifest.json", expiresInSeconds: 900 },
-				"Bucket must not be empty",
-			],
-			[
-				"object:presign",
-				{ connectionId: "conn", bucket: "bucket", key: 123, expiresInSeconds: 900 },
-				"Object key must be a string",
-			],
-			["prefix:list:cancel", "", "Request id must be a non-empty string"],
-			["object:preview:cancel", {}, "Request id must be a non-empty string"],
-		])("rejects malformed %s input before adapter calls (%#)", async (channel, input, message) => {
-			const { context, listPrefix, preview, presign } = makeBrowserHarness();
-
-			await register(context);
-
-			await expect(call(channel, input)).rejects.toThrow(message);
-
 			expect(listPrefix).not.toHaveBeenCalled();
 			expect(preview).not.toHaveBeenCalled();
 			expect(presign).not.toHaveBeenCalled();
@@ -375,7 +328,7 @@ describe("IPC browser handlers", () => {
 			});
 			expect(capturedSignal?.aborted).toBe(false);
 
-			await call("prefix:list:cancel", "list-1");
+			await call("prefix:list:cancel", " list-1 ");
 
 			expect(capturedSignal?.aborted).toBe(true);
 			gate.resolve({ rows: [] });

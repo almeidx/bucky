@@ -12,9 +12,7 @@ describe("DiagnosticsEntriesList", () => {
 		const user = userEvent.setup();
 
 		const list = screen.getByRole("list", { name: "Diagnostic entries" });
-		expect(document.querySelectorAll('[data-slot="scroll-area"]')).toHaveLength(1);
-		expect(list).toHaveAttribute("data-slot", "item-group");
-		expect(within(list).getByRole("listitem", { name: /List prefix.+2026/u })).toHaveAttribute("data-slot", "item");
+		expect(within(list).getByRole("listitem", { name: /List prefix.+2026/u })).toBeInTheDocument();
 		expect(within(list).getByText("List prefix")).toBeInTheDocument();
 		expect(within(list).getByText(/2026/u).closest("time")).toHaveAttribute("datetime", "2026-06-21T00:00:00.000Z");
 		expect(within(list).getByText("The provider denied list prefix.")).toBeInTheDocument();
@@ -41,17 +39,13 @@ describe("DiagnosticsEntriesList", () => {
 		expect(trigger).toHaveFocus();
 	});
 
-	it("uses the shared empty state while preserving the diagnostic list landmark", () => {
+	it("shows an empty state while preserving the diagnostic list landmark", () => {
 		render(<DiagnosticsEntriesList entries={[]} />);
 
 		const list = screen.getByRole("list", { name: "Diagnostic entries" });
 		expect(within(list).queryAllByRole("listitem")).toHaveLength(0);
-		expect(screen.getByText("No diagnostics yet")).toHaveAttribute("data-slot", "empty-title");
-		expect(screen.getByText("Warnings from this session will appear here.")).toHaveAttribute(
-			"data-slot",
-			"empty-description",
-		);
-		expect(document.querySelector('[data-slot="empty"]')).toBeInTheDocument();
+		expect(screen.getByText("No diagnostics yet")).toBeVisible();
+		expect(screen.getByText("Warnings from this session will appear here.")).toBeVisible();
 	});
 });
 

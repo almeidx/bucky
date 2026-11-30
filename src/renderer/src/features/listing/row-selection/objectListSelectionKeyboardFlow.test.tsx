@@ -7,11 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { RendererSnapshot } from "../../../../../shared/types.js";
 import {
 	connectionId,
-	expectPreviewOverlay,
 	installAppTestHooks,
 	nextTick,
 	renderWithMockApi,
-	selectManifest,
 	makeSnapshot,
 	makeState,
 } from "../../../test/appTestHarness.js";
@@ -398,32 +396,6 @@ describe("object list keyboard guards", () => {
 });
 
 describe("object list keyboard preview", () => {
-	it("supports legacy Spacebar key values for object previews", async () => {
-		const { api } = await renderWithMockApi();
-		const user = userEvent.setup();
-		await selectManifest(user);
-		vi.mocked(api.updateTab).mockClear();
-		vi.mocked(api.headObject).mockClear();
-		vi.mocked(api.preview).mockClear();
-
-		const objectList = screen.getByLabelText("Object list");
-		objectList.focus();
-		fireEvent.keyDown(objectList, { key: "Spacebar" });
-
-		await waitFor(() =>
-			expect(api.preview).toHaveBeenCalledWith(
-				expect.objectContaining({
-					connectionId,
-					bucket: "example-backups",
-					key: "manifest.json",
-					requestId: expect.stringMatching(/^preview-/u),
-				}),
-			),
-		);
-		expect(api.updateTab).not.toHaveBeenCalled();
-		expectPreviewOverlay();
-	});
-
 	it("starts a new keyboard range when filtering hides the anchor", async () => {
 		const { api, objectList, user } = await renderFocusedObjectList();
 

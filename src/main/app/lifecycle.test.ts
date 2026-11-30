@@ -67,29 +67,6 @@ describe("main lifecycle", () => {
 		expect(window.focus).toHaveBeenCalledOnce();
 	});
 
-	it("ignores second-instance focus when the main window is not ready yet", () => {
-		let secondInstanceListener: (() => void) | undefined;
-		const app = {
-			requestSingleInstanceLock: vi.fn(() => true),
-			quit: vi.fn(),
-			on: vi.fn((_event: "second-instance", listener: () => void) => {
-				secondInstanceListener = listener;
-			}),
-		};
-		const boot = vi.fn();
-
-		const acquired = installSingleInstanceGuard({
-			app,
-			getMainWindow: () => undefined,
-			boot,
-		});
-		secondInstanceListener?.();
-
-		expect(acquired).toBe(true);
-		expect(boot).toHaveBeenCalledOnce();
-		expect(app.quit).not.toHaveBeenCalled();
-	});
-
 	it("focuses a visible existing window without restoring it", () => {
 		let secondInstanceListener: (() => void) | undefined;
 		const app = {

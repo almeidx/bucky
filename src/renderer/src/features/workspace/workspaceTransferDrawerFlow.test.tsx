@@ -16,12 +16,6 @@ describe("workspace transfer drawer flow", () => {
 			layout: { inspectorOpen: false, transferDrawerOpen: true },
 		});
 
-		const transferDrawer = screen.getByRole("region", { name: "Activity" });
-		expect(transferDrawer).toHaveAttribute("data-slot", "card");
-		expect(transferDrawer).toHaveAttribute("data-size", "sm");
-		expect(transferDrawer.querySelector('[data-slot="card-header"]')).toBeInTheDocument();
-		expect(transferDrawer.querySelector('[data-slot="card-title"]')).toHaveTextContent("Activity");
-		expect(transferDrawer.querySelector('[data-slot="card-content"]')).toBeInTheDocument();
 		expect(screen.getAllByText("Downloading 1 item.").length).toBeGreaterThan(0);
 
 		const hideTransfers = screen.getByRole("button", { name: "Hide activity panel" });
@@ -116,8 +110,5 @@ describe("workspace transfer drawer flow", () => {
 		const transferDrawer = screen.getByRole("region", { name: "Activity" });
 		expect(screen.getByText("No activity yet")).toBeInTheDocument();
 		expect(within(transferDrawer).queryByRole("tab")).not.toBeInTheDocument();
-		expect(transferDrawer.querySelector('[data-slot="card-content"]')).toBeInTheDocument();
-		expect(transferDrawer.querySelector('[data-slot="empty"]')).toBeInTheDocument();
-		expect(transferDrawer.querySelector('[data-slot="separator"]')).not.toBeInTheDocument();
 	});
 });

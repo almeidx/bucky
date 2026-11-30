@@ -103,10 +103,7 @@ describe("presign dialog flow", () => {
 		}
 
 		expect(expires).toHaveAttribute("aria-invalid", "true");
-		expect(expires).toHaveAttribute(
-			"aria-describedby",
-			"presign-expiration-seconds-description presign-expiration-seconds-error",
-		);
+		expect(expires).toHaveAccessibleDescription(expect.stringContaining(message));
 		expect(screen.getByText(message)).toBeInTheDocument();
 		expect(screen.getByLabelText("Generate presigned URL")).toBeDisabled();
 		await user.keyboard("{Enter}");
@@ -134,7 +131,6 @@ describe("presign dialog flow", () => {
 		for (const label of ["Expiration seconds", "Download filename"]) {
 			const control = screen.getByLabelText(label);
 			expect(control).toBeDisabled();
-			expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
 		}
 
 		pending.reject(new Error("Signer unavailable."));

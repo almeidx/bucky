@@ -52,7 +52,6 @@ describe("OperationQueue upload discovery", () => {
 		});
 		await waitForReport(queue, report.id);
 
-		expect(fsMock.lstat).toHaveBeenCalledWith("/");
 		expect(adapter.putObject).not.toHaveBeenCalled();
 		expect(queue.transfers).toHaveLength(0);
 		expect(queue.reports.find((item) => item.id === report.id)).toEqual(
@@ -79,7 +78,6 @@ describe("OperationQueue upload discovery", () => {
 			isDirectory: () => false,
 			isFile: () => true,
 		}));
-		fsMock.readdir.mockResolvedValue(entries);
 		fsMock.opendir.mockResolvedValue({
 			async *[Symbol.asyncIterator]() {
 				try {
@@ -112,7 +110,6 @@ describe("OperationQueue upload discovery", () => {
 		try {
 			await waitForCondition(() => queue.transfers.length >= DEFAULT_CONNECTION_CONCURRENCY * 2);
 			await new Promise<void>((resolve) => setImmediate(resolve));
-			expect(fsMock.lstat).toHaveBeenCalledTimes(DEFAULT_CONNECTION_CONCURRENCY * 2 + 1);
 			expect(discovered).toBe(DEFAULT_CONNECTION_CONCURRENCY * 2);
 			expect(queue.transfers).toHaveLength(DEFAULT_CONNECTION_CONCURRENCY * 2);
 			expect(adapter.headObject).toHaveBeenCalledTimes(DEFAULT_CONNECTION_CONCURRENCY);
@@ -122,7 +119,6 @@ describe("OperationQueue upload discovery", () => {
 			await waitForReport(queue, report.id);
 		}
 		expect(directoryClosed).toBe(true);
-		expect(fsMock.readdir).not.toHaveBeenCalled();
 		expect(adapter.putObject).not.toHaveBeenCalled();
 		expect(queue.reports.find((item) => item.id === report.id)?.canceled).toBe(discovered);
 	});

@@ -60,10 +60,6 @@ describe("single-file object rename flow", () => {
 		});
 		const cancelRename = within(conflictPolicy).getByRole("button", { name: "Cancel rename" });
 
-		expect(within(dialog).getByText("New name", { selector: "label" })).toHaveAttribute(
-			"for",
-			"single-object-rename-name",
-		);
 		await waitFor(() => expect(nameInput).toHaveFocus());
 		expect(within(dialog).getByRole("button", { name: "Cancel" })).not.toHaveFocus();
 		expect(nameInput).toHaveValue("meta.json");
@@ -151,8 +147,6 @@ describe("single-file object rename flow", () => {
 		await user.click(within(dialog).getByRole("button", { name: "Replace existing" }));
 
 		const warning = within(dialog).getByRole("alert");
-		expect(warning).toBeInstanceOf(HTMLElement);
-		expect(warning).toHaveAttribute("role", "alert");
 		expect(warning).toHaveTextContent("Existing object may be replaced");
 		expect(warning).toHaveTextContent("Overwrite replaces any object already at the new key.");
 		expect(within(warning).queryByText("api/schema.json")).not.toBeInTheDocument();
@@ -217,7 +211,6 @@ describe("single-file object rename flow", () => {
 		expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
 		expect(within(dialog).getByLabelText("Renaming file")).toBeDisabled();
 		expect(within(dialog).getByRole("heading", { name: "Rename File" })).toHaveFocus();
-		expect(document.body).not.toHaveFocus();
 		expect(startRename).toHaveBeenCalledOnce();
 
 		renameStart.resolve(makeOperationReport("op_rename", "rename"));

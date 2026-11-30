@@ -21,19 +21,6 @@ describe("operationQueueDownloadTargets", () => {
 		}
 	});
 
-	it("preserves a preferred retry destination when it remains available", async () => {
-		const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-preferred-")));
-		try {
-			const preferred = join(root, "file (1).txt");
-			await expect(resolveDownloadTarget(root, "file.txt", "", "rename", "directory", preferred)).resolves.toEqual({
-				status: "download",
-				path: preferred,
-			});
-		} finally {
-			await rm(root, { recursive: true, force: true });
-		}
-	});
-
 	it("resolves local conflict policies without reading provider bodies", async () => {
 		const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-conflict-")));
 		try {

@@ -79,14 +79,6 @@ describe("operation report persistence helpers", () => {
 			);
 		});
 
-		it("keeps active reports in the drawer but out of recent history", () => {
-			const running = makeReport("op_running", "running");
-			const finished = makeReport("op_done", "succeeded");
-
-			expect(reportIds(mergeRecentReports([running, finished], []))).toEqual(["op_done"]);
-			expect(reportIds(reportDrawerItems([running, finished], []))).toEqual(["op_running", "op_done"]);
-		});
-
 		it("enforces terminal history limits without hiding active reports", () => {
 			const running = makeReport("op_running_limited", "running");
 			const liveFinished = makeReport("op_live_limited", "succeeded");

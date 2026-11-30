@@ -7,7 +7,6 @@ import {
 import { inspectorPanel, manifestRow, visibleBox } from "./workspace.js";
 
 export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
-	await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "row");
 	await expect
 		.poll(async () => {
 			const browser = await page.locator(".browser-panel").boundingBox();
@@ -37,14 +36,11 @@ export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
 	await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
 	const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
 	const sidebarRail = page.locator("[data-slot='sidebar-rail']");
-	const sidebarState = page.locator("[data-slot='sidebar'][data-state]");
-	await expect(sidebarTrigger).toBeVisible();
-	await expect(sidebarRail).toHaveCount(1);
-	await expect(sidebarState).toHaveAttribute("data-state", "expanded");
 	await sidebarRail.click();
-	await expect(sidebarState).toHaveAttribute("data-state", "collapsed");
+	await expect
+		.poll(async () => (await page.locator(".workspace").boundingBox())?.x ?? Number.POSITIVE_INFINITY)
+		.toBeLessThan(workspaceBox.x - 100);
 	await sidebarTrigger.click();
-	await expect(sidebarState).toHaveAttribute("data-state", "expanded");
 	await expect
 		.poll(async () => {
 			const restoredWorkspaceBox = await page.locator(".workspace").boundingBox();
@@ -74,7 +70,6 @@ export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
 async function expectCompactWorkspace(page: Page, width: number, height: number): Promise<void> {
 	await page.setViewportSize({ width, height });
 	const contentGrid = page.locator(".content-grid");
-	await expect(contentGrid).toHaveCSS("flex-direction", "column");
 	await expectResponsiveSidebarLayout(page, width);
 	const workspaceBox = await visibleBox(page.locator(".workspace"), `${width}px workspace`);
 	const contentBox = await visibleBox(contentGrid, `${width}px content grid`);
@@ -115,7 +110,6 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
 		expect(drawerMaxHeight).toBeLessThanOrEqual(150);
 	}
 	const expectedToolbarLayout = toolbarMetrics.clientWidth <= WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH ? "compact" : "wide";
-	await expect(toolbar).toHaveAttribute("data-layout", expectedToolbarLayout);
 	if (expectedToolbarLayout === "compact") {
 		await expect(page.getByRole("button", { name: "More workspace actions" })).toBeVisible();
 		await expect(page.getByRole("button", { name: /^(?:Hide|Show) inspector$/u })).toHaveCount(0);
@@ -246,7 +240,6 @@ async function verifyCompactInspectorInteraction(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 960, height: 640 });
 	const inspector = page.locator("#workspace-inspector");
 	await expect(inspector).toBeVisible();
-	await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
 
 	await page.locator(".object-table").getByText(e2eReadmeKey).first().click();
 	await expect(inspector.getByRole("heading", { name: e2eReadmeKey })).toBeVisible();
@@ -283,45 +276,45 @@ async function toggleResponsiveInspector(page: Page): Promise<void> {
 async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
-	const sidebarState = page.locator("[data-slot='sidebar'][data-state]");
-	const contentGrid = page.locator(".content-grid");
 	const inspector = inspectorPanel(page);
-	await expect(contentGrid).toHaveCSS("flex-direction", "column");
-	await inspector.evaluate((element) => {
-		element.dataset.persistenceProbe = "same-inspector";
-	});
+	await expectInspectorBesideBrowser(page, false);
 
 	await sidebarTrigger.click();
-	await expect(sidebarState).toHaveAttribute("data-state", "collapsed");
-	await expect(contentGrid).toHaveCSS("flex-direction", "row");
 	await expect(page.locator("#workspace-inspector")).toBeVisible();
-	await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+	await expectInspectorBesideBrowser(page, true);
 
 	await sidebarTrigger.click();
-	await expect(sidebarState).toHaveAttribute("data-state", "expanded");
-	await expect(contentGrid).toHaveCSS("flex-direction", "column");
-	await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+	await expectInspectorBesideBrowser(page, false);
 
 	const objectAddress = inspector.getByRole("button", { name: "Object address" });
 	await objectAddress.click();
 	await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
 	await objectAddress.focus();
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await expect(contentGrid).toHaveCSS("flex-direction", "column");
-	await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+	await expectInspectorBesideBrowser(page, false);
 	await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
 	await expect(objectAddress).toBeFocused();
 
 	await page.setViewportSize({ width: 1580, height: 1045 });
-	await expect(contentGrid).toHaveCSS("flex-direction", "row");
-	await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+	await expectInspectorBesideBrowser(page, true);
 	await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
 	await expect(objectAddress).toBeFocused();
 }
 
+/** Beside: the inspector sits right of the object browser; otherwise it sits below it. */
+async function expectInspectorBesideBrowser(page: Page, beside: boolean): Promise<void> {
+	await expect
+		.poll(async () => {
+			const browser = await page.locator(".browser-panel").boundingBox();
+			const inspector = await inspectorPanel(page).boundingBox();
+			if (!browser || !inspector) return undefined;
+			return beside ? browser.x + browser.width <= inspector.x + 2 : browser.y + browser.height <= inspector.y + 2;
+		})
+		.toBe(true);
+}
+
 async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
 	await expect(page.getByRole("button", { name: "Sort by Type, ascending" })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Sort by Size, ascending" })).toBeVisible();
 

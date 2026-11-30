@@ -114,7 +114,6 @@ describe("confirmation dialog actions", () => {
 
 		const typedField = screen.getByLabelText("Confirmation");
 		expect(typedField).toBeDisabled();
-		expect(typedField.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
 
 		await settle();
 	});

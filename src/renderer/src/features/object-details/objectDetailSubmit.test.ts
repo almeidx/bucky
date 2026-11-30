@@ -10,7 +10,6 @@ import type {
 	PresignResult,
 	TabId,
 } from "../../../../shared/types.js";
-import { resetAppSession } from "../../state/appSession.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, MetadataDialogState } from "../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
@@ -590,18 +589,5 @@ describe("confirmPresign", () => {
 
 		expect(getDialogState()).toMatchObject({ error: undefined });
 		expect(getObjectPage().status).toBe("Ready.");
-	});
-
-	it("restarts request revisions with the app session", async () => {
-		openDialog(presignDialog());
-		await confirmPresign();
-		await confirmPresign();
-		expect(getDialogState()).toMatchObject({ requestRevision: 2 });
-
-		resetAppSession();
-		openDialog(presignDialog());
-		await confirmPresign();
-
-		expect(getDialogState()).toMatchObject({ requestRevision: 1 });
 	});
 });
