@@ -1,79 +1,49 @@
-import { createObjectSelectionActions } from "./objectSelectionActionRunner.js";
-import { createObjectSelectionContextMenuController } from "./objectSelectionContextMenuController.js";
-import type { ObjectSelectionController, ObjectSelectionControllerOptions } from "./objectSelectionControllerTypes.js";
-import { createObjectSelectionKeyboardController } from "./objectSelectionKeyboardController.js";
+import type { KeyboardEvent, MouseEvent } from "react";
+import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
+import { getVisibleObjectRows } from "../shell/useBrowserViewModel.js";
+import {
+	applySelectedRows,
+	applySelectedRowsByIds,
+	clearSelectedRows,
+	currentKeyboardRowIndex,
+	handleTableKeyDown,
+	openContextMenuForRow,
+	openRowContextMenu,
+	selectAllLoaded,
+	selectRow,
+} from "./objectSelection.js";
 
-export type { ObjectSelectionController, ObjectSelectionControllerOptions } from "./objectSelectionControllerTypes.js";
+// TRANSITIONAL(untangle): remove with app/controller
+export interface ObjectSelectionController {
+	applySelectedRows: (rows: ObjectRow[]) => Promise<boolean>;
+	applySelectedRowsByIds: (rowIds: string[]) => Promise<boolean>;
+	clearSelectedRows: () => Promise<void>;
+	currentKeyboardRowIndex: (tab: BrowseTabState) => number | undefined;
+	handleTableKeyDown: (event: KeyboardEvent<HTMLElement>) => Promise<void>;
+	openContextMenuForRow: (row: ObjectRow, index: number, x: number, y: number) => Promise<void>;
+	openRowContextMenu: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => Promise<void>;
+	rowAtKeyboardFocus: (tab: BrowseTabState) => ObjectRow | undefined;
+	selectAllLoaded: () => Promise<void>;
+	selectRow: (row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>) => Promise<void>;
+}
 
-export function createObjectSelectionController({
-	cleanupActions,
-	focusActions,
-	latestActiveTab,
-	latestFocusedRowId,
-	latestNavigationRowId,
-	latestRows,
-	latestSelectionAnchorRowId,
-	latestVisibleRows,
-	tableRef,
-	closeContextMenus,
-	loadInspector,
-	mutationCoordinator,
-	openRow,
-	showContextMenu,
-	updateViewState,
-}: ObjectSelectionControllerOptions): ObjectSelectionController {
-	const actionController = createObjectSelectionActions({
-		cleanupActions,
-		closeContextMenus,
-		focusActions,
-		latestActiveTab,
-		latestFocusedRowId,
-		latestRows,
-		latestSelectionAnchorRowId,
-		latestVisibleRows,
-		loadInspector,
-		mutationCoordinator,
-		updateViewState,
-	});
+const objectSelectionController: ObjectSelectionController = {
+	applySelectedRows,
+	applySelectedRowsByIds,
+	clearSelectedRows,
+	currentKeyboardRowIndex,
+	handleTableKeyDown,
+	openContextMenuForRow: (row, _index, x, y) => openContextMenuForRow(row, x, y),
+	openRowContextMenu: (row, _index, event) => openRowContextMenu(row, event),
+	rowAtKeyboardFocus: (tab) => {
+		const index = currentKeyboardRowIndex(tab);
+		return index === undefined ? undefined : getVisibleObjectRows()[index];
+	},
+	selectAllLoaded,
+	selectRow,
+};
 
-	const contextMenuController = createObjectSelectionContextMenuController({
-		focusActions,
-		latestActiveTab,
-		latestRows,
-		latestVisibleRows,
-		applySelectedRows: actionController.applySelectedRows,
-		showContextMenu,
-	});
-	const keyboardController = createObjectSelectionKeyboardController({
-		cleanupActions,
-		focusActions,
-		latestActiveTab,
-		latestFocusedRowId,
-		latestNavigationRowId,
-		latestRows,
-		latestSelectionAnchorRowId,
-		latestVisibleRows,
-		tableRef,
-		applySelectedRows: actionController.applySelectedRows,
-		clearSelectedRows: actionController.clearSelectedRows,
-		openContextMenuForRow: contextMenuController.openContextMenuForRow,
-		openRow,
-	});
-
-	return {
-		applySelectedRows: actionController.applySelectedRows,
-		applySelectedRowsByIds: actionController.applySelectedRowsByIds,
-		clearSelectedRows: actionController.clearSelectedRows,
-		currentKeyboardRowIndex: keyboardController.currentKeyboardRowIndex,
-		handleTableKeyDown: keyboardController.handleTableKeyDown,
-		openContextMenuForRow: contextMenuController.openContextMenuForRow,
-		openRowContextMenu: contextMenuController.openRowContextMenu,
-		rowAtKeyboardFocus: keyboardController.rowAtKeyboardFocus,
-		selectAllLoaded: actionController.selectAllLoaded,
-		selectRow: (row, index, event) =>
-			actionController.selectRow(row, index, {
-				shiftKey: event.shiftKey,
-				toggleKey: event.ctrlKey || event.metaKey,
-			}),
-	};
+// TRANSITIONAL(untangle): remove with app/controller
+export function createObjectSelectionController(_options: object): ObjectSelectionController {
+	return objectSelectionController;
 }

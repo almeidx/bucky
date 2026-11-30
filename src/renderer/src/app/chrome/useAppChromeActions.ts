@@ -1,63 +1,60 @@
-import { captureInspectorFocusHandoff } from "../../components/chrome/inspectorFocusHandoff.js";
-import { useLayoutActions } from "../../components/chrome/useLayoutActions.js";
-import { useDiagnosticsActions } from "../../components/diagnostics/useDiagnosticsActions.js";
-import { useRowSoftCeilingActions } from "../../components/dialogs/useRowSoftCeilingActions.js";
-import { getDialogState } from "../../state/dialogStore.js";
+import type { LayoutActions } from "../../components/chrome/useLayoutActions.js";
 import {
-	getRendererConnections,
-	getRendererLayout,
-	getRendererRowSoftCeiling,
-} from "../../state/rendererSnapshotStore.js";
-import { useBucketListActions } from "../buckets/useBucketListActions.js";
-import { useRegionAdoptionPromptActions } from "../region-adoption/useRegionAdoptionActions.js";
-import type { AppChromeActions, AppChromeActionsOptions } from "./appChromeActionTypes.js";
+	setDiagnosticsOpen,
+	setInspectorOpen,
+	toggleInspector,
+	toggleTransferDrawer,
+} from "../../components/chrome/workspaceLayout.js";
+import { setVerboseLogging } from "../../components/diagnostics/verboseLogging.js";
+import {
+	confirmRowSoftCeiling,
+	isRowSoftCeilingReached,
+	openRowSoftCeilingDialog,
+} from "../../components/dialogs/rowSoftCeiling.js";
+import {
+	invalidateBucketListLoad,
+	loadBuckets,
+	loadBucketsWithVisibleBucket,
+	updateVisibleBucketStatus,
+} from "../buckets/bucketList.js";
+import { promptForRegionAdoption } from "../region-adoption/regionAdoptionPromptState.js";
 
-export type { AppChromeActions, AppChromeActionsOptions } from "./appChromeActionTypes.js";
-
-export function useAppChromeActions({
-	api,
-	browserRequests,
-	refs,
-	setters,
-	snapshotActions,
-}: AppChromeActionsOptions): AppChromeActions {
-	const layoutActions = useLayoutActions({
-		api,
-		latestLayout: getRendererLayout,
-		applyLayoutState: snapshotActions.applyLayoutState,
-		captureInspectorFocusHandoff: () => captureInspectorFocusHandoff(refs.tableRef),
-		setObjectPage: setters.setObjectPage,
-	});
-	const diagnosticsActions = useDiagnosticsActions({
-		api,
-		applyVerboseLoggingSnapshot: snapshotActions.applyVerboseLoggingSnapshot,
-	});
-	const bucketActions = useBucketListActions({
-		api,
-		bucketListRequests: browserRequests.bucketList,
-		latestActiveTab: snapshotActions.latestActiveTab,
-		setBucketListNotice: setters.setBucketListNotice,
-		setBuckets: setters.setBuckets,
-	});
-	const rowSoftCeilingActions = useRowSoftCeilingActions({
-		api,
-		latestDialog: getDialogState,
-		latestRowSoftCeiling: getRendererRowSoftCeiling,
-		applyRowSoftCeilingSnapshot: snapshotActions.applyRowSoftCeilingSnapshot,
-		setDialog: setters.setDialog,
-		setObjectPage: setters.setObjectPage,
-	});
-	const regionPromptActions = useRegionAdoptionPromptActions({
-		latestConnections: getRendererConnections,
-		setDialog: setters.setDialog,
-		setObjectPage: setters.setObjectPage,
-	});
-
-	return {
-		bucketActions,
-		diagnosticsActions,
-		layoutActions,
-		regionPromptActions,
-		rowSoftCeilingActions,
+// TRANSITIONAL(untangle): remove with app/controller
+export interface AppChromeActions {
+	bucketActions: {
+		invalidateBucketListRequest: typeof invalidateBucketListLoad;
+		loadBuckets: typeof loadBuckets;
+		loadBucketsWithVisibleBucket: typeof loadBucketsWithVisibleBucket;
+		updateVisibleBucketStatus: typeof updateVisibleBucketStatus;
 	};
+	diagnosticsActions: {
+		setVerboseLogging: typeof setVerboseLogging;
+	};
+	layoutActions: LayoutActions;
+	regionPromptActions: {
+		promptForRegionAdoption: typeof promptForRegionAdoption;
+	};
+	rowSoftCeilingActions: {
+		confirmRowSoftCeiling: typeof confirmRowSoftCeiling;
+		isRowSoftCeilingReached: typeof isRowSoftCeilingReached;
+		openRowSoftCeilingDialog: typeof openRowSoftCeilingDialog;
+	};
+}
+
+const appChromeActions: AppChromeActions = {
+	bucketActions: {
+		invalidateBucketListRequest: invalidateBucketListLoad,
+		loadBuckets,
+		loadBucketsWithVisibleBucket,
+		updateVisibleBucketStatus,
+	},
+	diagnosticsActions: { setVerboseLogging },
+	layoutActions: { setDiagnosticsOpen, setInspectorOpen, toggleInspector, toggleTransferDrawer },
+	regionPromptActions: { promptForRegionAdoption },
+	rowSoftCeilingActions: { confirmRowSoftCeiling, isRowSoftCeilingReached, openRowSoftCeilingDialog },
+};
+
+// TRANSITIONAL(untangle): remove with app/controller
+export function useAppChromeActions(_options?: unknown): AppChromeActions {
+	return appChromeActions;
 }

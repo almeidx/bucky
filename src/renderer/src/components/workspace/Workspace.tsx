@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 import { cn } from "../../lib/utils.js";
 import { useRendererActiveTabId, useRendererTabs } from "../../state/rendererSnapshotStore.js";
+import { useStatusWarnings } from "../chrome/statusWarnings.js";
 import { StatusWarningStack } from "../chrome/StatusWarningStack.js";
-import { useStatusWarnings } from "../chrome/useStatusWarnings.js";
 import { Tabs, TabsContent } from "../ui/tabs.js";
 import { WorkspaceContentGrid } from "./WorkspaceContentGrid.js";
 import { WorkspaceTopBarSection } from "./WorkspaceTopBarSection.js";

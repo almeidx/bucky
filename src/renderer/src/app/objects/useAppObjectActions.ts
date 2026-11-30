@@ -1,63 +1,27 @@
-import { matchingInspectorDetails } from "../../components/browser/details/inspectorSelectionModel.js";
+import { useInspectorPanelActions } from "../../components/browser/details/useInspectorPanelActions.js";
 import {
-	type InspectorPanelActionsOptions,
-	useInspectorPanelActions,
-} from "../../components/browser/details/useInspectorPanelActions.js";
-import { getInspectorDetails } from "../../state/objectDetailsStore.js";
-import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
-import { getObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
-import type { AppObjectActions, AppObjectActionsOptions } from "./appObjectActionTypes.js";
-import type { AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
-import { useAppObjectOperationActions } from "./useAppObjectOperationActions.js";
+	confirmCreateObject,
+	openCreateObjectDialog,
+} from "../../components/browser/object-actions/create/objectCreation.js";
+import { confirmDelete, requestDelete } from "../../components/browser/object-actions/delete/objectDelete.js";
+import { confirmMetadata, confirmPresign, confirmTags } from "../../components/dialogs/objectDetailSubmit.js";
+import { confirmRename, openRenameDialog } from "../../components/dialogs/objectRename.js";
+import type { AppObjectActions } from "./appObjectActionTypes.js";
+import { calculateFolderSize } from "./folderSize.js";
 
-export function useAppObjectActions(options: AppObjectActionsOptions): AppObjectActions {
-	const { api, contextMenuActions, focusActions, objectDetailsActions, setters, snapshotActions } = options;
-	const operationActions = useAppObjectOperationActions({
-		api,
-		contextMenuActions,
-		focusActions,
-		objectDetailsActions,
-		setters,
-		snapshotActions,
-	});
-	const inspectorPanelActions = useInspectorPanelActions(
-		buildObjectInspectorPanelActionsOptions(options, operationActions),
-	);
-
+// TRANSITIONAL(untangle): remove with app/controller
+export function useAppObjectActions(_options?: unknown): AppObjectActions {
 	return {
-		inspectorPanelActions,
-		...operationActions,
-	};
-}
-
-export function buildObjectInspectorPanelActionsOptions(
-	{ clipboardActions, objectDetailsActions, requestDownload }: AppObjectActionsOptions,
-	{
-		calculateFolderSize,
+		inspectorPanelActions: useInspectorPanelActions(),
+		confirmCreateObject,
+		confirmDelete,
+		confirmMetadata,
+		confirmPresign,
+		confirmRename,
+		confirmTags,
 		openRenameDialog,
-		requestDelete,
-	}: Pick<AppObjectOperationActions, "calculateFolderSize" | "openRenameDialog" | "requestDelete">,
-): InspectorPanelActionsOptions {
-	return {
-		// Read when the inspector action fires: which object the inspector is
-		// showing is a question about now, not about the last render.
-		inspector: () => {
-			const { activeTab, selectedRows } = getActiveObjectSelection();
-			return matchingInspectorDetails(activeTab, selectedRows, getInspectorDetails(), getObjectDetailsRequest());
-		},
+		openCreateObjectDialog,
 		calculateFolderSize,
-		copyBucketName: clipboardActions.copyBucketName,
-		copyInspectorField: clipboardActions.copyInspectorField,
-		copyInspectorRawKey: clipboardActions.copyInspectorRawKey,
-		copyInspectorS3Uri: clipboardActions.copyInspectorS3Uri,
-		copySelection: clipboardActions.copySelection,
-		loadInspector: objectDetailsActions.loadInspector,
-		openMetadataDialog: objectDetailsActions.openMetadataDialog,
-		openPresignDialog: objectDetailsActions.openPresignDialog,
-		openRenameDialog,
-		openTagsDialog: objectDetailsActions.openTagsDialog,
-		previewObject: objectDetailsActions.previewObject,
 		requestDelete,
-		requestDownload,
 	};
 }

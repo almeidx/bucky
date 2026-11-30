@@ -16,8 +16,6 @@ export interface ObjectTableSortState {
 	direction: SortDirection;
 }
 
-export type ObjectTableSortPatch = ObjectTableSortState;
-
 export interface ObjectTableViewState {
 	filterText?: string;
 	sort?: {

@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import type { BucketSummary, ConnectionMetadata } from "../../../../shared/types.js";
-import type { BucketSelectionOptions } from "./sidebarNavigationTypes.js";
+import type { BucketSelectionOptions } from "./sidebarNavigation.js";
 
 export interface SidebarConnectionActions {
 	onEditConnection: (connection: ConnectionMetadata) => void;

@@ -1,23 +1,9 @@
-import type { ConnectionSelectionSource } from "../../../state/dialogSources.js";
+// TRANSITIONAL(untangle): remove with app/controller
+// Selection write ordering is module state in objectSelection.ts; app/browser
+// still creates and threads one of these, and nothing reads it.
+export type ObjectSelectionMutationCoordinator = Record<string, never>;
 
-export interface ObjectSelectionMutationCoordinator {
-	committedSelection?: {
-		effectsApplied: boolean;
-		rowIds: string[];
-		source: ConnectionSelectionSource;
-	};
-	mutationQueue: Promise<void>;
-	selectionIntent?: {
-		rowIds: string[];
-		source: ConnectionSelectionSource;
-		version: number;
-	};
-	selectionIntentVersion: number;
-}
-
+// TRANSITIONAL(untangle): remove with app/controller
 export function createObjectSelectionMutationCoordinator(): ObjectSelectionMutationCoordinator {
-	return {
-		mutationQueue: Promise.resolve(),
-		selectionIntentVersion: 0,
-	};
+	return {};
 }

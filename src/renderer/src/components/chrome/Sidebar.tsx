@@ -14,7 +14,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { Sidebar as SidebarSurface, SidebarContent, SidebarRail, useSidebar } from "../ui/sidebar.js";
 import { SidebarBucketSection } from "./SidebarBucketSection.js";
 import { SidebarConnectionSection } from "./SidebarConnectionSection.js";
-import { bucketSelectionRetryStatus } from "./sidebarNavigationObjectPageState.js";
+import { bucketSelectionRetryStatus } from "./sidebarNavigation.js";
 import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 
 export type SidebarProps = SidebarBucketActions &

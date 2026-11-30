@@ -3,7 +3,7 @@ import { type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject,
 import { formatBytes } from "../../../../../shared/modelFormatting.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { formatRowTypeForDisplay, formatTimestamp } from "../../../formatters.js";
-import type { BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";
+import type { BrowserEmptyStateModel } from "../shell/useBrowserViewModel.js";
 import {
 	createObjectTableColumnMeta,
 	OBJECT_TABLE_FEATURES,
@@ -18,14 +18,9 @@ import {
 	type ObjectTableSortState,
 } from "./objectTableTypes.js";
 import { type ObjectTableFocusedVirtualizerModel, useObjectTableVirtualizer } from "./useObjectTableVirtualizer.js";
-export {
-	OBJECT_TABLE_SORT_COLUMNS,
-	OBJECT_TABLE_SORT_COLUMN_SET,
-	type ObjectTableSortColumn,
-	type ObjectTableSortPatch,
-	type ObjectTableSortState,
-} from "./objectTableTypes.js";
-export { objectRowElementId } from "./ObjectTableRow.js";
+
+// TRANSITIONAL(untangle): components/workspace/workspaceFlowTestActions.ts still imports this type from here.
+export type { ObjectTableSortColumn } from "./objectTableTypes.js";
 
 export interface ObjectTableProps {
 	activeRowElementId?: string;

@@ -1,13 +1,8 @@
-import {
-	createConnectionEditorActions,
-	type ConnectionEditorActions,
-	type ConnectionEditorActionRunnerOptions,
-} from "./connectionEditorActionRunner.js";
+import type { openConnectionEditor, saveConnection, testConnectionFromEditor } from "./connectionEditor.js";
 
-type ConnectionEditorActionsOptions = ConnectionEditorActionRunnerOptions;
-
-export type { ConnectionEditorActions } from "./connectionEditorActionRunner.js";
-
-export function useConnectionEditorActions(options: ConnectionEditorActionsOptions): ConnectionEditorActions {
-	return createConnectionEditorActions(options);
+// TRANSITIONAL(untangle): remove with app/controller
+export interface ConnectionEditorActions {
+	openConnectionEditor: typeof openConnectionEditor;
+	saveConnection: typeof saveConnection;
+	testConnectionFromEditor: typeof testConnectionFromEditor;
 }

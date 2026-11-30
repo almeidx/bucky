@@ -7,13 +7,10 @@ import { getDialogState } from "../../../state/dialogStore.js";
 import { setInspector } from "../../../state/objectDetailsStore.js";
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { type ObjectDetailsRequestState, setObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
 import { connectionId, makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import {
-	type InspectorPanelActions,
-	type InspectorPanelActionsOptions,
-	useInspectorPanelActions,
-} from "./useInspectorPanelActions.js";
+import { type InspectorPanelActions, useInspectorPanelActions } from "./useInspectorPanelActions.js";
 
 const objectDetails: HeadObjectDetails = {
 	bucket: "example-backups",
@@ -28,6 +25,13 @@ const selectedRow: ObjectRow = {
 	type: "object",
 	key: objectDetails.key,
 	displayName: "report.txt",
+};
+
+const folderRow: ObjectRow = {
+	id: "prefix:docs/archive/",
+	type: "prefix",
+	key: "docs/archive/",
+	displayName: "archive",
 };
 
 const guardedActions: Array<{
@@ -81,21 +85,81 @@ beforeEach(() => {
 describe("useInspectorPanelActions", () => {
 	it.each(guardedActions)("$name runs only once inspector details are loaded", async ({ dispatch, expectEffect }) => {
 		const absent = seedSelection();
-		dispatch(useInspectorPanelActions(operationOptions()));
+		dispatch(useInspectorPanelActions());
 
 		expect(absent.headObject).not.toHaveBeenCalled();
 		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
 
 		const loaded = seedSelection(objectDetails);
-		dispatch(useInspectorPanelActions(operationOptions()));
+		dispatch(useInspectorPanelActions());
 
 		await vi.waitFor(() => expectEffect(loaded));
+	});
+
+	it.each([
+		{
+			name: "details that do not match the current selection",
+			seed: () => seedSelection(objectDetails, { ...selectedRow, id: "object:README.md", key: "README.md" }),
+		},
+		{
+			name: "matching details while they are being refreshed",
+			seed: () => {
+				seedSelection(objectDetails);
+				setObjectDetailsRequest({
+					bucket: objectDetails.bucket,
+					connectionId,
+					key: objectDetails.key,
+					requestId: 2,
+					status: "loading",
+				} satisfies ObjectDetailsRequestState);
+			},
+		},
+	])("withholds $name", ({ seed }) => {
+		seed();
+
+		useInspectorPanelActions().onCopyRawKey();
+
+		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+	});
+
+	it("resolves the inspector against the selection when an action fires, not when the actions are built", () => {
+		seedSelection(objectDetails);
+		const actions = useInspectorPanelActions();
+		actions.onCopyRawKey();
+		expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
+
+		seedSelection(objectDetails, { ...selectedRow, id: "object:README.md", key: "README.md" });
+		actions.onCopyRawKey();
+
+		expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
+	});
+
+	it("opens the delete confirmation and the move dialog for the selection", async () => {
+		seedSelection();
+
+		useInspectorPanelActions().onDelete();
+		await vi.waitFor(() => expect(getDialogState()).toMatchObject({ kind: "confirm-delete", keys: [selectedRow.key] }));
+
+		useInspectorPanelActions().onRename();
+		expect(getDialogState()).toMatchObject({ kind: "rename", rows: [selectedRow], operation: "move" });
+	});
+
+	it("calculates the size of the selected folders", () => {
+		const api = seedSelection(undefined, folderRow);
+
+		useInspectorPanelActions().onCalculateSize();
+
+		expect(api.calculateFolderSize).toHaveBeenCalledWith({
+			connectionId,
+			bucket: objectDetails.bucket,
+			prefix: folderRow.key,
+		});
 	});
 
 	it("retries detail loading for the requested key without loaded details", () => {
 		const api = seedSelection();
 
-		useInspectorPanelActions(operationOptions()).onRetryDetails(objectDetails.key);
+		useInspectorPanelActions().onRetryDetails(objectDetails.key);
 
 		expect(api.headObject).toHaveBeenCalledWith(connectionId, objectDetails.bucket, objectDetails.key, false);
 	});
@@ -103,33 +167,25 @@ describe("useInspectorPanelActions", () => {
 	it("copies inspector fields with the label and value bound at dispatch", async () => {
 		seedSelection();
 
-		useInspectorPanelActions(operationOptions()).onCopyField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+		useInspectorPanelActions().onCopyField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
 
 		expect(navigator.clipboard.writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"');
 		await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("ETag copied"));
 	});
 });
 
-/** Selects the report object in the active tab; with `inspector`, the inspector is showing its details. */
-function seedSelection(inspector?: HeadObjectDetails): BuckyApi {
+/** Selects `row` in the active tab; with `inspector`, the inspector holds those details. */
+function seedSelection(inspector?: HeadObjectDetails, row = selectedRow): BuckyApi {
 	const snapshot = makeSnapshot(
 		makeState({
 			prefix: "docs/",
 			loaded: true,
-			selectedKeys: [selectedRow.key],
-			selectedRowIds: [selectedRow.id],
+			selectedKeys: [row.key],
+			selectedRowIds: [row.id],
 		}),
 	);
 	setRendererSnapshot(snapshot);
-	setObjectPage({ rows: [selectedRow], isTruncated: false, loading: false, status: "Ready.", fullyLoaded: true });
+	setObjectPage({ rows: [row], isTruncated: false, loading: false, status: "Ready.", fullyLoaded: true });
 	setInspector(inspector);
 	return installMockApi(snapshot, { headObject: vi.fn<BuckyApi["headObject"]>(async () => objectDetails) });
-}
-
-function operationOptions(): InspectorPanelActionsOptions {
-	return {
-		calculateFolderSize: vi.fn<InspectorPanelActionsOptions["calculateFolderSize"]>(),
-		openRenameDialog: vi.fn<() => void>(),
-		requestDelete: vi.fn<() => void>(),
-	};
 }

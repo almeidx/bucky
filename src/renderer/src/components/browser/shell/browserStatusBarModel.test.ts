@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
-import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
+import { buildBrowserStatusBarModel } from "./BrowserStatusBar.js";
 
 describe("browserStatusBarModel", () => {
 	it("builds summary and complete context items without a location", () => {

@@ -6,7 +6,6 @@ import { SelectionContextMenuTrigger } from "../../menus/SelectionContextMenuTri
 import type { ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import { ObjectTableRowCells } from "./ObjectTableRowCells.js";
 import { buildObjectTableRowPresentationModel } from "./objectTableRowPresentationModel.js";
-export { objectRowElementId } from "./objectTableRowPresentationModel.js";
 
 interface ObjectTableRowProps {
 	activeCellElementId?: string;

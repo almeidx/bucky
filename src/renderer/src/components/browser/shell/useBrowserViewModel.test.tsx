@@ -8,7 +8,7 @@ import { resetObjectListFocus, setNavigationRowId } from "../../../state/objectL
 import { resetObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { makeSnapshot } from "../../app/appRenderPropsStateTestFixtures.js";
-import { objectRowElementId } from "../object-table/ObjectTableRow.js";
+import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import {
 	browserConnection,
 	browserObjectPage,

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildBrowserViewModel } from "./browserViewModelState.js";
 import {
 	browserConnection,
 	browserObjectPage,
 	browserTab,
 	browserViewObjectRows,
 } from "./browserViewModelStateTestHelpers.js";
+import { buildBrowserViewModel } from "./useBrowserViewModel.js";
 
 describe("browser view model empty state", () => {
 	it("presents an unbound tab with its existing status and sidebar guidance", () => {

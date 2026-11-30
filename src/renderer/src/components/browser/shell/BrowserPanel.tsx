@@ -2,9 +2,10 @@ import { type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject,
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
 import { useObjectPageState } from "../../../state/objectPageStore.js";
-import { ObjectTable, type ObjectTableSortColumn, type ObjectTableSortState } from "../object-table/ObjectTable.js";
+import { ObjectTable } from "../object-table/ObjectTable.js";
+import type { ObjectTableSortColumn, ObjectTableSortState } from "../object-table/objectTableTypes.js";
 import { BrowserStatusBar } from "./BrowserStatusBar.js";
-import type { BrowserEmptyStateModel } from "./browserViewEmptyState.js";
+import type { BrowserEmptyStateModel } from "./useBrowserViewModel.js";
 
 interface BrowserPanelProps {
 	activeRowElementId?: string;

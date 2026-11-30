@@ -3,7 +3,6 @@ import type { ObjectRow } from "../../../../../shared/types.js";
 import {
 	OBJECT_TABLE_SORT_COLUMN_SET,
 	type ObjectTableSortColumn,
-	type ObjectTableSortPatch,
 	type ObjectTableSortState,
 	type ObjectTableViewState,
 } from "./objectTableTypes.js";
@@ -62,7 +61,7 @@ export function objectTableSortStateForView(state?: ObjectTableViewState): Objec
 export function getNextObjectTableSort(
 	currentSort: ObjectTableSortState | undefined,
 	column: ObjectTableSortColumn,
-): ObjectTableSortPatch {
+): ObjectTableSortState {
 	const active = currentSort?.column === column;
 	return {
 		column,

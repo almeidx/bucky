@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps, type ReactElement } from "react";
 import { Sidebar } from "../chrome/Sidebar.js";
-import { isBucketNewTabAuxClick } from "../chrome/sidebarBucketOpenPointerState.js";
+import { isBucketNewTabAuxClick } from "../chrome/sidebarNavigation.js";
 import { AppContextMenuLayer } from "../menus/AppContextMenuLayer.js";
 import { UploadDropHint } from "../transfers/UploadDropHint.js";
 import { SidebarInset, SidebarProvider } from "../ui/sidebar.js";

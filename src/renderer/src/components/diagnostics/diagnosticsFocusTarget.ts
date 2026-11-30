@@ -1,12 +1,13 @@
+import { onAppSessionReset } from "../../state/appSession.js";
 import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
 
 let returnFocusTarget: HTMLElement | null = null;
 
+onAppSessionReset(() => {
+	returnFocusTarget = null;
+});
+
 export function rememberDiagnosticsReturnFocus(): void {
-	if (typeof document === "undefined") {
-		returnFocusTarget = null;
-		return;
-	}
 	const activeElement = document.activeElement;
 	const activeTarget = activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null;
 	returnFocusTarget = takeCommandPaletteReturnFocus() ?? activeTarget;
@@ -23,9 +24,6 @@ export function takeDiagnosticsReturnFocus(): HTMLElement | null {
 }
 
 export function resolveDiagnosticsFinalFocus(rememberedTarget: HTMLElement | null): HTMLElement | null {
-	if (typeof document === "undefined") {
-		return null;
-	}
 	if (rememberedTarget?.isConnected) {
 		return rememberedTarget;
 	}

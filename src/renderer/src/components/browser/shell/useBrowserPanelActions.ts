@@ -1,26 +1,13 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
-import type { PrefixPageListActions } from "../../../app/prefixes/prefixPageListTypes.js";
-import type { WorkspaceContextMenuState } from "../../../state/contextMenuStore.js";
-import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
-import type { BrowserNavigationActions } from "../navigation/useBrowserNavigationActions.js";
-import type { ObjectTableSortColumn } from "../object-table/ObjectTable.js";
-import type { ObjectTableViewStateActions } from "../object-table/objectTableViewStateActions.js";
-import type { ObjectSelectionController } from "../selection/objectSelectionController.js";
+import type { ObjectRow } from "../../../../../shared/types.js";
+import { cancelPageListRequest, prefetchNextPage } from "../../../app/prefixes/prefixListing.js";
+import { openRow } from "../navigation/browserNavigation.js";
+import type { ObjectTableSortColumn } from "../object-table/objectTableTypes.js";
+import { requestSort } from "../object-table/objectTableViewStateActions.js";
+import { handleTableKeyDown, openRowContextMenu, selectRow } from "../selection/objectSelection.js";
+import { openFolderRowFromAuxClick, openWorkspaceContextMenu, refreshActivePrefix } from "./browserPanelActions.js";
 
-interface BrowserPanelActionsOptions {
-	cancelPageListRequest: PrefixPageListActions["cancelPageListRequest"];
-	latestActiveTab: () => BrowseTabState | undefined;
-	objectSelection: Pick<ObjectSelectionController, "handleTableKeyDown" | "openRowContextMenu" | "selectRow">;
-	onTableScroll: () => void;
-	openFolderInNewTab: BrowserNavigationActions["openFolderInNewTab"];
-	openRow: BrowserNavigationActions["openRow"];
-	prefetchNextPage: PrefixPageListActions["prefetchNextPage"];
-	refreshPrefix: PrefixPageListActions["refreshPrefix"];
-	requestSort: ObjectTableViewStateActions["requestSort"];
-	showWorkspaceContextMenu: (menu: WorkspaceContextMenuState) => void;
-}
-
+// TRANSITIONAL(untangle): remove with app/controller
 export interface BrowserPanelActions {
 	onCancelPageList: () => void;
 	onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
@@ -35,66 +22,20 @@ export interface BrowserPanelActions {
 	onSort: (column: ObjectTableSortColumn) => Promise<void>;
 }
 
-export function useBrowserPanelActions({
-	cancelPageListRequest,
-	latestActiveTab,
-	objectSelection,
-	onTableScroll,
-	openFolderInNewTab,
-	openRow,
-	prefetchNextPage,
-	refreshPrefix,
-	requestSort,
-	showWorkspaceContextMenu,
-}: BrowserPanelActionsOptions): BrowserPanelActions {
+// TRANSITIONAL(untangle): remove with app/controller
+// `onTableScroll` stays injected: the throttled prefetch-on-scroll hook lives in app/browser.
+export function useBrowserPanelActions({ onTableScroll }: { onTableScroll: () => void }): BrowserPanelActions {
 	return {
 		onCancelPageList: cancelPageListRequest,
-		onKeyDown: (event) => void objectSelection.handleTableKeyDown(event),
+		onKeyDown: (event) => void handleTableKeyDown(event),
 		onOpenRow: (row) => void openRow(row),
-		onRefresh: () => {
-			const activeTab = latestActiveTab();
-			if (activeTab) {
-				void refreshPrefix(activeTab);
-			}
-		},
+		onRefresh: refreshActivePrefix,
 		onRetryNextPage: () => void prefetchNextPage(),
-		onRowAuxClick: (row, event) => {
-			if (row.type !== "prefix" || event.button !== 1) {
-				return;
-			}
-			event.preventDefault();
-			event.stopPropagation();
-			void openFolderInNewTab(row);
-		},
-		onRowContextMenu: (row, index, event) => void objectSelection.openRowContextMenu(row, index, event),
-		onRowSelect: (row, index, event) => void objectSelection.selectRow(row, index, event),
+		onRowAuxClick: openFolderRowFromAuxClick,
+		onRowContextMenu: (row, _index, event) => void openRowContextMenu(row, event),
+		onRowSelect: (row, index, event) => void selectRow(row, index, event),
 		onScroll: onTableScroll,
-		onWorkspaceContextMenu: (event) => {
-			if (!isBlankWorkspaceContextMenuTarget(event.target, event.currentTarget)) {
-				return;
-			}
-			const source = dialogSourceFromTab(latestActiveTab());
-			if (!source) {
-				return;
-			}
-			event.preventDefault();
-			const keyboardInvoked = event.clientX === 0 && event.clientY === 0;
-			showWorkspaceContextMenu({
-				x: keyboardInvoked ? 24 : event.clientX,
-				y: keyboardInvoked ? 24 : event.clientY,
-				source,
-			});
-		},
+		onWorkspaceContextMenu: openWorkspaceContextMenu,
 		onSort: requestSort,
 	};
-}
-
-export function isBlankWorkspaceContextMenuTarget(target: EventTarget | null, workspace?: HTMLElement): boolean {
-	if (!(target instanceof Element)) {
-		return false;
-	}
-	if (workspace && !workspace.contains(target)) {
-		return false;
-	}
-	return !target.closest('[data-object-row], thead, button, a, input, select, textarea, [role="button"]');
 }

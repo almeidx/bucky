@@ -5,8 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { type ReactElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useObjectTableModel } from "./ObjectTable.js";
-import { ObjectTableResponsiveSortMenu } from "./ObjectTableResponsiveSortMenu.js";
-import { buildObjectTableResponsiveSortModel } from "./objectTableResponsiveSortModel.js";
+import { buildObjectTableResponsiveSortModel, ObjectTableResponsiveSortMenu } from "./ObjectTableResponsiveSortMenu.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
 

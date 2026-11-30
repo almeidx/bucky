@@ -1,23 +1,9 @@
-import type { AppState } from "../../../../shared/types.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import type { InspectorFocusRestore } from "./inspectorFocusHandoff.js";
-import {
-	createLayoutActions,
-	type LayoutActions as LayoutActionsContract,
-	type LayoutApi,
-} from "./layoutActionRunner.js";
-import type { LayoutState } from "./layoutState.js";
+import type { setDiagnosticsOpen, setInspectorOpen, toggleInspector, toggleTransferDrawer } from "./workspaceLayout.js";
 
-interface LayoutActionsOptions {
-	api: LayoutApi;
-	latestLayout: () => LayoutState | undefined;
-	applyLayoutState: (state: AppState) => void;
-	captureInspectorFocusHandoff?: () => InspectorFocusRestore | undefined;
-	setObjectPage: (update: ObjectPageUpdater) => void;
-}
-
-export type { LayoutActions } from "./layoutActionRunner.js";
-
-export function useLayoutActions(options: LayoutActionsOptions): LayoutActionsContract {
-	return createLayoutActions(options);
+// TRANSITIONAL(untangle): remove with app/controller
+export interface LayoutActions {
+	setDiagnosticsOpen: typeof setDiagnosticsOpen;
+	setInspectorOpen: typeof setInspectorOpen;
+	toggleInspector: typeof toggleInspector;
+	toggleTransferDrawer: typeof toggleTransferDrawer;
 }

@@ -1,114 +1,30 @@
-import { useEffect, useRef, useState } from "react";
-import type { BrowseTabState } from "../../../../shared/types.js";
-import type { TabLifecycleActions, TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
-import { runTabActivation } from "./tabLifecycleActivationRunner.js";
-import { createTabLifecycleCloseActions } from "./tabLifecycleCloseActions.js";
-import { createTabLifecycleOpenActions } from "./tabLifecycleOpenActions.js";
-export {
-	STALE_TAB_ACTIVATION_STATUS,
-	STALE_TAB_LIFECYCLE_STATUS,
-	type TabLifecycleActions,
-	type TabLifecycleActionsOptions,
-	type TabLifecycleBucketListUpdater,
-	type TabLifecycleFocusUpdater,
-	type TabLifecycleTabActivationRequests,
-} from "./tabLifecycleActionTypes.js";
+import {
+	activateTab,
+	closeActiveTab,
+	closeTab,
+	closeTabFromAuxClick,
+	openNewTab,
+	useCreatingNewTab,
+} from "./tabLifecycle.js";
 
-export function useTabLifecycleActions(options: TabLifecycleActionsOptions): TabLifecycleActions {
-	const [pendingCloseRequests] = useState(() => new Map<BrowseTabState["id"], Promise<void>>());
-	const actions = createTabLifecycleActions(options, pendingCloseRequests);
-	const mountedRef = useRef(true);
-	const newTabRequestRef = useRef<Promise<void> | undefined>(undefined);
-	const [creatingNewTab, setCreatingNewTab] = useState(false);
-
-	useEffect(() => {
-		mountedRef.current = true;
-		return () => {
-			mountedRef.current = false;
-		};
-	}, []);
-
-	async function openNewTab(): Promise<void> {
-		const inFlight = newTabRequestRef.current;
-		if (inFlight) {
-			return inFlight;
-		}
-
-		setCreatingNewTab(true);
-		const request = actions.openNewTab();
-		newTabRequestRef.current = request;
-		try {
-			await request;
-		} finally {
-			if (newTabRequestRef.current === request) {
-				newTabRequestRef.current = undefined;
-				if (mountedRef.current) {
-					setCreatingNewTab(false);
-				}
-			}
-		}
-	}
-
-	return { ...actions, creatingNewTab, openNewTab };
+// TRANSITIONAL(untangle): remove with app/controller
+export interface TabLifecycleActions {
+	activateTab: typeof activateTab;
+	closeActiveTab: typeof closeActiveTab;
+	closeTab: typeof closeTab;
+	closeTabFromAuxClick: typeof closeTabFromAuxClick;
+	creatingNewTab: boolean;
+	openNewTab: typeof openNewTab;
 }
 
-export function createTabLifecycleActions(
-	options: TabLifecycleActionsOptions,
-	pendingCloseRequests?: Map<BrowseTabState["id"], Promise<void>>,
-): TabLifecycleActions {
-	const { activateTab } = createTabLifecycleActivationActions(options);
-	const { closeActiveTab, closeTab, closeTabFromAuxClick } = createTabLifecycleCloseActions(
-		options,
-		pendingCloseRequests,
-	);
-	const { openNewTab } = createTabLifecycleOpenActions(options);
-
+// TRANSITIONAL(untangle): remove with app/controller
+export function useTabLifecycleActions(_options?: unknown): TabLifecycleActions {
 	return {
 		activateTab,
 		closeActiveTab,
 		closeTab,
 		closeTabFromAuxClick,
-		creatingNewTab: false,
+		creatingNewTab: useCreatingNewTab(),
 		openNewTab,
 	};
-}
-
-export function createTabLifecycleActivationActions({
-	api,
-	applySnapshot,
-	closeContextMenus,
-	cleanupActions,
-	focusActions,
-	invalidateBucketListRequest,
-	latestActiveTab,
-	latestSnapshot,
-	loadBuckets,
-	refreshPrefix,
-	setBuckets,
-	setObjectPage,
-	setOpeningBucket,
-	setPreview,
-	tabActivationRequests,
-}: TabLifecycleActionsOptions): Pick<TabLifecycleActions, "activateTab"> {
-	async function activateTab(tab: BrowseTabState): Promise<void> {
-		await runTabActivation(tab, {
-			api,
-			applySnapshot,
-			closeContextMenus,
-			cleanupActions,
-			focusActions,
-			invalidateBucketListRequest,
-			latestActiveTab,
-			latestSnapshot,
-			loadBuckets,
-			refreshPrefix,
-			setBuckets,
-			setObjectPage,
-			setOpeningBucket,
-			setPreview,
-			tabActivationRequests,
-		});
-	}
-
-	return { activateTab };
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { objectRowElementId } from "../object-table/ObjectTableRow.js";
-import { buildBrowserViewModel } from "./browserViewModelState.js";
+import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import {
 	browserConnection,
 	browserObjectPage,
@@ -8,6 +7,7 @@ import {
 	browserViewConnectionId,
 	browserViewObjectRows,
 } from "./browserViewModelStateTestHelpers.js";
+import { buildBrowserViewModel } from "./useBrowserViewModel.js";
 
 describe("browser view model row state", () => {
 	it("derives active connection, selected rows, visible rows, and active row element ids", () => {

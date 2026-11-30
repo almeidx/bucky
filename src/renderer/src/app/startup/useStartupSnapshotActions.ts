@@ -1,87 +1,9 @@
-import { useState } from "react";
-import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
-import { createCounterRequestGuards } from "../request-guards/requestGuards.js";
-import { createStartupInitialSnapshotLoader } from "./startupInitialSnapshotLoader.js";
-import { runStartupPrefixLoad, type StartupPrefixRunnerDependencies } from "./startupPrefixRunner.js";
-import type { StartupSnapshotActionsOptions } from "./startupSnapshotTypes.js";
-import { useStartupSnapshotListeners } from "./useStartupSnapshotListeners.js";
+import { loadInitialSnapshot, useStartupSnapshotListeners } from "./startup.js";
 
-export interface StartupSnapshotActions {
-	loadInitialSnapshot: () => Promise<void>;
-}
+const startupSnapshotActions = { loadInitialSnapshot };
 
-export function useStartupSnapshotActions({
-	api,
-	applySnapshot,
-	applyTabState,
-	isAppMounted,
-	isRowSoftCeilingReached,
-	latestActiveTab,
-	loadBuckets,
-	loadBucketsWithVisibleBucket,
-	openRowSoftCeilingDialog,
-	pageListRequests,
-	setCanceledPageList,
-	setDialog,
-	setObjectPage,
-	setReports,
-	setStartupError,
-	setTransfers,
-}: StartupSnapshotActionsOptions): StartupSnapshotActions {
-	const [startupSnapshotRequests] = useState(() => createCounterRequestGuards());
-	const { loadStartupPrefix } = useStartupPrefixLoader({
-		api,
-		applyTabState,
-		isRowSoftCeilingReached,
-		latestActiveTab,
-		openRowSoftCeilingDialog,
-		pageListRequests,
-		setCanceledPageList,
-		setDialog,
-		setObjectPage,
-	});
-
-	function isCurrentStartupSnapshotRequest(requestId: number): boolean {
-		return isAppMounted() && startupSnapshotRequests.isCurrentRequest(requestId);
-	}
-
-	const loadInitialSnapshot = createStartupInitialSnapshotLoader({
-		api,
-		applySnapshot,
-		beginStartupSnapshotRequest: startupSnapshotRequests.beginRequest,
-		isCurrentStartupSnapshotRequest,
-		loadBuckets,
-		loadBucketsWithVisibleBucket,
-		loadStartupPrefix,
-		setObjectPage,
-		setReports,
-		setStartupError,
-		setTransfers,
-	});
-
-	useStartupSnapshotListeners({
-		api,
-		applySnapshot,
-		invalidateStartupSnapshotRequest: startupSnapshotRequests.invalidateRequest,
-		isAppMounted,
-		loadInitialSnapshot,
-		setReports,
-		setTransfers,
-	});
-
-	return { loadInitialSnapshot };
-}
-
-type StartupPrefixLoaderOptions = StartupPrefixRunnerDependencies;
-
-interface StartupPrefixLoader {
-	loadStartupPrefix: (active: BrowseTabState, next: RendererSnapshot) => void;
-}
-
-function useStartupPrefixLoader(options: StartupPrefixLoaderOptions): StartupPrefixLoader {
-	function loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): void {
-		void runStartupPrefixLoad(active, next, options);
-	}
-
-	return { loadStartupPrefix };
+// TRANSITIONAL(untangle): remove with app/controller
+export function useStartupSnapshotActions(_options?: unknown): typeof startupSnapshotActions {
+	useStartupSnapshotListeners();
+	return startupSnapshotActions;
 }

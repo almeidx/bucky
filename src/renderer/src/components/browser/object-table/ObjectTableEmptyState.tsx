@@ -3,7 +3,7 @@ import { type ReactElement, useState } from "react";
 import { Button } from "#components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
 import { Spinner } from "#components/ui/spinner";
-import type { BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";
+import type { BrowserEmptyStateModel } from "../shell/useBrowserViewModel.js";
 
 interface ObjectTableEmptyStateProps {
 	canRefreshEmptyState: boolean;

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../../preload/api.js";
 import { getDialogState, setDialog } from "../../../../state/dialogStore.js";
 import { connectionId, installAppTestHooks, makeOperationReport } from "../../../../test/appTestHarness.js";
-import { buildObjectRenameDialogState } from "./objectRenameDialogState.js";
+import { buildObjectRenameDialogState } from "../../../dialogs/objectRename.js";
 import {
 	clearRenameMocks,
 	findObjectList,

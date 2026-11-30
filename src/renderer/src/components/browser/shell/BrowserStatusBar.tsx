@@ -5,9 +5,15 @@ import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/
 import { Separator } from "#components/ui/separator";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
+import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
+import { formatItemCount, formatSelectionCount } from "../../../formatters.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
-import { useLoadAllRequest, usePageListRequest } from "../../../state/requestLifecycleStore.js";
-import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
+import {
+	type LoadAllRequestState,
+	type PageListRequestState,
+	useLoadAllRequest,
+	usePageListRequest,
+} from "../../../state/requestLifecycleStore.js";
 
 interface BrowserStatusBarProps {
 	page: ObjectPageState;
@@ -149,4 +155,89 @@ function activateStatusAction(
 	if (event.detail === 0) {
 		onRestoreTableFocus();
 	}
+}
+
+interface BrowserStatusBarModel {
+	announcement?: string;
+	contextItems: BrowserStatusBarTextItem[];
+	pageListCancelButton?: BrowserStatusBarButtonModel;
+	summaryItems: BrowserStatusBarTextItem[];
+}
+
+interface BrowserStatusBarButtonModel {
+	ariaLabel: string;
+	disabled: boolean;
+	label: string;
+}
+
+interface BrowserStatusBarTextItem {
+	key: string;
+	label: string;
+}
+
+interface BrowserStatusBarModelOptions {
+	loadAllRequest?: LoadAllRequestState;
+	page: Pick<
+		ObjectPageState,
+		"continuationMessage" | "directJumpFeedback" | "isTruncated" | "loading" | "rows" | "status" | "transition"
+	>;
+	pageListRequest?: PageListRequestState;
+	selectedRowCount: number;
+	statusLocation?: string;
+}
+
+export function buildBrowserStatusBarModel({
+	loadAllRequest,
+	page,
+	pageListRequest,
+	selectedRowCount,
+	statusLocation,
+}: BrowserStatusBarModelOptions): BrowserStatusBarModel {
+	const resolvingDirectJump = isResolvingFieldDirectJumpObjectPage(page);
+	const loadingWithoutRows = page.loading && page.rows.length === 0 && !resolvingDirectJump;
+	const navigating = page.loading && page.transition === "navigation";
+	const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
+	const prefetching = pageListRequest?.kind === "prefetch";
+	const continuationActive = prefetching || page.status === page.continuationMessage;
+	const activeLoadAllProgress = Boolean(
+		loadAllRequest && (page.status === "Canceling load all." || page.status.startsWith("Loading all rows")),
+	);
+	return {
+		announcement: page.rows.length === 0 || refreshingExistingRows || activeLoadAllProgress ? page.status : undefined,
+		contextItems: [
+			...(page.rows.length === 0 && !refreshingExistingRows && !resolvingDirectJump && !navigating
+				? [
+						{
+							key: "truncation",
+							label: page.loading ? "Loading" : page.isTruncated ? "More available" : "Complete",
+						},
+					]
+				: []),
+			...(statusLocation ? [{ key: "location", label: statusLocation }] : []),
+		],
+		pageListCancelButton:
+			pageListRequest && pageListRequest.kind !== "prefetch" && !refreshingExistingRows
+				? {
+						ariaLabel: "Cancel prefix load",
+						disabled: pageListRequest.canceling,
+						label: pageListRequest.canceling ? "Canceling" : "Cancel load",
+					}
+				: undefined,
+		summaryItems: navigating
+			? []
+			: [
+					{
+						key: "items",
+						label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
+					},
+					{ key: "selection", label: formatSelectionCount(selectedRowCount) },
+					...(page.rows.length === 0 ||
+					refreshingExistingRows ||
+					continuationActive ||
+					activeLoadAllProgress ||
+					resolvingDirectJump
+						? []
+						: [{ key: "status", label: page.status }]),
+				],
+	};
 }

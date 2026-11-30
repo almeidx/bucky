@@ -1,10 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
-import {
-	getObjectTableVirtualLayout,
-	OBJECT_TABLE_ESTIMATED_ROW_HEIGHT,
-	type ObjectTableVirtualLayout,
-} from "./objectTableVirtualLayout.js";
+import type { ObjectTableVirtualRow } from "./objectTableTypes.js";
+
+const OBJECT_TABLE_ESTIMATED_ROW_HEIGHT = 34;
 
 export interface ObjectTableVirtualizerRow {
 	id: string;
@@ -223,6 +221,43 @@ export function useObjectTableVirtualizer({
 		cancelPendingActiveRowReveal,
 		measureElement: (element) => rowVirtualizer.measureElement(element),
 		requestActiveRowReveal,
+	};
+}
+
+interface ObjectTableMeasuredVirtualRow extends ObjectTableVirtualRow {
+	end: number;
+	start: number;
+}
+
+interface ObjectTableVirtualLayoutInput {
+	tableRowCount: number;
+	totalSize: number;
+	virtualRows: readonly ObjectTableMeasuredVirtualRow[];
+}
+
+interface ObjectTableVirtualLayout {
+	bottomPadding: number;
+	topPadding: number;
+	virtualized: boolean;
+	virtualRowsToRender: readonly ObjectTableVirtualRow[];
+}
+
+/** Rows to render and the spacer heights around them; every row when nothing has been measured yet. */
+export function getObjectTableVirtualLayout({
+	tableRowCount,
+	totalSize,
+	virtualRows,
+}: ObjectTableVirtualLayoutInput): ObjectTableVirtualLayout {
+	const virtualRowsToRender =
+		virtualRows.length > 0 ? virtualRows : Array.from({ length: tableRowCount }, (_row, index) => ({ index }));
+	const firstVirtualRow = virtualRows[0];
+	const lastVirtualRow = virtualRows.at(-1);
+
+	return {
+		bottomPadding: lastVirtualRow === undefined ? 0 : Math.max(0, totalSize - lastVirtualRow.end),
+		topPadding: firstVirtualRow?.start ?? 0,
+		virtualized: virtualRows.length > 0,
+		virtualRowsToRender,
 	};
 }
 
