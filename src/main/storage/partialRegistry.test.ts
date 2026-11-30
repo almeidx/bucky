@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppPaths } from "../app/paths.js";
 import type { OwnedPartialFile } from "./ownedPartialFile.js";
 import { PartialFileRegistry } from "./partialRegistry.js";
-import { tempPartialRegistryPaths } from "./partialRegistryTestHarness.js";
+import { tempAppPaths } from "./tempAppPathsTestHarness.js";
 
 let root: string;
 let paths: AppPaths;
 
 beforeEach(async () => {
-	({ root, paths } = await tempPartialRegistryPaths());
+	({ root, paths } = await tempAppPaths("bucky-partials-"));
 });
 
 afterEach(async () => {

@@ -1,12 +1,11 @@
-import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { AppPaths } from "../app/paths.js";
+import { tempAppPaths } from "./tempAppPathsTestHarness.js";
 
 describe("store file-mode repair failures", () => {
 	it("keeps loading config when existing-file mode repair fails", async () => {
-		const { root, paths } = await tempPaths("bucky-config-repair-");
+		const { root, paths } = await tempAppPaths("bucky-config-repair-");
 		try {
 			await writeFile(
 				paths.configFile,
@@ -31,7 +30,7 @@ rowSoftCeiling = 9000
 	});
 
 	it("keeps loading state when existing-file mode repair fails", async () => {
-		const { root, paths } = await tempPaths("bucky-state-repair-");
+		const { root, paths } = await tempAppPaths("bucky-state-repair-");
 		try {
 			await writeFile(
 				paths.stateFile,
@@ -57,7 +56,7 @@ rowSoftCeiling = 9000
 	});
 
 	it("keeps future partial registries when existing-file mode repair fails", async () => {
-		const { root, paths } = await tempPaths("bucky-partials-repair-");
+		const { root, paths } = await tempAppPaths("bucky-partials-repair-");
 		try {
 			const futurePart = join(root, "future.part");
 			const futureRegistry = JSON.stringify(
@@ -105,20 +104,4 @@ async function mockFailingChmod() {
 function restoreFsMock(): void {
 	vi.doUnmock("node:fs/promises");
 	vi.resetModules();
-}
-
-async function tempPaths(prefix: string): Promise<{ root: string; paths: AppPaths }> {
-	const root = await mkdtemp(join(tmpdir(), prefix));
-	return {
-		root,
-		paths: {
-			configDir: root,
-			stateDir: root,
-			logDir: root,
-			tempDir: root,
-			configFile: join(root, "config.toml"),
-			stateFile: join(root, "state.json"),
-			partialRegistryFile: join(root, "partials.json"),
-		},
-	};
 }

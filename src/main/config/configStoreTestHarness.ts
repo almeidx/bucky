@@ -1,39 +1,15 @@
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { chmod, rm, writeFile } from "node:fs/promises";
 import { afterEach, beforeEach } from "vitest";
 import type { AppConfig, CreateConnectionInput } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
+import { tempAppPaths } from "../storage/tempAppPathsTestHarness.js";
 import { ConfigStore } from "./configStore.js";
 
-export interface TempConfigDir {
-	readonly root: string;
-	readonly paths: AppPaths;
-}
-
-async function makePaths(): Promise<TempConfigDir> {
-	const root = await mkdtemp(join(tmpdir(), "bucky-config-"));
-	return {
-		root,
-		paths: {
-			configDir: root,
-			stateDir: root,
-			logDir: root,
-			tempDir: root,
-			configFile: join(root, "config.toml"),
-			stateFile: join(root, "state.json"),
-			partialRegistryFile: join(root, "partials.json"),
-		},
-	};
-}
-
-export function useTempConfigDir(): TempConfigDir {
+export function useTempConfigDir(): { readonly root: string; readonly paths: AppPaths } {
 	const current = { root: "", paths: undefined as unknown as AppPaths };
 
 	beforeEach(async () => {
-		const created = await makePaths();
-		current.root = created.root;
-		current.paths = created.paths;
+		Object.assign(current, await tempAppPaths("bucky-config-"));
 	});
 
 	afterEach(async () => {

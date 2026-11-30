@@ -4,17 +4,14 @@ export function sanitizeControlText(value: string): string {
 		.join("");
 }
 
-export function escapeUnsafeDisplayText(value: string, options: { escapeEdgeSpaces: boolean }): string {
-	const characters = Array.from(value);
+/** Makes a key unambiguous on screen: edge spaces, backslashes, line breaks, control and bidi characters are escaped. */
+export function escapeKeyForDisplay(key: string): string {
+	const characters = Array.from(key);
 	const firstNonSpace = characters.findIndex((character) => character !== " ");
 	const lastNonSpace = characters.findLastIndex((character) => character !== " ");
 	return characters
 		.map((character, index) => {
-			if (
-				options.escapeEdgeSpaces &&
-				character === " " &&
-				(firstNonSpace === -1 || index < firstNonSpace || index > lastNonSpace)
-			) {
+			if (character === " " && (firstNonSpace === -1 || index < firstNonSpace || index > lastNonSpace)) {
 				return "\\u0020";
 			}
 			if (character === "\\") {

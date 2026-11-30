@@ -35,6 +35,16 @@ export function normalizeOptionalTrimmedString(value: unknown): string | undefin
 	return trimmed || undefined;
 }
 
+/** Parses a date string to ISO 8601, mapping non-strings, blanks and unparsable dates to `undefined`. */
+export function normalizeOptionalTimestamp(value: unknown): string | undefined {
+	const trimmed = normalizeOptionalTrimmedString(value);
+	if (!trimmed) {
+		return undefined;
+	}
+	const parsed = Date.parse(trimmed);
+	return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined;
+}
+
 export function normalizeRequiredBoolean(value: unknown, label: string): boolean {
 	if (typeof value !== "boolean") {
 		throw new Error(`${label} must be a boolean.`);

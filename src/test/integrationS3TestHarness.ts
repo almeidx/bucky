@@ -7,9 +7,8 @@ import type { AppPaths } from "../main/app/paths.js";
 import type { OperationQueue } from "../main/operations/operationQueue.js";
 import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
+import { appPathsAt } from "../main/storage/tempAppPathsTestHarness.js";
 import type { ConnectionId, OperationReport } from "../shared/types.js";
-
-export { waitForReport };
 
 export const required = [
 	"BUCKY_TEST_S3_ENDPOINT",
@@ -28,15 +27,7 @@ export function reportIntegrationSkip(suite: string, names: string[]): boolean {
 }
 
 export async function createIntegrationPaths(root: string): Promise<AppPaths> {
-	const paths: AppPaths = {
-		configDir: root,
-		stateDir: root,
-		logDir: join(root, "logs"),
-		tempDir: join(root, "tmp"),
-		configFile: join(root, "config.toml"),
-		stateFile: join(root, "state.json"),
-		partialRegistryFile: join(root, "partials.json"),
-	};
+	const paths: AppPaths = { ...appPathsAt(root), logDir: join(root, "logs"), tempDir: join(root, "tmp") };
 	await mkdir(paths.logDir, { recursive: true });
 	await mkdir(paths.tempDir, { recursive: true });
 	return paths;

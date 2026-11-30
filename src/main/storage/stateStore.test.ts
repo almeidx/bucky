@@ -1,18 +1,20 @@
 import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TabId } from "../../shared/types.js";
+import type { OperationId, OperationReport, TabId } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
+import { PrivateFile } from "./privateFile.js";
 import { StateStore } from "./stateStore.js";
-import { makeReport, tempPaths } from "./stateStoreTestHarness.js";
+import { tempAppPaths } from "./tempAppPathsTestHarness.js";
 
 let root: string;
 let paths: AppPaths;
 
 beforeEach(async () => {
-	({ root, paths } = await tempPaths());
+	({ root, paths } = await tempAppPaths("bucky-state-"));
 });
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await rm(root, { recursive: true, force: true });
 });
 
@@ -29,10 +31,26 @@ function makeSecondaryTab() {
 	};
 }
 
-function failFirstWrite(store: StateStore, message: string) {
+function makeReport(id: string, status: OperationReport["status"]): OperationReport {
+	return {
+		id: id as OperationId,
+		kind: "download",
+		status,
+		createdAt: "2026-06-06T00:00:00.000Z",
+		updatedAt: "2026-06-06T00:00:01.000Z",
+		summary: `${id} ${status}`,
+		itemCount: 0,
+		succeeded: status === "succeeded" ? 1 : 0,
+		failed: status === "failed" ? 1 : 0,
+		canceled: status === "canceled" ? 1 : 0,
+		details: [],
+	};
+}
+
+function failFirstWrite(message: string) {
 	const started = Promise.withResolvers<void>();
 	const release = Promise.withResolvers<void>();
-	vi.spyOn(store as unknown as { writeState: (payload: string) => Promise<void> }, "writeState")
+	vi.spyOn(PrivateFile.prototype, "replace")
 		.mockImplementationOnce(async () => {
 			started.resolve();
 			await release.promise;
@@ -165,7 +183,7 @@ describe("StateStore write failures", () => {
 	it("preserves the latest overlapping tab update when an older write fails", async () => {
 		const store = new StateStore(paths);
 		const initial = await store.load();
-		const older = failFirstWrite(store, "older persistence failed");
+		const older = failFirstWrite("older persistence failed");
 
 		const firstUpdate = store.updateTab({ ...initial.tabs[0]!, prefix: "obsolete/" });
 		await older.started;
@@ -182,7 +200,7 @@ describe("StateStore write failures", () => {
 	it("preserves a concurrent tab update when close persistence fails", async () => {
 		const store = new StateStore(paths);
 		const initial = await store.load();
-		const close = failFirstWrite(store, "close persistence failed");
+		const close = failFirstWrite("close persistence failed");
 
 		const closePromise = store.closeTab(initial.tabs[0]!.id);
 		await close.started;

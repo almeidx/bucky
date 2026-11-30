@@ -1,4 +1,3 @@
-export const APP_ID = "dev.almeidx.bucky";
 export const APP_NAME = "Bucky";
 export const APP_VERSION = "0.1.0-alpha.19";
 export const CONFIG_SCHEMA_VERSION = 2;
@@ -18,7 +17,6 @@ export const PLAINTEXT_CONSENT_REQUIRED_ERROR =
 	"Secure credential storage is unavailable or encryption failed. Saving requires explicit acceptance of plaintext credential storage.";
 export const CONNECTION_CREATION_ROLLBACK_FAILED_ERROR =
 	"Failed to remove the new connection after credential saving failed.";
-export const NORMALIZED_IPC_ERROR_PREFIX = "BUCKY_NORMALIZED_ERROR:";
 export const E2E_BOOT_RELEASE_CHANNEL = "bucky:e2e:release-boot";
 
 /** Activity history excludes active work; complete report results stay on disk. */

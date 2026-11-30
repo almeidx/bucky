@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
 import { SecretStore } from "./secretStore.js";
-import { normalizePlaintextSecret } from "./secretStore.js";
 import {
 	legacyKeytar,
 	makeConfigStore,
@@ -504,16 +503,22 @@ describe("SecretStore plaintext fallback loading", () => {
 		await expect(store.loadSecret(keyringConnection(plaintextSecret))).rejects.toThrow(MISSING_CREDENTIALS_ERROR);
 	});
 
-	it("loads normalized disclosed plaintext secrets without returning disclosure metadata", () => {
-		expect(
-			normalizePlaintextSecret({
-				accessKeyId: " minioadmin ",
-				secretAccessKey: " minioadmin ",
-				sessionToken: " token ",
-				sessionExpiresAt: "not-a-date",
-				disclosureAcceptedAt: " 2026-06-06T00:00:00.000Z ",
+	it("loads normalized disclosed plaintext secrets without returning disclosure metadata", async () => {
+		const store = new SecretStore(makeConfigStore(), { safeStorage: null });
+
+		await expect(
+			store.loadSecret({
+				...makeConnection(),
+				secretStorage: "plaintext",
+				plaintextSecret: {
+					accessKeyId: " minioadmin ",
+					secretAccessKey: " minioadmin ",
+					sessionToken: " token ",
+					sessionExpiresAt: "not-a-date",
+					disclosureAcceptedAt: " 2026-06-06T00:00:00.000Z ",
+				},
 			}),
-		).toEqual({
+		).resolves.toEqual({
 			accessKeyId: "minioadmin",
 			secretAccessKey: "minioadmin",
 			sessionToken: "token",

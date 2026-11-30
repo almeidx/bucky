@@ -179,7 +179,7 @@ describe("Logger", () => {
 
 				expect(await readFile(join(root, "bucky.1.log"), "utf8")).toContain("current");
 				expect(await readFile(join(root, "bucky.log"), "utf8")).toContain("after failed rotation scan");
-			}, "bucky-logger-rotation-");
+			});
 		});
 	});
 
@@ -252,6 +252,21 @@ describe("Logger", () => {
 					}),
 				);
 				await expectLogToContain(root, "valid metadata");
+			});
+		});
+
+		it("keeps surrounding whitespace in diagnostic operation and message text", async () => {
+			await withLoggerPaths(async ({ root, paths }) => {
+				const logger = new Logger(paths);
+
+				const diagnostic = logger.addDiagnostic({
+					operation: "  list prefix \n",
+					message: "\tpadded message  ",
+				});
+
+				expect(diagnostic.operation).toBe("  list prefix \n");
+				expect(diagnostic.message).toBe("\tpadded message  ");
+				await expectLogToContain(root, "\tpadded message  ");
 			});
 		});
 

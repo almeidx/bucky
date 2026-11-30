@@ -1,47 +1,43 @@
 import { randomUUID } from "node:crypto";
-import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { rename } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
 import { CONFIG_SCHEMA_VERSION } from "../../shared/constants.js";
+import { isRecord } from "../../shared/guards.js";
 import { defaultConfig, nowIso } from "../../shared/modelDefaults.js";
+import { maskAccessKey } from "../../shared/modelPathHelpers.js";
+import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../../shared/providerTemplates.js";
 import type {
+	AddressingMode,
 	AppConfig,
 	ConnectionId,
 	ConnectionMetadata,
 	CreateConnectionInput,
+	ProviderTemplateId,
 	UpdateConnectionInput,
 	ValidationResult,
 } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
+import { normalizeRestoredError } from "../errors/normalizedErrorRestore.js";
 import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
-import { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
-import { normalizeConnection, normalizeRestoredConnections } from "./configStoreConnectionNormalization.js";
-import {
-	normalizeBoolean,
-	normalizeOptionalString,
-	normalizePositiveInteger,
-} from "./configStoreNormalizationPrimitives.js";
-export { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
-export { normalizeConnection } from "./configStoreConnectionNormalization.js";
-export {
-	normalizeBoolean,
-	normalizeOptionalString,
-	normalizePositiveInteger,
-} from "./configStoreNormalizationPrimitives.js";
-import { repairFileMode } from "../storage/filePermissions.js";
-import { normalizeValidationResult } from "./configStoreValidationNormalization.js";
-
-const noopWarningLogger: WarningLogger = { warn: () => undefined };
+import { normalizeOptionalTimestamp, normalizeOptionalTrimmedString } from "../normalization.js";
+import { redact } from "../security/redaction.js";
+import { normalizeSafeStorageCiphertext } from "../security/safeStorageCiphertext.js";
+import { normalizeStoredPlaintextSecret } from "../security/secretPayloadNormalization.js";
+import { isMissingFileError } from "../storage/fsErrors.js";
+import { isSupportedSchemaVersion, PrivateFile } from "../storage/privateFile.js";
 
 export class ConfigStore {
-	// Connection records are replaced on every mutation; their identity is the in-memory revision.
+	// A connection record is replaced, never mutated, so its identity is its in-memory revision.
 	private config: AppConfig = defaultConfig();
-	private saveQueue: Promise<void> = Promise.resolve();
+	private readonly file: PrivateFile;
 	private corruptBackupPending = false;
 
 	constructor(
-		private readonly paths: AppPaths,
-		private readonly logger?: WarningLogger,
-	) {}
+		paths: AppPaths,
+		private readonly logger: WarningLogger = { warn: () => undefined },
+	) {
+		this.file = new PrivateFile(paths.configFile);
+	}
 
 	get snapshot(): AppConfig {
 		return structuredClone(this.config);
@@ -49,15 +45,14 @@ export class ConfigStore {
 
 	async load(): Promise<AppConfig> {
 		try {
-			const raw = await readFile(this.paths.configFile, "utf8");
-			this.config = normalizeConfig(parse(raw) as Partial<AppConfig>);
-			await repairFileMode(this.paths.configFile);
+			this.config = normalizeConfig(parse(await this.file.read()) as Partial<AppConfig>);
+			await this.file.repairMode();
 		} catch (error) {
 			this.config = defaultConfig();
-			if (isFileMissing(error)) {
+			if (isMissingFileError(error)) {
 				await this.save();
 			} else {
-				await this.preserveUnreadableConfig(error);
+				this.corruptBackupPending = !(await this.moveCorruptConfigAside(error));
 			}
 		}
 		return this.snapshot;
@@ -65,44 +60,27 @@ export class ConfigStore {
 
 	async save(): Promise<void> {
 		const payload = stringify(this.config);
-		const pending = this.saveQueue.then(() => this.writeConfig(payload));
-		this.saveQueue = pending.catch(() => undefined);
-		await pending;
-	}
-
-	private async writeConfig(payload: string): Promise<void> {
-		if (this.corruptBackupPending) {
-			const retried = await this.moveCorruptConfigAside(
-				new Error("Retrying deferred corrupt-config backup before overwrite"),
-			);
-			if (retried) {
-				this.corruptBackupPending = false;
+		await this.file.serialize(async () => {
+			if (this.corruptBackupPending) {
+				this.corruptBackupPending = !(await this.moveCorruptConfigAside(
+					new Error("Retrying deferred corrupt-config backup before overwrite"),
+				));
 			}
-		}
-		const tmp = `${this.paths.configFile}.tmp`;
-		await writeFile(tmp, payload, { mode: 0o600 });
-		await chmod(tmp, 0o600);
-		await rename(tmp, this.paths.configFile);
-	}
-
-	private async preserveUnreadableConfig(error: unknown): Promise<void> {
-		if (!(await this.moveCorruptConfigAside(error))) {
-			this.corruptBackupPending = true;
-		}
+			await this.file.replace(payload);
+		});
 	}
 
 	private async moveCorruptConfigAside(error: unknown): Promise<boolean> {
-		const backupPath = `${this.paths.configFile}.corrupt-${Date.now()}-${randomUUID()}`;
-		const logger = this.logger ?? noopWarningLogger;
+		const backupPath = `${this.file.path}.corrupt-${Date.now()}-${randomUUID()}`;
 		try {
-			await rename(this.paths.configFile, backupPath);
-			warnBestEffort(logger, "Config file was unreadable and has been preserved for recovery", {
+			await rename(this.file.path, backupPath);
+			warnBestEffort(this.logger, "Config file was unreadable and has been preserved for recovery", {
 				error,
 				backupPath,
 			});
 			return true;
 		} catch (renameError) {
-			warnBestEffort(logger, "Config file was unreadable and could not be preserved", {
+			warnBestEffort(this.logger, "Config file was unreadable and could not be preserved", {
 				error,
 				renameError,
 			});
@@ -111,22 +89,17 @@ export class ConfigStore {
 	}
 
 	async upsertConnection(input: CreateConnectionInput | UpdateConnectionInput): Promise<ConnectionMetadata> {
-		const update = "id" in input;
 		const at = nowIso();
 		let next: ConnectionMetadata;
-		if (update) {
-			const existing = this.config.connections.find((connection) => connection.id === input.id);
-			if (!existing) {
+		if ("id" in input) {
+			const index = this.config.connections.findIndex((connection) => connection.id === input.id);
+			if (index === -1) {
 				throw new Error("Connection not found.");
 			}
-			next = buildUpdatedConnection(existing, input as UpdateConnectionInput, at);
-		} else {
-			next = buildCreatedConnection(input as CreateConnectionInput, at);
-		}
-		const index = this.config.connections.findIndex((connection) => connection.id === next.id);
-		if (index >= 0) {
+			next = buildUpdatedConnection(this.config.connections[index]!, input, at);
 			this.config.connections[index] = next;
 		} else {
+			next = buildCreatedConnection(input, at);
 			this.config.connections.push(next);
 		}
 		await this.save();
@@ -150,21 +123,17 @@ export class ConfigStore {
 	}
 
 	/**
-	 * Apply feedback only to the exact record captured before the asynchronous operation.
-	 * Pass the record from findConnection, not a cloned snapshot or an upsert return value.
-	 * Check and replace synchronously so edits, credential updates, and removal cannot race the save.
+	 * Records a validation outcome unless the connection was edited, re-keyed or removed since
+	 * `expected` was read. `expected` must be the record findConnection returned: a cloned
+	 * snapshot or an upsert return value never matches.
 	 */
 	async patchConnectionValidation(expected: ConnectionMetadata, result: ValidationResult): Promise<void> {
-		const index = this.config.connections.findIndex((connection) => connection.id === expected.id);
+		const index = this.config.connections.indexOf(expected);
 		if (index === -1) {
 			return;
 		}
-		const current = this.config.connections[index];
-		if (current !== expected) {
-			return;
-		}
 		this.config.connections[index] = {
-			...current,
+			...expected,
 			status: result.ok ? "verified" : "error",
 			lastValidation: normalizeValidationResult(result),
 			updatedAt: nowIso(),
@@ -172,14 +141,14 @@ export class ConfigStore {
 		await this.save();
 	}
 
-	/** Returns the store-owned revision. Callers must not mutate it. */
+	/** Returns the store-owned record. Callers must not mutate it. */
 	findConnection(id: ConnectionId): ConnectionMetadata | undefined {
 		return this.config.connections.find((connection) => connection.id === id);
 	}
 
 	async setDefaultDownloadDirectory(directory: unknown, alwaysAsk: unknown): Promise<void> {
-		this.config.defaultDownloadDirectory = normalizeOptionalString(directory);
-		this.config.alwaysAskDownloadDirectory = normalizeBoolean(alwaysAsk);
+		this.config.defaultDownloadDirectory = normalizeOptionalUntrimmedString(directory);
+		this.config.alwaysAskDownloadDirectory = alwaysAsk === true;
 		await this.save();
 	}
 
@@ -189,32 +158,210 @@ export class ConfigStore {
 	}
 
 	async setVerboseLogging(verbose: unknown): Promise<boolean> {
-		const normalized = normalizeBoolean(verbose);
-		this.config.verboseLogging = normalized;
+		this.config.verboseLogging = verbose === true;
 		await this.save();
-		return normalized;
+		return this.config.verboseLogging;
 	}
 }
 
-function isFileMissing(error: unknown): boolean {
-	return (error as NodeJS.ErrnoException).code === "ENOENT";
-}
-
-export function normalizeConfig(input: Partial<AppConfig>): AppConfig {
+function normalizeConfig(input: Partial<AppConfig>): AppConfig {
 	const base = defaultConfig();
-	if (!isSupportedSchemaVersion(input.schemaVersion)) {
+	if (!isSupportedSchemaVersion(input.schemaVersion, CONFIG_SCHEMA_VERSION)) {
 		return base;
 	}
 	return {
 		schemaVersion: CONFIG_SCHEMA_VERSION,
 		rowSoftCeiling: normalizePositiveInteger(input.rowSoftCeiling, base.rowSoftCeiling),
-		defaultDownloadDirectory: normalizeOptionalString(input.defaultDownloadDirectory),
-		alwaysAskDownloadDirectory: normalizeBoolean(input.alwaysAskDownloadDirectory),
-		verboseLogging: normalizeBoolean(input.verboseLogging),
-		connections: Array.isArray(input.connections) ? normalizeRestoredConnections(input.connections as unknown[]) : [],
+		defaultDownloadDirectory: normalizeOptionalUntrimmedString(input.defaultDownloadDirectory),
+		alwaysAskDownloadDirectory: input.alwaysAskDownloadDirectory === true,
+		verboseLogging: input.verboseLogging === true,
+		connections: Array.isArray(input.connections) ? normalizeRestoredConnections(input.connections) : [],
 	};
 }
 
-function isSupportedSchemaVersion(value: unknown): boolean {
-	return value === undefined || value === 0 || value === 1 || value === CONFIG_SCHEMA_VERSION;
+function normalizeRestoredConnections(input: unknown[]): ConnectionMetadata[] {
+	const seen = new Set<string>();
+	return input.filter(isRecord).map((entry) => {
+		const connection = normalizeConnection(entry as Partial<ConnectionMetadata>);
+		let id = connection.id;
+		while (seen.has(id)) {
+			id = randomUUID() as ConnectionId;
+		}
+		seen.add(id);
+		return id === connection.id ? connection : { ...connection, id };
+	});
+}
+
+function buildCreatedConnection(input: CreateConnectionInput, at: string): ConnectionMetadata {
+	return {
+		id: randomUUID() as ConnectionId,
+		displayName: normalizeDisplayName(input.displayName),
+		provider: normalizeProvider(input.provider),
+		endpoint: normalizeEndpoint(input.endpoint),
+		region: normalizeRegion(input.region),
+		addressing: normalizeAddressing(input.addressing),
+		maskedAccessKeyId: maskAccessKey(normalizeOptionalTrimmedString(input.secret.accessKeyId) ?? ""),
+		customCaBundlePath: normalizeOptionalUntrimmedString(input.customCaBundlePath),
+		skipTlsVerify: input.skipTlsVerify === true,
+		acceptedHttpWarning: input.acceptedHttpWarning === true,
+		acceptedTlsWarning: input.acceptedTlsWarning === true,
+		pinnedBuckets: normalizeStringList(input.pinnedBuckets),
+		bucketRegions: {},
+		status: "unverified",
+		secretStorage: "safe-storage",
+		createdAt: at,
+		updatedAt: at,
+	};
+}
+
+function buildUpdatedConnection(
+	existing: ConnectionMetadata,
+	input: UpdateConnectionInput,
+	at: string,
+): ConnectionMetadata {
+	const next: ConnectionMetadata = { ...existing };
+	if (input.displayName !== undefined) {
+		next.displayName = normalizeDisplayName(input.displayName);
+	}
+	if (input.provider !== undefined) {
+		next.provider = normalizeProvider(input.provider);
+	}
+	if (input.endpoint !== undefined) {
+		next.endpoint = normalizeEndpoint(input.endpoint);
+	}
+	if (input.region !== undefined) {
+		next.region = normalizeRegion(input.region);
+	}
+	if (input.addressing !== undefined) {
+		next.addressing = normalizeAddressing(input.addressing);
+	}
+	// An explicitly passed undefined clears the bundle path; an absent key keeps it.
+	if (Object.hasOwn(input, "customCaBundlePath")) {
+		next.customCaBundlePath = normalizeOptionalUntrimmedString(input.customCaBundlePath);
+	}
+	if (input.skipTlsVerify !== undefined) {
+		next.skipTlsVerify = input.skipTlsVerify === true;
+	}
+	if (input.acceptedHttpWarning !== undefined) {
+		next.acceptedHttpWarning = input.acceptedHttpWarning === true;
+	}
+	if (input.acceptedTlsWarning !== undefined) {
+		next.acceptedTlsWarning = input.acceptedTlsWarning === true;
+	}
+	if (input.pinnedBuckets !== undefined) {
+		next.pinnedBuckets = normalizeStringList(input.pinnedBuckets);
+	}
+	if (input.secret) {
+		next.maskedAccessKeyId = maskAccessKey(normalizeOptionalTrimmedString(input.secret.accessKeyId) ?? "");
+	}
+	next.updatedAt = at;
+	return next;
+}
+
+function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMetadata {
+	const at = nowIso();
+	const plaintextSecret = normalizeStoredPlaintextSecret(input.plaintextSecret);
+	const safeStorageSecret = plaintextSecret ? undefined : normalizeSafeStorageCiphertext(input.safeStorageSecret);
+	return {
+		id: (normalizeOptionalTrimmedString(input.id) ?? randomUUID()) as ConnectionId,
+		displayName: normalizeDisplayName(input.displayName),
+		provider: normalizeProvider(input.provider),
+		endpoint: normalizeEndpoint(input.endpoint),
+		region: normalizeRegion(input.region),
+		addressing: normalizeAddressing(input.addressing),
+		maskedAccessKeyId: normalizeOptionalTrimmedString(input.maskedAccessKeyId) ?? "",
+		customCaBundlePath: normalizeOptionalUntrimmedString(input.customCaBundlePath),
+		skipTlsVerify: input.skipTlsVerify === true,
+		acceptedHttpWarning: input.acceptedHttpWarning === true,
+		acceptedTlsWarning: input.acceptedTlsWarning === true,
+		pinnedBuckets: normalizeStringList(input.pinnedBuckets),
+		bucketRegions: normalizeBucketRegions(input.bucketRegions),
+		status: input.status === "verified" || input.status === "error" ? input.status : "unverified",
+		lastValidation: normalizeValidationResult(input.lastValidation),
+		secretStorage: plaintextSecret ? "plaintext" : safeStorageSecret ? "safe-storage" : "keyring",
+		safeStorageSecret,
+		plaintextSecret,
+		createdAt: normalizeOptionalTimestamp(input.createdAt) ?? at,
+		updatedAt: normalizeOptionalTimestamp(input.updatedAt) ?? at,
+	};
+}
+
+/** Validation results reach the renderer, so every string restored from disk is redacted again. */
+function normalizeValidationResult(value: unknown): ValidationResult | undefined {
+	if (!isRecord(value)) {
+		return undefined;
+	}
+	const checkedAt = normalizeOptionalTimestamp(value.checkedAt);
+	const message = normalizeOptionalUntrimmedString(value.message);
+	if (typeof value.ok !== "boolean" || !checkedAt || !message) {
+		return undefined;
+	}
+	const normalized: ValidationResult = { ok: value.ok, checkedAt, message: redact(message) };
+	const error = normalizeRestoredError(value.error);
+	if (error) {
+		normalized.error = error;
+	}
+	return normalized;
+}
+
+function normalizeDisplayName(value: unknown): string {
+	return normalizeOptionalTrimmedString(value) ?? "Untitled connection";
+}
+
+function normalizeEndpoint(value: unknown): string {
+	return normalizeOptionalTrimmedString(value) ?? "";
+}
+
+function normalizeRegion(value: unknown): string {
+	return normalizeOptionalTrimmedString(value) ?? "us-east-1";
+}
+
+function normalizeProvider(value: unknown): ProviderTemplateId {
+	return PROVIDER_TEMPLATES.find((template) => template.id === value)?.id ?? CUSTOM_PROVIDER_TEMPLATE.id;
+}
+
+function normalizeAddressing(value: unknown): AddressingMode {
+	return value === "virtual" ? "virtual" : "path";
+}
+
+/** Blank strings become undefined; anything else is kept verbatim, surrounding whitespace included. */
+function normalizeOptionalUntrimmedString(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function normalizePositiveInteger(value: unknown, fallback: number): number {
+	if (typeof value !== "number" && typeof value !== "string") {
+		return fallback;
+	}
+	const parsed = Number(value);
+	return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+function normalizeStringList(value: unknown): string[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+	const items = new Set<string>();
+	for (const item of value) {
+		const trimmed = normalizeOptionalTrimmedString(item);
+		if (trimmed) {
+			items.add(trimmed);
+		}
+	}
+	return [...items];
+}
+
+function normalizeBucketRegions(value: unknown): Record<string, string> {
+	if (!isRecord(value)) {
+		return {};
+	}
+	const regions = new Map<string, string>();
+	for (const [bucket, region] of Object.entries(value)) {
+		const trimmedBucket = bucket.trim();
+		const trimmedRegion = normalizeOptionalTrimmedString(region);
+		if (trimmedBucket && trimmedRegion && !regions.has(trimmedBucket)) {
+			regions.set(trimmedBucket, trimmedRegion);
+		}
+	}
+	return Object.fromEntries(regions);
 }

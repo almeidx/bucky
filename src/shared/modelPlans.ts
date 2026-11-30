@@ -8,8 +8,6 @@ import type {
 	ObjectRow,
 } from "./types.js";
 
-export { buildRenamePlan, renameDestinationKeyForRow } from "./modelRenamePlan.js";
-
 export function estimateLoadAll(loadedCount: number, isTruncated: boolean): LoadAllEstimate {
 	const estimatedObjects = isTruncated ? Math.max(loadedCount * 4, loadedCount + 1000) : loadedCount;
 	const estimatedListRequests = Math.max(1, Math.ceil(estimatedObjects / 1000));

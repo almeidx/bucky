@@ -1,6 +1,6 @@
 import { expect } from "vitest";
+import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3IntegrationMutationFlowInput } from "./integrationS3MutationFlow.js";
-import { waitForReport } from "./integrationS3TestHarness.js";
 
 export async function exerciseS3IntegrationCopyFlow(input: S3IntegrationMutationFlowInput): Promise<void> {
 	const { adapter, bucket, connectionId, queue, scenario } = input;

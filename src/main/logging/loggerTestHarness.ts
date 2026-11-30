@@ -1,33 +1,16 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { AppPaths } from "../app/paths.js";
-
-async function makeLoggerPaths(prefix = "bucky-logger-"): Promise<{ root: string; paths: AppPaths }> {
-	const root = await mkdtemp(join(tmpdir(), prefix));
-	return {
-		root,
-		paths: {
-			configDir: root,
-			stateDir: root,
-			logDir: root,
-			tempDir: root,
-			configFile: join(root, "config.toml"),
-			stateFile: join(root, "state.json"),
-			partialRegistryFile: join(root, "partials.json"),
-		},
-	};
-}
+import { tempAppPaths } from "../storage/tempAppPathsTestHarness.js";
 
 export async function withLoggerPaths(
 	run: (context: { root: string; paths: AppPaths }) => Promise<void>,
-	prefix?: string,
 ): Promise<void> {
-	const { root, paths } = await makeLoggerPaths(prefix);
+	const context = await tempAppPaths("bucky-logger-");
 	try {
-		await run({ root, paths });
+		await run(context);
 	} finally {
-		await rm(root, { recursive: true, force: true });
+		await rm(context.root, { recursive: true, force: true });
 	}
 }
 

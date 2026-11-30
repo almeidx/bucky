@@ -1,20 +1,29 @@
-import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { STATE_SCHEMA_VERSION } from "../../shared/constants.js";
+import { isRecord } from "../../shared/guards.js";
 import { defaultState } from "../../shared/modelDefaults.js";
 import { appStateAfterTabClose } from "../../shared/modelTabState.js";
-import type { AppState, BrowseTabState, OperationReport, TabId } from "../../shared/types.js";
+import type {
+	AppState,
+	BrowseLocation,
+	BrowseTabState,
+	ConnectionId,
+	OperationReport,
+	SortColumn,
+	TabId,
+} from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";
-import { repairFileMode } from "./filePermissions.js";
-import { normalizeBoolean } from "./stateStoreNormalizationPrimitives.js";
-import { normalizeOptionalTabId, normalizeRestoredTabs, normalizeRuntimeTab } from "./stateStoreTabNormalization.js";
-export { normalizeOptionalTabId, normalizeRuntimeTab } from "./stateStoreTabNormalization.js";
+import { isSupportedSchemaVersion, PrivateFile } from "./privateFile.js";
 
 export class StateStore {
-	private saveQueue: Promise<void> = Promise.resolve();
+	// Replaced, never mutated, so a failed save can tell whether a later change superseded it.
 	private state: AppState = defaultState();
+	private readonly file: PrivateFile;
 
-	constructor(private readonly paths: AppPaths) {}
+	constructor(paths: AppPaths) {
+		this.file = new PrivateFile(paths.stateFile);
+	}
 
 	get snapshot(): AppState {
 		return structuredClone(this.state);
@@ -22,9 +31,8 @@ export class StateStore {
 
 	async load(): Promise<AppState> {
 		try {
-			const raw = await readFile(this.paths.stateFile, "utf8");
-			this.state = normalizeState(JSON.parse(raw) as Partial<AppState>);
-			await repairFileMode(this.paths.stateFile);
+			this.state = normalizeState(JSON.parse(await this.file.read()) as Partial<AppState>);
+			await this.file.repairMode();
 		} catch {
 			this.state = defaultState();
 			await this.save();
@@ -34,59 +42,26 @@ export class StateStore {
 
 	async save(): Promise<void> {
 		const payload = JSON.stringify(this.state, null, 2);
-		const pending = this.saveQueue.then(() => this.writeState(payload));
-		this.saveQueue = pending.catch(() => undefined);
-		await pending;
-	}
-
-	private async writeState(payload: string): Promise<void> {
-		const tmp = `${this.paths.stateFile}.tmp`;
-		await writeFile(tmp, payload, { mode: 0o600 });
-		await chmod(tmp, 0o600);
-		await rename(tmp, this.paths.stateFile);
+		await this.file.serialize(() => this.file.replace(payload));
 	}
 
 	async updateTab(tab: BrowseTabState): Promise<AppState> {
-		const next = normalizeRuntimeTab(tab);
-		const previousState = this.state;
-		const index = previousState.tabs.findIndex((candidate) => candidate.id === next.id);
-		const tabs = [...previousState.tabs];
+		const next = normalizeTab(tab);
+		const tabs = [...this.state.tabs];
+		const index = tabs.findIndex((candidate) => candidate.id === next.id);
 		if (index === -1) {
 			tabs.push(next);
 		} else {
 			tabs[index] = next;
 		}
-		const nextState = { ...previousState, tabs, activeTabId: next.id };
-		this.state = nextState;
-		try {
-			await this.save();
-		} catch (error) {
-			if (this.state === nextState) {
-				this.state = previousState;
-			}
-			throw error;
-		}
+		await this.commit({ ...this.state, tabs, activeTabId: next.id });
 		return this.snapshot;
 	}
 
 	async closeTab(tabId: TabId): Promise<AppState> {
-		const normalizedTabId = normalizeOptionalTabId(tabId);
-		if (!normalizedTabId) {
-			return this.snapshot;
-		}
-		if (!this.state.tabs.some((tab) => tab.id === normalizedTabId)) {
-			return this.snapshot;
-		}
-		const previousState = this.state;
-		const nextState = appStateAfterTabClose(previousState, normalizedTabId);
-		this.state = nextState;
-		try {
-			await this.save();
-		} catch (error) {
-			if (this.state === nextState) {
-				this.state = previousState;
-			}
-			throw error;
+		const normalizedTabId = normalizeOptionalTrimmedString(tabId) as TabId | undefined;
+		if (normalizedTabId && this.state.tabs.some((tab) => tab.id === normalizedTabId)) {
+			await this.commit(appStateAfterTabClose(this.state, normalizedTabId));
 		}
 		return this.snapshot;
 	}
@@ -108,39 +83,121 @@ export class StateStore {
 		}
 		return this.snapshot;
 	}
+
+	/** Applies `next` and persists it; a failed save restores the previous state unless a later change replaced `next`. */
+	private async commit(next: AppState): Promise<void> {
+		const previous = this.state;
+		this.state = next;
+		try {
+			await this.save();
+		} catch (error) {
+			if (this.state === next) {
+				this.state = previous;
+			}
+			throw error;
+		}
+	}
 }
 
-export function normalizeState(input: Partial<AppState>): AppState {
+function normalizeState(input: Partial<AppState>): AppState {
 	const base = defaultState();
-	if (!isSupportedSchemaVersion(input.schemaVersion)) {
+	if (!isSupportedSchemaVersion(input.schemaVersion, STATE_SCHEMA_VERSION)) {
 		return base;
 	}
 	const restoredTabs = Array.isArray(input.tabs) ? normalizeRestoredTabs(input.tabs) : [];
 	const tabs = restoredTabs.length > 0 ? restoredTabs : base.tabs;
-	const restoredActiveTabId = normalizeOptionalTabId(input.activeTabId);
-	const activeTabId =
-		restoredActiveTabId && tabs.some((tab) => tab.id === restoredActiveTabId) ? restoredActiveTabId : tabs[0]!.id;
+	const restoredActiveTabId = normalizeOptionalTrimmedString(input.activeTabId);
 	return {
 		schemaVersion: STATE_SCHEMA_VERSION,
 		tabs,
-		activeTabId,
+		activeTabId: tabs.find((tab) => tab.id === restoredActiveTabId)?.id ?? tabs[0]!.id,
 		layout: normalizeLayout(input.layout, base.layout),
 		recentReports: Array.isArray(input.recentReports) ? mergeRecentReports(input.recentReports, []) : [],
 	};
 }
 
-function isSupportedSchemaVersion(value: unknown): boolean {
-	return value === undefined || value === 0 || value === STATE_SCHEMA_VERSION;
-}
-
-export function normalizeLayout(input: unknown, fallback: AppState["layout"]): AppState["layout"] {
-	if (!input || typeof input !== "object" || Array.isArray(input)) {
+function normalizeLayout(input: unknown, fallback: AppState["layout"]): AppState["layout"] {
+	if (!isRecord(input)) {
 		return fallback;
 	}
-	const layout = input as Partial<AppState["layout"]>;
 	return {
-		inspectorOpen: normalizeBoolean(layout.inspectorOpen, fallback.inspectorOpen),
-		transferDrawerOpen: normalizeBoolean(layout.transferDrawerOpen, fallback.transferDrawerOpen),
-		diagnosticsOpen: normalizeBoolean(layout.diagnosticsOpen, fallback.diagnosticsOpen),
+		inspectorOpen: booleanOr(input.inspectorOpen, fallback.inspectorOpen),
+		transferDrawerOpen: booleanOr(input.transferDrawerOpen, fallback.transferDrawerOpen),
+		diagnosticsOpen: booleanOr(input.diagnosticsOpen, fallback.diagnosticsOpen),
 	};
+}
+
+/** Restored tabs are shells: their listing has to be fetched again before they count as loaded. */
+function normalizeRestoredTabs(input: unknown[]): BrowseTabState[] {
+	const seen = new Set<string>();
+	return input.filter(isRecord).map((entry) => {
+		const tab = normalizeTab(entry as Partial<BrowseTabState>);
+		let id = tab.id;
+		while (seen.has(id)) {
+			id = crypto.randomUUID() as TabId;
+		}
+		seen.add(id);
+		return { ...tab, id, loaded: false };
+	});
+}
+
+function normalizeTab(input: Partial<BrowseTabState>): BrowseTabState {
+	return {
+		id: (normalizeOptionalTrimmedString(input.id) ?? crypto.randomUUID()) as TabId,
+		connectionId: normalizeOptionalTrimmedString(input.connectionId) as ConnectionId | undefined,
+		bucket: normalizeOptionalTrimmedString(input.bucket),
+		prefix: stringOrEmpty(input.prefix),
+		filterText: stringOrEmpty(input.filterText),
+		sort: normalizeTabSort(input.sort),
+		selectedKeys: normalizeStringList(input.selectedKeys),
+		selectedRowIds: normalizeStringList(input.selectedRowIds),
+		loaded: booleanOr(input.loaded, false),
+		historyBack: normalizeTabHistory(input.historyBack),
+		historyForward: normalizeTabHistory(input.historyForward),
+	};
+}
+
+const SORT_COLUMNS: readonly SortColumn[] = ["name", "type", "size", "lastModified", "storageClass"];
+
+function normalizeTabSort(input: unknown): BrowseTabState["sort"] {
+	if (!isRecord(input)) {
+		return undefined;
+	}
+	const column = SORT_COLUMNS.find((candidate) => candidate === input.column);
+	const direction = input.direction === "asc" || input.direction === "desc" ? input.direction : undefined;
+	return column && direction ? { column, direction, complete: input.complete === true } : undefined;
+}
+
+function normalizeTabHistory(input: unknown): BrowseLocation[] {
+	if (!Array.isArray(input)) {
+		return [];
+	}
+	const locations: BrowseLocation[] = [];
+	for (const item of input) {
+		if (!isRecord(item)) {
+			continue;
+		}
+		const connectionId = normalizeOptionalTrimmedString(item.connectionId) as ConnectionId | undefined;
+		const bucket = normalizeOptionalTrimmedString(item.bucket);
+		if (connectionId && bucket) {
+			locations.push({ connectionId, bucket, prefix: stringOrEmpty(item.prefix) });
+		}
+	}
+	return locations;
+}
+
+// Keys, prefixes and filter text are significant byte for byte: these keep strings verbatim.
+function stringOrEmpty(value: unknown): string {
+	return typeof value === "string" ? value : "";
+}
+
+function booleanOr(value: unknown, fallback: boolean): boolean {
+	return typeof value === "boolean" ? value : fallback;
+}
+
+function normalizeStringList(value: unknown): string[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+	return [...new Set(value.filter((item): item is string => typeof item === "string" && item.length > 0))];
 }

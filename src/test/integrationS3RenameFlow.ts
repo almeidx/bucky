@@ -1,10 +1,7 @@
 import { expect } from "vitest";
+import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3IntegrationMutationFlowInput } from "./integrationS3MutationFlow.js";
-import {
-	exerciseOptionalMultipartRename,
-	expectRetainedSourceReport,
-	waitForReport,
-} from "./integrationS3TestHarness.js";
+import { exerciseOptionalMultipartRename, expectRetainedSourceReport } from "./integrationS3TestHarness.js";
 
 export async function exerciseS3IntegrationRenameFlow(input: S3IntegrationMutationFlowInput): Promise<void> {
 	const { adapter, bucket, connectionId, multipartCopyThresholdBytes, queue, scenario } = input;

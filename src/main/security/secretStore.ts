@@ -1,10 +1,10 @@
 import type { SafeStorage } from "electron";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR, SERVICE_NAME } from "../../shared/constants.js";
 import { nowIso } from "../../shared/modelDefaults.js";
-import type { ConnectionMetadata, SecretPayload, StoredPlaintextSecret } from "../../shared/types.js";
+import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
 import { decodeSafeStorageCiphertext, encodeSafeStorageCiphertext } from "./safeStorageCiphertext.js";
-import { normalizeCredentialTimestamp, normalizeSecretPayload } from "./secretPayloadNormalization.js";
+import { normalizeSecretPayload, normalizeStoredPlaintextSecret } from "./secretPayloadNormalization.js";
 
 interface KeytarModule {
 	getPassword: (service: string, account: string) => Promise<string | null>;
@@ -63,7 +63,12 @@ export class SecretStore {
 			}
 			return next;
 		}
-		this.writePlaintextFallback(next, normalizedSecret, options);
+		if (options?.allowPlaintextFallback !== true) {
+			throw new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR);
+		}
+		next.safeStorageSecret = undefined;
+		next.secretStorage = "plaintext";
+		next.plaintextSecret = { ...normalizedSecret, disclosureAcceptedAt: nowIso() };
 		await this.configStore.patchConnection(next);
 		return next;
 	}
@@ -78,8 +83,9 @@ export class SecretStore {
 				return legacySecret;
 			}
 		}
-		const secret = normalizePlaintextSecret(connection.plaintextSecret);
-		if (secret) {
+		const stored = normalizeStoredPlaintextSecret(connection.plaintextSecret);
+		if (stored) {
+			const { disclosureAcceptedAt: _disclosureAcceptedAt, ...secret } = stored;
 			return secret;
 		}
 		throw new Error(MISSING_CREDENTIALS_ERROR);
@@ -276,18 +282,6 @@ export class SecretStore {
 	private platform(): NodeJS.Platform {
 		return this.options.platform ?? process.platform;
 	}
-
-	private writePlaintextFallback(
-		connection: ConnectionMetadata,
-		secret: SecretPayload,
-		options: { allowPlaintextFallback?: boolean } | undefined,
-	): void {
-		if (options?.allowPlaintextFallback !== true) {
-			throw new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR);
-		}
-		connection.safeStorageSecret = undefined;
-		writePlaintextSecret(connection, secret);
-	}
 }
 
 function hasSameSafeStorageSecret(left: ConnectionMetadata, right: ConnectionMetadata): boolean {
@@ -299,29 +293,10 @@ function hasSameSafeStorageSecret(left: ConnectionMetadata, right: ConnectionMet
 	);
 }
 
-export function writePlaintextSecret(connection: ConnectionMetadata, secret: SecretPayload): void {
-	connection.secretStorage = "plaintext";
-	connection.plaintextSecret = {
-		...secret,
-		disclosureAcceptedAt: nowIso(),
-	};
-}
-
-export function parseKeyringSecret(raw: string): SecretPayload | undefined {
+function parseKeyringSecret(raw: string): SecretPayload | undefined {
 	try {
 		return normalizeSecretPayload(JSON.parse(raw) as unknown);
 	} catch {
 		return undefined;
 	}
-}
-
-export function normalizePlaintextSecret(value: unknown): SecretPayload | undefined {
-	if (!value || typeof value !== "object" || Array.isArray(value)) {
-		return undefined;
-	}
-	const disclosure = normalizeCredentialTimestamp((value as Partial<StoredPlaintextSecret>).disclosureAcceptedAt);
-	if (!disclosure) {
-		return undefined;
-	}
-	return normalizeSecretPayload(value);
 }

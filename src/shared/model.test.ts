@@ -3,10 +3,9 @@ import { createObjectKey, createObjectNameError } from "./modelCreateObject.js";
 import { createId } from "./modelDefaults.js";
 import { integrityDecision, isBucketVersioningVisible } from "./modelIntegrity.js";
 import { downloadSelectionRoot, localRelativePathForKey, sanitizeLocalPathSegment } from "./modelLocalPaths.js";
-import { escapeKeyForDisplay } from "./modelObjectRows.js";
 import { parentPrefixFor } from "./modelPathHelpers.js";
 import { deleteConfirmationPlan, estimateLoadAll } from "./modelPlans.js";
-import { sanitizeControlText } from "./modelTextEscaping.js";
+import { escapeKeyForDisplay, sanitizeControlText } from "./modelTextEscaping.js";
 
 describe("shared model invariants", () => {
 	it("creates deterministic fallback ids when randomUUID is unavailable", () => {

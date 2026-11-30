@@ -2,7 +2,7 @@
 // Core
 // ---------------------------------------------------------------------------
 
-export type Brand<TName extends string> = string & { readonly __brand: TName };
+type Brand<TName extends string> = string & { readonly __brand: TName };
 
 export type ConnectionId = Brand<"ConnectionId">;
 export type TabId = Brand<"TabId">;
@@ -21,8 +21,8 @@ export type ProviderTemplateId =
 
 export type AddressingMode = "path" | "virtual";
 export type ConnectionStatus = "verified" | "unverified" | "loading" | "error";
-export type SecretStorageKind = "safe-storage" | "keyring" | "plaintext";
-export type BucketStatus = "verified" | "unverified" | "loading" | "error";
+type SecretStorageKind = "safe-storage" | "keyring" | "plaintext";
+type BucketStatus = "verified" | "unverified" | "loading" | "error";
 export type RowType = "prefix" | "object" | "folder-marker";
 export type SortColumn = "name" | "type" | "size" | "lastModified" | "storageClass";
 export type SortDirection = "asc" | "desc";
@@ -33,9 +33,9 @@ export type TransferStatus = "queued" | "running" | "canceling" | "succeeded" | 
 export type OperationKind = "download" | "upload" | "delete" | "copy" | "rename" | "tag-edit" | "metadata-rewrite";
 export type OperationStatus = TransferStatus;
 export type ConfirmationLevel = "plain" | "count" | "typed";
-export type PreviewKind = "text" | "json" | "csv" | "log" | "image" | "unsupported" | "too-large" | "error";
+type PreviewKind = "text" | "json" | "csv" | "log" | "image" | "unsupported" | "too-large" | "error";
 export type DesktopIntegrationMode = "portal" | "xdg-open" | "electron-shell";
-export type ImportSourceKind = "aws" | "rclone";
+type ImportSourceKind = "aws" | "rclone";
 
 // ---------------------------------------------------------------------------
 // Diagnostics
@@ -569,13 +569,4 @@ export interface NativeMenuState {
 	transferDrawerOpen: boolean;
 	diagnosticsOpen: boolean;
 	downloadPending: boolean;
-}
-
-export interface IpcEvents {
-	"diagnostics:changed": DiagnosticEntry[];
-	"transfers:changed": TransferItem[];
-	"reports:changed": OperationReport[];
-	"config:changed": RendererConfig;
-	"state:changed": AppState;
-	"menu:command": NativeMenuCommand;
 }

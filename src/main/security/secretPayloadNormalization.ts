@@ -1,17 +1,18 @@
 import { isRecord } from "../../shared/guards.js";
-import type { SecretPayload } from "../../shared/types.js";
+import type { SecretPayload, StoredPlaintextSecret } from "../../shared/types.js";
+import { normalizeOptionalTimestamp, normalizeOptionalTrimmedString } from "../normalization.js";
 
 export function normalizeSecretPayload(value: unknown): SecretPayload | undefined {
 	if (!isRecord(value)) {
 		return undefined;
 	}
-	const accessKeyId = normalizeCredentialString(value.accessKeyId);
-	const secretAccessKey = normalizeCredentialString(value.secretAccessKey);
+	const accessKeyId = normalizeOptionalTrimmedString(value.accessKeyId);
+	const secretAccessKey = normalizeOptionalTrimmedString(value.secretAccessKey);
 	if (!accessKeyId || !secretAccessKey) {
 		return undefined;
 	}
-	const sessionToken = normalizeCredentialString(value.sessionToken);
-	const sessionExpiresAt = normalizeCredentialTimestamp(value.sessionExpiresAt);
+	const sessionToken = normalizeOptionalTrimmedString(value.sessionToken);
+	const sessionExpiresAt = normalizeOptionalTimestamp(value.sessionExpiresAt);
 	return {
 		accessKeyId,
 		secretAccessKey,
@@ -20,19 +21,9 @@ export function normalizeSecretPayload(value: unknown): SecretPayload | undefine
 	};
 }
 
-export function normalizeCredentialTimestamp(value: unknown): string | undefined {
-	const normalized = normalizeCredentialString(value);
-	if (!normalized) {
-		return undefined;
-	}
-	const timestamp = Date.parse(normalized);
-	return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
-}
-
-function normalizeCredentialString(value: unknown): string | undefined {
-	if (typeof value !== "string") {
-		return undefined;
-	}
-	const trimmed = value.trim();
-	return trimmed ? trimmed : undefined;
+/** A plaintext secret is usable only with the time the user accepted plaintext storage. */
+export function normalizeStoredPlaintextSecret(value: unknown): StoredPlaintextSecret | undefined {
+	const secret = normalizeSecretPayload(value);
+	const disclosureAcceptedAt = isRecord(value) ? normalizeOptionalTimestamp(value.disclosureAcceptedAt) : undefined;
+	return secret && disclosureAcceptedAt ? { ...secret, disclosureAcceptedAt } : undefined;
 }

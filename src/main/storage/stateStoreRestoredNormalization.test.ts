@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState, TabId } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
 import { StateStore } from "./stateStore.js";
-import { tempPaths } from "./stateStoreTestHarness.js";
+import { tempAppPaths } from "./tempAppPathsTestHarness.js";
 
 let root: string;
 let paths: AppPaths;
 
 beforeEach(async () => {
-	({ root, paths } = await tempPaths());
+	({ root, paths } = await tempAppPaths("bucky-state-"));
 });
 
 afterEach(async () => {

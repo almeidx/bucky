@@ -4,11 +4,12 @@ import type { S3Client } from "@aws-sdk/client-s3";
 import { expect } from "vitest";
 import type { Logger } from "../main/logging/logger.js";
 import { OperationQueue } from "../main/operations/operationQueue.js";
+import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { OwnedPartialFile } from "../main/storage/ownedPartialFile.js";
 import type { ConnectionId } from "../shared/types.js";
 import type { S3IntegrationScenario } from "./integrationS3ScenarioModel.js";
-import { failingReadableAfter, waitForReport } from "./integrationS3TestHarness.js";
+import { failingReadableAfter } from "./integrationS3TestHarness.js";
 
 export async function exerciseS3IntegrationResumeFlow(input: {
 	adapter: S3Adapter;

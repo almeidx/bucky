@@ -1,4 +1,9 @@
-import { CONFIG_SCHEMA_VERSION, DEFAULT_CONNECTION_CONCURRENCY, DEFAULT_ROW_SOFT_CEILING } from "./constants.js";
+import {
+	CONFIG_SCHEMA_VERSION,
+	DEFAULT_CONNECTION_CONCURRENCY,
+	DEFAULT_ROW_SOFT_CEILING,
+	STATE_SCHEMA_VERSION,
+} from "./constants.js";
 import type { AppConfig, AppState, BrowseTabState } from "./types.js";
 
 export function nowIso(): string {
@@ -27,7 +32,7 @@ export function defaultConfig(): AppConfig {
 export function defaultState(): AppState {
 	const tab = createDefaultTab();
 	return {
-		schemaVersion: 1,
+		schemaVersion: STATE_SCHEMA_VERSION,
 		activeTabId: tab.id,
 		tabs: [tab],
 		layout: {

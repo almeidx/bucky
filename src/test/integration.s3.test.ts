@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CreateBucketCommand } from "@aws-sdk/client-s3";
 import { describe, expect, it } from "vitest";
+import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import { exerciseS3IntegrationMutationFlow } from "./integrationS3MutationFlow.js";
 import { exerciseS3IntegrationReadFlow } from "./integrationS3ReadFlow.js";
 import { exerciseS3IntegrationResumeFlow } from "./integrationS3ResumeFlow.js";
@@ -14,7 +15,7 @@ import {
 import { cleanupS3IntegrationScenario } from "./integrationS3ScenarioCleanup.js";
 import { createS3IntegrationScenario } from "./integrationS3ScenarioModel.js";
 import { seedS3IntegrationObjects } from "./integrationS3ScenarioSeed.js";
-import { reportIntegrationSkip, required, waitForReport } from "./integrationS3TestHarness.js";
+import { reportIntegrationSkip, required } from "./integrationS3TestHarness.js";
 
 describe.skipIf(reportIntegrationSkip("Silo/S3 integration", required))("Silo/S3 integration", () => {
 	it("exercises read, download, write, and destructive flows through Bucky", async () => {
