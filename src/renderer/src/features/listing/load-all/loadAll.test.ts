@@ -505,6 +505,20 @@ describe("confirmLoadAll", () => {
 			status: "The provider is offline.",
 		});
 	});
+
+	it("reports a load-all failure, not the previous page status, when the rejection carries no message", async () => {
+		setupLoadForSort({
+			api: { listPrefix: vi.fn<ListPrefix>().mockRejectedValue("provider transport closed") },
+		});
+
+		await confirmLoadAll();
+
+		expect(getObjectPage()).toMatchObject({
+			...inFlightPage,
+			loading: false,
+			status: "Load all failed.",
+		});
+	});
 });
 
 describe("cancelLoadAllRows", () => {

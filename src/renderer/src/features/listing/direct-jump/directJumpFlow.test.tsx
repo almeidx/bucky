@@ -427,10 +427,11 @@ describe("direct jump flow", () => {
 			expect(directJump).toHaveBeenCalledTimes(2);
 		});
 
-		it("marks the current bucket errored for malformed S3 path failures", async () => {
+		it("leaves the current bucket's status alone when a failed S3 path names no bucket", async () => {
 			const directJump = vi.fn().mockRejectedValue("provider transport closed");
 			const { api, pathInput } = await renderDirectJumpPathInput({ api: { directJump } });
 			vi.mocked(api.updateTab).mockClear();
+			expectBucketStatus(screen.getByRole("button", { name: "Open bucket example-backups" }), "verified");
 
 			fireEvent.change(pathInput, { target: { value: "s3:///restricted" } });
 			fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
@@ -439,7 +440,7 @@ describe("direct jump flow", () => {
 			expect(pathInput).toHaveValue("s3:///restricted");
 			expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "s3:///restricted");
 			const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-			expectBucketStatus(bucketButton, "error");
+			expectBucketStatus(bucketButton, "verified");
 			expect(within(bucketButton).queryByText("Path jump failed.")).not.toBeInTheDocument();
 			expect(screen.getByText("manifest.json")).toBeInTheDocument();
 			expect(api.updateTab).not.toHaveBeenCalled();

@@ -202,7 +202,10 @@ async function createRequestHandler(
 	settings: Pick<S3ClientSettings, "skipTlsVerify" | "customCaBundlePath">,
 ): Promise<NodeHttpHandler> {
 	const ca = settings.customCaBundlePath ? await readCustomCaBundle(settings.customCaBundlePath) : undefined;
-	const httpAgent = new ProxyAgent({
+	// A request takes its keep-alive from the agent it is issued on, so the routing
+	// agents need it as well as the direct-route agents that pool the connections.
+	const httpAgent = new RoutingAgent({
+		keepAlive: true,
 		httpAgent: new HttpAgent({ keepAlive: true }),
 		httpsAgent: new HttpsAgent({
 			keepAlive: true,
@@ -211,7 +214,8 @@ async function createRequestHandler(
 		}),
 		getProxyForUrl,
 	});
-	const httpsAgent = new ProxyAgent({
+	const httpsAgent = new RoutingAgent({
+		keepAlive: true,
 		httpAgent: new HttpAgent({ keepAlive: true }),
 		httpsAgent: new HttpsAgent({
 			keepAlive: true,
@@ -229,6 +233,15 @@ async function createRequestHandler(
 		rejectUnauthorized: !settings.skipTlsVerify,
 	};
 	return new NodeHttpHandler({ httpAgent, httpsAgent });
+}
+
+/** `ProxyAgent.destroy()` closes its proxy agents but not the direct-route agents, whose pooled sockets must go with the client. */
+class RoutingAgent extends ProxyAgent {
+	override destroy(): void {
+		this.httpAgent.destroy();
+		this.httpsAgent.destroy();
+		super.destroy();
+	}
 }
 
 async function readCustomCaBundle(path: string): Promise<Buffer> {

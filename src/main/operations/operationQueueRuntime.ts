@@ -209,8 +209,13 @@ export class OperationQueueRuntime {
 		});
 	}
 
+	/** Skipped results recorded so far; `report.details` only previews the first few results. */
+	skippedDetailCount(report: OperationReport): number {
+		return this.detailCounts.get(report.id)?.skipped ?? 0;
+	}
+
 	finishReport(report: OperationReport, options: { canceled?: boolean } = {}): void {
-		const skipped = this.detailCounts.get(report.id)?.skipped ?? 0;
+		const skipped = this.skippedDetailCount(report);
 		report.status =
 			report.failed > 0
 				? "failed"

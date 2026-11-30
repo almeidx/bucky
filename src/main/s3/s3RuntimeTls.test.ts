@@ -81,6 +81,23 @@ describe("S3 endpoint TLS and proxy routing over real connections", () => {
 			expect(proxy?.connectRequests ?? []).toEqual(route === "direct" ? [] : [new URL(endpoint.url).host]);
 		});
 
+		it("reuses one endpoint connection for sequential requests and closes it with the invalidated client", async () => {
+			const { endpoint, proxy } = await startRoute();
+			const { client, runtime } = await endpointClient(endpoint.url, { customCaBundlePath: certificatePath });
+
+			await client.send(new ListBucketsCommand({}), { abortSignal: AbortSignal.timeout(3_000) });
+			await client.send(new ListBucketsCommand({}), { abortSignal: AbortSignal.timeout(3_000) });
+
+			expect(endpoint.requests).toBe(2);
+			expect(endpoint.connections).toBe(1);
+			expect(proxy?.connectRequests ?? []).toEqual(route === "direct" ? [] : [new URL(endpoint.url).host]);
+			expect(endpoint.openSockets.size).toBe(1);
+
+			runtime.invalidate();
+
+			await vi.waitFor(() => expect(endpoint.openSockets.size).toBe(0));
+		});
+
 		async function startRoute() {
 			const endpoint = await startEndpoint();
 			const proxy = route === "HTTP CONNECT proxy" ? await startProxy(endpoint.url) : undefined;
@@ -162,7 +179,7 @@ describe("S3 endpoint TLS and proxy routing over real connections", () => {
 		endpoint: string,
 		tls: Partial<Pick<ConnectionMetadata, "customCaBundlePath" | "skipTlsVerify">>,
 	) {
-		const client = await endpointClient(endpoint, tls);
+		const { client } = await endpointClient(endpoint, tls);
 		return client.send(new ListBucketsCommand({}), { abortSignal: AbortSignal.timeout(3_000) });
 	}
 
@@ -196,17 +213,20 @@ describe("S3 endpoint TLS and proxy routing over real connections", () => {
 		);
 		const { client } = await runtime.bundle(connection.id);
 		clients.push(client);
-		return client;
+		return { client, runtime };
 	}
 
 	async function startEndpoint() {
-		const state = { url: "", requests: 0 };
+		const state = { url: "", requests: 0, connections: 0, openSockets: new Set<Socket>() };
 		const server = createHttpsServer(await certificate(), (_request, response) => {
 			state.requests += 1;
 			response.writeHead(200, { "content-type": "application/xml" });
 			response.end(bucketListXml);
 		});
-		state.url = `https://127.0.0.1:${await listen(server)}`;
+		server.on("connection", () => {
+			state.connections += 1;
+		});
+		state.url = `https://127.0.0.1:${await listen(server, state.openSockets)}`;
 		return state;
 	}
 

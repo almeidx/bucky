@@ -84,8 +84,8 @@ export function connectionHandlers(context: IpcContext) {
 				displayName: material.candidate.displayName,
 				provider,
 				endpoint: endpoint || template.endpointHint,
-				// A profile can carry `region =` with no value; a connection needs one.
-				region: (material.candidate.region ?? template.regionHint) || "us-east-1",
+				// A profile can carry `region =` with no value; that is no region at all.
+				region: material.candidate.region || template.regionHint,
 				addressing: material.candidate.addressing ?? template.addressingHint,
 				skipTlsVerify: false,
 				acceptedHttpWarning: requiresHttpWarning,

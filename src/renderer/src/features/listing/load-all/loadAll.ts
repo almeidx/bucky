@@ -146,7 +146,7 @@ async function loadRemainingRows(source: DialogSource): Promise<boolean> {
 		setObjectPage(
 			failedLoadAllObjectPage({
 				...progress,
-				status: providerErrorMessage(error, progress.status || "Load all failed."),
+				status: providerErrorMessage(error, "Load all failed."),
 			}),
 		);
 		return false;

@@ -324,4 +324,31 @@ describe("IPC imported connection registration", () => {
 		});
 		expect(context.broadcast).toHaveBeenCalled();
 	});
+
+	it("imports a profile whose region is blank with the provider's default region", async () => {
+		const { registerIpc } = await import("./ipc.js");
+		const { context, configStore } = createImportConnectionIpcContext({
+			upsertConnectionResult: { id: "conn" as ConnectionId },
+		});
+		importersMock.loadImportMaterial.mockResolvedValue({
+			candidate: {
+				id: "aws:r2",
+				source: "aws",
+				profileName: "r2",
+				displayName: "AWS r2",
+				provider: "cloudflare-r2",
+				endpoint: "https://account.r2.cloudflarestorage.com",
+				region: "",
+				hasSecret: true,
+			},
+			secret: { accessKeyId: "AKIA", secretAccessKey: "secret" },
+		});
+
+		registerIpc(context);
+		await getIpcHandler("import:connection")({}, "aws:r2");
+
+		expect(configStore.upsertConnection).toHaveBeenCalledWith(
+			expect.objectContaining({ provider: "cloudflare-r2", region: "auto" }),
+		);
+	});
 });

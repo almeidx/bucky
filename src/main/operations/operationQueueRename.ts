@@ -25,11 +25,10 @@ export async function runRenameOperation(
 		runtime.markReportRunning(report);
 		let discoveredFromPrefixes = 0;
 		const operationNoun = plan.operation === "copy" ? "Copy" : "Move";
-		const skippedCount = () => report.details.filter((item) => item.status === "skipped").length;
 		const updateProgress = () => {
 			runtime.updateReportSummary(
 				report,
-				`${operationNoun} running: ${formatCount(report.succeeded)} copied, ${formatCount(report.failed)} failed, ${formatCount(report.canceled)} canceled, ${formatCount(skippedCount())} skipped, ${formatCount(discoveredFromPrefixes)} discovered from prefixes.`,
+				`${operationNoun} running: ${formatCount(report.succeeded)} copied, ${formatCount(report.failed)} failed, ${formatCount(report.canceled)} canceled, ${formatCount(runtime.skippedDetailCount(report))} skipped, ${formatCount(discoveredFromPrefixes)} discovered from prefixes.`,
 			);
 		};
 		const runItem = (item: RenamePlanItem) => runRenameItem(runtime, report, context, item, signal, updateProgress);

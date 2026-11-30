@@ -1,5 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
+import { REPORT_DETAIL_PREVIEW_LIMIT } from "../../shared/constants.js";
 import type { ConnectionId, RenamePlan, RenamePlanItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
@@ -828,6 +829,33 @@ describe("operationQueue recursive prefix rename", () => {
 			}),
 		]);
 		expect(queue.reports[0]?.summary).toContain("1 skipped");
+	});
+
+	it("counts every skipped object in running progress once the report preview is full", async () => {
+		const skipped = REPORT_DETAIL_PREVIEW_LIMIT + 5;
+		const adapter = makeRenameAdapter({
+			listObjectsRecursive: vi.fn(async function* () {
+				for (let index = 0; index < skipped; index += 1) {
+					yield { key: `outside/${index}.txt`, size: 1 };
+				}
+			}),
+		});
+		const queue = makeQueue(adapter);
+		const runningSummaries = new Set<string>();
+		queue.onChange(() => {
+			const running = queue.reports[0];
+			if (running?.status === "running") {
+				runningSummaries.add(running.summary);
+			}
+		});
+
+		const report = await queue.startRename(connectionId, prefixRenamePlan());
+		await waitForReport(queue, report.id);
+
+		expect(queue.reports[0]?.details).toHaveLength(REPORT_DETAIL_PREVIEW_LIMIT);
+		expect(runningSummaries).toContain(
+			`Move running: 0 copied, 0 failed, 0 canceled, ${skipped} skipped, ${skipped} discovered from prefixes.`,
+		);
 	});
 
 	it.each([

@@ -68,7 +68,7 @@ export async function jumpPathFromTab(
 		const failure = directJumpFailurePlan(source.bucket, path, error);
 		if (
 			promptForRegionAdoption(error, tab, {
-				bucket: failure.regionAdoptionBucket,
+				bucket: failure.bucket,
 				feedbackTarget: options.feedbackTarget,
 				retryPath: path,
 				regionAdoptionAttempted: options.regionAdoptionAttempted,
@@ -76,7 +76,9 @@ export async function jumpPathFromTab(
 		) {
 			return;
 		}
-		updateVisibleBucketStatus(failure.failedBucket, "error", failure.normalizedError);
+		if (failure.bucket) {
+			updateVisibleBucketStatus(failure.bucket, "error", failure.normalizedError);
+		}
 		setObjectPage(failedDirectJumpObjectPage(failure.status, fieldLocal));
 		return;
 	}
@@ -289,23 +291,16 @@ function directJumpResultPlan(
 }
 
 interface DirectJumpFailurePlan {
-	failedBucket: string;
+	/** The bucket the path addresses; empty when an `s3://` path names none, so no bucket is at fault. */
+	bucket: string;
 	normalizedError?: NormalizedError;
-	regionAdoptionBucket: string;
 	status: string;
 }
 
-function directJumpBucketForPath(currentBucket: string, path: string): string {
-	return startsWithS3UriScheme(path.trim()) ? normalizeManualBucketName(path) : currentBucket;
-}
-
 function directJumpFailurePlan(currentBucket: string, path: string, error: unknown): DirectJumpFailurePlan {
-	const normalizedError = normalizedProviderError(error);
-	const regionAdoptionBucket = directJumpBucketForPath(currentBucket, path);
 	return {
-		failedBucket: regionAdoptionBucket || currentBucket,
-		normalizedError,
-		regionAdoptionBucket,
+		bucket: startsWithS3UriScheme(path.trim()) ? normalizeManualBucketName(path) : currentBucket,
+		normalizedError: normalizedProviderError(error),
 		status: providerErrorMessage(error, "Path jump failed."),
 	};
 }
