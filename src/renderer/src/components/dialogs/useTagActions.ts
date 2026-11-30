@@ -1,9 +1,11 @@
-import { type TagActionRunnerOptions, type TagActions, createTagActions } from "./tagSubmitActionRunner.js";
+import { confirmTags } from "./objectDetailSubmit.js";
 
-type TagActionsOptions = TagActionRunnerOptions;
+// TRANSITIONAL(untangle): remove with app/controller
+export interface TagActions {
+	confirmTags: () => Promise<void>;
+}
 
-export type { TagActions } from "./tagSubmitActionRunner.js";
-
-export function useTagActions(options: TagActionsOptions): TagActions {
-	return createTagActions(options);
+// TRANSITIONAL(untangle): remove with app/controller
+export function useTagActions(_options?: unknown): TagActions {
+	return { confirmTags };
 }

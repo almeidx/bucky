@@ -117,14 +117,7 @@ export async function renderWithMockApi(
 	};
 	snapshot.diagnostics = options.diagnostics ?? snapshot.diagnostics;
 	snapshot.transfers = options.transfers ?? snapshot.transfers;
-	const api = {
-		...makeApi(snapshot),
-		...options.api,
-	} as BuckyApi;
-	Object.defineProperty(window, "bucky", {
-		configurable: true,
-		value: api,
-	});
+	const api = installMockApi(snapshot, options.api);
 	const { default: App } = await import("../App.js");
 	themeModeStore.setState(() => loadThemeMode());
 	render(
@@ -137,6 +130,19 @@ export async function renderWithMockApi(
 		),
 	);
 	return { api };
+}
+
+/**
+ * Installs a mock preload bridge as `window.bucky` without rendering the app,
+ * for tests that call action functions directly against the real stores.
+ */
+export function installMockApi(
+	snapshot: RendererSnapshot = makeSnapshot(makeState()),
+	overrides: Partial<BuckyApi> = {},
+): BuckyApi {
+	const api = { ...makeApi(snapshot), ...overrides } as BuckyApi;
+	Object.defineProperty(window, "bucky", { configurable: true, value: api });
+	return api;
 }
 
 export async function emitNativeMenuCommand(api: BuckyApi, command: NativeMenuCommand): Promise<void> {

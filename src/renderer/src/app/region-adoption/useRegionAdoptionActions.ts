@@ -1,58 +1,38 @@
-import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import {
-	createRegionAdoptionConfirmationActions,
-	type RegionAdoptionActionRunnerOptions,
-	type RegionAdoptionConfirmationActions,
-} from "./regionAdoptionActionRunner.js";
-import { regionAdoptionPromptState, type RegionAdoptionPromptOptions } from "./regionAdoptionState.js";
+import { type DirectJumpActions, directJumpDepsOf } from "../direct-jump/useDirectJumpActions.js";
+import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
+import { prefixListingDepsOf } from "../prefixes/usePrefixPageListActions.js";
+import { confirmRegionAdoption } from "./regionAdoption.js";
+import { promptForRegionAdoption } from "./regionAdoptionPromptState.js";
 
-interface RegionAdoptionPromptActionsOptions {
-	latestConnections: () => readonly ConnectionMetadata[];
-	setDialog: (update: DialogStateUpdater) => void;
-	setObjectPage: (update: ObjectPageUpdater) => void;
-}
-
+// TRANSITIONAL(untangle): remove with app/controller
 export interface RegionAdoptionPromptActions {
-	promptForRegionAdoption: (error: unknown, retryTab: BrowseTabState, options?: RegionAdoptionPromptOptions) => boolean;
+	promptForRegionAdoption: typeof promptForRegionAdoption;
 }
 
-export type { RegionAdoptionConfirmationActions };
-
-export function useRegionAdoptionPromptActions({
-	latestConnections,
-	setDialog,
-	setObjectPage,
-}: RegionAdoptionPromptActionsOptions): RegionAdoptionPromptActions {
-	function promptForRegionAdoption(
-		error: unknown,
-		retryTab: BrowseTabState,
-		options: RegionAdoptionPromptOptions = {},
-	): boolean {
-		const prompt = regionAdoptionPromptState({
-			connections: latestConnections(),
-			error,
-			options,
-			retryTab,
-		});
-		if (!prompt) {
-			return false;
-		}
-		setObjectPage((current) => ({
-			...current,
-			loading: false,
-			status: prompt.objectPageStatus,
-		}));
-		setDialog(prompt.dialog);
-		return true;
-	}
-
-	return { promptForRegionAdoption };
+// TRANSITIONAL(untangle): remove with app/controller
+export interface RegionAdoptionConfirmationActions {
+	confirmRegionAdoption: () => Promise<void>;
 }
 
-export function useRegionAdoptionConfirmationActions(
-	options: RegionAdoptionActionRunnerOptions,
-): RegionAdoptionConfirmationActions {
-	return createRegionAdoptionConfirmationActions(options);
+const regionAdoptionPromptActions: RegionAdoptionPromptActions = { promptForRegionAdoption };
+
+// TRANSITIONAL(untangle): remove with app/controller
+export function useRegionAdoptionPromptActions(_options?: unknown): RegionAdoptionPromptActions {
+	return regionAdoptionPromptActions;
+}
+
+// TRANSITIONAL(untangle): remove with app/controller. The controller passes the
+// bound retry actions, not what they still receive from features that are not
+// module functions yet, so that is recovered from them.
+export function useRegionAdoptionConfirmationActions({
+	jumpPathFromTab,
+	refreshPrefix,
+}: {
+	jumpPathFromTab: DirectJumpActions["jumpPathFromTab"];
+	refreshPrefix: PrefixPageListActions["refreshPrefix"];
+}): RegionAdoptionConfirmationActions {
+	return {
+		confirmRegionAdoption: () =>
+			confirmRegionAdoption({ ...directJumpDepsOf(jumpPathFromTab), ...prefixListingDepsOf(refreshPrefix) }),
+	};
 }

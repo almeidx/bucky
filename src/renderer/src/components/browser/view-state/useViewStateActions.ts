@@ -1,34 +1,14 @@
-import type { AppState, BrowseTabState } from "../../../../../shared/types.js";
-import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
-import type { TabWriteQueue } from "./tabWriteQueue.js";
-import {
-	createViewStateActions,
-	type ViewStateActions as ViewStateActionsContract,
-	type ViewStateApi,
-} from "./viewStateActionRunner.js";
+import { updateActiveTab, updateViewState } from "./viewState.js";
 
-interface ViewStateActionsOptions {
-	api: ViewStateApi;
-	applyTabState: (state: AppState) => void;
-	latestActiveTab: () => BrowseTabState | undefined;
-	setObjectPage: (update: ObjectPageUpdater) => void;
-	tabWriteQueue: TabWriteQueue;
+// TRANSITIONAL(untangle): remove with app/controller
+export interface ViewStateActions {
+	updateActiveTab: typeof updateActiveTab;
+	updateViewState: typeof updateViewState;
 }
 
-export type { ViewStateActions } from "./viewStateActionRunner.js";
+const viewStateActions: ViewStateActions = { updateActiveTab, updateViewState };
 
-export function useViewStateActions({
-	api,
-	applyTabState,
-	latestActiveTab,
-	setObjectPage,
-	tabWriteQueue,
-}: ViewStateActionsOptions): ViewStateActionsContract {
-	return createViewStateActions({
-		api,
-		applyTabState,
-		latestActiveTab,
-		setObjectPage,
-		tabWriteQueue,
-	});
+// TRANSITIONAL(untangle): remove with app/controller
+export function useViewStateActions(_options?: unknown): ViewStateActions {
+	return viewStateActions;
 }

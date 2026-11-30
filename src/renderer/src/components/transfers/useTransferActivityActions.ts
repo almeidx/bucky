@@ -1,32 +1,4 @@
-import { useReducer, useState } from "react";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import {
-	createTransferActivityActions,
-	type TransferActivityActionApi,
-	type TransferActivityActions,
-} from "./transferActivityActionRunner.js";
+import type { TransferDrawerOperationActions, TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 
-interface TransferActivityActionsOptions {
-	api: TransferActivityActionApi;
-	setObjectPage: (update: ObjectPageUpdater) => void;
-}
-
-export type { TransferActivityActions };
-
-export function useTransferActivityActions({
-	api,
-	setObjectPage,
-}: TransferActivityActionsOptions): TransferActivityActions {
-	const [, renderPendingActions] = useReducer((revision: number) => revision + 1, 0);
-	const [clipboard] = useState(() => navigator.clipboard);
-	const [pendingActionKeys] = useState(() => new Set<string>());
-	return createTransferActivityActions(
-		{
-			api,
-			clipboard,
-			onPendingActionsChange: renderPendingActions,
-			setObjectPage,
-		},
-		pendingActionKeys,
-	);
-}
+// TRANSITIONAL(untangle): remove with app/controller
+export interface TransferActivityActions extends TransferDrawerTransferActions, TransferDrawerOperationActions {}

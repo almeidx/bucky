@@ -5,6 +5,8 @@ import {
 	type DownloadAttemptState,
 } from "../../state/requestLifecycleStore.js";
 
+// Never reset: ids stay unique across app sessions, so an attempt that settles
+// after its session ended cannot finish or advance the next session's attempt.
 let nextDownloadAttemptId = 1;
 
 export const DOWNLOAD_START_BUTTON_ID = "download-start";

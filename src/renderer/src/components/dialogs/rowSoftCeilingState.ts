@@ -2,7 +2,7 @@ import { formatCount } from "../../../../shared/modelFormatting.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import type { DialogState } from "../../state/dialogStore.js";
 
-export type RowCeilingDialogState = Extract<DialogState, { kind: "row-ceiling" }>;
+type RowCeilingDialogState = Extract<DialogState, { kind: "row-ceiling" }>;
 
 export function isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean, ceiling: number): boolean {
 	return isTruncated && loadedCount >= ceiling;

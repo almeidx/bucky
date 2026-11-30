@@ -1,7 +1,7 @@
 import { useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import { useRef, type ReactElement } from "react";
-import { escapeKeyForDisplay } from "../../../../shared/modelObjectRows.js";
+import { escapeKeyForDisplay } from "../../../../shared/modelTextEscaping.js";
 import type { ObjectRow, RemoteConflictPolicy } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";

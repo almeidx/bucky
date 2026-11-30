@@ -1,55 +1,19 @@
-import type {
-	ManualBucketActionRunnerOptions,
-	ManualBucketActions,
-	ManualBucketDialogOrigin,
-} from "./manualBucketActionTypes.js";
-import { createSaveManualBucketAction } from "./manualBucketSaveAction.js";
-import { manualBucketDialogState } from "./manualBucketState.js";
-export type {
-	ManualBucketActionRunnerOptions,
-	ManualBucketActions,
-	ManualBucketApi,
-} from "./manualBucketActionTypes.js";
+import { openManualBucketDialog, saveManualBucket } from "./manualBucket.js";
 
-type ManualBucketActionsOptions = ManualBucketActionRunnerOptions;
-
-export function useManualBucketActions({
-	api,
-	latestDialog,
-	applyConfigSnapshot,
-	chooseBucket,
-	latestActiveTab,
-	latestSnapshot,
-	loadBucketsWithVisibleBucket,
-	setBucketListNotice,
-	setDialog,
-	setObjectPage,
-}: ManualBucketActionsOptions): ManualBucketActions {
-	return createManualBucketActions({
-		api,
-		applyConfigSnapshot,
-		chooseBucket,
-		latestDialog,
-		latestActiveTab,
-		latestSnapshot,
-		loadBucketsWithVisibleBucket,
-		setBucketListNotice,
-		setDialog,
-		setObjectPage,
-	});
+interface ManualBucketActionsOptions {
+	chooseBucket: (bucket: string) => Promise<void>;
 }
 
-export function createManualBucketActions(options: ManualBucketActionRunnerOptions): ManualBucketActions {
-	function openManualBucketDialog(origin: ManualBucketDialogOrigin = "sidebar"): void {
-		const nextDialog = manualBucketDialogState(options.latestActiveTab(), origin);
-		if (!nextDialog) {
-			return;
-		}
-		options.setDialog(nextDialog);
-	}
+// TRANSITIONAL(untangle): remove with app/controller
+export interface ManualBucketActions {
+	openManualBucketDialog: typeof openManualBucketDialog;
+	saveManualBucket: (openAfterSave?: boolean) => Promise<void>;
+}
 
+// TRANSITIONAL(untangle): remove with app/controller
+export function useManualBucketActions({ chooseBucket }: ManualBucketActionsOptions): ManualBucketActions {
 	return {
 		openManualBucketDialog,
-		saveManualBucket: createSaveManualBucketAction(options),
+		saveManualBucket: (openAfterSave) => saveManualBucket(chooseBucket, openAfterSave),
 	};
 }

@@ -1,59 +1,27 @@
-import type { BuckyApi } from "../../../../../preload/api.js";
-import type { BrowseTabState, BucketSummary, ConnectionId, RendererSnapshot } from "../../../../../shared/types.js";
-import type { ConnectionDialogSource, DialogSource } from "../../../state/dialogSources.js";
-import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
-import type { TabWriteQueue } from "../view-state/tabWriteQueue.js";
-import { createBrowserNavigationActions, type BrowserNavigationActions } from "./browserNavigationActions.js";
-import { createBrowserNavigationStateActions } from "./browserNavigationState.js";
+import type { ObjectRow } from "../../../../../shared/types.js";
+import {
+	type BrowserNavigationDirection,
+	type BrowserNavigationInjected,
+	navigateHistory,
+	navigateUp,
+	openFolderInNewTab,
+	openRow,
+} from "./browserNavigation.js";
 
-interface UseBrowserNavigationActionsOptions {
-	api: Pick<BuckyApi, "updateTab">;
-	applySnapshot: (next: RendererSnapshot) => void;
-	cleanupActions: {
-		clearBrowserSelection: () => void;
-	};
-	latestActiveTab: () => BrowseTabState | undefined;
-	latestSnapshot: () => RendererSnapshot | undefined;
-	loadBucketsWithVisibleBucket: (
-		connectionId: ConnectionId,
-		bucket: string,
-		status?: BucketSummary["status"],
-		options?: { showErrorNotice?: boolean; source?: ConnectionDialogSource },
-	) => Promise<void>;
-	previewObject: (key: string) => Promise<void>;
-	refreshPrefix: (tab: BrowseTabState, options?: { source?: DialogSource; staleStatus?: string }) => Promise<void>;
-	setObjectPage: (update: ObjectPageUpdater) => void;
-	tabWriteQueue: TabWriteQueue;
+// TRANSITIONAL(untangle): remove with app/controller
+export interface BrowserNavigationActions {
+	navigateHistory: (direction: BrowserNavigationDirection) => Promise<void>;
+	navigateUp: () => Promise<void>;
+	openFolderInNewTab: (row: ObjectRow) => Promise<void>;
+	openRow: (row: ObjectRow) => Promise<void>;
 }
 
-export type { BrowserNavigationActions };
-
-export function useBrowserNavigationActions({
-	api,
-	applySnapshot,
-	cleanupActions,
-	latestActiveTab,
-	latestSnapshot,
-	loadBucketsWithVisibleBucket,
-	previewObject,
-	refreshPrefix,
-	setObjectPage,
-	tabWriteQueue,
-}: UseBrowserNavigationActionsOptions): BrowserNavigationActions {
-	const navigationStateActions = createBrowserNavigationStateActions({
-		api,
-		applySnapshot,
-		latestActiveTab,
-		latestSnapshot,
-		setObjectPage,
-		tabWriteQueue,
-	});
-	return createBrowserNavigationActions({
-		cleanupActions,
-		latestActiveTab,
-		loadBucketsWithVisibleBucket,
-		previewObject,
-		navigationStateActions,
-		refreshPrefix,
-	});
+// TRANSITIONAL(untangle): remove with app/controller
+export function useBrowserNavigationActions(injected: BrowserNavigationInjected): BrowserNavigationActions {
+	return {
+		navigateHistory: (direction) => navigateHistory(direction, injected),
+		navigateUp: () => navigateUp(injected),
+		openFolderInNewTab: (row) => openFolderInNewTab(row, injected),
+		openRow: (row) => openRow(row, injected),
+	};
 }

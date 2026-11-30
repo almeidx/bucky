@@ -14,9 +14,12 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../u
 import { Progress } from "../ui/progress.js";
 import { Spinner } from "../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
-import { pendingTransferRowAction } from "./transferActivityActionTypes.js";
-import { formatTransferByteProgress } from "./transferDrawerFormatters.js";
-import { buildTransferItemModel, type TransferLocalActionKind } from "./transferDrawerTransferItemModel.js";
+import { pendingTransferRowAction } from "./transferActivityActions.js";
+import {
+	buildTransferItemModel,
+	formatTransferByteProgress,
+	type TransferLocalActionKind,
+} from "./transferDrawerItemModel.js";
 import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */

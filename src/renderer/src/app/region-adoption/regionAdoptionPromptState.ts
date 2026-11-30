@@ -1,24 +1,45 @@
 import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import { type DialogState, setDialog } from "../../state/dialogStore.js";
+import { setObjectPage } from "../../state/objectPageStore.js";
+import { getRendererConnections } from "../../state/rendererSnapshotStore.js";
 import { normalizedProviderError } from "../state/appErrorState.js";
 
-export interface RegionAdoptionPromptInput {
+interface RegionAdoptionPromptInput {
 	connections: readonly ConnectionMetadata[];
 	error: unknown;
 	options?: RegionAdoptionPromptOptions;
 	retryTab: BrowseTabState;
 }
 
-export interface RegionAdoptionPromptState {
+interface RegionAdoptionPromptState {
 	dialog: Extract<DialogState, { kind: "region-mismatch" }>;
 	objectPageStatus: string;
 }
 
-export interface RegionAdoptionPromptOptions {
+interface RegionAdoptionPromptOptions {
 	bucket?: string;
 	feedbackTarget?: "field" | "page";
 	retryPath?: string;
 	regionAdoptionAttempted?: boolean;
+}
+
+/**
+ * Offers to remember the bucket's real region when `error` is a region mismatch
+ * the connection can act on. Returns whether the prompt opened; when it did,
+ * the caller's failure is reported by the dialog instead.
+ */
+export function promptForRegionAdoption(
+	error: unknown,
+	retryTab: BrowseTabState,
+	options: RegionAdoptionPromptOptions = {},
+): boolean {
+	const prompt = regionAdoptionPromptState({ connections: getRendererConnections(), error, options, retryTab });
+	if (!prompt) {
+		return false;
+	}
+	setObjectPage((current) => ({ ...current, loading: false, status: prompt.objectPageStatus }));
+	setDialog(prompt.dialog);
+	return true;
 }
 
 export function regionAdoptionPromptState({

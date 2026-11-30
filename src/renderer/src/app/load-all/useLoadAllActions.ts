@@ -1,8 +1,17 @@
-import { createLoadAllActions, type LoadAllActionRunnerOptions } from "./loadAllActionRunner.js";
-import type { LoadAllActions } from "./loadAllTypes.js";
+import { cancelLoadAllRows, confirmLoadAll, type LoadAllDeps, requestLoadAll } from "./loadAll.js";
 
-export type { LoadAllActions } from "./loadAllTypes.js";
+// TRANSITIONAL(untangle): remove with app/controller
+export interface LoadAllActions {
+	cancelLoadAllRows: typeof cancelLoadAllRows;
+	confirmLoadAll: () => Promise<void>;
+	requestLoadAll: typeof requestLoadAll;
+}
 
-export function useLoadAllActions(options: LoadAllActionRunnerOptions): LoadAllActions {
-	return createLoadAllActions(options);
+// TRANSITIONAL(untangle): remove with app/controller
+export function useLoadAllActions(deps: LoadAllDeps): LoadAllActions {
+	return {
+		cancelLoadAllRows,
+		confirmLoadAll: () => confirmLoadAll(deps),
+		requestLoadAll,
+	};
 }

@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { OperationReportDetails } from "./OperationReportDetails.js";
-import type { OperationReportDetailModel } from "./transferDrawerOperationReportItemModel.js";
+import type { OperationReportDetailModel } from "./transferDrawerItemModel.js";
 
 describe("OperationReportDetails", () => {
 	it("renders operation detail rows with optional hints", () => {

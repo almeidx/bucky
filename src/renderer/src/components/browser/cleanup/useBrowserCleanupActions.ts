@@ -1,76 +1,35 @@
-import type { HeadObjectDetails, PreviewResult } from "../../../../../shared/types.js";
-import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
-import type { ObjectDetailsRequestState, RequestUpdater } from "../../../state/requestLifecycleStore.js";
+import { isCurrentObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
+import { setPreview } from "../../../state/objectDetailsStore.js";
 import {
-	createBrowserCleanupActions,
-	type BrowserCleanupActions as BrowserCleanupActionsContract,
-} from "./browserCleanupActions.js";
+	beginObjectDetailsLoad,
+	clearBrowserSelection,
+	clearInspectorDetails,
+	isPreviewOverlayOpen,
+	shouldIgnoreHistoryMouseNavigation,
+} from "./browserCleanup.js";
 
-interface BrowserCleanupActionsOptions {
-	beginObjectDetailsRequest: () => number;
-	bucketContextMenuOpen: () => boolean;
-	closeContextMenus: () => void;
-	contextMenuOpen: () => boolean;
-	dialogOpen: () => boolean;
-	invalidateDirectJumpRequest: () => void;
-	invalidateLoadAllRequest: () => void;
-	invalidateObjectDetailsRequest: () => void;
-	invalidatePageListRequest: () => void;
-	isCurrentObjectDetailsRequest: (requestId: number) => boolean;
-	paletteOpen: () => boolean;
-	previewOpen: () => boolean;
-	previewRequestOpen: () => boolean;
-	setFocusedRowId: (rowId: string | undefined) => void;
-	setNavigationRowId: (rowId: string | undefined) => void;
-	setInspector: (update: ObjectDetailsUpdater<HeadObjectDetails>) => void;
-	setObjectDetailsRequest: (update: RequestUpdater<ObjectDetailsRequestState>) => void;
-	setPreview: (update: ObjectDetailsUpdater<PreviewResult>) => void;
-	setSelectedIndexAnchor: (index: number | undefined) => void;
+// TRANSITIONAL(untangle): remove with app/controller
+export interface BrowserCleanupActions {
+	beginObjectDetailsLoad: () => number;
+	clearBrowserSelection: () => void;
+	clearInspectorDetails: () => void;
+	clearPreview: () => void;
+	isCurrentObjectDetailsLoad: (requestId: number) => boolean;
+	isPreviewOverlayOpen: () => boolean;
+	shouldIgnoreHistoryMouseNavigation: () => boolean;
 }
 
-export type { BrowserCleanupActions } from "./browserCleanupActions.js";
+const browserCleanupActions: BrowserCleanupActions = {
+	beginObjectDetailsLoad,
+	clearBrowserSelection,
+	clearInspectorDetails,
+	clearPreview: () => setPreview(undefined),
+	isCurrentObjectDetailsLoad: isCurrentObjectDetailsRequest,
+	isPreviewOverlayOpen,
+	shouldIgnoreHistoryMouseNavigation,
+};
 
-export function useBrowserCleanupActions({
-	beginObjectDetailsRequest,
-	bucketContextMenuOpen,
-	closeContextMenus,
-	contextMenuOpen,
-	dialogOpen,
-	invalidateDirectJumpRequest,
-	invalidateLoadAllRequest,
-	invalidateObjectDetailsRequest,
-	invalidatePageListRequest,
-	isCurrentObjectDetailsRequest,
-	paletteOpen,
-	previewOpen,
-	previewRequestOpen,
-	setFocusedRowId,
-	setNavigationRowId,
-	setInspector,
-	setObjectDetailsRequest,
-	setPreview,
-	setSelectedIndexAnchor,
-}: BrowserCleanupActionsOptions): BrowserCleanupActionsContract {
-	return createBrowserCleanupActions({
-		beginObjectDetailsRequest,
-		bucketContextMenuOpen,
-		closeContextMenus,
-		contextMenuOpen,
-		dialogOpen,
-		invalidateDirectJumpRequest,
-		invalidateLoadAllRequest,
-		invalidateObjectDetailsRequest,
-		invalidatePageListRequest,
-		isCurrentObjectDetailsRequest,
-		paletteOpen,
-		previewOpen,
-		previewPopoverOpen: () => Boolean(document.querySelector("[data-preview-overlay]")),
-		previewRequestOpen,
-		setFocusedRowId,
-		setNavigationRowId,
-		setInspector,
-		setObjectDetailsRequest,
-		setPreview,
-		setSelectedIndexAnchor,
-	});
+// TRANSITIONAL(untangle): remove with app/controller
+export function useBrowserCleanupActions(_options?: unknown): BrowserCleanupActions {
+	return browserCleanupActions;
 }

@@ -40,6 +40,10 @@ export interface InspectorPanelActions {
 	onTags: () => void;
 }
 
+// TRANSITIONAL(untangle): remove with app/controller. Every option is still
+// handed in: clipboard, object operations and downloads are not module
+// functions yet, and the object details actions arrive bound to their own
+// injected dependencies.
 export function useInspectorPanelActions({
 	inspector,
 	calculateFolderSize,

@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { Badge } from "../ui/badge.js";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "../ui/item.js";
-import type { OperationReportDetailModel } from "./transferDrawerOperationReportItemModel.js";
+import type { OperationReportDetailModel } from "./transferDrawerItemModel.js";
 
 interface OperationReportDetailsProps {
 	label: string;

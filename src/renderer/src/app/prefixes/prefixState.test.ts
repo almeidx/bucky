@@ -9,20 +9,18 @@ import type {
 } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
+import { mergeRows } from "../state/appCollectionState.js";
 import {
 	canceledPageListObjectPage,
 	cancelingPageListObjectPage,
 	cancelPageListFailureObjectPage,
 	cancelPageListRequestStatusLabel,
-	stalePrefixRefreshObjectPage,
-} from "./prefixPageListStatusState.js";
-import {
 	loadingNextPageObjectPage,
 	prefetchedNextPageObjectPage,
-	prefetchedNextPageRows,
 	prefixPrefetchFailureState,
 	prefixPrefetchOptions,
-} from "./prefixPrefetchState.js";
+	stalePrefixRefreshObjectPage,
+} from "./prefixListing.js";
 import {
 	loadingPrefixObjectPage,
 	REFRESHING_OBJECTS_STATUS,
@@ -201,7 +199,7 @@ describe("prefixPrefetchState", () => {
 	});
 
 	it("merges prefetched rows and builds next-page object pages", () => {
-		const rows = prefetchedNextPageRows([existingRow], nextPageListResult());
+		const rows = mergeRows([existingRow], nextPageListResult().rows);
 
 		expect(rows).toEqual([updatedExistingRow, nextRow]);
 		expect(prefetchedNextPageObjectPage(rows, nextPageListResult({ isTruncated: false }), false)).toEqual({

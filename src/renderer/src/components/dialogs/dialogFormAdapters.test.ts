@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
-import { metadataDialog } from "./objectDetailSubmitStateTestHelpers.js";
+import { metadataDialog } from "./objectDetailSubmitTestFixtures.js";
 import { renameDialog, renameObjectRow } from "./renameDialogStateTestFixtures.js";
 import { metadataDialogWithFormValues } from "./useMetadataRewriteForm.js";
 import { presignDialogFormValues, presignExpiryDialogValue, presignExpiryFieldValue } from "./usePresignDialogForm.js";

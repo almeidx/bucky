@@ -1,4 +1,4 @@
-import { escapeKeyForDisplay } from "../../../shared/modelObjectRows.js";
+import { escapeKeyForDisplay } from "../../../shared/modelTextEscaping.js";
 
 export function formatS3UriForDisplay(bucket: string | undefined, key: string): string {
 	return bucket ? `s3://${bucket}/${escapeKeyForDisplay(key)}` : "";

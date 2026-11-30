@@ -12,7 +12,6 @@ const moduleMockingRendererTests = [
 	"src/renderer/src/components/browser/object-table/useObjectTableRenderModel.test.tsx",
 	"src/renderer/src/components/workspace/workspaceRenderIsolation.test.tsx",
 	"src/renderer/src/components/browser/object-table/useObjectTableVirtualizer.test.tsx",
-	"src/renderer/src/components/transfers/useDownloadActions.test.tsx",
 ];
 
 export default defineConfig({

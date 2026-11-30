@@ -1,61 +1,24 @@
 import {
-	browserHistoryMouseDirection,
-	type BrowserHistoryMouseState,
-	recordBrowserHistoryMouseEvent,
-	shouldPreventNativeBrowserHistoryNavigation,
-} from "./browserHistoryMouseState.js";
+	type BrowserNavigationDirection,
+	type HistoryMouseEvent,
+	navigateFromMouseButton,
+	suppressNativeHistoryNavigation,
+} from "./browserNavigation.js";
 
-export interface BrowserHistoryNavigationMouseEvent {
-	button: number;
-	timeStamp: number;
-	preventDefault: () => void;
-}
-
-export interface BrowserHistoryNavigationActionsOptions {
-	cleanupActions: {
-		shouldIgnoreHistoryMouseNavigation: () => boolean;
-	};
-	getHistoryMouseState: () => BrowserHistoryMouseState;
-	navigateHistory: (direction: "back" | "forward") => void | Promise<void>;
-	setHistoryMouseState: (state: BrowserHistoryMouseState) => void;
-}
-
+// TRANSITIONAL(untangle): remove with app/controller
 export interface BrowserHistoryNavigationActions {
-	navigateFromMouseButton: (event: BrowserHistoryNavigationMouseEvent) => void;
-	suppressNativeHistoryNavigation: (event: BrowserHistoryNavigationMouseEvent) => void;
+	navigateFromMouseButton: (event: HistoryMouseEvent) => void;
+	suppressNativeHistoryNavigation: (event: HistoryMouseEvent) => void;
 }
 
+// TRANSITIONAL(untangle): remove with app/controller
 export function createBrowserHistoryNavigationActions({
-	cleanupActions,
-	getHistoryMouseState,
 	navigateHistory,
-	setHistoryMouseState,
-}: BrowserHistoryNavigationActionsOptions): BrowserHistoryNavigationActions {
-	function suppressNativeHistoryNavigation(event: BrowserHistoryNavigationMouseEvent): void {
-		if (shouldPreventNativeBrowserHistoryNavigation(event.button)) {
-			event.preventDefault();
-		}
-	}
-
-	function navigateFromMouseButton(event: BrowserHistoryNavigationMouseEvent): void {
-		const direction = browserHistoryMouseDirection(event.button);
-		if (!direction) {
-			return;
-		}
-		event.preventDefault();
-		if (cleanupActions.shouldIgnoreHistoryMouseNavigation()) {
-			return;
-		}
-		const result = recordBrowserHistoryMouseEvent(getHistoryMouseState(), event);
-		setHistoryMouseState(result.state);
-		if (result.duplicate) {
-			return;
-		}
-		void navigateHistory(direction);
-	}
-
+}: {
+	navigateHistory: (direction: BrowserNavigationDirection) => void | Promise<void>;
+}): BrowserHistoryNavigationActions {
 	return {
-		navigateFromMouseButton,
+		navigateFromMouseButton: (event) => navigateFromMouseButton(event, navigateHistory),
 		suppressNativeHistoryNavigation,
 	};
 }

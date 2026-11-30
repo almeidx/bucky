@@ -1,8 +1,5 @@
-import type { BuckyApi } from "../../../../preload/api.js";
-import type { AppState, BrowseTabState, BucketSummary, NormalizedError } from "../../../../shared/types.js";
-import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
+import type { BrowseTabState, BucketSummary, NormalizedError } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
 
 export interface RegionRetryOptions {
@@ -12,34 +9,21 @@ export interface RegionRetryOptions {
 	staleStatus?: string;
 }
 
-export interface PrefixPageListActionsOptions {
-	api: Pick<BuckyApi, "cancelListPrefixRequest" | "listPrefix" | "updateTab">;
-	applyTabState: (state: AppState) => void;
-	directJumpRequests: {
-		invalidateDirectJumpRequest: () => void;
-	};
+/**
+ * What prefix listing still receives from features that are not module
+ * functions yet: the row soft ceiling (components/dialogs) and the bucket
+ * status update (buckets).
+ */
+export interface PrefixListingDeps {
 	isRowSoftCeilingReached: (loadedCount: number, isTruncated: boolean) => boolean;
-	latestActiveTab: () => BrowseTabState | undefined;
-	latestPage: () => ObjectPageState;
 	openRowSoftCeilingDialog: (loadedCount: number) => void;
-	pageListRequests: {
-		beginPageListRequest: (kind: PageListCancelState["kind"]) => PageListCancelState;
-		cancelPageListRequest: () => PageListCancelState | undefined;
-		finishPageListRequest: (cancelState: PageListCancelState) => void;
-		isCurrentPageListRequest: (cancelState: PageListCancelState) => boolean;
-		isPrefetchContinuationActive: (continuationToken: string) => boolean;
-		setPrefetchContinuation: (continuationToken: string | undefined) => void;
-	};
-	promptForRegionAdoption: (
-		error: unknown,
-		retryTab: BrowseTabState,
-		options?: { regionAdoptionAttempted?: boolean },
-	) => boolean;
-	setObjectPage: (update: ObjectPageUpdater) => void;
-	setOpeningBucket: (update: OptionalOpeningBucketUpdater) => void;
 	updateVisibleBucketStatus: (bucketName: string, status: BucketSummary["status"], error?: NormalizedError) => void;
 }
 
+// TRANSITIONAL(untangle): remove with app/controller
+export type PrefixPageListActionsOptions = PrefixListingDeps;
+
+// TRANSITIONAL(untangle): remove with app/controller
 export interface PrefixPageListActions {
 	cancelPageListRequest: () => void;
 	prefetchNextPage: () => Promise<void>;

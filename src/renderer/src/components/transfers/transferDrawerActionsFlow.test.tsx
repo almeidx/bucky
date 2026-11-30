@@ -546,9 +546,10 @@ describe("transfer drawer actions flow", () => {
 	});
 
 	it("offers direct Open and grouped secondary actions for completed downloads", async () => {
-		const writeText = vi.spyOn(navigator.clipboard, "writeText");
 		const { api } = await renderWithMockApi({ transfers: [succeededDownload()] });
 		const user = userEvent.setup();
+		// After setup: user-event installs its own clipboard, and the copy action reads it when it runs.
+		const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
 		const openLabel = "Open downloaded file for s3://example-backups/manifest.json from AWS";
 		const moreLabel = "More actions for downloaded file s3://example-backups/manifest.json from AWS";
@@ -699,14 +700,15 @@ describe("transfer drawer actions flow", () => {
 
 	it("keeps a pending secondary action mounted and restores menu-trigger focus", async () => {
 		let finishCopy: (() => void) | undefined;
+		await renderWithMockApi({ transfers: [succeededDownload()] });
+		const user = userEvent.setup();
+		// After setup: user-event installs its own clipboard, and the copy action reads it when it runs.
 		const writeText = vi.spyOn(navigator.clipboard, "writeText").mockImplementation(
 			() =>
 				new Promise<void>((resolve) => {
 					finishCopy = resolve;
 				}),
 		);
-		await renderWithMockApi({ transfers: [succeededDownload()] });
-		const user = userEvent.setup();
 		const moreLabel = "More actions for downloaded file s3://example-backups/manifest.json from AWS";
 		const copyLabel = "Copy local path for downloaded file s3://example-backups/manifest.json from AWS";
 		const pendingCopyLabel = "Copying local path for downloaded file s3://example-backups/manifest.json from AWS";

@@ -6,7 +6,7 @@ import { selectedRowsForTab, uniqueStrings } from "../state/appCollectionState.j
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 import type { RegionRetryOptions } from "./prefixPageListTypes.js";
 
-export interface PrefixRefreshFailureState {
+interface PrefixRefreshFailureState {
 	normalized?: NormalizedError;
 	status: string;
 }

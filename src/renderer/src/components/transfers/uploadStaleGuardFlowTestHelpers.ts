@@ -5,8 +5,8 @@ import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import { makeActiveTabSwitchSnapshot, makeState, renderWithMockApi } from "../../test/appTestHarness.js";
+import { STALE_UPLOAD_TARGET_STATUS } from "./uploadActions.js";
 import { uploadDialogName } from "./uploadFlowTestHelpers.js";
-import { STALE_UPLOAD_TARGET_STATUS } from "./uploadStaleGuards.js";
 
 export type ChooseUploadPathsResult = Awaited<ReturnType<BuckyApi["chooseUploadPaths"]>>;
 export type StartUploadResult = Awaited<ReturnType<BuckyApi["startUpload"]>>;

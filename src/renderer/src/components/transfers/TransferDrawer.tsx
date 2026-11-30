@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactElement } from "react";
 import { Card, CardContent } from "../ui/card.js";
 import { Tabs } from "../ui/tabs.js";
-import { pendingTransferRowAction } from "./transferActivityActionTypes.js";
+import { pendingTransferRowAction } from "./transferActivityActions.js";
 import { TransferActivityEmpty, TransferActivityPanels, TransferActivityTabList } from "./TransferActivityTabs.js";
 import { TransferDrawerHeader } from "./TransferDrawerHeader.js";
 import {

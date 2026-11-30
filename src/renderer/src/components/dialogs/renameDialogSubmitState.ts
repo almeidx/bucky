@@ -20,7 +20,7 @@ export function isRenameDisabled(dialog: Extract<DialogState, { kind: "rename" }
 	return Boolean(batchRenameValidationError(dialog));
 }
 
-export function batchRenameValidationError(dialog: RenameDialogState): string | undefined {
+function batchRenameValidationError(dialog: RenameDialogState): string | undefined {
 	const bucketError = renameDestinationBucketError(dialog);
 	if (bucketError) {
 		return bucketError;

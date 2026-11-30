@@ -17,4 +17,4 @@ export {
 	makeState,
 	tabId,
 } from "./appTestFixtures.js";
-export { emitNativeMenuCommand, installAppTestHooks, renderWithMockApi } from "./appTestRender.js";
+export { emitNativeMenuCommand, installAppTestHooks, installMockApi, renderWithMockApi } from "./appTestRender.js";

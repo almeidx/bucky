@@ -1,13 +1,11 @@
-import {
-	type MetadataActionRunnerOptions,
-	type MetadataActions,
-	createMetadataActions,
-} from "./metadataSubmitActionRunner.js";
+import { confirmMetadata } from "./objectDetailSubmit.js";
 
-type MetadataActionsOptions = MetadataActionRunnerOptions;
+// TRANSITIONAL(untangle): remove with app/controller
+export interface MetadataActions {
+	confirmMetadata: () => Promise<void>;
+}
 
-export type { MetadataActions } from "./metadataSubmitActionRunner.js";
-
-export function useMetadataActions(options: MetadataActionsOptions): MetadataActions {
-	return createMetadataActions(options);
+// TRANSITIONAL(untangle): remove with app/controller
+export function useMetadataActions(_options?: unknown): MetadataActions {
+	return { confirmMetadata };
 }

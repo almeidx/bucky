@@ -1,130 +1,33 @@
-import { createPrefixPageListStatusActions } from "./prefixPageListStatus.js";
-import type { PrefixPageListActions, PrefixPageListActionsOptions } from "./prefixPageListTypes.js";
-import { createPrefetchNextPageAction } from "./prefixPrefetchAction.js";
-import type { PrefixPrefetchActions, PrefixPrefetchActionsOptions } from "./prefixPrefetchTypes.js";
-import { createRefreshPrefixAction } from "./prefixRefreshAction.js";
-import type { PrefixRefreshActions, PrefixRefreshActionsOptions } from "./prefixRefreshTypes.js";
+import {
+	cancelPageListRequest,
+	prefetchNextPage,
+	refreshPrefix,
+	setCanceledPageList,
+	showStalePrefixRefreshStatus,
+} from "./prefixListing.js";
+import type { PrefixListingDeps, PrefixPageListActions } from "./prefixPageListTypes.js";
 
-export function usePrefixPageListActions({
-	api,
-	applyTabState,
-	directJumpRequests,
-	isRowSoftCeilingReached,
-	latestActiveTab,
-	latestPage,
-	openRowSoftCeilingDialog,
-	pageListRequests,
-	promptForRegionAdoption,
-	setObjectPage,
-	setOpeningBucket,
-	updateVisibleBucketStatus,
-}: PrefixPageListActionsOptions): PrefixPageListActions {
-	const { cancelPageListRequest, setCanceledPageList, showStalePrefixRefreshStatus } =
-		createPrefixPageListStatusActions({
-			api,
-			latestActiveTab,
-			pageListRequests,
-			setObjectPage,
-		});
-	const { refreshPrefix } = createPrefixRefreshActions({
-		api,
-		applyTabState,
-		directJumpRequests,
-		isRowSoftCeilingReached,
-		openRowSoftCeilingDialog,
-		pageListRequests,
-		promptForRegionAdoption,
-		setCanceledPageList,
-		setObjectPage,
-		setOpeningBucket,
-		showStalePrefixRefreshStatus,
-		updateVisibleBucketStatus,
-	});
+const depsByRefreshPrefix = new WeakMap<PrefixPageListActions["refreshPrefix"], PrefixListingDeps>();
 
-	const { prefetchNextPage } = usePrefixPrefetchActions({
-		api,
-		isRowSoftCeilingReached,
-		latestActiveTab,
-		latestPage,
-		openRowSoftCeilingDialog,
-		pageListRequests,
-		setCanceledPageList,
-		setObjectPage,
-		showStalePrefixRefreshStatus,
-		updateVisibleBucketStatus,
-	});
-
-	return {
+// TRANSITIONAL(untangle): remove with app/controller
+export function usePrefixPageListActions(deps: PrefixListingDeps): PrefixPageListActions {
+	const actions: PrefixPageListActions = {
 		cancelPageListRequest,
-		prefetchNextPage,
-		refreshPrefix,
+		prefetchNextPage: () => prefetchNextPage(deps),
+		refreshPrefix: (tab, options) => refreshPrefix(deps, tab, options),
 		setCanceledPageList,
 		showStalePrefixRefreshStatus,
 	};
+	depsByRefreshPrefix.set(actions.refreshPrefix, deps);
+	return actions;
 }
 
-export type { PrefixRefreshActions };
-
-function createPrefixRefreshActions({
-	api,
-	applyTabState,
-	directJumpRequests,
-	isRowSoftCeilingReached,
-	openRowSoftCeilingDialog,
-	pageListRequests,
-	promptForRegionAdoption,
-	setCanceledPageList,
-	setObjectPage,
-	setOpeningBucket,
-	showStalePrefixRefreshStatus,
-	updateVisibleBucketStatus,
-}: PrefixRefreshActionsOptions): PrefixRefreshActions {
-	return {
-		refreshPrefix: createRefreshPrefixAction({
-			api,
-			applyTabState,
-			directJumpRequests,
-			isRowSoftCeilingReached,
-			openRowSoftCeilingDialog,
-			pageListRequests,
-			promptForRegionAdoption,
-			setCanceledPageList,
-			setObjectPage,
-			setOpeningBucket,
-			showStalePrefixRefreshStatus,
-			updateVisibleBucketStatus,
-		}),
-	};
-}
-
-export type { PrefixPrefetchActions };
-
-function usePrefixPrefetchActions({
-	api,
-	isRowSoftCeilingReached,
-	latestActiveTab,
-	latestPage,
-	openRowSoftCeilingDialog,
-	pageListRequests,
-	setCanceledPageList,
-	setObjectPage,
-	showStalePrefixRefreshStatus,
-	updateVisibleBucketStatus,
-}: PrefixPrefetchActionsOptions): PrefixPrefetchActions {
-	return createPrefixPrefetchActions({
-		api,
-		isRowSoftCeilingReached,
-		latestActiveTab,
-		latestPage,
-		openRowSoftCeilingDialog,
-		pageListRequests,
-		setCanceledPageList,
-		setObjectPage,
-		showStalePrefixRefreshStatus,
-		updateVisibleBucketStatus,
-	});
-}
-
-export function createPrefixPrefetchActions(options: PrefixPrefetchActionsOptions): PrefixPrefetchActions {
-	return { prefetchNextPage: createPrefetchNextPageAction(options) };
+// TRANSITIONAL(untangle): remove with app/controller. The controller hands region
+// adoption the bound `refreshPrefix` rather than the deps it was bound with.
+export function prefixListingDepsOf(refreshPrefix: PrefixPageListActions["refreshPrefix"]): PrefixListingDeps {
+	const deps = depsByRefreshPrefix.get(refreshPrefix);
+	if (!deps) {
+		throw new Error("refreshPrefix does not come from usePrefixPageListActions.");
+	}
+	return deps;
 }

@@ -1,4 +1,4 @@
-import { filterRows, sortRows } from "../../../../../shared/modelRowCollections.js";
+import { filterRows, sortRows } from "../../../../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import {
 	OBJECT_TABLE_SORT_COLUMN_SET,

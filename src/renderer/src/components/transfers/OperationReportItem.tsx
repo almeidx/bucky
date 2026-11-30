@@ -11,7 +11,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import { Spinner } from "../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { OperationReportDetails } from "./OperationReportDetails.js";
-import { buildOperationReportItemModel } from "./transferDrawerOperationReportItemModel.js";
+import { buildOperationReportItemModel } from "./transferDrawerItemModel.js";
 import type { TransferDrawerOperationActions } from "./transferDrawerTypes.js";
 
 interface OperationReportItemProps extends TransferDrawerOperationActions {

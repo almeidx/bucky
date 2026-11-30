@@ -1,13 +1,11 @@
-import {
-	type PresignActionRunnerOptions,
-	type PresignActions,
-	createPresignActions,
-} from "./presignSubmitActionRunner.js";
+import { confirmPresign } from "./objectDetailSubmit.js";
 
-type PresignActionsOptions = PresignActionRunnerOptions;
+// TRANSITIONAL(untangle): remove with app/controller
+export interface PresignActions {
+	confirmPresign: () => Promise<void>;
+}
 
-export type { PresignActions } from "./presignSubmitActionRunner.js";
-
-export function usePresignActions(options: PresignActionsOptions): PresignActions {
-	return createPresignActions(options);
+// TRANSITIONAL(untangle): remove with app/controller
+export function usePresignActions(_options?: unknown): PresignActions {
+	return { confirmPresign };
 }

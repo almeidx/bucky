@@ -1,53 +1,65 @@
-import type { BuckyApi } from "../../../../preload/api.js";
-import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
-import { useTransferActions, type TransferActions } from "../../components/transfers/useTransferActions.js";
 import {
-	useTransferActivityActions,
-	type TransferActivityActions,
-} from "../../components/transfers/useTransferActivityActions.js";
-import { getDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
+	chooseDownloadDestination,
+	confirmDownload,
+	requestDownload,
+} from "../../components/transfers/downloadActions.js";
+import {
+	cancelOperation,
+	cancelTransfer,
+	copyTransferLocalPath,
+	exportOperationReport,
+	openTransferLocalPath,
+	retryOperation,
+	retryTransfer,
+	revealTransferLocalPath,
+	usePendingTransferActionKeys,
+} from "../../components/transfers/transferActivityActions.js";
+import {
+	confirmUpload,
+	handleUploadDragLeave,
+	handleUploadDragOver,
+	handleUploadDrop,
+	requestUpload,
+} from "../../components/transfers/uploadActions.js";
+import type { TransferActions } from "../../components/transfers/useTransferActions.js";
+import type { TransferActivityActions } from "../../components/transfers/useTransferActivityActions.js";
 
-interface AppTransferActionsOptions {
-	api: BuckyApi;
-	setters: {
-		setDialog: (update: DialogStateUpdater) => void;
-		setDraggingUpload: (update: boolean) => void;
-		setObjectPage: (update: ObjectPageUpdater) => void;
-	};
-	snapshotActions: {
-		applyDownloadPreferencesSnapshot: (next: RendererSnapshot) => void;
-		latestActiveTab: () => BrowseTabState | undefined;
-	};
-}
-
+// TRANSITIONAL(untangle): remove with app/controller
 export interface AppTransferActions extends TransferActions {
 	activityActions: TransferActivityActions;
 }
 
-export function useAppTransferActions({
-	api,
-	setters,
-	snapshotActions,
-}: AppTransferActionsOptions): AppTransferActions {
-	const transferActions = useTransferActions({
-		api,
-		latestDialog: getDialogState,
-		latestSelection: getActiveObjectSelection,
-		applyDownloadPreferencesSnapshot: snapshotActions.applyDownloadPreferencesSnapshot,
-		latestActiveTab: snapshotActions.latestActiveTab,
-		setDialog: setters.setDialog,
-		setDraggingUpload: setters.setDraggingUpload,
-		setObjectPage: setters.setObjectPage,
-	});
-	const activityActions = useTransferActivityActions({
-		api,
-		setObjectPage: setters.setObjectPage,
-	});
+function chooseDownloadDirectoryDestination(): Promise<void> {
+	return chooseDownloadDestination("directory");
+}
 
+function chooseDownloadFileDestination(): Promise<void> {
+	return chooseDownloadDestination("file");
+}
+
+// TRANSITIONAL(untangle): remove with app/controller
+export function useAppTransferActions(_options?: unknown): AppTransferActions {
+	const pendingActionKeys = usePendingTransferActionKeys();
 	return {
-		...transferActions,
-		activityActions,
+		chooseDownloadDestination: chooseDownloadDirectoryDestination,
+		chooseDownloadFileDestination,
+		confirmDownload,
+		confirmUpload,
+		handleUploadDragLeave,
+		handleUploadDragOver,
+		handleUploadDrop,
+		requestDownload,
+		requestUpload,
+		activityActions: {
+			pendingActionKeys,
+			onCancel: cancelTransfer,
+			onCancelOperation: cancelOperation,
+			onCopyPath: copyTransferLocalPath,
+			onExportOperation: exportOperationReport,
+			onOpen: openTransferLocalPath,
+			onRetry: retryTransfer,
+			onRetryOperation: retryOperation,
+			onReveal: revealTransferLocalPath,
+		},
 	};
 }
