@@ -39,8 +39,8 @@ does **not** cover:
   with all four required `BUCKY_TEST_S3_*` variables, or use `pnpm run test:silo` /
   `pnpm run test:silo:tls`. The integration suite skips when its required variables are
   missing; a green unit-test run does not validate S3 integration.
-- Electron e2e (`pnpm run test:e2e`) and AppImage packaging verification
-  (`pnpm run verify:appimage`) are separate commands, not part of `check` or `check:static`.
+- Electron e2e (`pnpm run test:e2e`) and Linux package verification
+  (`pnpm run verify:package`) are separate commands, not part of `check` or `check:static`.
 
 ## Packaging dependencies
 
@@ -49,14 +49,14 @@ imports: `wrappy`, `util-deprecate`, `string_decoder`, `smart-buffer`, `strnum`,
 `ip-address`, `bowser`, `xml-naming`, `fast-xml-builder`, `@nodable/entities`,
 `path-expression-matcher`, `@aws/lambda-invoke-store`, `@aws-sdk/token-providers`,
 `@aws-sdk/xml-builder`, and `fast-glob`. These are deliberate — they pin transitive dependencies so
-electron-builder packages them into the AppImage's `app.asar`. `scripts/verify-appimage.mjs`
+electron-builder packages them into the packaged `app.asar`. `scripts/verify-package.mjs`
 checks packaged files and dependencies; its `requiredAsarEntries` list includes
 `/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js`.
 
-**Never remove a `dependencies` entry because it looks unused without running a packaged-AppImage
-verify first**: `pnpm run package:appimage` then `pnpm run verify:appimage`. `pnpm run
-test:appimage` (Linux-only) is a further launch smoke test on top of that — it only starts an
-already-packaged AppImage and checks it renders; it does not package or verify anything itself.
+**Never remove a `dependencies` entry because it looks unused without running a package verify
+first**: `pnpm run package:linux` then `pnpm run verify:package`. `pnpm run test:package`
+(Linux-only) is a further launch smoke test on top of that — it only starts the already-packaged
+app in `release/linux-unpacked` and checks it renders; it does not package or verify anything itself.
 `pnpm run check` will not catch a pin removed by mistake — it only breaks release packaging, which
 nothing in the fast test loop touches.
 
@@ -148,7 +148,7 @@ nothing in the fast test loop touches.
 
 Common variables are listed below. The Electron test-launch environment (`BUCKY_E2E_MOCK`,
 `NODE_ENV=test`, X11 and XDG variables) is declared once in `scripts/electron-test-launch.mjs`
-and used by both `e2e/launch.ts` and the AppImage smoke test.
+and used by both `e2e/launch.ts` and the packaged-app smoke test.
 
 | Variable                                                                                                                 | Consumer                                                         | Purpose                                          |
 | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------ |
@@ -163,4 +163,4 @@ and used by both `e2e/launch.ts` and the AppImage smoke test.
 | `BUCKY_E2E_SKIP_BUILD`                                                                                                   | `scripts/electron-e2e.sh`                                        | reuse existing `dist/` in e2e                    |
 | `BUCKY_PORTAL_RESPONSE_TIMEOUT_MS`                                                                                       | `src/main/platform/platformPortal.ts`                            | XDG portal response timeout (runtime debug knob) |
 | `BUCKY_PLATFORM_LOG`                                                                                                     | platform test harness only                                       | test-harness log path                            |
-| `BUCKY_APPIMAGE_READY_TIMEOUT_MS`                                                                                        | `scripts/appimage-smoke.mjs`                                     | AppImage smoke-test timeout                      |
+| `BUCKY_PACKAGE_READY_TIMEOUT_MS`                                                                                         | `scripts/package-smoke.mjs`                                      | packaged-app smoke-test timeout                  |

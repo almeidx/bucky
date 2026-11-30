@@ -17,15 +17,15 @@ Currently in alpha, available for Linux (x86_64).
 
 ## Get Bucky
 
-Download the AppImage from [GitHub Releases](https://github.com/almeidx/bucky/releases),
-make it executable, and launch it:
+Download the package for your distribution from
+[GitHub Releases](https://github.com/almeidx/bucky/releases) and install it:
 
 ```sh
-chmod +x Bucky-*.AppImage
-./Bucky-*.AppImage
+sudo pacman -U bucky-*-x86_64.pkg.tar.xz   # Arch Linux, CachyOS
+sudo dnf install ./bucky-*.x86_64.rpm      # Fedora
 ```
 
-If it won't launch, see [Troubleshooting](docs/troubleshooting.md).
+Bucky then appears in your application launcher, and as `bucky` in a terminal.
 
 ## Connect your storage
 

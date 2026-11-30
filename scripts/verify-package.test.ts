@@ -3,25 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { packagedRendererCspPlugin } from "../vite.config.js";
-import * as verifier from "./verify-appimage.mjs";
-
-type PackageMetadata = {
-	name?: unknown;
-	version?: unknown;
-	build?: {
-		artifactName?: unknown;
-		linux?: {
-			target?: unknown;
-		};
-		productName?: unknown;
-	};
-};
-
-type PackagedPaths = {
-	appImagePath: string;
-	asarPath: string;
-	licensePath: string;
-};
+import * as verifier from "./verify-package.mjs";
 
 async function writePackage(dir: string, packageJson: Record<string, unknown>) {
 	await mkdir(dir, { recursive: true });
@@ -29,7 +11,6 @@ async function writePackage(dir: string, packageJson: Record<string, unknown>) {
 }
 
 const packageRoot = "/tmp/bucky-package";
-const processArtifactArch = process.arch === "x64" ? "x86_64" : process.arch;
 
 const packagedCspDirectives = [
 	"default-src 'self'",
@@ -48,32 +29,6 @@ const packagedCspDirectives = [
 	"manifest-src 'self'",
 ];
 
-function expectedPackagedPaths(artifactName: string): PackagedPaths {
-	return {
-		appImagePath: join(packageRoot, "release", artifactName),
-		asarPath: join(packageRoot, "release/linux-unpacked/resources/app.asar"),
-		licensePath: join(packageRoot, "LICENSE"),
-	};
-}
-
-function withNpmConfigArch<T>(arch: string | undefined, run: () => T): T {
-	const previousArch = process.env.npm_config_arch;
-	if (arch === undefined) {
-		delete process.env.npm_config_arch;
-	} else {
-		process.env.npm_config_arch = arch;
-	}
-	try {
-		return run();
-	} finally {
-		if (previousArch === undefined) {
-			delete process.env.npm_config_arch;
-		} else {
-			process.env.npm_config_arch = previousArch;
-		}
-	}
-}
-
 function cspMetaHtml(directives: string[]): string {
 	return `<meta http-equiv="Content-Security-Policy" content="${directives.join("; ")}">`;
 }
@@ -87,7 +42,7 @@ async function withTempDir<T>(prefix: string, run: (dir: string) => Promise<T>):
 	}
 }
 
-describe("AppImage verifier packaged asar contents", () => {
+describe("package verifier packaged contents", () => {
 	it("requires runtime modules that the packaged main process loads", async () => {
 		const failures: string[] = [];
 
@@ -108,164 +63,58 @@ describe("AppImage verifier packaged asar contents", () => {
 		]);
 	});
 
-	it("validates AppImage runtime metadata command output", async () => {
+	it("requires the app, its desktop entry and its icon in a package's file list", async () => {
+		const { requiredPayloadEntries } = verifier.resolvePackagedPaths(packageRoot, {
+			build: { productName: "Bucky" },
+			name: "bucky",
+			version: "2.3.4",
+		});
 		const failures: string[] = [];
 
-		verifier.requireAppImageRuntimeMetadata("Version: effcebc\n", "188392\n", "AppImage", failures);
+		// rpm payloads list entries with a leading "./"; pacman packages list them bare.
+		verifier.requirePackagePayload(
+			[
+				"./opt/Bucky/bucky",
+				"./opt/Bucky/resources/app.asar",
+				"usr/share/applications/bucky.desktop",
+				"usr/share/icons/hicolor/512x512/apps/bucky.png",
+				"",
+			].join("\n"),
+			requiredPayloadEntries,
+			"package",
+			failures,
+		);
 
 		expect(failures).toEqual([]);
 
-		verifier.requireAppImageRuntimeMetadata("not-version\n", "0\n", "AppImage", failures);
+		verifier.requirePackagePayload(
+			["opt/Bucky/bucky", "opt/Bucky/resources/app.asar.unpacked/", ""].join("\n"),
+			requiredPayloadEntries,
+			"package",
+			failures,
+		);
 
 		expect(failures).toEqual([
-			"AppImage runtime did not report an AppImageKit version",
-			"AppImage runtime did not report a valid filesystem offset",
+			"package is missing opt/Bucky/resources/app.asar",
+			"package is missing usr/share/applications/bucky.desktop",
+			"package is missing usr/share/icons/hicolor/512x512/apps/bucky.png",
 		]);
-
-		const blankOffsetFailures: string[] = [];
-		verifier.requireAppImageRuntimeMetadata("Version: effcebc\n", " \n", "AppImage", blankOffsetFailures);
-
-		expect(blankOffsetFailures).toEqual(["AppImage runtime did not report a valid filesystem offset"]);
 	});
 });
 
-describe("AppImage verifier artifact paths", () => {
-	const resolveCases: Array<{
-		expected: PackagedPaths;
-		metadata: PackageMetadata;
-		npmConfigArch?: string;
-		options?: { arch?: string };
-		scenario: string;
-	}> = [
-		{
-			expected: expectedPackagedPaths("Bucky-2.3.4-x86_64.AppImage"),
-			metadata: {
-				name: "bucky",
-				version: "2.3.4",
-				build: {
-					artifactName: "${productName}-${version}-${arch}.${ext}",
-					linux: {
-						target: [
-							{
-								target: "AppImage",
-								arch: ["x64"],
-							},
-						],
-					},
-					productName: "Bucky",
-				},
-			},
-			scenario: "derives artifact names from package metadata",
-		},
-		{
-			expected: expectedPackagedPaths("bucky-3.0.0.AppImage"),
-			metadata: {
-				name: "bucky",
-				version: "3.0.0",
-			},
-			scenario: "falls back to the package name when no build config exists",
-		},
-		{
-			expected: expectedPackagedPaths("Bucky-3.1.0-x86_64.AppImage"),
-			metadata: {
-				version: "3.1.0",
-				build: {
-					artifactName: "${name}-${version}-${arch}.${ext}",
-					linux: {
-						target: {
-							target: "AppImage",
-							arch: "x64",
-						},
-					},
-					productName: "Bucky",
-				},
-			},
-			scenario: "uses the product name when package metadata is unnamed",
-		},
-		{
-			expected: expectedPackagedPaths("bucky-4.0.0-x86_64.AppImage"),
-			metadata: {
-				name: "bucky",
-				version: "4.0.0",
-				build: {
-					artifactName: "${name}-${version}-${arch}.${ext}",
-					linux: {
-						target: [
-							"AppImage",
-							{
-								target: "deb",
-								arch: ["x64"],
-							},
-							{
-								target: "AppImage",
-								arch: [""],
-							},
-						],
-					},
-				},
-			},
-			npmConfigArch: "x64",
-			scenario: "falls back to the environment architecture when no target arch is configured",
-		},
-		{
-			expected: expectedPackagedPaths(`bucky-4.1.0-${processArtifactArch}.AppImage`),
-			metadata: {
-				name: "bucky",
-				version: "4.1.0",
-				build: {
-					artifactName: "${name}-${version}-${arch}.${ext}",
-					linux: {
-						target: {
-							target: "AppImage",
-						},
-					},
-				},
-			},
-			scenario: "falls back to the process architecture when no artifact arch is configured",
-		},
-		{
-			expected: expectedPackagedPaths("Bucky-5.0.0-arm64.AppImage"),
-			metadata: {
-				name: "bucky",
-				version: "5.0.0",
-				build: {
-					artifactName: "${productName}-${version}-${arch}.${ext}",
-					linux: {
-						target: {
-							target: "AppImage",
-							arch: "arm64",
-						},
-					},
-					productName: "Bucky",
-				},
-			},
-			scenario: "honors the configured AppImage artifact architecture",
-		},
-		{
-			expected: expectedPackagedPaths("Bucky-5.0.0-x86_64.AppImage"),
-			metadata: {
-				name: "bucky",
-				version: "5.0.0",
-				build: {
-					artifactName: "${productName}-${version}-${arch}.${ext}",
-					linux: {
-						target: {
-							target: "AppImage",
-							arch: "arm64",
-						},
-					},
-					productName: "Bucky",
-				},
-			},
-			options: { arch: "x64" },
-			scenario: "prefers an explicitly requested architecture over the configured one",
-		},
-	];
+describe("package verifier artifact paths", () => {
+	it("derives the package, executable and asar paths from package metadata", async () => {
+		const paths = verifier.resolvePackagedPaths(packageRoot, { name: "bucky", version: "2.3.4-alpha.1" });
 
-	it.each(resolveCases)("$scenario", async ({ expected, metadata, npmConfigArch, options }) => {
-		expect(
-			withNpmConfigArch(npmConfigArch, () => verifier.resolvePackagedPaths(packageRoot, metadata, options)),
-		).toEqual(expected);
+		expect(paths).toMatchObject({
+			asarPath: join(packageRoot, "release/linux-unpacked/resources/app.asar"),
+			executablePath: join(packageRoot, "release/linux-unpacked/bucky"),
+			licensePath: join(packageRoot, "LICENSE"),
+			packagePaths: [
+				join(packageRoot, "release/bucky-2.3.4-alpha.1.x86_64.rpm"),
+				join(packageRoot, "release/bucky-2.3.4-alpha.1-x86_64.pkg.tar.xz"),
+			],
+		});
 	});
 
 	it.each([
@@ -275,37 +124,40 @@ describe("AppImage verifier artifact paths", () => {
 			scenario: "a missing version",
 		},
 		{
-			message: "package.json must define a package name or build.productName.",
+			message: "package.json must define a package name.",
 			metadata: { version: "3.0.0" },
-			scenario: "no package name or product name",
+			scenario: "no package name",
 		},
 	])("rejects package metadata with $scenario", async ({ message, metadata }) => {
 		expect(() => verifier.resolvePackagedPaths(packageRoot, metadata)).toThrow(message);
 	});
 
-	it("rejects stale AppImage artifacts before upload", async () => {
-		const expected = join(packageRoot, "release", "Bucky-5.0.0-x86_64.AppImage");
+	it("rejects stale package artifacts before upload", async () => {
+		const expected = [
+			join(packageRoot, "release", "bucky-5.0.0.x86_64.rpm"),
+			join(packageRoot, "release", "bucky-5.0.0-x86_64.pkg.tar.xz"),
+		];
 		const failures: string[] = [];
 
-		verifier.requireOnlyExpectedAppImages(
+		verifier.requireOnlyExpectedPackages(
 			[
-				expected,
-				expected,
-				join(packageRoot, "release", "Bucky-5.0.0.AppImage"),
-				join(packageRoot, "release", "Bucky-5.0.0-arm64.AppImage"),
+				...expected,
+				expected[0]!,
+				join(packageRoot, "release", "bucky-4.9.0.x86_64.rpm"),
+				join(packageRoot, "release", "bucky-4.9.0-x86_64.pkg.tar.xz"),
 			],
 			expected,
 			failures,
 		);
 
 		expect(failures).toEqual([
-			`release contains unexpected AppImage artifact: ${join(packageRoot, "release", "Bucky-5.0.0-arm64.AppImage")}`,
-			`release contains unexpected AppImage artifact: ${join(packageRoot, "release", "Bucky-5.0.0.AppImage")}`,
+			`release contains unexpected package artifact: ${join(packageRoot, "release", "bucky-4.9.0-x86_64.pkg.tar.xz")}`,
+			`release contains unexpected package artifact: ${join(packageRoot, "release", "bucky-4.9.0.x86_64.rpm")}`,
 		]);
 	});
 });
 
-describe("AppImage verifier renderer CSP", () => {
+describe("package verifier renderer CSP", () => {
 	it("accepts the packaged renderer CSP used by the app shell", async () => {
 		const failures: string[] = [];
 
@@ -381,7 +233,7 @@ describe("AppImage verifier renderer CSP", () => {
 	});
 });
 
-describe("AppImage verifier packaged dependency graph", () => {
+describe("package verifier packaged dependency graph", () => {
 	const dependencyGraphCases: Array<{
 		expectedFailures: (appDir: string) => string[];
 		extraDirectories?: string[];
@@ -448,7 +300,7 @@ describe("AppImage verifier packaged dependency graph", () => {
 	it.each(dependencyGraphCases)("$scenario", async ({ expectedFailures, extraDirectories, extraFiles, packages }) => {
 		const failures: string[] = [];
 
-		await withTempDir("bucky-appimage-verifier-", async (appDir) => {
+		await withTempDir("bucky-package-verifier-", async (appDir) => {
 			for (const [relativeDir, packageJson] of packages) {
 				await writePackage(join(appDir, relativeDir), packageJson);
 			}
@@ -468,7 +320,7 @@ describe("AppImage verifier packaged dependency graph", () => {
 	it("stops relative packaged dependency resolution at the filesystem root guard", async () => {
 		const failures: string[] = [];
 
-		await withTempDir("bucky-appimage-verifier-relative-", async (appDir) => {
+		await withTempDir("bucky-package-verifier-relative-", async (appDir) => {
 			const previousCwd = process.cwd();
 			try {
 				process.chdir(appDir);
@@ -495,42 +347,41 @@ describe("AppImage verifier packaged dependency graph", () => {
 	});
 });
 
-describe("AppImage packaging artifact cleanup", () => {
+describe("package artifact cleanup", () => {
 	it("treats a missing release directory as already clean", async () => {
-		await withTempDir("bucky-appimage-clean-empty-", async (root) => {
-			await expect(verifier.listAppImageArtifacts(root)).resolves.toEqual([]);
-			await expect(verifier.cleanAppImageArtifacts(root)).resolves.toEqual([]);
+		await withTempDir("bucky-package-clean-empty-", async (root) => {
+			await expect(verifier.listPackageArtifacts(root)).resolves.toEqual([]);
+			await expect(verifier.cleanPackageArtifacts(root)).resolves.toEqual([]);
 		});
 	});
 
 	it("surfaces unexpected release directory read failures", async () => {
-		await withTempDir("bucky-appimage-clean-invalid-", async (root) => {
+		await withTempDir("bucky-package-clean-invalid-", async (root) => {
 			await writeFile(join(root, "release"), "not a directory\n");
 
-			await expect(verifier.listAppImageArtifacts(root)).rejects.toMatchObject({
+			await expect(verifier.listPackageArtifacts(root)).rejects.toMatchObject({
 				code: "ENOTDIR",
 			});
 		});
 	});
 
-	it("cleans only top-level AppImage artifacts before packaging", async () => {
-		await withTempDir("bucky-appimage-clean-", async (root) => {
+	it("cleans only top-level package artifacts before packaging", async () => {
+		await withTempDir("bucky-package-clean-", async (root) => {
 			const releaseDir = join(root, "release");
-			const staleArtifact = join(releaseDir, "Bucky-0.1.0.AppImage");
-			const currentArtifact = join(releaseDir, "Bucky-0.1.0-x86_64.AppImage");
+			const artifacts = [join(releaseDir, "bucky-0.0.9.x86_64.rpm"), join(releaseDir, "bucky-0.1.0-x86_64.pkg.tar.xz")];
 			const notesFile = join(releaseDir, "notes.txt");
-			const nestedDirectory = join(releaseDir, "directory.AppImage");
+			const nestedDirectory = join(releaseDir, "linux-unpacked.rpm");
 
 			await mkdir(nestedDirectory, { recursive: true });
-			await writeFile(staleArtifact, "stale\n");
-			await writeFile(currentArtifact, "current\n");
+			await Promise.all(artifacts.map((artifact) => writeFile(artifact, "stale\n")));
 			await writeFile(notesFile, "keep\n");
 
-			await expect(verifier.listAppImageArtifacts(root)).resolves.toEqual([currentArtifact, staleArtifact]);
-			await expect(verifier.cleanAppImageArtifacts(root)).resolves.toEqual([currentArtifact, staleArtifact]);
+			await expect(verifier.listPackageArtifacts(root)).resolves.toEqual(artifacts);
+			await expect(verifier.cleanPackageArtifacts(root)).resolves.toEqual(artifacts);
 
-			await expect(stat(staleArtifact)).rejects.toMatchObject({ code: "ENOENT" });
-			await expect(stat(currentArtifact)).rejects.toMatchObject({ code: "ENOENT" });
+			for (const artifact of artifacts) {
+				await expect(stat(artifact)).rejects.toMatchObject({ code: "ENOENT" });
+			}
 			await expect(stat(notesFile)).resolves.toMatchObject({ size: 5 });
 			await expect(stat(nestedDirectory)).resolves.toMatchObject({
 				isDirectory: expect.any(Function),

@@ -73,8 +73,7 @@ jobs:
       - name: Install Linux packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb openssl
-          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+          sudo apt-get install -y xvfb openssl rpm libarchive-tools
 
       - run: pnpm install --frozen-lockfile
 
@@ -84,19 +83,19 @@ jobs:
       - name: Build Electron bundles
         run: pnpm run build:main && pnpm run build:renderer
 
-      - name: Build AppImage
-        run: pnpm run package:appimage:prepared
+      - name: Build packages
+        run: pnpm run package:linux:prepared
 
-      - name: Verify AppImage contents
-        run: pnpm run verify:appimage
+      - name: Verify package contents
+        run: pnpm run verify:package
 
-      - name: Smoke test AppImage launch
-        run: pnpm run test:appimage
+      - name: Smoke test packaged app launch
+        run: pnpm run test:package
 
       - name: Generate checksums
         run: |
           cd release
-          sha256sum *.AppImage > SHA256SUMS
+          sha256sum *.rpm *.pkg.tar.xz > SHA256SUMS
 
       - name: Extract changelog for this version
         run: |

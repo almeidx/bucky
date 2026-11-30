@@ -10,10 +10,11 @@ Use the Node version in [`.node-version`](../.node-version) and the pnpm version
 ```sh
 pnpm install
 pnpm dev                    # Vite dev server + Electron, with renderer reload
-pnpm run package:appimage   # full build -> release/*.AppImage
+pnpm run package:linux      # full build -> release/*.rpm, release/*.pkg.tar.xz
 ```
 
-For AppImage launch requirements, see [Troubleshooting](troubleshooting.md).
+Packaging needs `rpmbuild` (`rpm-tools` on Arch, `rpm-build` on Fedora) and `bsdtar`
+(`libarchive`). `release/linux-unpacked/bucky` runs the packaged app without installing it.
 
 ## Testing matrix
 
@@ -26,7 +27,7 @@ For AppImage launch requirements, see [Troubleshooting](troubleshooting.md).
 | `pnpm run test:silo` / `test:silo:tls` | Silo (MinIO fork) in Podman + the integration suite against it (TLS variant included) | `podman`; `openssl` for the TLS variant         |
 | `pnpm run test:e2e`                    | Playwright-driven Electron e2e smoke tests                                            | built `dist/` bundles; `xvfb` on headless Linux |
 | `pnpm run test:integration`            | Integration suite against an S3 endpoint you provide                                  | `BUCKY_TEST_S3_*` env vars, below               |
-| `pnpm run package:appimage`            | Full build + AppImage packaging                                                       | `libfuse2`/`libfuse2t64` to run the result      |
+| `pnpm run package:linux`               | Full build + rpm and pacman packaging                                                 | `rpmbuild`, `bsdtar`                            |
 | `pnpm run fmt`                         | `oxfmt --write` + `oxlint --fix` (also formats Markdown/JSON/YAML)                    | —                                               |
 
 For a targeted flaky-test investigation, repeat the selected tests without changing CI defaults:

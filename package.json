@@ -2,6 +2,7 @@
 	"name": "bucky",
 	"version": "0.1.0-alpha.19",
 	"description": "Browser for S3-compatible object storage",
+	"homepage": "https://github.com/almeidx/bucky",
 	"license": "GPL-3.0-only",
 	"author": "",
 	"type": "module",
@@ -23,8 +24,8 @@
 		"dev": "pnpm run build:main && concurrently -k -n renderer,main,preload,electron \"vite --host 127.0.0.1\" \"tsc -p tsconfig.main.json --watch --preserveWatchOutput --noEmitOnError\" \"vite build --config vite.preload.config.ts --watch\" \"wait-on http://127.0.0.1:5173 && VITE_DEV_SERVER_URL=http://127.0.0.1:5173 nodemon --watch dist/main --watch dist/preload/index.cjs --ext js,cjs --delay 300ms --signal SIGTERM --exec electron .\"",
 		"fmt": "oxlint --fix && oxfmt",
 		"lint": "oxlint && oxfmt --check",
-		"package:appimage": "pnpm run build && pnpm run package:appimage:prepared",
-		"package:appimage:prepared": "node scripts/verify-appimage.mjs clean && electron-builder --linux AppImage --publish never",
+		"package:linux": "pnpm run build && pnpm run package:linux:prepared",
+		"package:linux:prepared": "node scripts/verify-package.mjs clean && electron-builder --linux --publish never",
 		"prepare": "husky .github/husky",
 		"release:check": "node scripts/release-version.mjs check",
 		"release:prepare": "node scripts/release-version.mjs prepare",
@@ -34,14 +35,14 @@
 		"silo:up": "scripts/silo-podman.sh up",
 		"silo:up:tls": "BUCKY_SILO_TLS=1 scripts/silo-podman.sh up",
 		"test": "vitest run",
-		"test:appimage": "node scripts/appimage-smoke.mjs",
 		"test:e2e": "scripts/electron-e2e.sh",
 		"test:integration": "vitest run -c vitest.integration.config.ts",
+		"test:package": "node scripts/package-smoke.mjs",
 		"test:silo": "scripts/silo-podman.sh test",
 		"test:silo:tls": "scripts/silo-podman.sh test-tls",
 		"typecheck": "tsc --noEmit",
 		"typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
-		"verify:appimage": "node scripts/verify-appimage.mjs"
+		"verify:package": "node scripts/verify-package.mjs"
 	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "^3.1178.0",
@@ -137,7 +138,6 @@
 	"build": {
 		"appId": "dev.almeidx.bucky",
 		"productName": "Bucky",
-		"artifactName": "${productName}-${version}-${arch}.${ext}",
 		"icon": "build/icon.png",
 		"npmRebuild": false,
 		"files": [
@@ -152,13 +152,51 @@
 		"linux": {
 			"target": [
 				{
-					"target": "AppImage",
+					"target": "rpm",
+					"arch": [
+						"x64"
+					]
+				},
+				{
+					"target": "pacman",
 					"arch": [
 						"x64"
 					]
 				}
 			],
-			"category": "Utility"
+			"category": "Utility",
+			"maintainer": "almeidx <github@almeidx.dev>",
+			"synopsis": "Browser for S3-compatible object storage",
+			"syncDesktopName": true
+		},
+		"rpm": {
+			"depends": [
+				"gtk3",
+				"nss",
+				"libnotify",
+				"libXScrnSaver",
+				"libXtst",
+				"xdg-utils",
+				"at-spi2-core",
+				"libuuid",
+				"libsecret"
+			]
+		},
+		"pacman": {
+			"artifactName": "${name}-${version}-x86_64.pkg.tar.xz",
+			"depends": [
+				"gtk3",
+				"nss",
+				"libnotify",
+				"libxss",
+				"libxtst",
+				"xdg-utils",
+				"at-spi2-core",
+				"util-linux-libs",
+				"libsecret",
+				"alsa-lib"
+			]
 		}
-	}
+	},
+	"desktopName": "bucky.desktop"
 }

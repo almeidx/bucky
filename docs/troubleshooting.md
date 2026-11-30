@@ -2,17 +2,6 @@
 
 [Back to Bucky](../README.md)
 
-## The AppImage won't launch
-
-Make sure the downloaded file is executable:
-
-```sh
-chmod +x Bucky-*.AppImage
-```
-
-If launching reports a missing FUSE library, install your distribution's FUSE 2
-compatibility package (`libfuse2` or `libfuse2t64` on Debian/Ubuntu).
-
 ## A bucket is missing
 
 Some credentials allow access to a specific bucket without permission to list every

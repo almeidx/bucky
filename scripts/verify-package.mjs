@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { extractAll, listPackage } from "@electron/asar";
@@ -22,7 +22,14 @@ const requiredAsarEntries = [
 	"/LICENSE",
 ];
 
-export async function listAppImageArtifacts(root = process.cwd()) {
+// What electron-builder names the x64 rpm and pacman packages (see `build` in package.json).
+const packageArtifactNames = [
+	(name, version) => `${name}-${version}.x86_64.rpm`,
+	(name, version) => `${name}-${version}-x86_64.pkg.tar.xz`,
+];
+const packageArtifactSuffixes = [".rpm", ".pkg.tar.xz"];
+
+export async function listPackageArtifacts(root = process.cwd()) {
 	const releaseDir = resolve(root, "release");
 	let entries = [];
 	try {
@@ -34,82 +41,39 @@ export async function listAppImageArtifacts(root = process.cwd()) {
 		throw error;
 	}
 	return entries
-		.filter((entry) => entry.isFile() && entry.name.endsWith(".AppImage"))
+		.filter((entry) => entry.isFile() && packageArtifactSuffixes.some((suffix) => entry.name.endsWith(suffix)))
 		.map((entry) => join(releaseDir, entry.name))
 		.sort();
 }
 
-export async function cleanAppImageArtifacts(root = process.cwd()) {
-	const artifacts = await listAppImageArtifacts(root);
+export async function cleanPackageArtifacts(root = process.cwd()) {
+	const artifacts = await listPackageArtifacts(root);
 	await Promise.all(artifacts.map((artifact) => rm(artifact, { force: true })));
 	return artifacts;
 }
 
-export function resolvePackagedPaths(root, packageMetadata, options = {}) {
-	const packageName = nonEmptyString(packageMetadata?.name);
-	const productName = nonEmptyString(packageMetadata?.build?.productName) ?? packageName;
+export function resolvePackagedPaths(root, packageMetadata) {
+	const name = nonEmptyString(packageMetadata?.name);
 	const version = nonEmptyString(packageMetadata?.version);
-	if (!productName) {
-		throw new Error("package.json must define a package name or build.productName.");
+	if (!name) {
+		throw new Error("package.json must define a package name.");
 	}
 	if (!version) {
 		throw new Error("package.json must define a version.");
 	}
-	const artifactNamePattern = nonEmptyString(packageMetadata?.build?.artifactName);
-	const artifactName = artifactNamePattern
-		? renderArtifactName(artifactNamePattern, {
-				arch: resolveArtifactArch(packageMetadata, options),
-				ext: "AppImage",
-				name: packageName ?? productName,
-				productName,
-				version,
-			})
-		: `${productName}-${version}.AppImage`;
+	const installDir = `opt/${nonEmptyString(packageMetadata?.build?.productName) ?? name}`;
 	return {
-		appImagePath: resolve(root, "release", artifactName),
 		asarPath: resolve(root, "release/linux-unpacked/resources/app.asar"),
+		executablePath: resolve(root, "release/linux-unpacked", name),
 		licensePath: resolve(root, "LICENSE"),
+		packagePaths: packageArtifactNames.map((artifactName) => resolve(root, "release", artifactName(name, version))),
+		requiredPayloadEntries: [
+			`${installDir}/${name}`,
+			`${installDir}/resources/app.asar`,
+			`usr/share/applications/${name}.desktop`,
+			`usr/share/icons/hicolor/512x512/apps/${name}.png`,
+		],
 	};
-}
-
-function renderArtifactName(pattern, values) {
-	return pattern.replaceAll(/\$\{(arch|ext|name|productName|version)\}/g, (_, macro) => {
-		return values[macro];
-	});
-}
-
-function resolveArtifactArch(packageMetadata, options) {
-	return renderAppImageArtifactArch(
-		nonEmptyString(options?.arch) ??
-			configuredAppImageArch(packageMetadata) ??
-			nonEmptyString(process.env.npm_config_arch) ??
-			process.arch,
-	);
-}
-
-function renderAppImageArtifactArch(arch) {
-	return arch === "x64" ? "x86_64" : arch;
-}
-
-function configuredAppImageArch(packageMetadata) {
-	const targets = packageMetadata?.build?.linux?.target;
-	const normalizedTargets = Array.isArray(targets) ? targets : [targets];
-	for (const target of normalizedTargets) {
-		if (!target || typeof target !== "object") {
-			continue;
-		}
-		if (nonEmptyString(target.target) !== "AppImage") {
-			continue;
-		}
-		const arches = Array.isArray(target.arch) ? target.arch : [target.arch];
-		for (const arch of arches) {
-			const normalizedArch = nonEmptyString(arch);
-			if (normalizedArch) {
-				return normalizedArch;
-			}
-		}
-	}
-	return undefined;
 }
 
 export function requireRendererSecurityPolicy(html, label, failures) {
@@ -246,14 +210,14 @@ async function pathExists(path) {
 	}
 }
 
-export function requireOnlyExpectedAppImages(appImagePaths, expectedAppImagePath, failures) {
-	const expectedPath = resolve(expectedAppImagePath);
+export function requireOnlyExpectedPackages(packagePaths, expectedPackagePaths, failures) {
+	const expectedPaths = new Set(expectedPackagePaths.map((path) => resolve(path)));
 	const unexpectedPaths = [
-		...new Set(appImagePaths.map((path) => resolve(path)).filter((path) => path !== expectedPath)),
+		...new Set(packagePaths.map((path) => resolve(path)).filter((path) => !expectedPaths.has(path))),
 	].sort((a, b) => a.localeCompare(b));
 
 	for (const path of unexpectedPaths) {
-		failures.push(`release contains unexpected AppImage artifact: ${path}`);
+		failures.push(`release contains unexpected package artifact: ${path}`);
 	}
 }
 
@@ -269,15 +233,13 @@ function nonEmptyString(value) {
 	return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-export function requireAppImageRuntimeMetadata(versionOutput, offsetOutput, label, failures) {
-	const version = nonEmptyString(versionOutput);
-	if (!version || !/^Version:\s+\S+/u.test(version)) {
-		failures.push(`${label} runtime did not report an AppImageKit version`);
-	}
-
-	const offset = Number.parseInt(nonEmptyString(offsetOutput) ?? "", 10);
-	if (!Number.isSafeInteger(offset) || offset <= 0) {
-		failures.push(`${label} runtime did not report a valid filesystem offset`);
+/** `listing` is the package's file list as `bsdtar -t` prints it, one entry per line. */
+export function requirePackagePayload(listing, requiredEntries, label, failures) {
+	const entries = new Set(listing.split("\n").map((entry) => entry.replace(/^\.?\//u, "")));
+	for (const entry of requiredEntries) {
+		if (!entries.has(entry)) {
+			failures.push(`${label} is missing ${entry}`);
+		}
 	}
 }
 
@@ -315,11 +277,12 @@ function requireGplV3Text(content, label, failures) {
 	}
 }
 
-function appImageRuntimeCommandOutput(path, args) {
-	const result = spawnSync(path, args, {
+function commandOutput(command, args) {
+	const result = spawnSync(command, args, {
 		encoding: "utf8",
+		maxBuffer: 16 * 1024 * 1024,
 		stdio: ["ignore", "pipe", "pipe"],
-		timeout: 5_000,
+		timeout: 120_000,
 	});
 	if (result.error) {
 		throw result.error;
@@ -327,40 +290,34 @@ function appImageRuntimeCommandOutput(path, args) {
 	if (result.status !== 0) {
 		throw new Error(result.stderr || result.stdout || `exited with status ${result.status}`);
 	}
-	return `${result.stdout}${result.stderr}`;
+	return result.stdout;
 }
 
 async function verifyPackagedApp(root = process.cwd()) {
 	const packagePath = resolve(root, "package.json");
 	const packageMetadata = JSON.parse(await readFile(packagePath, "utf8"));
-	const { appImagePath, asarPath, licensePath } = resolvePackagedPaths(root, packageMetadata);
+	const { asarPath, licensePath, packagePaths, requiredPayloadEntries } = resolvePackagedPaths(root, packageMetadata);
 	const failures = [];
 
 	try {
-		requireOnlyExpectedAppImages(await listAppImageArtifacts(root), appImagePath, failures);
+		requireOnlyExpectedPackages(await listPackageArtifacts(root), packagePaths, failures);
 	} catch (error) {
-		failures.push(`Unable to inspect release AppImage artifacts: ${error.message}`);
+		failures.push(`Unable to inspect release package artifacts: ${error.message}`);
 	}
 
-	const appImage = await requireFile(appImagePath, "AppImage", failures);
-	await requireFile(asarPath, "packaged app.asar", failures);
-	await requireFile(licensePath, "repository LICENSE", failures);
-
-	if (appImage) {
-		if ((appImage.mode & 0o111) === 0) {
-			failures.push(`AppImage is not executable: ${appImagePath}`);
+	for (const packagePath of packagePaths) {
+		const label = `package ${basename(packagePath)}`;
+		if (!(await requireFile(packagePath, label, failures))) {
+			continue;
 		}
 		try {
-			requireAppImageRuntimeMetadata(
-				appImageRuntimeCommandOutput(appImagePath, ["--appimage-version"]),
-				appImageRuntimeCommandOutput(appImagePath, ["--appimage-offset"]),
-				"AppImage",
-				failures,
-			);
+			requirePackagePayload(commandOutput("bsdtar", ["-tf", packagePath]), requiredPayloadEntries, label, failures);
 		} catch (error) {
-			failures.push(`Unable to execute AppImage runtime metadata checks: ${error.message}`);
+			failures.push(`Unable to list ${label} contents: ${error.message}`);
 		}
 	}
+	await requireFile(asarPath, "packaged app.asar", failures);
+	await requireFile(licensePath, "repository LICENSE", failures);
 
 	try {
 		const license = await readFile(licensePath, "utf8");
@@ -398,21 +355,21 @@ async function verifyPackagedApp(root = process.cwd()) {
 		throw new Error(failures.join("\n"));
 	}
 
-	return { appImagePath, asarPath, licensePath };
+	return { packagePaths };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
 	try {
 		if (process.argv[2] === "clean") {
-			const artifacts = await cleanAppImageArtifacts();
+			const artifacts = await cleanPackageArtifacts();
 			if (artifacts.length > 0) {
-				console.log(`Removed ${artifacts.length} stale AppImage artifact${artifacts.length === 1 ? "" : "s"}.`);
+				console.log(`Removed ${artifacts.length} stale package artifact${artifacts.length === 1 ? "" : "s"}.`);
 			}
 		} else if (process.argv[2] === undefined) {
-			const { appImagePath } = await verifyPackagedApp();
-			console.log(`Verified AppImage and packaged app.asar: ${appImagePath}`);
+			const { packagePaths } = await verifyPackagedApp();
+			console.log(`Verified packaged app.asar and packages:\n${packagePaths.join("\n")}`);
 		} else {
-			throw new Error("Usage: verify-appimage.mjs [clean]");
+			throw new Error("Usage: verify-package.mjs [clean]");
 		}
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : String(error));

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
-import { readdir, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { normalizeReleaseVersion } from "./release-version.mjs";
+import { listPackageArtifacts } from "./verify-package.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -86,14 +87,11 @@ export async function publishRelease({ root = process.cwd(), tag, commit, prerel
 	}
 
 	const releaseDir = resolve(root, "release");
-	const appImages = (await readdir(releaseDir, { withFileTypes: true }))
-		.filter((entry) => entry.isFile() && entry.name.endsWith(".AppImage"))
-		.map((entry) => resolve(releaseDir, entry.name))
-		.sort();
-	if (appImages.length === 0) {
-		throw new Error("No release/*.AppImage artifacts found.");
+	const packages = await listPackageArtifacts(root);
+	if (packages.length === 0) {
+		throw new Error("No release package artifacts found.");
 	}
-	const assets = [...appImages, resolve(releaseDir, "SHA256SUMS")];
+	const assets = [...packages, resolve(releaseDir, "SHA256SUMS")];
 	const notesPath = resolve(root, "release_notes.txt");
 	for (const path of [...assets, notesPath]) {
 		const metadata = await stat(path);

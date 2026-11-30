@@ -20,7 +20,7 @@ type MockRelease = {
 const execFileAsync = promisify(execFile);
 const temporaryRoots: string[] = [];
 const tag = "v1.2.3-beta.1";
-const appImageName = "Bucky-1.2.3-beta.1.AppImage";
+const packageName = "bucky-1.2.3-beta.1.x86_64.rpm";
 
 function isGitMutation(args: string[]): boolean {
 	return args[0] === "push" || (args[0] === "tag" && !args.includes("--list"));
@@ -60,7 +60,7 @@ async function createFixture(releaseTag = tag) {
 	await git(root, ["commit", "-am", "Release commit"]);
 	const commit = await git(root, ["rev-parse", "HEAD"]);
 	await mkdir(join(root, "release"));
-	await writeFile(join(root, "release", appImageName), "AppImage bytes\n");
+	await writeFile(join(root, "release", packageName), "package bytes\n");
 	await writeFile(join(root, "release", "SHA256SUMS"), "checksums\n");
 	await writeFile(join(root, "release_notes.txt"), "Release notes\n");
 
@@ -129,7 +129,7 @@ async function createFixture(releaseTag = tag) {
 				if (args.includes("--draft=false")) {
 					assert(args.includes("--verify-tag"));
 					assert(args.includes("--tag"));
-					assert.deepEqual([...state.uploaded.keys()].sort(), [appImageName, "SHA256SUMS"].sort());
+					assert.deepEqual([...state.uploaded.keys()].sort(), [packageName, "SHA256SUMS"].sort());
 					release!.draft = false;
 				}
 				return "";
@@ -272,12 +272,12 @@ describe("release publication script", () => {
 		expect(fixture.state.uploaded.size).toBe(1);
 		expect(fixture.calls.some(({ args }) => args.includes("--draft=false"))).toBe(false);
 		const originalTag = await git(fixture.origin, ["rev-parse", `refs/tags/${tag}`]);
-		await writeFile(join(fixture.root, "release", appImageName), "Replacement AppImage bytes\n");
+		await writeFile(join(fixture.root, "release", packageName), "Replacement package bytes\n");
 		await writeFile(join(fixture.root, "release", "SHA256SUMS"), "Replacement checksums\n");
 
 		await expect(fixture.publish()).resolves.toBe("published");
 
-		expect(fixture.state.uploaded.get(appImageName)).toBe("Replacement AppImage bytes\n");
+		expect(fixture.state.uploaded.get(packageName)).toBe("Replacement package bytes\n");
 		expect(fixture.state.uploaded.get("SHA256SUMS")).toBe("Replacement checksums\n");
 		expect(fixture.calls.filter(({ command, args }) => command === "gh" && args[1] === "create")).toHaveLength(1);
 		expect(fixture.state.pages[0]![0]!.draft).toBe(false);
@@ -405,7 +405,7 @@ describe("release publication script", () => {
 		expect(fixture.mutations()).toEqual([]);
 	});
 
-	it.each([appImageName, "SHA256SUMS", "release_notes.txt"])(
+	it.each([packageName, "SHA256SUMS", "release_notes.txt"])(
 		"requires nonempty %s before creating tags or drafts",
 		async (file) => {
 			const fixture = await createFixture();

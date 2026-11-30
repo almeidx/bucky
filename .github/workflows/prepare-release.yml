@@ -174,7 +174,7 @@ jobs:
           - Updated CHANGELOG.md with changes since the last release
 
           ### After Merge
-          Merging this PR triggers the Publish Release workflow, which rebuilds and verifies the AppImage before publishing the GitHub release.
+          Merging this PR triggers the Publish Release workflow, which rebuilds and verifies the Linux packages before publishing the GitHub release.
 
           GitHub prerelease: \`$PRERELEASE\`
           EOF

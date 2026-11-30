@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { electronTestEnvironment, electronUserDataSwitch, X11_OZONE_SWITCH } from "./electron-test-launch.mjs";
-import { resolvePackagedPaths } from "./verify-appimage.mjs";
+import { resolvePackagedPaths } from "./verify-package.mjs";
 
 const defaultReadyTimeoutMs = 60_000;
 const exitTimeoutMs = 10_000;
@@ -47,7 +47,9 @@ function exitFailure(result) {
 		return result.error;
 	}
 	if (result.code !== 0 || result.signal !== null) {
-		return new Error(`AppImage exited unsuccessfully (code ${String(result.code)}, signal ${String(result.signal)}).`);
+		return new Error(
+			`Packaged app exited unsuccessfully (code ${String(result.code)}, signal ${String(result.signal)}).`,
+		);
 	}
 	return undefined;
 }
@@ -99,7 +101,7 @@ function waitForReadyMarker(path, child, timeoutMs) {
 					} else if (lifecycle.result) {
 						fail(
 							new Error(
-								`AppImage exited before renderer readiness (code ${String(lifecycle.result.code)}, signal ${String(lifecycle.result.signal)}).\n${output}`,
+								`Packaged app exited before renderer readiness (code ${String(lifecycle.result.code)}, signal ${String(lifecycle.result.signal)}).\n${output}`,
 							),
 						);
 					} else if (error?.code !== "ENOENT") {
@@ -108,7 +110,7 @@ function waitForReadyMarker(path, child, timeoutMs) {
 				});
 		const interval = setInterval(() => void readMarker(), 100);
 		const timeout = setTimeout(() => {
-			fail(new Error(`Timed out waiting for AppImage renderer readiness.\n${output}`));
+			fail(new Error(`Timed out waiting for packaged app renderer readiness.\n${output}`));
 		}, timeoutMs);
 		void lifecycle.completion.then((result) => {
 			if (settled) {
@@ -128,7 +130,7 @@ function waitForExit(child, timeoutMs) {
 	const lifecycle = trackChild(child);
 	return new Promise((resolve, reject) => {
 		const timeout = setTimeout(() => {
-			reject(new Error("Timed out waiting for AppImage process to exit."));
+			reject(new Error("Timed out waiting for packaged app process to exit."));
 		}, timeoutMs);
 		void lifecycle.completion.then((result) => {
 			clearTimeout(timeout);
@@ -142,16 +144,16 @@ function waitForExit(child, timeoutMs) {
 	});
 }
 
-function appImageSmokeCommand(appImagePath, extraArgs) {
+function packageSmokeCommand(executablePath, extraArgs) {
 	const linux = process.platform === "linux";
 	const appArgs = linux ? [X11_OZONE_SWITCH, "--no-sandbox", ...extraArgs] : extraArgs;
 	if (linux && hasCommand("xvfb-run")) {
-		return { args: ["-a", appImagePath, ...appArgs], command: "xvfb-run" };
+		return { args: ["-a", executablePath, ...appArgs], command: "xvfb-run" };
 	}
-	return { args: appArgs, command: appImagePath };
+	return { args: appArgs, command: executablePath };
 }
 
-function appImageSmokeEnvironment(tempDir, readyFile) {
+function packageSmokeEnvironment(tempDir, readyFile) {
 	return {
 		...electronTestEnvironment(tempDir, process.env),
 		BUCKY_E2E_QUIT_AFTER_READY: "1",
@@ -159,21 +161,21 @@ function appImageSmokeEnvironment(tempDir, readyFile) {
 	};
 }
 
-async function smokeTestAppImage() {
+async function smokeTestPackagedApp() {
 	const root = process.cwd();
 	const packageMetadata = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-	const { appImagePath } = resolvePackagedPaths(root, packageMetadata);
-	await access(appImagePath, constants.X_OK);
+	const { executablePath } = resolvePackagedPaths(root, packageMetadata);
+	await access(executablePath, constants.X_OK);
 
-	const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-"));
+	const tempDir = await mkdtemp(join(tmpdir(), "bucky-package-smoke-"));
 	const readyFile = join(tempDir, "ready.json");
 	let child;
 	let lifecycle;
 	let cleanupError;
 	try {
-		const { command, args } = appImageSmokeCommand(appImagePath, [electronUserDataSwitch(tempDir)]);
+		const { command, args } = packageSmokeCommand(executablePath, [electronUserDataSwitch(tempDir)]);
 		child = spawn(command, args, {
-			env: appImageSmokeEnvironment(tempDir, readyFile),
+			env: packageSmokeEnvironment(tempDir, readyFile),
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		lifecycle = trackChild(child);
@@ -182,12 +184,12 @@ async function smokeTestAppImage() {
 			await waitForReadyMarker(
 				readyFile,
 				child,
-				appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", defaultReadyTimeoutMs),
+				packageSmokeTimeout("BUCKY_PACKAGE_READY_TIMEOUT_MS", defaultReadyTimeoutMs),
 			),
 		);
 		// Independent of the app's own constants on purpose: this is what the packaged renderer must report.
 		if (marker.title !== "Bucky") {
-			throw new Error(`AppImage renderer reported unexpected title: ${String(marker.title)}`);
+			throw new Error(`Packaged app renderer reported unexpected title: ${String(marker.title)}`);
 		}
 		if (!lifecycle.result) {
 			await waitForExit(child, exitTimeoutMs);
@@ -197,7 +199,7 @@ async function smokeTestAppImage() {
 			throw failure;
 		}
 		if (!lifecycle.result) {
-			throw new Error("AppImage process did not report an exit result.");
+			throw new Error("Packaged app process did not report an exit result.");
 		}
 	} finally {
 		try {
@@ -221,14 +223,14 @@ async function smokeTestAppImage() {
 	if (cleanupError) {
 		throw cleanupError;
 	}
-	console.log(`Verified AppImage launches renderer and exits: ${appImagePath}`);
+	console.log(`Verified packaged app launches renderer and exits: ${executablePath}`);
 }
 
 function hasCommand(command) {
 	return spawnSync("sh", ["-c", `command -v ${shellQuote(command)} >/dev/null 2>&1`]).status === 0;
 }
 
-function appImageSmokeTimeout(name, fallback) {
+function packageSmokeTimeout(name, fallback) {
 	const raw = process.env[name];
 	if (raw === undefined || raw === "") {
 		return fallback;
@@ -244,4 +246,4 @@ function shellQuote(value) {
 	return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-await smokeTestAppImage();
+await smokeTestPackagedApp();

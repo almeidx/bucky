@@ -31,8 +31,8 @@ jobs:
               - "package.json"
               - "pnpm-lock.yaml"
               - "pnpm-workspace.yaml"
-              - "scripts/verify-appimage.mjs"
-              - "scripts/appimage-smoke.mjs"
+              - "scripts/verify-package.mjs"
+              - "scripts/package-smoke.mjs"
               - "scripts/electron-test-launch.mjs"
               - "build/**"
               - ".github/workflows/ci.yml"
@@ -94,7 +94,7 @@ jobs:
           BUCKY_E2E_SKIP_BUILD: "1"
 
   package:
-    name: AppImage packaging
+    name: Linux packaging
     needs: changes
     if: ${{ github.event_name == 'push' || needs.changes.outputs.packaging == 'true' }}
     runs-on: ubuntu-latest
@@ -108,8 +108,7 @@ jobs:
       - name: Install Linux packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb openssl
-          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+          sudo apt-get install -y xvfb openssl rpm libarchive-tools
       - uses: actions/cache@v6
         with:
           path: ~/.cache/electron
@@ -117,12 +116,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build Electron bundles
         run: pnpm run build:main && pnpm run build:renderer
-      - name: Build AppImage
-        run: pnpm run package:appimage:prepared
-      - name: Verify AppImage contents
-        run: pnpm run verify:appimage
-      - name: Smoke test AppImage launch
-        run: pnpm run test:appimage
+      - name: Build packages
+        run: pnpm run package:linux:prepared
+      - name: Verify package contents
+        run: pnpm run verify:package
+      - name: Smoke test packaged app launch
+        run: pnpm run test:package
 
   result:
     name: CI

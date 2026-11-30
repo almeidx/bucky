@@ -6,7 +6,7 @@ export const X11_OZONE_SWITCH = "--ozone-platform=x11";
 
 /**
  * The environment every test launch of the app shares, whether Playwright starts Electron from
- * the checkout or the smoke test starts the packaged AppImage: the mock preload bridge, X11
+ * the checkout or the smoke test starts the packaged app: the mock preload bridge, X11
  * rendering, and config, state and runtime directories confined to `tempDir`.
  *
  * @param {string} tempDir
