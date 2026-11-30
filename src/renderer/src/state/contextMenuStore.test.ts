@@ -1,7 +1,6 @@
 /* @vitest-environment happy-dom */
 import { describe, expect, it } from "vitest";
 import type { TabId } from "../../../shared/types.js";
-import { bucketMenu, objectMenu } from "../components/menus/contextMenuTestFixtures.js";
 import {
 	closeBucketContextMenu,
 	closeBucketContextMenuForTrigger,
@@ -11,6 +10,7 @@ import {
 	showBucketContextMenu,
 	showContextMenu,
 } from "./contextMenuStore.js";
+import { bucketMenu, objectMenu } from "./contextMenuTestFixtures.js";
 
 describe("contextMenuStore", () => {
 	it("shows object and bucket context menus as mutually exclusive state", () => {

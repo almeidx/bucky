@@ -5,10 +5,10 @@ import { configDefaults, defineConfig } from "vitest/config";
 // and the mock silently never applies. Add any new vi.mock-using renderer test
 // file here.
 const moduleMockingRendererTests = [
-	"src/renderer/src/components/app/appRenderIsolation.test.tsx",
-	"src/renderer/src/components/browser/object-table/useObjectTableRenderModel.test.tsx",
-	"src/renderer/src/components/workspace/workspaceRenderIsolation.test.tsx",
-	"src/renderer/src/components/browser/object-table/useObjectTableVirtualizer.test.tsx",
+	"src/renderer/src/features/workspace/appRenderIsolation.test.tsx",
+	"src/renderer/src/features/listing/object-table/useObjectTableRenderModel.test.tsx",
+	"src/renderer/src/features/workspace/workspaceRenderIsolation.test.tsx",
+	"src/renderer/src/features/listing/object-table/useObjectTableVirtualizer.test.tsx",
 ];
 
 export default defineConfig({

@@ -3,7 +3,7 @@ import { e2eManifestKey, e2eReadmeKey } from "../src/preload/e2eMockFixtures.js"
 import {
 	APP_SIDEBAR_OVERLAY_MAX_WIDTH,
 	WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH,
-} from "../src/renderer/src/components/chrome/responsiveBreakpoints.js";
+} from "../src/renderer/src/features/workspace/responsiveBreakpoints.js";
 import { inspectorPanel, manifestRow, visibleBox } from "./workspace.js";
 
 export async function verifyResponsiveShellLayout(page: Page): Promise<void> {

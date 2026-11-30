@@ -6,7 +6,7 @@ import { isRecord } from "./guards.js";
 // menus, toolbar and inspector in the renderer) projects from it: a surface owns which
 // commands it shows, in what order and with what chrome, and nothing else.
 // What a command runs is bound to its id in the renderer
-// (`renderer/src/commands/commands.ts`), the only process that can run it.
+// (`renderer/src/features/commands/commands.ts`), the only process that can run it.
 
 /**
  * What commands are judged by. The renderer derives the facts from its stores

@@ -1,11 +1,11 @@
 import { useEffect, type ReactElement } from "react";
 import { Toaster } from "#components/ui/sonner";
 import { TooltipProvider } from "#components/ui/tooltip";
-import { useStartupSnapshotListeners } from "./app/startup/startup.js";
-import { AppInteractionEffects } from "./components/app/AppInteractionEffects.js";
-import { AppShell } from "./components/app/AppShell.js";
-import { BootGate } from "./components/chrome/BootScreen.js";
-import { DownloadAttemptAnnouncer } from "./components/transfers/DownloadAttemptAnnouncer.js";
+import { AppInteractionEffects } from "./features/commands/AppInteractionEffects.js";
+import { BootGate } from "./features/startup/BootScreen.js";
+import { useStartupSnapshotListeners } from "./features/startup/startup.js";
+import { DownloadAttemptAnnouncer } from "./features/transfers/DownloadAttemptAnnouncer.js";
+import { AppShell } from "./features/workspace/AppShell.js";
 import { beginAppSession, endAppSession } from "./state/appSession.js";
 import { useThemeMode, useThemeModeSync } from "./state/themeModeStore.js";
 

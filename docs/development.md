@@ -32,7 +32,7 @@ For AppImage launch requirements, see [Troubleshooting](troubleshooting.md).
 For a targeted flaky-test investigation, repeat the selected tests without changing CI defaults:
 
 ```bash
-pnpm test --project=renderer-mocked src/renderer/src/components/app/AppShell.test.tsx --repeats=20
+pnpm test --project=renderer-mocked src/renderer/src/features/workspace/AppShell.test.tsx --repeats=20
 # Optionally narrow further with -t 'part of the test name'.
 ```
 
@@ -43,7 +43,7 @@ running related files together when investigating shared module state. Preserve 
 isolation settings and fix the cause of a flake instead of hiding it with retries.
 
 For local performance experiments, use a bounded selection with
-`pnpm exec vitest doctor src/shared/ src/renderer/src/components/app/`. Doctor runs multiple
+`pnpm exec vitest doctor src/shared/ src/renderer/src/features/workspace/`. Doctor runs multiple
 alternative configurations; its recommendations still need validation against the full suite
 and the renderer isolation rules in [AGENTS.md](../AGENTS.md).
 

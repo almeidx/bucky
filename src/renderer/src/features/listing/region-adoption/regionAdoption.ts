@@ -1,0 +1,101 @@
+import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
+import { buckyApi } from "../../../app/buckyApi.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../../state/dialogSources.js";
+import { type DialogState, isSameRegionMismatchDialog } from "../../../state/dialogState.js";
+import { closeStaleDialog, getDialogState, setDialog } from "../../../state/dialogStore.js";
+import { type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
+import { applyConfigSnapshot, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
+import { jumpPathFromTab } from "../direct-jump/directJump.js";
+import { refreshPrefix } from "../prefixes/prefixListing.js";
+
+type RegionMismatchDialog = Extract<DialogState, { kind: "region-mismatch" }>;
+
+interface RegionAdoptionRetryTarget {
+	retryPath?: string;
+	retryTab: BrowseTabState;
+	source: DialogSource;
+}
+
+export const STALE_REGION_ADOPTION_STATUS = "The original location changed, so the request was not retried.";
+
+export async function confirmRegionAdoption(): Promise<void> {
+	const regionDialog = getDialogState();
+	if (regionDialog.kind !== "region-mismatch") {
+		return;
+	}
+	setDialog((current) =>
+		isSameRegionMismatchDialog(current, regionDialog) ? { ...current, error: undefined } : current,
+	);
+	let next: RendererSnapshot;
+	try {
+		next = await buckyApi().rememberBucketRegion(
+			regionDialog.connectionId,
+			regionDialog.bucket,
+			regionDialog.correctRegion,
+		);
+	} catch (error) {
+		if (closeStaleRegionMismatchDialog(regionDialog)) {
+			return;
+		}
+		const failure = userActionErrorMessage(error);
+		setDialog((current) =>
+			isSameRegionMismatchDialog(current, regionDialog) ? { ...current, error: failure } : current,
+		);
+		setObjectPage((current) => regionAdoptionSaveFailureObjectPage(current, failure));
+		return;
+	}
+	applyConfigSnapshot(next);
+	if (closeStaleRegionMismatchDialog(regionDialog)) {
+		return;
+	}
+	setDialog((current) => (isSameRegionMismatchDialog(current, regionDialog) ? { kind: "none" } : current));
+	const retryTarget = regionAdoptionRetryTarget(regionDialog, getRendererActiveTab(), next.state);
+	if (!retryTarget) {
+		return;
+	}
+	const retryOptions = { feedbackTarget: regionDialog.feedbackTarget, regionAdoptionAttempted: true };
+	if (retryTarget.retryPath !== undefined) {
+		await jumpPathFromTab(retryTarget.retryTab, retryTarget.retryPath, retryOptions);
+		return;
+	}
+	await refreshPrefix(retryTarget.retryTab, retryOptions);
+}
+
+function closeStaleRegionMismatchDialog(regionDialog: RegionMismatchDialog): boolean {
+	if (!isStaleRegionAdoptionDialog(regionDialog, getRendererActiveTab())) {
+		return false;
+	}
+	closeStaleDialog((current) => isSameRegionMismatchDialog(current, regionDialog), STALE_REGION_ADOPTION_STATUS);
+	return true;
+}
+
+export function isStaleRegionAdoptionDialog(regionDialog: RegionMismatchDialog, activeTab?: BrowseTabState): boolean {
+	const retrySource = dialogSourceFromTab(regionDialog.retryTab);
+	return Boolean(retrySource && !isActiveDialogSource(activeTab, retrySource));
+}
+
+export function regionAdoptionRetryTarget(
+	regionDialog: RegionMismatchDialog,
+	activeTab: BrowseTabState | undefined,
+	state: AppState,
+): RegionAdoptionRetryTarget | undefined {
+	const retryTab = regionDialog.retryTab;
+	const source = dialogSourceFromTab(retryTab);
+	if (!retryTab || !source || !isActiveDialogSource(activeTab, source) || !isActiveDialogSourceInState(state, source)) {
+		return undefined;
+	}
+	return { retryPath: regionDialog.retryPath, retryTab, source };
+}
+
+export function regionAdoptionSaveFailureObjectPage(current: ObjectPageState, message: string): ObjectPageState {
+	return {
+		...current,
+		status: `Bucket region save failed: ${message}`,
+	};
+}
