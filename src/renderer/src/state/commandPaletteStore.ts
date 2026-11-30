@@ -1,4 +1,5 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
+import { sessionStore } from "./appSession.js";
 
 export interface CommandPaletteState {
 	open: boolean;
@@ -12,7 +13,7 @@ const INITIAL_COMMAND_PALETTE_STATE: CommandPaletteState = {
 	querySeeded: false,
 };
 
-export const commandPaletteStore = createStore(INITIAL_COMMAND_PALETTE_STATE, (store) => ({
+export const commandPaletteStore = sessionStore(INITIAL_COMMAND_PALETTE_STATE, (store) => ({
 	openCommandPalette(query = ""): void {
 		store.setState(() => ({
 			open: true,

@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { ConnectionId, TabId } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 
 export interface OpeningBucketTarget {
 	bucket: string;
@@ -30,7 +31,7 @@ export const INITIAL_APP_UI_STATE: AppUiState = {
 	draggingUpload: false,
 };
 
-export const appUiStore = createStore(INITIAL_APP_UI_STATE, (store) => ({
+export const appUiStore = sessionStore(INITIAL_APP_UI_STATE, (store) => ({
 	resetAppUi(): void {
 		store.setState(() => INITIAL_APP_UI_STATE);
 	},

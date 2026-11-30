@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { ObjectRow } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 
 export const DIRECT_JUMP_RESOLVING_STATUS = "Resolving path.";
 
@@ -29,7 +30,7 @@ export const INITIAL_OBJECT_PAGE_STATE: ObjectPageState = {
 	fullyLoaded: false,
 };
 
-export const objectPageStore = createStore(INITIAL_OBJECT_PAGE_STATE, (store) => ({
+export const objectPageStore = sessionStore(INITIAL_OBJECT_PAGE_STATE, (store) => ({
 	resetObjectPage(): void {
 		store.setState(() => INITIAL_OBJECT_PAGE_STATE);
 	},

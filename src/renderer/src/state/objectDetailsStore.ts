@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { HeadObjectDetails, PreviewResult } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 import type { DialogSource } from "./dialogSources.js";
 
 export interface ObjectPreviewTarget {
@@ -17,7 +18,7 @@ export type ObjectDetailsUpdater<T extends object> = T | undefined | ((current: 
 
 export const INITIAL_OBJECT_DETAILS_STATE: ObjectDetailsState = {};
 
-export const objectDetailsStore = createStore(INITIAL_OBJECT_DETAILS_STATE, (store) => ({
+export const objectDetailsStore = sessionStore(INITIAL_OBJECT_DETAILS_STATE, (store) => ({
 	resetObjectDetails(): void {
 		store.setState(() => INITIAL_OBJECT_DETAILS_STATE);
 	},

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
-import { createCounterRequestGuards } from "../request-guards/requestGuardRunner.js";
+import { createCounterRequestGuards } from "../request-guards/requestGuards.js";
 import { createStartupInitialSnapshotLoader } from "./startupInitialSnapshotLoader.js";
 import { runStartupPrefixLoad, type StartupPrefixRunnerDependencies } from "./startupPrefixRunner.js";
 import type { StartupSnapshotActionsOptions } from "./startupSnapshotTypes.js";
@@ -28,7 +28,7 @@ export function useStartupSnapshotActions({
 	setStartupError,
 	setTransfers,
 }: StartupSnapshotActionsOptions): StartupSnapshotActions {
-	const [startupSnapshotRequests] = useState(() => createCounterRequestGuards({ current: 0 }));
+	const [startupSnapshotRequests] = useState(() => createCounterRequestGuards());
 	const { loadStartupPrefix } = useStartupPrefixLoader({
 		api,
 		applyTabState,

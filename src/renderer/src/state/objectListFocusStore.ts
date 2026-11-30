@@ -1,4 +1,5 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
+import { sessionStore } from "./appSession.js";
 
 export interface ObjectListFocusState {
 	focusedRowId?: string;
@@ -11,7 +12,7 @@ export type FocusUpdater<T extends FocusValue> = T | undefined | ((current: T | 
 
 const INITIAL_OBJECT_LIST_FOCUS_STATE: ObjectListFocusState = {};
 
-export const objectListFocusStore = createStore(INITIAL_OBJECT_LIST_FOCUS_STATE, (store) => ({
+export const objectListFocusStore = sessionStore(INITIAL_OBJECT_LIST_FOCUS_STATE, (store) => ({
 	setFocusedRowId(update: FocusUpdater<string>): void {
 		store.setState((state) => {
 			const focusedRowId = resolveFocusUpdate(state.focusedRowId, update);

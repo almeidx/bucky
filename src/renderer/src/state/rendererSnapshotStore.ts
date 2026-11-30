@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
-import type { BrowseTabState, ConnectionMetadata, RendererSnapshot, TabId } from "../../../shared/types.js";
+import { useSelector } from "@tanstack/react-store";
+import type { AppState, BrowseTabState, ConnectionMetadata, RendererSnapshot, TabId } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 
 export interface RendererSnapshotState {
 	snapshot?: RendererSnapshot;
@@ -12,7 +13,7 @@ export type RendererSnapshotUpdater =
 
 export const INITIAL_RENDERER_SNAPSHOT_STATE: RendererSnapshotState = {};
 
-export const rendererSnapshotStore = createStore(INITIAL_RENDERER_SNAPSHOT_STATE, (store) => ({
+export const rendererSnapshotStore = sessionStore(INITIAL_RENDERER_SNAPSHOT_STATE, (store) => ({
 	resetRendererSnapshot(): void {
 		store.setState(() => INITIAL_RENDERER_SNAPSHOT_STATE);
 	},
@@ -33,6 +34,48 @@ export function resetRendererSnapshot(): void {
 
 export function setRendererSnapshot(update: RendererSnapshotUpdater): void {
 	rendererSnapshotStore.actions.setRendererSnapshot(update);
+}
+
+/** Replaces the whole config while keeping the latest state, transfers and diagnostics. */
+export function applyConfigSnapshot(next: RendererSnapshot): void {
+	mergeSnapshotConfig(next, (_current, incoming) => incoming);
+}
+
+export function applyRowSoftCeilingSnapshot(next: RendererSnapshot): void {
+	mergeSnapshotConfig(next, (current, incoming) => ({ ...current, rowSoftCeiling: incoming.rowSoftCeiling }));
+}
+
+export function applyVerboseLoggingSnapshot(next: RendererSnapshot): void {
+	mergeSnapshotConfig(next, (current, incoming) => ({ ...current, verboseLogging: incoming.verboseLogging }));
+}
+
+export function applyDownloadPreferencesSnapshot(next: RendererSnapshot): void {
+	mergeSnapshotConfig(next, (current, incoming) => {
+		const merged = { ...current, alwaysAskDownloadDirectory: incoming.alwaysAskDownloadDirectory };
+		if (incoming.defaultDownloadDirectory === undefined) {
+			delete merged.defaultDownloadDirectory;
+		} else {
+			merged.defaultDownloadDirectory = incoming.defaultDownloadDirectory;
+		}
+		return merged;
+	});
+}
+
+type SnapshotConfig = RendererSnapshot["config"];
+
+function mergeSnapshotConfig(
+	next: RendererSnapshot,
+	merge: (current: SnapshotConfig, incoming: SnapshotConfig) => SnapshotConfig,
+): void {
+	setRendererSnapshot((latest) => (latest ? { ...latest, config: merge(latest.config, next.config) } : latest));
+}
+
+export function applyLayoutState(state: AppState): void {
+	setRendererSnapshot((latest) => (latest ? { ...latest, state: { ...latest.state, layout: state.layout } } : latest));
+}
+
+export function applyTabState(state: AppState): void {
+	setRendererSnapshot((latest) => (latest ? { ...latest, state } : latest));
 }
 
 // Call-time readers for code that runs in event handlers and effects rather

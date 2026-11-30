@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { BucketSummary, ObjectRow } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 import type { ConnectionDialogSource, DialogSource } from "./dialogSources.js";
 
 export interface ContextMenuState {
@@ -32,7 +33,7 @@ export interface ContextMenusState {
 
 export const INITIAL_CONTEXT_MENUS_STATE: ContextMenusState = {};
 
-export const contextMenuStore = createStore(INITIAL_CONTEXT_MENUS_STATE, (store) => ({
+export const contextMenuStore = sessionStore(INITIAL_CONTEXT_MENUS_STATE, (store) => ({
 	showContextMenu(menu: ContextMenuState): void {
 		store.setState(() => ({
 			contextMenu: menu,

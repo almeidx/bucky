@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { TabId } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 
 export interface FilterDraft {
 	tabId: TabId;
@@ -12,7 +13,7 @@ export interface FilterDraftState {
 
 const INITIAL_FILTER_DRAFT_STATE: FilterDraftState = {};
 
-export const filterDraftStore = createStore(INITIAL_FILTER_DRAFT_STATE, (store) => ({
+export const filterDraftStore = sessionStore(INITIAL_FILTER_DRAFT_STATE, (store) => ({
 	setFilterDraft(tabId: TabId, value: string): void {
 		store.setState(() => ({ draft: { tabId, value } }));
 	},

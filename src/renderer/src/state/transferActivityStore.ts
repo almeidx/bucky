@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { OperationReport, TransferItem } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 
 export interface TransferActivityState {
 	dismissedWarningKeys: ReadonlySet<string>;
@@ -16,7 +17,7 @@ export const INITIAL_TRANSFER_ACTIVITY_STATE: TransferActivityState = {
 	transfers: [],
 };
 
-export const transferActivityStore = createStore(INITIAL_TRANSFER_ACTIVITY_STATE, (store) => ({
+export const transferActivityStore = sessionStore(INITIAL_TRANSFER_ACTIVITY_STATE, (store) => ({
 	dismissWarning(key: string): void {
 		store.setState((state) => {
 			if (state.dismissedWarningKeys.has(key)) {

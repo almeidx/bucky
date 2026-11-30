@@ -1,5 +1,4 @@
-import { setLoadAllRequest, setPageListRequest } from "../../state/requestLifecycleStore.js";
-import { useRequestGuards } from "../request-guards/requestGuards.js";
+import * as guards from "../request-guards/requestGuards.js";
 import { useBrowserRequestControllerCleanup } from "./browserRequestControllerCleanup.js";
 import { buildBrowserRequestControllerSections } from "./browserRequestControllerSections.js";
 import type { BrowserRequestControllerOptions } from "./browserRequestControllerTypes.js";
@@ -7,7 +6,6 @@ import type { BrowserRequestControllerOptions } from "./browserRequestController
 export type { BrowserRequestControllerOptions } from "./browserRequestControllerTypes.js";
 
 export function useBrowserRequestController(options: BrowserRequestControllerOptions) {
-	const guards = useRequestGuards({ setLoadAllRequest, setPageListRequest });
 	const cleanup = useBrowserRequestControllerCleanup({
 		controllerOptions: options,
 		guards,

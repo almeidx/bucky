@@ -1,4 +1,5 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
+import { sessionStore } from "./appSession.js";
 import { type DialogState, type DialogStateUpdater, INITIAL_DIALOG_STATE } from "./dialogState.js";
 export type {
 	DialogState,
@@ -12,7 +13,7 @@ export type {
 	UploadDialogState,
 } from "./dialogState.js";
 
-export const dialogStore = createStore(INITIAL_DIALOG_STATE as DialogState, (store) => ({
+export const dialogStore = sessionStore(INITIAL_DIALOG_STATE as DialogState, (store) => ({
 	setDialog(update: DialogStateUpdater): void {
 		store.setState((current) => (typeof update === "function" ? update(current) : update));
 	},

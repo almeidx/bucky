@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { BucketSummary } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 
 export interface BucketListNotice {
 	kind: "loading" | "error";
@@ -24,7 +25,7 @@ export const INITIAL_BUCKET_LIST_STATE: BucketListState = {
 	buckets: [],
 };
 
-export const bucketListStore = createStore(INITIAL_BUCKET_LIST_STATE, (store) => ({
+export const bucketListStore = sessionStore(INITIAL_BUCKET_LIST_STATE, (store) => ({
 	resetBucketList(): void {
 		store.setState(() => INITIAL_BUCKET_LIST_STATE);
 	},

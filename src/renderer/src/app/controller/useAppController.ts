@@ -1,5 +1,4 @@
 import { type ComponentProps, useRef, useState } from "react";
-import type { BuckyApi } from "../../../../preload/api.js";
 import { buildAppShellProps } from "../../components/app/appRenderProps.js";
 import type { AppShell } from "../../components/app/AppShell.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
@@ -7,7 +6,9 @@ import { isDialogOpen } from "../../state/dialogStore.js";
 import { useRendererSnapshotReady } from "../../state/rendererSnapshotStore.js";
 import { useThemeModeSync } from "../../state/themeModeStore.js";
 import { type BrowserRequestController, useBrowserRequestController } from "../browser/useBrowserRequestController.js";
+import { buckyApi } from "../buckyApi.js";
 import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
+import { filterInputRef, objectTableRef, pathInputRef } from "../focusTargets.js";
 import { type AppStoreLifecycle, useAppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
 import type { AppControllerActionRefs } from "./appControllerActionTypes.js";
 import { useAppControllerActions } from "./useAppControllerActions.js";
@@ -30,7 +31,7 @@ type AppController = { interactionEffects: AppInteractionEffectsOptions } & (
 );
 
 export function useAppController(): AppController {
-	const api = getBuckyApi();
+	const api = buckyApi();
 	useThemeModeSync();
 	const controllerState = useAppControllerState();
 	const { interactionEffects, loadInitialSnapshot, shellActions } = useAppControllerActions({
@@ -94,17 +95,5 @@ export function useAppControllerState(): AppControllerState {
 }
 
 export function useAppControllerRefs(): AppControllerActionRefs {
-	const tableRef = useRef<HTMLDivElement>(null);
-	const pathInputRef = useRef<HTMLInputElement>(null);
-	const filterInputRef = useRef<HTMLInputElement>(null);
-
-	return { filterInputRef, pathInputRef, tableRef };
-}
-
-export function getBuckyApi(): BuckyApi {
-	const api = window.bucky;
-	if (!api) {
-		throw new Error("Missing Bucky preload API.");
-	}
-	return api;
+	return { filterInputRef, pathInputRef, tableRef: objectTableRef };
 }

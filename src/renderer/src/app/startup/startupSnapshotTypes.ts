@@ -12,7 +12,7 @@ import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
-import type { PageListRequestOptions } from "../request-guards/requestGuardTypes.js";
+import type { PageListRequestOptions } from "../request-guards/requestGuards.js";
 
 export type ReportsUpdater = OperationReport[] | ((current: OperationReport[]) => OperationReport[]);
 

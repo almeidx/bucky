@@ -7,7 +7,9 @@ import { isBucketContextMenuOpen, isContextMenuOpen } from "../../state/contextM
 import { isObjectPreviewOpen } from "../../state/objectDetailsStore.js";
 import { setFocusedRowId, setNavigationRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
 import { isPreviewRequestOpen, setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
-import type { RequestGuards } from "../request-guards/requestGuardRunner.js";
+import type * as RequestGuardsModule from "../request-guards/requestGuards.js";
+
+type RequestGuards = typeof RequestGuardsModule;
 import type { BrowserRequestControllerOptions } from "./browserRequestControllerTypes.js";
 
 interface BrowserRequestControllerCleanupOptions {

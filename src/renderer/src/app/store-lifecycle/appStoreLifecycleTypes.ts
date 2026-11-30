@@ -41,7 +41,3 @@ export interface AppStoreSetters {
 }
 
 export interface AppStoreLifecycle extends AppStoreSnapshotActions, AppStoreSetters {}
-
-export interface MutableValueRef<T> {
-	current: T;
-}

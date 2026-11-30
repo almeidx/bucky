@@ -1,5 +1,6 @@
-import { createStore, useSelector } from "@tanstack/react-store";
+import { useSelector } from "@tanstack/react-store";
 import type { ConnectionId } from "../../../shared/types.js";
+import { sessionStore } from "./appSession.js";
 import type { DialogSource } from "./dialogSources.js";
 
 export interface FolderSizePrefixRequestState {
@@ -80,7 +81,7 @@ export type RequestUpdater<T extends object> = T | undefined | ((current: T | un
 
 export const INITIAL_REQUEST_LIFECYCLE_STATE: RequestLifecycleState = {};
 
-export const requestLifecycleStore = createStore(INITIAL_REQUEST_LIFECYCLE_STATE, (store) => ({
+export const requestLifecycleStore = sessionStore(INITIAL_REQUEST_LIFECYCLE_STATE, (store) => ({
 	setFolderSizeBatchRequest(update: RequestUpdater<FolderSizeBatchRequestState>): void {
 		store.setState((state) => {
 			const folderSizeBatchRequest = resolveRequestUpdate(state.folderSizeBatchRequest, update);

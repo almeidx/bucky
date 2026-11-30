@@ -6,7 +6,9 @@ import {
 	setSelectionAnchorRowId,
 } from "../../state/objectListFocusStore.js";
 import { setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
-import type { RequestGuards } from "../request-guards/requestGuardRunner.js";
+import type * as RequestGuardsModule from "../request-guards/requestGuards.js";
+
+type RequestGuards = typeof RequestGuardsModule;
 
 interface BrowserRequestControllerSectionsOptions {
 	cleanup: BrowserCleanupActions;

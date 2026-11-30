@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BrowseTabState, PreviewResult } from "../../../../../shared/types.js";
-import type { CurrentRef } from "../../../app/request-guards/requestGuardTypes.js";
+import type { CurrentRef } from "../../../app/request-guards/requestGuards.js";
 import type { ObjectDetailsUpdater, ObjectPreviewTarget } from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import type { PreviewRequestState } from "../../../state/requestLifecycleStore.js";
