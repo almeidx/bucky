@@ -265,7 +265,7 @@ export function WorkspaceTabStrip({ activeTab, tabs }: WorkspaceTabStripProps): 
 	);
 }
 
-export interface WorkspaceTabStripItemModel {
+interface WorkspaceTabStripItemModel {
 	accessibleIdentity: string;
 	label: string;
 	location: string;

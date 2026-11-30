@@ -22,11 +22,9 @@ import {
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import { isTabActivationTargetInState } from "../../state/dialogSourceStateGuards.js";
 import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
-import { setPreview } from "../../state/objectDetailsStore.js";
-import { setFocusedRowId, setNavigationRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import { clearBrowserSelection, clearInspectorDetails } from "../browser/cleanup/browserCleanup.js";
+import { clearBrowserSelection, clearTabDetailState } from "../browser/cleanup/browserCleanup.js";
 
 export const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
 export const STALE_TAB_LIFECYCLE_STATUS = "Tab context changed. Repeat the tab action to continue.";
@@ -218,16 +216,6 @@ async function createNewTab(): Promise<void> {
 	setObjectPage(tabShellObjectPageState(next));
 }
 
-/** Drops what belonged to the listing the tab showed before: object details, preview, row focus and open menus. */
-export function clearTabDetailState(): void {
-	clearInspectorDetails();
-	setPreview(undefined);
-	setSelectedIndexAnchor(undefined);
-	setFocusedRowId(undefined);
-	setNavigationRowId(undefined);
-	closeContextMenus();
-}
-
 function loadTabBuckets(tab: BrowseTabState | undefined): void {
 	if (tab?.connectionId) {
 		void loadBuckets(tab.connectionId, { source: connectionDialogSourceFromTab(tab) });
@@ -270,7 +258,7 @@ export function isStaleActivationResponse({
 	);
 }
 
-export interface TabLifecycleCloseContext {
+interface TabLifecycleCloseContext {
 	activeBeforeClose?: BrowseTabState;
 	closingActiveTab: boolean;
 	source?: ConnectionSelectionSource;

@@ -3,7 +3,7 @@ import type { PaletteAction } from "./paletteActions.js";
 
 export const PALETTE_ACTION_GROUPS = ["Workspace", "Connections", "View", "Objects", "Selection", "Locations"] as const;
 
-export type PaletteActionGroup = (typeof PALETTE_ACTION_GROUPS)[number];
+type PaletteActionGroup = (typeof PALETTE_ACTION_GROUPS)[number];
 
 const CONNECTION_ACTIONS = new Set([
 	"new-connection",

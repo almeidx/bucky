@@ -7,8 +7,8 @@ export interface ObjectListFocusState {
 	selectionAnchorRowId?: string;
 }
 
-export type FocusValue = number | string;
-export type FocusUpdater<T extends FocusValue> = T | undefined | ((current: T | undefined) => T | undefined);
+type FocusValue = number | string;
+type FocusUpdater<T extends FocusValue> = T | undefined | ((current: T | undefined) => T | undefined);
 
 const INITIAL_OBJECT_LIST_FOCUS_STATE: ObjectListFocusState = {};
 
@@ -83,9 +83,6 @@ export function getSelectionAnchorRowId(): string | undefined {
 	return objectListFocusStore.state.selectionAnchorRowId;
 }
 
-export function useFocusedRowId(): string | undefined {
-	return useSelector(objectListFocusStore, (state) => state.focusedRowId);
-}
 export function useNavigationRowId(): string | undefined {
 	return useSelector(objectListFocusStore, (state) => state.navigationRowId);
 }

@@ -9,8 +9,23 @@ import {
 	paletteActionThemeMode,
 	PALETTE_ACTION_GROUPS,
 } from "../../commands/paletteActionPresentation.js";
-import { type PaletteAction, runPaletteAction } from "../../commands/paletteActions.js";
-import { closeCommandPalette, setCommandPaletteQuery } from "../../state/commandPaletteStore.js";
+import { buildPaletteActions, type PaletteAction, runPaletteAction } from "../../commands/paletteActions.js";
+import { useOpeningBucket, useSwitchingConnectionId } from "../../state/appUiStore.js";
+import { useBuckets } from "../../state/bucketListStore.js";
+import {
+	closeCommandPalette,
+	setCommandPaletteQuery,
+	useCommandPaletteOpen,
+	useCommandPaletteQuery,
+	useCommandPaletteQuerySeeded,
+} from "../../state/commandPaletteStore.js";
+import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
+import {
+	useRendererActiveTab,
+	useRendererImportAvailable,
+	useRendererSnapshot,
+} from "../../state/rendererSnapshotStore.js";
+import { useDownloadAttempt, useFolderSizeRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import { useThemeMode, type ThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import {
@@ -138,7 +153,49 @@ function CommandPaletteFooter({ resultCount }: { resultCount: number }): ReactEl
 	);
 }
 
-export function CommandPalette({ actions, query }: { actions: PaletteAction[]; query: string }): ReactElement {
+/**
+ * The command palette, rendered while it is open. Its commands are built from
+ * the stores here so that nothing outside it re-renders to put it on screen.
+ */
+export function CommandPalette(): ReactElement | null {
+	const buckets = useBuckets();
+	const open = useCommandPaletteOpen();
+	const query = useCommandPaletteQuery();
+	const querySeeded = useCommandPaletteQuerySeeded();
+	const selectedRows = useSelectedObjectRows();
+	const tab = useRendererActiveTab();
+	const importAvailable = useRendererImportAvailable();
+	const snapshot = useRendererSnapshot();
+	const switchingConnectionId = useSwitchingConnectionId();
+	const openingBucket = useOpeningBucket();
+	const folderSizeLifecycle = useFolderSizeRequestLifecycle();
+	const downloadPending = Boolean(useDownloadAttempt());
+
+	if (!open || !snapshot) {
+		return null;
+	}
+
+	const actions = buildPaletteActions({
+		buckets,
+		downloadPending,
+		folderSizePrefixRequests: folderSizeLifecycle.folderSizePrefixRequests,
+		includeJumpAction: !querySeeded,
+		importAvailable,
+		openingBucket:
+			openingBucket && tab && openingBucket.tabId === tab.id && openingBucket.connectionId === tab.connectionId
+				? openingBucket.bucket
+				: undefined,
+		query,
+		selectedRows,
+		snapshot,
+		switchingConnectionId,
+		tab,
+	});
+
+	return <CommandPaletteDialog actions={actions} query={query} />;
+}
+
+function CommandPaletteDialog({ actions, query }: { actions: PaletteAction[]; query: string }): ReactElement {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const themeMode = useThemeMode();
 	const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);

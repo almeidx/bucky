@@ -24,7 +24,7 @@ import { enqueueTabWrite } from "../view-state/viewState.js";
 
 export const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
 
-export type BrowserNavigationDirection = "back" | "forward";
+type BrowserNavigationDirection = "back" | "forward";
 
 const NAVIGATION_FAILURE_LABEL = "Navigation update failed";
 

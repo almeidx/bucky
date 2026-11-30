@@ -1,9 +1,8 @@
 /* @vitest-environment happy-dom */
 import { afterEach, describe, expect, it } from "vitest";
-import { filterInputRef, pathInputRef } from "../app/focusTargets.js";
-import { focusFilterInput, focusPathInput } from "./inputFocus.js";
+import { filterInputRef, focusFilterInput, focusPathInput, pathInputRef } from "./focusTargets.js";
 
-describe("input focus commands", () => {
+describe("input focus targets", () => {
 	afterEach(() => {
 		pathInputRef.current = null;
 		filterInputRef.current = null;

@@ -9,51 +9,30 @@ import {
 import { openCreateObjectDialog } from "../browser/object-actions/create/objectCreation.js";
 import { ContextMenuGroup, ContextMenuItem } from "../ui/context-menu.js";
 import { BucketContextMenu } from "./BucketContextMenu.js";
-import type { BucketMenuOpeners } from "./bucketContextMenuModel.js";
 import { ContextMenuFrame } from "./ContextMenuFrame.js";
 import { SelectionContextMenu } from "./SelectionContextMenu.js";
 
-// What the shell decides for the menus under it: it dismisses its overlay
-// navigation before a bucket opens in a new tab. Triggers outside a layer
-// render without a menu.
-interface AppContextMenuLayerValue {
-	openBucketInNewTab: BucketMenuOpeners["openInNewTab"];
-}
+const AppContextMenuLayerContext = createContext(false);
 
-export interface AppContextMenuLayerProps extends AppContextMenuLayerValue {
-	children?: ReactNode;
-}
-
-const AppContextMenuLayerContext = createContext<AppContextMenuLayerValue | undefined>(undefined);
-
-export function useOptionalAppContextMenuLayer(): AppContextMenuLayerValue | undefined {
+/** Whether the caller renders under an `AppContextMenuLayer`. Triggers outside one render without a menu. */
+export function useInAppContextMenuLayer(): boolean {
 	return useContext(AppContextMenuLayerContext);
 }
 
-export function useAppContextMenuLayer(): AppContextMenuLayerValue {
-	const value = useOptionalAppContextMenuLayer();
-	if (!value) {
-		throw new Error("useAppContextMenuLayer must be used within AppContextMenuLayer");
-	}
-	return value;
-}
-
-export function AppContextMenuLayer({ children, openBucketInNewTab }: AppContextMenuLayerProps): ReactElement {
+export function AppContextMenuLayer({ children }: { children?: ReactNode }): ReactElement {
 	const { bucketContextMenu, contextMenu, workspaceContextMenu } = useContextMenuState();
 
 	return (
-		<AppContextMenuLayerContext.Provider value={{ openBucketInNewTab }}>
+		<AppContextMenuLayerContext.Provider value>
 			{children}
 			{contextMenu && !contextMenu.triggerId && <SelectionContextMenu contextMenu={contextMenu} />}
-			{bucketContextMenu && !bucketContextMenu.triggerId && (
-				<BucketContextMenu bucketContextMenu={bucketContextMenu} openInNewTab={openBucketInNewTab} />
-			)}
+			{bucketContextMenu && !bucketContextMenu.triggerId && <BucketContextMenu bucketContextMenu={bucketContextMenu} />}
 			{workspaceContextMenu && <WorkspaceContextMenu contextMenu={workspaceContextMenu} />}
 		</AppContextMenuLayerContext.Provider>
 	);
 }
 
-export function WorkspaceContextMenu({ contextMenu }: { contextMenu: WorkspaceContextMenuState }): ReactElement {
+function WorkspaceContextMenu({ contextMenu }: { contextMenu: WorkspaceContextMenuState }): ReactElement {
 	const runAfterDismissal = (kind: CreateObjectKind): void => {
 		closeWorkspaceContextMenu();
 		window.setTimeout(() => openCreateObjectDialog(kind, contextMenu.source), 0);

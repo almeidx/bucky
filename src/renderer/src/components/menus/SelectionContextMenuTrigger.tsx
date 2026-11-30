@@ -1,7 +1,7 @@
 import { useRef, type ReactElement } from "react";
 import { closeContextMenu, useContextMenu } from "../../state/contextMenuStore.js";
 import { rememberObjectOperationReturnFocus } from "../dialogs/dialogReturnFocus.js";
-import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
+import { useInAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { ContextMenuTargetFrame } from "./ContextMenuTargetFrame.js";
 import { SelectionContextMenuItems } from "./SelectionContextMenu.js";
 
@@ -13,7 +13,7 @@ export function SelectionContextMenuTrigger({
 	triggerId: string;
 }): ReactElement {
 	const contextMenu = useContextMenu();
-	const layer = useOptionalAppContextMenuLayer();
+	const layer = useInAppContextMenuLayer();
 	const afterDismissalActionRef = useRef<{ action: () => void; rememberReturnFocus: boolean } | undefined>(undefined);
 	if (!layer) {
 		return trigger;

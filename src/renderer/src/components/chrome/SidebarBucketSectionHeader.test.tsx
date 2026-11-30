@@ -8,7 +8,7 @@ import { getDialogState } from "../../state/dialogStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
-import { makeConnection } from "../app/appRenderPropsStateTestFixtures.js";
+import { makeConnection } from "../../test/connectionSnapshotTestFixtures.js";
 import { SidebarBucketSectionHeader } from "./SidebarBucketSectionHeader.js";
 
 afterEach(() => {

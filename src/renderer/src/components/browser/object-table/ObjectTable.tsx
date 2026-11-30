@@ -20,10 +20,7 @@ import {
 } from "./objectTableTypes.js";
 import { type ObjectTableFocusedVirtualizerModel, useObjectTableVirtualizer } from "./useObjectTableVirtualizer.js";
 
-// TRANSITIONAL(untangle): components/workspace/workspaceFlowTestActions.ts still imports this type from here.
-export type { ObjectTableSortColumn } from "./objectTableTypes.js";
-
-export interface ObjectTableProps {
+interface ObjectTableProps {
 	activeRowElementId?: string;
 	canRefreshEmptyState: boolean;
 	emptyState: BrowserEmptyStateModel;
@@ -82,7 +79,7 @@ interface ObjectTableRenderModelOptions {
 	rows: ObjectRow[];
 }
 
-export interface ObjectTableRenderModel extends ObjectTableModel {
+interface ObjectTableRenderModel extends ObjectTableModel {
 	virtualizer: ObjectTableFocusedVirtualizerModel;
 }
 
@@ -111,7 +108,7 @@ interface ObjectTableModelOptions {
 	rows: ObjectRow[];
 }
 
-export interface ObjectTableModel {
+interface ObjectTableModel {
 	headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
 	leafColumns: Column<ObjectTableFeatures, ObjectRow>[];
 	tableRows: Row<ObjectTableFeatures, ObjectRow>[];
@@ -134,7 +131,7 @@ export function useObjectTableModel({ rows }: ObjectTableModelOptions): ObjectTa
 	};
 }
 
-export const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectTableFeatures, ObjectRow>[] = OBJECT_TABLE_SORT_COLUMNS.map(
+const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectTableFeatures, ObjectRow>[] = OBJECT_TABLE_SORT_COLUMNS.map(
 	(column, index) => ({
 		id: column,
 		accessorFn: (row) => objectTableColumnAccessorValue(row, column),

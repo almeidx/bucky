@@ -1,11 +1,7 @@
 import { useEffect } from "react";
 import { useNativeMenuCommands, useNativeMenuState } from "../../commands/nativeMenu.js";
-import {
-	navigateFromMouseButton,
-	suppressNativeHistoryNavigation,
-} from "../../components/browser/navigation/browserNavigation.js";
 import { useAppKeyboardShortcuts } from "../../shortcuts/useAppKeyboardShortcuts.js";
-import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
+import { navigateFromMouseButton, suppressNativeHistoryNavigation } from "../browser/navigation/browserNavigation.js";
 
 // The app's window-level input: keyboard shortcuts, native menu commands and
 // the mouse back/forward buttons. It is mounted beside the shell rather than in
@@ -15,8 +11,7 @@ import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.j
 // re-render the shell. And the native menu listener has to be registered while
 // the boot screen is up, so commands sent before the snapshot loads are
 // received and ignored rather than missed. The component renders nothing.
-// TRANSITIONAL(untangle): the props are ignored; remove the parameter with app/controller
-export function AppInteractionEffects(_props: Partial<AppInteractionEffectsOptions>): null {
+export function AppInteractionEffects(): null {
 	useAppKeyboardShortcuts();
 	useNativeMenuState();
 	useNativeMenuCommands();

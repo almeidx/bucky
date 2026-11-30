@@ -254,7 +254,7 @@ function objectTablePointerColumnIndex(
 	return Number.isInteger(columnIndex) ? columnIndex : undefined;
 }
 
-export type ObjectTableHorizontalNavigationKey = "ArrowLeft" | "ArrowRight";
+type ObjectTableHorizontalNavigationKey = "ArrowLeft" | "ArrowRight";
 
 function isObjectTableVerticalNavigationKey(key: string): boolean {
 	return (

@@ -1,7 +1,7 @@
 import { useSelector } from "@tanstack/react-store";
 import { sessionStore } from "./appSession.js";
 
-export interface CommandPaletteState {
+interface CommandPaletteState {
 	open: boolean;
 	query: string;
 	querySeeded: boolean;
@@ -38,9 +38,6 @@ export const commandPaletteStore = sessionStore(INITIAL_COMMAND_PALETTE_STATE, (
 	completeCommandPaletteAction(): void {
 		store.setState(() => INITIAL_COMMAND_PALETTE_STATE);
 	},
-	resetCommandPalette(): void {
-		store.setState(() => INITIAL_COMMAND_PALETTE_STATE);
-	},
 }));
 
 export function openCommandPalette(query?: string): void {
@@ -57,10 +54,6 @@ export function closeCommandPalette(): void {
 
 export function completeCommandPaletteAction(): void {
 	commandPaletteStore.actions.completeCommandPaletteAction();
-}
-
-export function resetCommandPalette(): void {
-	commandPaletteStore.actions.resetCommandPalette();
 }
 
 export function isCommandPaletteOpen(): boolean {

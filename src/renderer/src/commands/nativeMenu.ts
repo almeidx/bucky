@@ -9,6 +9,7 @@ import type {
 import { buckyApi } from "../app/buckyApi.js";
 import { openConnectionEditor, openNewConnectionDialog } from "../app/connections/connectionEditor.js";
 import { loadImportCandidates } from "../app/connections/connectionImport.js";
+import { focusPathInput } from "../app/focusTargets.js";
 import { refreshPrefix } from "../app/prefixes/prefixListing.js";
 import { navigateHistory, navigateUp } from "../components/browser/navigation/browserNavigation.js";
 import { requestDelete } from "../components/browser/object-actions/delete/objectDelete.js";
@@ -40,7 +41,6 @@ import {
 } from "../state/rendererSnapshotStore.js";
 import { useDownloadAttempt } from "../state/requestLifecycleStore.js";
 import { copySelection } from "./clipboard.js";
-import { focusPathInput } from "./inputFocus.js";
 
 export interface NativeMenuStateContext {
 	activeConnection?: ConnectionMetadata;

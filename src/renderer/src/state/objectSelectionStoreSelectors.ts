@@ -4,7 +4,7 @@ import { selectedRowsForTab } from "../app/state/appCollectionState.js";
 import { objectPageStore, useObjectPageRows } from "./objectPageStore.js";
 import { getRendererActiveTab, useRendererActiveTab } from "./rendererSnapshotStore.js";
 
-export interface ActiveObjectSelection {
+interface ActiveObjectSelection {
 	activeTab?: BrowseTabState;
 	selectedRows: ObjectRow[];
 }

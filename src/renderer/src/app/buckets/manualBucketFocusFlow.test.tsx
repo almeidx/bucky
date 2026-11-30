@@ -17,8 +17,8 @@ import {
 } from "../../test/appTestHarness.js";
 import { resetRendererStores } from "../../test/rendererStateResets.js";
 import { saveManualBucket } from "./manualBucket.js";
-import { manualBucketDialog } from "./manualBucketActionRunnerTestFixtures.js";
 import { manualBucketHeadingName } from "./manualBucketInputFlowTestHelpers.js";
+import { manualBucketDialog } from "./manualBucketTestFixtures.js";
 
 describe("manual bucket focus restoration", () => {
 	installAppTestHooks();

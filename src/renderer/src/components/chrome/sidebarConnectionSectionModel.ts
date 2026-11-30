@@ -2,7 +2,7 @@ import { formatCount } from "../../../../shared/modelFormatting.js";
 import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 
-export interface SidebarConnectionSectionModel {
+interface SidebarConnectionSectionModel {
 	countLabel: string;
 	rows: SidebarConnectionRowModel[];
 }
@@ -18,7 +18,7 @@ export interface SidebarConnectionRowModel {
 	switching?: boolean;
 }
 
-export interface SidebarConnectionSectionModelOptions {
+interface SidebarConnectionSectionModelOptions {
 	activeConnection?: Pick<ConnectionMetadata, "id">;
 	connections: readonly ConnectionMetadata[];
 	switchingConnectionId?: ConnectionMetadata["id"];

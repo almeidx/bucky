@@ -3,19 +3,16 @@ import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { refreshBuckets } from "../../app/buckets/bucketList.js";
 import { openManualBucketDialog } from "../../app/buckets/manualBucket.js";
+import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { Button } from "../ui/button.js";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import { focusBucketActionsTrigger } from "./sidebarBucketFocus.js";
 
 interface SidebarBucketEmptyStateProps {
 	activeConnection: ConnectionMetadata;
-	closeOverlay?: () => void;
 }
 
-export function SidebarBucketEmptyState({
-	activeConnection,
-	closeOverlay,
-}: SidebarBucketEmptyStateProps): ReactElement {
+export function SidebarBucketEmptyState({ activeConnection }: SidebarBucketEmptyStateProps): ReactElement {
 	return (
 		<Empty className="gap-3 px-2 py-4">
 			<EmptyHeader>
@@ -41,7 +38,7 @@ export function SidebarBucketEmptyState({
 				<Button
 					data-bucket-empty-action
 					onClick={() => {
-						closeOverlay?.();
+						closeOverlayNavigation();
 						openManualBucketDialog("sidebar");
 					}}
 					size="sm"

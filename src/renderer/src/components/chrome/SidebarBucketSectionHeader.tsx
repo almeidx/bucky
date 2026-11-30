@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { refreshBuckets } from "../../app/buckets/bucketList.js";
 import { openManualBucketDialog } from "../../app/buckets/manualBucket.js";
+import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { Badge } from "../ui/badge.js";
 import {
 	DropdownMenu,
@@ -18,8 +19,6 @@ import { Spinner } from "../ui/spinner.js";
 interface SidebarBucketSectionHeaderProps {
 	activeConnection?: ConnectionMetadata;
 	announceCount: boolean;
-	/** Closes the navigation sheet the header is shown in, when it is shown in one. */
-	closeOverlay?: () => void;
 	countLabel?: string;
 	refreshing: boolean;
 }
@@ -27,7 +26,6 @@ interface SidebarBucketSectionHeaderProps {
 export function SidebarBucketSectionHeader({
 	activeConnection,
 	announceCount,
-	closeOverlay,
 	countLabel,
 	refreshing,
 }: SidebarBucketSectionHeaderProps): ReactElement {
@@ -70,7 +68,7 @@ export function SidebarBucketSectionHeader({
 							</DropdownMenuItem>
 							<DropdownMenuItem
 								onClick={() => {
-									closeOverlay?.();
+									closeOverlayNavigation();
 									openManualBucketDialog("sidebar");
 								}}
 							>

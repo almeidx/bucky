@@ -14,8 +14,8 @@ import type {
 	TransferId,
 	TransferItem,
 } from "../../../shared/types.js";
-import { makeConnection, makeSnapshot, makeTab } from "../components/app/appRenderPropsStateTestFixtures.js";
 import { bucketMenu, objectMenu } from "../components/menus/contextMenuTestFixtures.js";
+import { makeConnection, makeSnapshot, makeTab } from "../test/connectionSnapshotTestFixtures.js";
 import {
 	appUiStore,
 	setDraggingUpload,

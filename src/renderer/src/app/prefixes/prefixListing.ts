@@ -28,11 +28,11 @@ import {
 } from "../request-guards/requestGuards.js";
 import { mergeRows } from "../state/appCollectionState.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
-import type { RegionRetryOptions } from "./prefixPageListTypes.js";
 import {
 	loadingPrefixObjectPage,
 	prefixRefreshFailureState,
 	prefixRefreshOptions,
+	type RegionRetryOptions,
 	prefixStateUpdateFailedObjectPage,
 	refreshedPrefixObjectPage,
 	refreshedPrefixTab,
@@ -202,7 +202,7 @@ export function setCanceledPageList(cancelState: PageListCancelState): void {
 }
 
 /** Reports in the page status, and returns true, when the active tab has left the location `options.source` names. */
-export function showStalePrefixRefreshStatus(options: RegionRetryOptions): boolean {
+function showStalePrefixRefreshStatus(options: RegionRetryOptions): boolean {
 	if (!options.source || isActiveDialogSource(getRendererActiveTab(), options.source)) {
 		return false;
 	}

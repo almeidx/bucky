@@ -9,6 +9,7 @@ import type { PageListRequestState } from "../../state/requestLifecycleStore.js"
 import { PathBar } from "../browser/shell/PathBar.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../ui/input-group.js";
+import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "./responsiveBreakpoints.js";
 import { useDebouncedFilterText } from "./workspaceToolbarActions.js";
 import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
@@ -123,7 +124,6 @@ export function WorkspaceToolbar({
 	);
 }
 
-export const WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH = 880;
 const WORKSPACE_TOOLBAR_INITIAL_WIDE_QUERY = "(min-width: 1280px)";
 const WORKSPACE_TOOLBAR_CONTROL_SELECTOR = "[data-workspace-toolbar-control]";
 

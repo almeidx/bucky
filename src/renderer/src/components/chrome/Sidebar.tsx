@@ -61,7 +61,6 @@ export function Sidebar({ overlay = false }: SidebarProps): ReactElement {
 						? openingBucket.bucket
 						: undefined
 				}
-				closeOverlay={overlay ? () => setOpen(false) : undefined}
 			/>
 		</SidebarContent>
 	);

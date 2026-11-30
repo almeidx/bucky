@@ -1,7 +1,7 @@
 import type { ImportCandidate } from "../../../../shared/types.js";
 import { providerDisplayName, redactedEndpointPreview } from "./connectionHelpers.js";
 
-export interface ConnectionImportSectionModelOptions {
+interface ConnectionImportSectionModelOptions {
 	importAvailable: boolean;
 	importCandidates?: readonly ImportCandidate[];
 	importError?: string;

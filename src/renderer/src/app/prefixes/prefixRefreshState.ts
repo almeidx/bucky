@@ -1,10 +1,17 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { BrowseTabState, ListPrefixResult, NormalizedError, ObjectRow } from "../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { selectedRowsForTab, uniqueStrings } from "../state/appCollectionState.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
-import type { RegionRetryOptions } from "./prefixPageListTypes.js";
+
+export interface RegionRetryOptions {
+	regionAdoptionAttempted?: boolean;
+	restoreSelection?: boolean;
+	source?: DialogSource;
+	staleStatus?: string;
+}
 
 interface PrefixRefreshFailureState {
 	normalized?: NormalizedError;

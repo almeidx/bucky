@@ -2,12 +2,12 @@ import type { ObjectRow } from "../../../shared/types.js";
 import type { DialogSource } from "../state/dialogSources.js";
 import type { FolderSizePrefixRequestState } from "../state/requestLifecycleStore.js";
 
-export interface SelectionActionState {
+interface SelectionActionState {
 	disabledReason?: string;
 	label: string;
 }
 
-export interface FolderSizeSelectionActionState extends SelectionActionState {
+interface FolderSizeSelectionActionState extends SelectionActionState {
 	pending: boolean;
 }
 

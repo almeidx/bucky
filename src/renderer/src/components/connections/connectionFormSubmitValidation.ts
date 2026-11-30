@@ -2,9 +2,9 @@ import type { ConnectionMetadata } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 import { connectionFormViewState, type ConnectionFormSecurityOptions } from "./connectionFormViewState.js";
 
-export type ConnectionFormSubmitFieldErrors = Partial<Record<keyof ConnectionFormValues, string>>;
+type ConnectionFormSubmitFieldErrors = Partial<Record<keyof ConnectionFormValues, string>>;
 
-export interface ConnectionFormSubmitErrors {
+interface ConnectionFormSubmitErrors {
 	fields: ConnectionFormSubmitFieldErrors;
 }
 

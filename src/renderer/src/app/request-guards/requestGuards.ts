@@ -1,10 +1,6 @@
 import { onAppSessionReset } from "../../state/appSession.js";
 import { setLoadAllRequest, setPageListRequest } from "../../state/requestLifecycleStore.js";
 
-export interface CurrentRef<T> {
-	current: T;
-}
-
 export interface LoadAllCancelState {
 	requestId?: string;
 	canceled: boolean;
@@ -17,7 +13,7 @@ export interface PageListCancelState {
 	canceled: boolean;
 }
 
-export interface PageListRequestOptions {
+interface PageListRequestOptions {
 	allowRefreshSupersession?: boolean;
 }
 
@@ -75,7 +71,7 @@ export const invalidateObjectDetailsRequest = objectDetailsRequests.invalidateRe
 export const isCurrentObjectDetailsRequest = objectDetailsRequests.isCurrentRequest;
 
 export const beginTabActivationRequest = tabActivationRequests.beginRequest;
-export const invalidateTabActivationRequest = tabActivationRequests.invalidateRequest;
+const invalidateTabActivationRequest = tabActivationRequests.invalidateRequest;
 export const isCurrentTabActivationRequest = tabActivationRequests.isCurrentRequest;
 
 /** A direct jump replaces whatever the browser was loading, so every competing request goes stale with it. */

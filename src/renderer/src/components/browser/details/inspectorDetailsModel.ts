@@ -9,7 +9,7 @@ import {
 } from "../../../formatters/objectDetailFormatters.js";
 import { formatObjectKindLabel } from "../../../formatters/objectRowFormatters.js";
 
-export interface InspectorDetailsModel {
+interface InspectorDetailsModel {
 	fields: InspectorDetailsField[];
 	kindLabel: string;
 	sections: InspectorDetailsSection[];
@@ -24,7 +24,7 @@ export interface InspectorDetailsSection {
 	title: string;
 }
 
-export interface InspectorDetailsField {
+interface InspectorDetailsField {
 	copyable?: boolean;
 	label: string;
 	value: string;

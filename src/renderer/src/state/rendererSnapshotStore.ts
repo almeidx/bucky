@@ -2,11 +2,11 @@ import { useSelector } from "@tanstack/react-store";
 import type { AppState, BrowseTabState, ConnectionMetadata, RendererSnapshot, TabId } from "../../../shared/types.js";
 import { sessionStore } from "./appSession.js";
 
-export interface RendererSnapshotState {
+interface RendererSnapshotState {
 	snapshot?: RendererSnapshot;
 }
 
-export type RendererSnapshotUpdater =
+type RendererSnapshotUpdater =
 	| RendererSnapshot
 	| undefined
 	| ((current: RendererSnapshot | undefined) => RendererSnapshot | undefined);
@@ -90,10 +90,6 @@ export function getRendererActiveTab(): BrowseTabState | undefined {
 	return activeTabFromSnapshot(rendererSnapshotStore.state.snapshot);
 }
 
-export function useRendererSnapshotState(): RendererSnapshotState {
-	return useSelector(rendererSnapshotStore);
-}
-
 export function useRendererSnapshot(): RendererSnapshot | undefined {
 	return useSelector(rendererSnapshotStore, (state) => state.snapshot);
 }
@@ -157,10 +153,6 @@ export function useRendererCapabilityWarnings(): RendererSnapshot["capabilities"
 		rendererSnapshotStore,
 		(state) => state.snapshot?.capabilities.warnings ?? EMPTY_CAPABILITY_WARNINGS,
 	);
-}
-
-export function useRendererDesktopIntegration(): RendererSnapshot["capabilities"]["desktopIntegration"] | undefined {
-	return useSelector(rendererSnapshotStore, (state) => state.snapshot?.capabilities.desktopIntegration);
 }
 
 export function useRendererKeyringAvailable(): RendererSnapshot["capabilities"]["keyringAvailable"] | undefined {

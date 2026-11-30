@@ -6,9 +6,9 @@ import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { sessionStore } from "../../state/appSession.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 
-export type TransferRowActionKind = "cancel" | "copy" | "open" | "retry" | "reveal";
+type TransferRowActionKind = "cancel" | "copy" | "open" | "retry" | "reveal";
 
-export interface OperationReportActionResult {
+interface OperationReportActionResult {
 	failure?: string;
 }
 

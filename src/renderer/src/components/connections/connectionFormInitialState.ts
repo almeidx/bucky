@@ -2,7 +2,7 @@ import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 
-export interface ConnectionFormEditedFields {
+interface ConnectionFormEditedFields {
 	addressing: boolean;
 	endpoint: boolean;
 	region: boolean;

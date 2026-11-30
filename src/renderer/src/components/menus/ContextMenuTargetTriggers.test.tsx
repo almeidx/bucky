@@ -14,12 +14,10 @@ import { SelectionContextMenuTrigger } from "./SelectionContextMenuTrigger.js";
 
 let api: BuckyApi;
 let clipboardWrite: Mock<(text: string) => Promise<void>>;
-let openBucketInNewTab: Mock<(bucketName: string) => void>;
 
 beforeEach(() => {
 	clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
 	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
-	openBucketInNewTab = vi.fn<(bucketName: string) => void>();
 	// The tab is on another bucket, so opening the fixture bucket is a visible change.
 	api = openMenuWorkspace({ bucket: "elsewhere", prefix: "" });
 });
@@ -29,7 +27,7 @@ describe("real context menu triggers", () => {
 		const pendingBucket = bucket();
 
 		render(
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<SidebarProvider>
 					<SidebarBucketList
 						announceStatus
@@ -77,7 +75,7 @@ describe("real context menu triggers", () => {
 		const coordinates = vi.fn<(x: number, y: number) => void>();
 
 		render(
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<div aria-label="Object list" role="grid" tabIndex={0}>
 					<table>
 						<tbody>
@@ -122,7 +120,7 @@ describe("real context menu triggers", () => {
 		const menu = { ...objectMenu(), triggerId: objectRow().id };
 
 		render(
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<SelectionContextMenuTrigger
 					triggerId={menu.triggerId}
 					trigger={
@@ -152,7 +150,7 @@ describe("real context menu triggers", () => {
 		render(
 			<>
 				<button type="button">Elsewhere</button>
-				<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+				<AppContextMenuLayer>
 					<SidebarProvider>
 						<SidebarBucketList
 							buckets={[menu.bucket]}
@@ -192,7 +190,7 @@ describe("real context menu triggers", () => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
 
 		render(
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={[menu.bucket]}
@@ -234,11 +232,11 @@ describe("real context menu triggers", () => {
 		);
 	});
 
-	it("runs Open in New Tab through the bound action and restores the trigger", async () => {
+	it("opens the bucket in a new tab from Open in New Tab and restores the trigger", async () => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
 
 		render(
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={[menu.bucket]}
@@ -257,14 +255,17 @@ describe("real context menu triggers", () => {
 		openNewTab.focus();
 		await userEvent.keyboard("{Enter}");
 
-		expect(openBucketInNewTab).toHaveBeenCalledWith(menu.bucket.name);
+		await waitFor(() =>
+			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: menu.bucket.name, prefix: "" })),
+		);
+		expect(vi.mocked(api.updateTab).mock.calls[0]?.[0].id).not.toBe(menu.source.tabId);
 		await waitFor(() => expect(trigger).toHaveFocus());
 	});
 
 	it("closes trigger-owned bucket state when the owning row unmounts", async () => {
 		const menu = { ...bucketMenu(), triggerId: bucket().name };
 		const sidebar = (buckets = [menu.bucket]) => (
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={buckets}
@@ -304,7 +305,7 @@ describe("real context menu triggers", () => {
 		const tab = activeTab();
 
 		render(
-			<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab}>
+			<AppContextMenuLayer>
 				<SidebarProvider>
 					<SidebarBucketList
 						buckets={[remote, local]}

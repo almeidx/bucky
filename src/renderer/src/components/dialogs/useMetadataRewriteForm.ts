@@ -43,7 +43,7 @@ export function useMetadataRewriteForm(dialog: MetadataDialogState) {
 
 export type MetadataRewriteFormApi = ReturnType<typeof useMetadataRewriteForm>;
 
-export function metadataRewriteFormValues(dialog: MetadataDialogState): MetadataRewriteFormValues {
+function metadataRewriteFormValues(dialog: MetadataDialogState): MetadataRewriteFormValues {
 	return {
 		cacheControl: dialog.cacheControl,
 		contentDisposition: dialog.contentDisposition,

@@ -20,7 +20,7 @@ export interface ObjectPageState {
 	fullyLoaded: boolean;
 }
 
-export type ObjectPageUpdater = ObjectPageState | ((current: ObjectPageState) => ObjectPageState);
+type ObjectPageUpdater = ObjectPageState | ((current: ObjectPageState) => ObjectPageState);
 
 export const INITIAL_OBJECT_PAGE_STATE: ObjectPageState = {
 	rows: [],
@@ -68,14 +68,6 @@ export function useObjectPageRows(): ObjectRow[] {
 
 export function useObjectPageStatus(): string {
 	return useSelector(objectPageStore, (state) => state.status);
-}
-
-export function useObjectPageFullyLoaded(): boolean {
-	return useSelector(objectPageStore, (state) => state.fullyLoaded);
-}
-
-export function useObjectPageIsTruncated(): boolean {
-	return useSelector(objectPageStore, (state) => state.isTruncated);
 }
 
 export function useObjectPageFieldDirectJumpFeedback(): {

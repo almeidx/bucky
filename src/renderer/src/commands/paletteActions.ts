@@ -16,6 +16,7 @@ import {
 } from "../app/connections/connectionEditor.js";
 import { loadImportCandidates } from "../app/connections/connectionImport.js";
 import { jumpPath } from "../app/direct-jump/directJump.js";
+import { focusPathInput } from "../app/focusTargets.js";
 import { calculateFolderSize } from "../app/objects/folderSize.js";
 import { refreshPrefix } from "../app/prefixes/prefixListing.js";
 import { openMetadataDialog, openPresignDialog, openTagsDialog } from "../components/browser/details/objectDetails.js";
@@ -35,7 +36,6 @@ import { getRendererActiveConnection, isRendererImportAvailable } from "../state
 import type { FolderSizePrefixRequestState } from "../state/requestLifecycleStore.js";
 import { setThemeMode } from "../state/themeModeStore.js";
 import { copySelection } from "./clipboard.js";
-import { focusPathInput } from "./inputFocus.js";
 import { paletteActionMatchesQuery, paletteActionThemeMode } from "./paletteActionPresentation.js";
 import { buildSelectionActionAvailability } from "./selectionActionAvailability.js";
 

@@ -30,11 +30,17 @@ import {
 	setObjectDetailsRequest,
 	setPreviewRequest,
 } from "../../../state/requestLifecycleStore.js";
+import {
+	CLEARED_TAB_DETAIL_STATE,
+	readTabDetailState,
+	seedTabDetailState,
+} from "../../chrome/tabDetailStateTestFixtures.js";
 import { bucketMenu, objectMenu } from "../../menus/contextMenuTestFixtures.js";
 import {
 	beginObjectDetailsLoad,
 	clearBrowserSelection,
 	clearInspectorDetails,
+	clearTabDetailState,
 	isPreviewOverlayOpen,
 	shouldIgnoreHistoryMouseNavigation,
 } from "./browserCleanup.js";
@@ -228,5 +234,15 @@ describe("overlay guards", () => {
 		overlay.remove();
 
 		expect(shouldIgnoreHistoryMouseNavigation()).toBe(false);
+	});
+});
+
+describe("clearTabDetailState", () => {
+	it("drops the inspected object, the preview, row focus and open menus", () => {
+		seedTabDetailState();
+
+		clearTabDetailState();
+
+		expect(readTabDetailState()).toEqual(CLEARED_TAB_DETAIL_STATE);
 	});
 });

@@ -2,16 +2,16 @@ import { useSelector } from "@tanstack/react-store";
 import type { OperationReport, TransferItem } from "../../../shared/types.js";
 import { sessionStore } from "./appSession.js";
 
-export interface TransferActivityState {
+interface TransferActivityState {
 	dismissedWarningKeys: ReadonlySet<string>;
 	reports: OperationReport[];
 	transfers: TransferItem[];
 }
 
-export type ArrayUpdater<T> = T[] | ((current: T[]) => T[]);
-export type WarningKeysUpdater = ReadonlySet<string> | ((current: ReadonlySet<string>) => ReadonlySet<string>);
+type ArrayUpdater<T> = T[] | ((current: T[]) => T[]);
+type WarningKeysUpdater = ReadonlySet<string> | ((current: ReadonlySet<string>) => ReadonlySet<string>);
 
-export const INITIAL_TRANSFER_ACTIVITY_STATE: TransferActivityState = {
+const INITIAL_TRANSFER_ACTIVITY_STATE: TransferActivityState = {
 	dismissedWarningKeys: new Set(),
 	reports: [],
 	transfers: [],
@@ -70,10 +70,6 @@ export function setReports(update: ArrayUpdater<OperationReport>): void {
 
 export function setTransfers(update: ArrayUpdater<TransferItem>): void {
 	transferActivityStore.actions.setTransfers(update);
-}
-
-export function useTransferActivityState(): TransferActivityState {
-	return useSelector(transferActivityStore);
 }
 
 export function useDismissedWarningKeys(): ReadonlySet<string> {

@@ -16,13 +16,13 @@ export interface WorkspaceToolbarModel {
 	uploadButton: WorkspaceToolbarButtonModel;
 }
 
-export interface WorkspaceToolbarButtonModel {
+interface WorkspaceToolbarButtonModel {
 	ariaLabel: string;
 	disabled: boolean;
 	tooltip: string;
 }
 
-export interface WorkspaceToolbarToggleButtonModel extends WorkspaceToolbarButtonModel {
+interface WorkspaceToolbarToggleButtonModel extends WorkspaceToolbarButtonModel {
 	pressed: boolean;
 }
 
@@ -31,7 +31,7 @@ export interface WorkspaceToolbarRefreshButtonModel extends WorkspaceToolbarButt
 	cancelable: boolean;
 }
 
-export interface WorkspaceToolbarModelOptions {
+interface WorkspaceToolbarModelOptions {
 	activeTab?: BrowseTabState;
 	inspectorOpen: boolean;
 	pageListRequest?: PageListRequestState;

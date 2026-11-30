@@ -4,7 +4,7 @@ import { MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import { confirmPresign } from "./objectDetailSubmit.js";
 
-export interface PresignDialogFormValues {
+interface PresignDialogFormValues {
 	expires: number | "";
 	filename: string;
 }

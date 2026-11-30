@@ -7,7 +7,7 @@ import { clearFilterDraft, setFilterDraft } from "../../../state/filterDraftStor
 import { resetObjectListFocus, setNavigationRowId } from "../../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
-import { makeSnapshot } from "../../app/appRenderPropsStateTestFixtures.js";
+import { makeSnapshot } from "../../../test/connectionSnapshotTestFixtures.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import {
 	browserConnection,

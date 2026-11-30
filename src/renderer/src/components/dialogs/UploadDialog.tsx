@@ -238,7 +238,7 @@ function conflictPolicyDescription(policy: UploadRequest["conflictPolicy"]): str
 	}
 }
 
-export interface UploadDialogFormValues {
+interface UploadDialogFormValues {
 	conflictPolicy: UploadRequest["conflictPolicy"];
 }
 

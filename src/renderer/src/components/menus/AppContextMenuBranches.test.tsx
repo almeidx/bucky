@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
 import {
 	contextMenuStore,
 	showBucketContextMenu,
@@ -16,17 +17,19 @@ import { bucketMenu, objectMenu, openMenuWorkspace } from "./contextMenuTestFixt
 describe("AppContextMenuLayer branches", () => {
 	let clipboardWrite: Mock<(text: string) => Promise<void>>;
 
+	let api: BuckyApi;
+
 	beforeEach(() => {
 		clipboardWrite = vi.fn<(text: string) => Promise<void>>(async () => undefined);
 		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboardWrite } });
-		openMenuWorkspace();
+		api = openMenuWorkspace();
 	});
 
 	it("renders the selection menu for the menu in the store and acts on its rows", async () => {
 		const menu = objectMenu();
 		showContextMenu(menu);
 
-		render(<AppContextMenuLayer openBucketInNewTab={vi.fn<() => void>()} />);
+		render(<AppContextMenuLayer />);
 
 		const renderedMenu = screen.getByRole("menu", { name: "Selection actions" });
 		expect(within(renderedMenu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
@@ -44,7 +47,7 @@ describe("AppContextMenuLayer branches", () => {
 		const menu = { x: 120, y: 80, source: objectMenu().source };
 		showWorkspaceContextMenu(menu);
 
-		render(<AppContextMenuLayer openBucketInNewTab={vi.fn<() => void>()} />);
+		render(<AppContextMenuLayer />);
 
 		const renderedMenu = screen.getByRole("menu", { name: "Empty file list actions" });
 		expect(within(renderedMenu).queryByRole("menuitem", { name: "Delete" })).toBeNull();
@@ -60,7 +63,7 @@ describe("AppContextMenuLayer branches", () => {
 		const menu = bucketMenu();
 		showBucketContextMenu(menu);
 
-		render(<AppContextMenuLayer openBucketInNewTab={vi.fn<() => void>()} />);
+		render(<AppContextMenuLayer />);
 
 		const renderedMenu = screen.getByRole("menu", {
 			name: `Bucket actions for ${menu.bucket.name}`,
@@ -77,14 +80,16 @@ describe("AppContextMenuLayer branches", () => {
 		await waitFor(() => expect(clipboardWrite).toHaveBeenCalledWith(menu.bucket.name));
 	});
 
-	it("opens a bucket in a new tab the way the shell asks to", async () => {
+	it("opens the menu's bucket in a new tab", async () => {
 		const menu = bucketMenu();
-		const openBucketInNewTab = vi.fn<(bucketName: string) => void>();
 		showBucketContextMenu(menu);
 
-		render(<AppContextMenuLayer openBucketInNewTab={openBucketInNewTab} />);
+		render(<AppContextMenuLayer />);
 		await userEvent.click(screen.getByRole("menuitem", { name: "Open in New Tab" }));
 
-		expect(openBucketInNewTab).toHaveBeenCalledWith(menu.bucket.name);
+		await waitFor(() =>
+			expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: menu.bucket.name, prefix: "" })),
+		);
+		expect(vi.mocked(api.updateTab).mock.calls[0]?.[0].id).not.toBe(menu.source.tabId);
 	});
 });

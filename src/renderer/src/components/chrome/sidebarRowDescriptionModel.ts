@@ -1,6 +1,6 @@
 type SidebarRowKind = "bucket" | "connection";
 
-export interface SidebarRowDescriptionModel {
+interface SidebarRowDescriptionModel {
 	ariaDescribedBy: string;
 	statusId: string;
 	summary?: {

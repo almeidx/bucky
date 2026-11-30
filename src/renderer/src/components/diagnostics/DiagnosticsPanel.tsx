@@ -1,6 +1,10 @@
 import { AlertCircle } from "lucide-react";
 import { useRef, useState, type ReactElement } from "react";
+import { buckyApi } from "../../app/buckyApi.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { onAppSessionReset } from "../../state/appSession.js";
 import {
+	applyVerboseLoggingSnapshot,
 	useRendererConnections,
 	useRendererDiagnostics,
 	useRendererDiagnosticsOpen,
@@ -15,9 +19,33 @@ import { Switch } from "../ui/switch.js";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
 import { resolveDiagnosticsFinalFocus, takeDiagnosticsReturnFocus } from "./diagnosticsFocusTarget.js";
 import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
-import { setVerboseLogging } from "./verboseLogging.js";
 
 const VERBOSE_LOGGING_DESCRIPTION_ID = "diagnostics-verbose-logging-description";
+
+let verboseLoggingSavePending = false;
+
+onAppSessionReset(() => {
+	verboseLoggingSavePending = false;
+});
+
+/**
+ * Saves the verbose-logging setting; a change made while another is being
+ * saved is ignored. Resolves to the failure message when saving failed.
+ */
+async function setVerboseLogging(enabled: boolean): Promise<string | undefined> {
+	if (verboseLoggingSavePending) {
+		return undefined;
+	}
+	verboseLoggingSavePending = true;
+	try {
+		applyVerboseLoggingSnapshot(await buckyApi().setVerboseLogging(enabled));
+		return undefined;
+	} catch (error) {
+		return `Verbose logging update failed: ${userActionErrorMessage(error)}`;
+	} finally {
+		verboseLoggingSavePending = false;
+	}
+}
 
 export function DiagnosticsPanel(): ReactElement {
 	const diagnostics = useRendererDiagnostics();

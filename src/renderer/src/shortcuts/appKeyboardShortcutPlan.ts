@@ -19,7 +19,7 @@ export type AppKeyboardShortcutCommand =
 	| { command: "copy-selection"; kind: CopySelectionKind }
 	| { command: "select-all-loaded" };
 
-export interface AppKeyboardShortcutCommandPlan {
+interface AppKeyboardShortcutCommandPlan {
 	commands: readonly AppKeyboardShortcutCommand[];
 	preventDefault: boolean;
 }
@@ -33,7 +33,7 @@ export interface AppKeyboardShortcutCommandPlanEvent {
 	target: EventTarget | null;
 }
 
-export interface AppKeyboardShortcutCommandPlanOptions extends AppTransientSurfaceState {
+interface AppKeyboardShortcutCommandPlanOptions extends AppTransientSurfaceState {
 	activeTab?: BrowseTabState;
 	event: AppKeyboardShortcutCommandPlanEvent;
 	keyboardRowIndex?: number;
@@ -205,7 +205,7 @@ export function isObjectContextKeyboardFocus(activeElement: Element | null): boo
 	return Boolean(activeElement?.closest("[data-object-shortcut-scope]"));
 }
 
-export interface PreviewShortcutResolutionOptions {
+interface PreviewShortcutResolutionOptions {
 	activeTab?: BrowseTabState;
 	keyboardRowIndex?: number;
 	selectedRows: readonly ObjectRow[];
@@ -213,7 +213,7 @@ export interface PreviewShortcutResolutionOptions {
 	visibleRows: readonly ObjectRow[];
 }
 
-export interface PreviewShortcutResolution {
+interface PreviewShortcutResolution {
 	preventDefault: boolean;
 	row?: ObjectRow;
 }

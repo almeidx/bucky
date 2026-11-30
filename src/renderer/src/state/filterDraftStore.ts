@@ -2,12 +2,12 @@ import { useSelector } from "@tanstack/react-store";
 import type { TabId } from "../../../shared/types.js";
 import { sessionStore } from "./appSession.js";
 
-export interface FilterDraft {
+interface FilterDraft {
 	tabId: TabId;
 	value: string;
 }
 
-export interface FilterDraftState {
+interface FilterDraftState {
 	draft?: FilterDraft;
 }
 

@@ -8,15 +8,15 @@ export interface ObjectPreviewTarget {
 	source: DialogSource;
 }
 
-export interface ObjectDetailsState {
+interface ObjectDetailsState {
 	inspector?: HeadObjectDetails;
 	preview?: PreviewResult;
 	previewTarget?: ObjectPreviewTarget;
 }
 
-export type ObjectDetailsUpdater<T extends object> = T | undefined | ((current: T | undefined) => T | undefined);
+type ObjectDetailsUpdater<T extends object> = T | undefined | ((current: T | undefined) => T | undefined);
 
-export const INITIAL_OBJECT_DETAILS_STATE: ObjectDetailsState = {};
+const INITIAL_OBJECT_DETAILS_STATE: ObjectDetailsState = {};
 
 export const objectDetailsStore = sessionStore(INITIAL_OBJECT_DETAILS_STATE, (store) => ({
 	resetObjectDetails(): void {
@@ -71,10 +71,6 @@ export function setPreview(update: ObjectDetailsUpdater<PreviewResult>): void {
 
 export function setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void {
 	objectDetailsStore.actions.setPreviewTarget(update);
-}
-
-export function useObjectDetailsState(): ObjectDetailsState {
-	return useSelector(objectDetailsStore);
 }
 
 export function getInspectorDetails(): HeadObjectDetails | undefined {

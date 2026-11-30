@@ -5,7 +5,7 @@ import { formatTimestamp } from "../../formatters/objectDetailFormatters.js";
 
 type StatusBadgeVariant = "default" | "destructive" | "outline" | "secondary";
 
-export interface OperationReportItemModel {
+interface OperationReportItemModel {
 	cancelAction?: { ariaLabel: string; title: string };
 	details: OperationReportDetailModel[];
 	metadata: string;
@@ -133,7 +133,7 @@ function usefulOperationReportSummary(report: OperationReport): string | undefin
 
 export type TransferLocalActionKind = "copy" | "open" | "reveal";
 
-export interface TransferItemModel {
+interface TransferItemModel {
 	cancelAction?: { ariaLabel: string; pendingLabel: string };
 	keyLabel: string;
 	localActions: TransferLocalActionModel[];
@@ -144,7 +144,7 @@ export interface TransferItemModel {
 	summary: string;
 }
 
-export interface TransferLocalActionModel {
+interface TransferLocalActionModel {
 	ariaLabel: string;
 	destination: string;
 	kind: TransferLocalActionKind;

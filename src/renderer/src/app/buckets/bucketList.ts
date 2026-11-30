@@ -13,14 +13,14 @@ import {
 import { upsertVisibleBucket } from "../state/appCollectionState.js";
 import { bucketDiscoveryErrorMessage, normalizedProviderError } from "../state/appErrorState.js";
 
-export interface BucketListLoadOptions {
+interface BucketListLoadOptions {
 	/** A refresh: the buckets already listed stay when discovery fails. */
 	preserveOnError?: boolean;
 	/** The result is dropped once this tab and connection are no longer the active ones. */
 	source?: ConnectionDialogSource;
 }
 
-export interface VisibleBucketListLoadOptions {
+interface VisibleBucketListLoadOptions {
 	showErrorNotice?: boolean;
 	source?: ConnectionDialogSource;
 }

@@ -5,7 +5,7 @@ import {
 	closeBucketContextMenuForTrigger,
 	useBucketContextMenu,
 } from "../../state/contextMenuStore.js";
-import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
+import { useInAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { BucketContextMenuItems } from "./BucketContextMenu.js";
 import { ContextMenuTargetFrame } from "./ContextMenuTargetFrame.js";
 
@@ -19,7 +19,7 @@ export function BucketContextMenuTrigger({
 	trigger: ReactElement | ((menuOpen: boolean) => ReactElement);
 }): ReactElement {
 	const bucketContextMenu = useBucketContextMenu();
-	const layer = useOptionalAppContextMenuLayer();
+	const layer = useInAppContextMenuLayer();
 	const afterDismissalActionRef = useRef<(() => void) | undefined>(undefined);
 	const ownsOpenMenu = Boolean(layer && bucketContextMenu?.triggerId === bucket.name);
 
@@ -62,7 +62,6 @@ export function BucketContextMenuTrigger({
 				bucket={menuBucket}
 				menu={ownsOpenMenu ? bucketContextMenu : undefined}
 				openInCurrentTab={onOpenCurrentTab}
-				openInNewTab={layer.openBucketInNewTab}
 				runAfterDismissal={(action) => {
 					afterDismissalActionRef.current = action;
 				}}

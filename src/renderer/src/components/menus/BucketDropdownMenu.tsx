@@ -12,13 +12,13 @@ import {
 	DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
 import { SidebarMenuAction } from "../ui/sidebar.js";
-import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
+import { useInAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { BucketContextMenuItemIcon } from "./BucketContextMenuItemIcon.js";
 import { buildBucketContextMenuModel, runBucketMenuItem } from "./bucketContextMenuModel.js";
 
 export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): ReactElement | null {
 	const activeTab = useRendererActiveTab();
-	const layer = useOptionalAppContextMenuLayer();
+	const layer = useInAppContextMenuLayer();
 	if (!activeTab?.connectionId || !layer) {
 		return null;
 	}
@@ -50,9 +50,7 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
 									key={item.id}
 									className="whitespace-nowrap"
 									variant={item.id === "delete-provider" ? "destructive" : "default"}
-									onClick={() =>
-										runBucketMenuItem(item, { bucket, source }, { openInNewTab: layer.openBucketInNewTab })
-									}
+									onClick={() => runBucketMenuItem(item, { bucket, source })}
 								>
 									<BucketContextMenuItemIcon item={item} />
 									{item.label}

@@ -3,11 +3,10 @@ import { screen } from "@testing-library/dom";
 // End-to-end counterpart to `workspaceRenderIsolation.test.tsx`: that file pins
 // what re-renders inside the workspace when the workspace is the only thing
 // rendering, this one pins it with the whole app mounted, where a subscription
-// anywhere in `useAppController` re-renders the root and cascades through every
-// counter below. Each update covered here re-rendered all ten before the
-// controller stopped subscribing to state it never renders. `app: 0` is the
-// assertion that matters in every case: once the root re-renders, nothing below
-// it can be isolated.
+// in the app root re-renders it and cascades through every counter below. Each
+// update covered here re-rendered all ten while the root subscribed to state it
+// never renders. `app: 0` is the assertion that matters in every case: once the
+// root re-renders, nothing below it can be isolated.
 import { act, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -52,36 +51,36 @@ const counts = vi.hoisted(() => ({
 vi.mock("../workspace/Workspace.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../workspace/Workspace.js")>();
 	return {
-		Workspace: (props: ComponentProps<typeof actual.Workspace>) => {
+		Workspace: () => {
 			counts.workspace += 1;
-			return actual.Workspace(props);
+			return actual.Workspace();
 		},
 	};
 });
 vi.mock("../workspace/WorkspaceTopBarSection.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../workspace/WorkspaceTopBarSection.js")>();
 	return {
-		WorkspaceTopBarSection: (props: ComponentProps<typeof actual.WorkspaceTopBarSection>) => {
+		WorkspaceTopBarSection: () => {
 			counts.topBar += 1;
-			return actual.WorkspaceTopBarSection(props);
+			return actual.WorkspaceTopBarSection();
 		},
 	};
 });
 vi.mock("../workspace/WorkspaceContentGrid.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../workspace/WorkspaceContentGrid.js")>();
 	return {
-		WorkspaceContentGrid: (props: ComponentProps<typeof actual.WorkspaceContentGrid>) => {
+		WorkspaceContentGrid: () => {
 			counts.contentGrid += 1;
-			return actual.WorkspaceContentGrid(props);
+			return actual.WorkspaceContentGrid();
 		},
 	};
 });
 vi.mock("../workspace/WorkspaceTransferDrawer.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../workspace/WorkspaceTransferDrawer.js")>();
 	return {
-		WorkspaceTransferDrawer: (props: ComponentProps<typeof actual.WorkspaceTransferDrawer>) => {
+		WorkspaceTransferDrawer: () => {
 			counts.transferDrawer += 1;
-			return actual.WorkspaceTransferDrawer(props);
+			return actual.WorkspaceTransferDrawer();
 		},
 	};
 });

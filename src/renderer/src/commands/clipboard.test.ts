@@ -2,7 +2,6 @@
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, ConnectionMetadata, HeadObjectDetails, ObjectRow } from "../../../shared/types.js";
-import { makeSnapshot } from "../components/app/appRenderPropsStateTestFixtures.js";
 import {
 	browserConnection,
 	browserObjectPage,
@@ -13,6 +12,7 @@ import type { DialogSource } from "../state/dialogSources.js";
 import { setInspector } from "../state/objectDetailsStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../state/objectPageStore.js";
 import { setRendererSnapshot } from "../state/rendererSnapshotStore.js";
+import { makeSnapshot } from "../test/connectionSnapshotTestFixtures.js";
 import {
 	copyBucketName,
 	copyInspectorField,

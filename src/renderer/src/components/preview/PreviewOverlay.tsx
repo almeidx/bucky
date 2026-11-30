@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactElement, type RefObject, useMemo, useRef, useState } from "react";
 import type { PreviewResult } from "../../../../shared/types.js";
-import { useControlOrMetaHotkeys } from "../../hooks/shortcuts/useControlOrMetaHotkeys.js";
+import { useControlOrMetaHotkeys } from "../../shortcuts/useControlOrMetaHotkeys.js";
 import { useObjectPreview } from "../../state/objectDetailsStore.js";
 import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
 import { cancelPreview, closePreviewOverlay } from "../browser/preview/objectPreview.js";

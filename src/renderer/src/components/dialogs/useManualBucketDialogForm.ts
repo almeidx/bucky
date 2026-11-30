@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { saveManualBucket } from "../../app/buckets/manualBucket.js";
 import type { ManualBucketDialogState } from "../../state/dialogState.js";
 
-export interface ManualBucketDialogFormValues {
+interface ManualBucketDialogFormValues {
 	bucket: string;
 }
 
@@ -50,6 +50,6 @@ export function useManualBucketDialogForm({ dialog, onSubmitStart }: UseManualBu
 
 export type ManualBucketDialogFormApi = ReturnType<typeof useManualBucketDialogForm>["form"];
 
-export function manualBucketDialogFormValues(dialog: ManualBucketDialogState): ManualBucketDialogFormValues {
+function manualBucketDialogFormValues(dialog: ManualBucketDialogState): ManualBucketDialogFormValues {
 	return { bucket: dialog.bucket };
 }

@@ -11,7 +11,7 @@ export interface FolderSizePrefixRequestState {
 	source: DialogSource;
 }
 
-export interface FolderSizeBatchRequestState {
+interface FolderSizeBatchRequestState {
 	completedCount: number;
 	prefixCount: number;
 	requestId: number;
@@ -31,7 +31,7 @@ export interface PageListRequestState {
 	allowRefreshSupersession?: boolean;
 }
 
-export interface PreviewRequestState {
+interface PreviewRequestState {
 	requestId: string;
 	key: string;
 	canceling: boolean;
@@ -67,7 +67,7 @@ export type ObjectDetailsRequestState = ObjectDetailsRequestTarget &
 		  }
 	);
 
-export interface RequestLifecycleState {
+interface RequestLifecycleState {
 	downloadAttempt?: DownloadAttemptState;
 	folderSizeBatchRequest?: FolderSizeBatchRequestState;
 	folderSizePrefixRequests?: readonly FolderSizePrefixRequestState[];
@@ -77,9 +77,9 @@ export interface RequestLifecycleState {
 	previewRequest?: PreviewRequestState;
 }
 
-export type RequestUpdater<T extends object> = T | undefined | ((current: T | undefined) => T | undefined);
+type RequestUpdater<T extends object> = T | undefined | ((current: T | undefined) => T | undefined);
 
-export const INITIAL_REQUEST_LIFECYCLE_STATE: RequestLifecycleState = {};
+const INITIAL_REQUEST_LIFECYCLE_STATE: RequestLifecycleState = {};
 
 export const requestLifecycleStore = sessionStore(INITIAL_REQUEST_LIFECYCLE_STATE, (store) => ({
 	setFolderSizeBatchRequest(update: RequestUpdater<FolderSizeBatchRequestState>): void {
@@ -165,10 +165,6 @@ export function resetRequestLifecycle(): void {
 
 function resolveRequestUpdate<T extends object>(current: T | undefined, update: RequestUpdater<T>): T | undefined {
 	return typeof update === "function" ? update(current) : update;
-}
-
-export function useRequestLifecycleState(): RequestLifecycleState {
-	return useSelector(requestLifecycleStore);
 }
 
 export function getDownloadAttempt(): DownloadAttemptState | undefined {

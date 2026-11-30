@@ -32,7 +32,7 @@ export type {
 } from "./dialogObjectState.js";
 export type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
-export type EmptyDialogState = { kind: "none" };
+type EmptyDialogState = { kind: "none" };
 
 export type DialogState =
 	| EmptyDialogState
@@ -45,7 +45,7 @@ export type DialogStateUpdater = DialogState | ((current: DialogState) => Dialog
 
 export const INITIAL_DIALOG_STATE: DialogState = { kind: "none" };
 
-export type LoadAllDialogState = DialogFeedbackState & {
+type LoadAllDialogState = DialogFeedbackState & {
 	kind: "load-all";
 	source: DialogSource;
 	reason: "filter" | "manual" | "sort";
@@ -62,7 +62,7 @@ export type RowCeilingDialogState = DialogFeedbackState & {
 	nextCeiling: number;
 };
 
-export type LoadDialogState = LoadAllDialogState | RowCeilingDialogState;
+type LoadDialogState = LoadAllDialogState | RowCeilingDialogState;
 
 export type DownloadDialogState = DialogFeedbackState & {
 	kind: "download";
@@ -85,4 +85,4 @@ export type UploadDialogState = DialogFeedbackState & {
 	conflictPolicy: UploadRequest["conflictPolicy"];
 };
 
-export type TransferDialogState = DownloadDialogState | UploadDialogState;
+type TransferDialogState = DownloadDialogState | UploadDialogState;

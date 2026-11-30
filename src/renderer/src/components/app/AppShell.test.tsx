@@ -1,61 +1,23 @@
 /* @vitest-environment happy-dom */
-/* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetAppUi } from "../../state/appUiStore.js";
-import { closeContextMenus } from "../../state/contextMenuStore.js";
-import { useAppContextMenuLayer } from "../menus/AppContextMenuLayer.js";
-import { SidebarTrigger, useSidebar } from "../ui/sidebar.js";
-import { contextMenuProps, diagnosticsProps, dialogProps } from "./appRenderPropsOverlayTestHelpers.js";
-import { sidebarProps } from "./appRenderPropsSidebarTestHelpers.js";
-import type { AppShellProps, ContextMenuProps } from "./appRenderPropsTestTypes.js";
-import { AppShell } from "./AppShell.js";
-import { APP_SIDEBAR_OVERLAY_QUERY } from "./useResponsiveAppSidebar.js";
-
-vi.mock("../transfers/UploadDropHint.js", () => ({
-	UploadDropHint: (): null => null,
-}));
-
-vi.mock("./AppOverlayLayer.js", () => ({
-	AppOverlayLayer: (): null => null,
-}));
-
-vi.mock("../chrome/Sidebar.js", () => ({
-	Sidebar: ({
-		overlay,
-		onBucketAuxClick,
-	}: {
-		overlay: boolean;
-		onBucketAuxClick: AppShellProps["sidebar"]["onBucketAuxClick"];
-	}): ReactElement => {
-		const { open } = useSidebar();
-
-		return (
-			<div>
-				<span data-testid="navigation-state">{`${overlay ? "overlay" : "docked"}:${open ? "open" : "closed"}`}</span>
-				<SidebarTrigger />
-				<button type="button" onAuxClick={(event) => onBucketAuxClick("archive", event)}>
-					Bucket archive
-				</button>
-			</div>
-		);
-	},
-}));
-
-vi.mock("./AppWorkspace.js", () => ({
-	AppWorkspace: (): ReactElement => {
-		const { openBucketInNewTab } = useAppContextMenuLayer();
-
-		return (
-			<button type="button" onClick={() => void openBucketInNewTab("logs")}>
-				Open logs in new tab
-			</button>
-		);
-	},
-}));
+import {
+	contextMenuStore,
+	showBucketContextMenu,
+	showContextMenu,
+	showWorkspaceContextMenu,
+} from "../../state/contextMenuStore.js";
+import { setObjectPage } from "../../state/objectPageStore.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import { installMockApi } from "../../test/appTestRender.js";
+import { openBucketFromAuxClick, openBucketInNewTab } from "../chrome/sidebarNavigation.js";
+import { bucketMenu, objectMenu, openMenuWorkspace } from "../menus/contextMenuTestFixtures.js";
+import { SidebarProvider, SidebarTrigger } from "../ui/sidebar.js";
+import { TooltipProvider } from "../ui/tooltip.js";
+import { APP_SIDEBAR_OVERLAY_QUERY, AppShell, useResponsiveAppSidebar } from "./AppShell.js";
 
 const nativeMatchMedia = window.matchMedia;
 let mediaMatches = false;
@@ -72,102 +34,181 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
-	closeContextMenus();
-	resetAppUi();
 	Object.defineProperty(window, "matchMedia", {
 		configurable: true,
 		value: nativeMatchMedia,
 	});
 });
 
-describe("AppShell", () => {
-	it("dismisses only overlay navigation before bucket new-tab actions", async () => {
+describe("responsive app sidebar", () => {
+	it("starts closed as an overlay at supported narrow widths", async () => {
 		mediaMatches = true;
-		const openBucketInNewTab = vi.fn<ContextMenuProps["openBucketInNewTab"]>(async () => undefined);
-		const props = shellProps({ openBucketInNewTab });
 		const user = userEvent.setup();
 
-		render(<AppShell {...props} />);
+		render(<ResponsiveSidebarHarness />);
 
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("overlay:closed");
-
-		await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("overlay:open");
-
-		await user.click(screen.getByRole("button", { name: "Open logs in new tab" }));
-
-		expect(openBucketInNewTab).toHaveBeenCalledWith("logs");
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("overlay:closed");
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+		expect(window.matchMedia).toHaveBeenCalledWith(APP_SIDEBAR_OVERLAY_QUERY);
 
 		await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
-		auxClickBucket(2);
 
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("overlay:open");
-
-		auxClickBucket(1);
-
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("overlay:closed");
-		expect(props.sidebar.onBucketAuxClick).toHaveBeenCalledTimes(2);
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:open");
 	});
 
-	it("keeps docked navigation open during bucket new-tab actions", async () => {
-		const openBucketInNewTab = vi.fn<ContextMenuProps["openBucketInNewTab"]>(async () => undefined);
-		const props = shellProps({ openBucketInNewTab });
+	it("hands sidebar focus to the persistent trigger and preserves docked preference", async () => {
 		const user = userEvent.setup();
+		render(<ResponsiveSidebarHarness />);
+		const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
 
-		render(<AppShell {...props} />);
-
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("docked:open");
-
-		await user.click(screen.getByRole("button", { name: "Open logs in new tab" }));
-		auxClickBucket(1);
-
-		expect(openBucketInNewTab).toHaveBeenCalledWith("logs");
-		expect(props.sidebar.onBucketAuxClick).toHaveBeenCalledOnce();
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("docked:open");
-	});
-
-	it("clears context-menu state when navigation changes responsive surfaces", () => {
-		const props = shellProps();
-
-		render(<AppShell {...props} />);
+		screen.getByRole("button", { name: "Docked navigation target" }).focus();
 		resizeSidebar(true);
 
-		expect(screen.getByTestId("navigation-state")).toHaveTextContent("overlay:closed");
-		expect(props.overlays.contextMenus.closeBucketContextMenu).toHaveBeenCalledOnce();
-		expect(props.overlays.contextMenus.closeContextMenu).toHaveBeenCalledOnce();
-		expect(props.overlays.contextMenus.closeWorkspaceContextMenu).toHaveBeenCalledOnce();
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+		expect(trigger).toHaveFocus();
+
+		await user.click(trigger);
+		screen.getByRole("button", { name: "Overlay navigation target" }).focus();
+		resizeSidebar(false);
+
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:open");
+		expect(trigger).toHaveFocus();
+
+		await user.click(trigger);
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:closed");
+		resizeSidebar(true);
+		resizeSidebar(false);
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:closed");
+	});
+
+	it("closes target-owned bucket menus before swapping sidebar surfaces", () => {
+		render(<ResponsiveSidebarHarness />);
+		const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+		act(() => {
+			showBucketContextMenu({ ...bucketMenu(), triggerId: "example-backups" });
+		});
+
+		resizeSidebar(true);
+
+		expect(contextMenuStore.state.bucketContextMenu).toBeUndefined();
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+		expect(trigger).toHaveFocus();
+	});
+
+	it.each([
+		["selection", (): void => showContextMenu(objectMenu())],
+		["empty file list", (): void => showWorkspaceContextMenu({ x: 120, y: 80, source: objectMenu().source })],
+	])("closes an open %s menu when navigation changes responsive surfaces", (_label, showMenu) => {
+		render(<ResponsiveSidebarHarness />);
+		act(showMenu);
+
+		resizeSidebar(true);
+
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+		expect(contextMenuStore.state).toEqual({});
+	});
+
+	it("dismisses only overlay navigation when a bucket opens in a new tab", async () => {
+		mediaMatches = true;
+		const api = openMenuWorkspace();
+		const user = userEvent.setup();
+		render(<ResponsiveSidebarHarness />);
+
+		await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:open");
+
+		await act(() => openBucketInNewTab("logs"));
+
+		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "logs", prefix: "" }));
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+
+		await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+		act(() => auxClickBucket(2));
+
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:open");
+		expect(api.updateTab).not.toHaveBeenCalledWith(expect.objectContaining({ bucket: "archive" }));
+
+		await act(async () => auxClickBucket(1));
+
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "archive", prefix: "" }));
+	});
+
+	it("keeps docked navigation open when a bucket opens in a new tab", async () => {
+		const api = openMenuWorkspace();
+		render(<ResponsiveSidebarHarness />);
+
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:open");
+
+		await act(() => openBucketInNewTab("logs"));
+		await act(async () => auxClickBucket(1));
+
+		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "logs", prefix: "" }));
+		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ bucket: "archive", prefix: "" }));
+		expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:open");
 	});
 });
 
-function auxClickBucket(button: number): void {
-	fireEvent(
-		screen.getByRole("button", { name: "Bucket archive" }),
-		new MouseEvent("auxclick", { bubbles: true, cancelable: true, button }),
+describe("AppShell", () => {
+	it("renders the workspace for a snapshot with a connection", () => {
+		renderShell(makeSnapshot(makeState()));
+
+		expect(screen.getByRole("toolbar", { name: "Object browser" })).toBeInTheDocument();
+		expect(screen.queryByRole("heading", { name: "Connect your first storage account" })).not.toBeInTheDocument();
+	});
+
+	it("renders the first-run workspace once a snapshot without connections or a bound tab is loaded", () => {
+		const snapshot = makeSnapshot(makeState({ bucket: undefined, connectionId: undefined }));
+		snapshot.config.connections = [];
+		setObjectPage((current) => ({ ...current, status: "Import failed." }));
+
+		renderShell(snapshot);
+
+		expect(screen.getByRole("heading", { name: "Connect your first storage account" })).toBeInTheDocument();
+		expect(screen.getByText("Import failed.")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Import connections" })).toBeEnabled();
+		expect(screen.queryByRole("toolbar", { name: "Object browser" })).not.toBeInTheDocument();
+	});
+
+	it("keeps a bound workspace while stale cleanup settles after connections disappear", () => {
+		const snapshot = makeSnapshot(makeState());
+		snapshot.config.connections = [];
+
+		renderShell(snapshot);
+
+		expect(screen.getByRole("toolbar", { name: "Object browser" })).toBeInTheDocument();
+		expect(screen.queryByRole("heading", { name: "Connect your first storage account" })).not.toBeInTheDocument();
+	});
+});
+
+function renderShell(snapshot: ReturnType<typeof makeSnapshot>): void {
+	installMockApi(structuredClone(snapshot));
+	setRendererSnapshot(snapshot);
+	render(
+		<TooltipProvider>
+			<AppShell />
+		</TooltipProvider>,
 	);
 }
 
-function shellProps(contextMenus: Partial<ContextMenuProps> = {}): AppShellProps {
-	return {
-		overlays: {
-			contextMenus: { ...contextMenuProps(), ...contextMenus },
-			diagnostics: diagnosticsProps(),
-			dialogs: dialogProps(),
-			palette: {
-				setQuery: vi.fn<(value: string) => void>(),
-				onClose: vi.fn<() => void>(),
-				onAction: vi.fn<(value: string) => Promise<void>>(async () => undefined),
-			},
-			preview: {
-				onCancel: vi.fn<() => void>(),
-				onClose: vi.fn<() => void>(),
-				requestDownload: vi.fn<NonNullable<AppShellProps["overlays"]["preview"]>["requestDownload"]>(),
-			},
-		},
-		sidebar: sidebarProps(),
-		uploadHandlers: {},
-		workspace: {} as AppShellProps["workspace"],
-	};
+function auxClickBucket(button: number): void {
+	openBucketFromAuxClick("archive", new MouseEvent("auxclick", { bubbles: true, cancelable: true, button }) as never);
+}
+
+function ResponsiveSidebarHarness() {
+	const layout = useResponsiveAppSidebar();
+	const mode = layout.overlay ? "overlay" : "docked";
+
+	return (
+		<SidebarProvider open={layout.open} onOpenChange={layout.onOpenChange}>
+			<span data-testid="sidebar-layout">
+				{mode}:{layout.open ? "open" : "closed"}
+			</span>
+			<SidebarTrigger />
+			<div data-workspace-sidebar-surface={mode} key={mode}>
+				<button type="button">{layout.overlay ? "Overlay" : "Docked"} navigation target</button>
+			</div>
+		</SidebarProvider>
+	);
 }
 
 function resizeSidebar(overlay: boolean): void {
@@ -188,7 +229,7 @@ function mediaQueryList(query: string): MediaQueryList {
 		addListener: vi.fn<MediaQueryList["addListener"]>(),
 		dispatchEvent: vi.fn<MediaQueryList["dispatchEvent"]>(() => true),
 		get matches() {
-			return query === APP_SIDEBAR_OVERLAY_QUERY ? mediaMatches : false;
+			return mediaMatches;
 		},
 		media: query,
 		onchange: null,

@@ -5,3 +5,13 @@ import { createRef } from "react";
 export const objectTableRef = createRef<HTMLDivElement>();
 export const pathInputRef = createRef<HTMLInputElement>();
 export const filterInputRef = createRef<HTMLInputElement>();
+
+export function focusPathInput(): void {
+	pathInputRef.current?.focus();
+	pathInputRef.current?.select();
+}
+
+export function focusFilterInput(): void {
+	filterInputRef.current?.focus();
+	filterInputRef.current?.select();
+}

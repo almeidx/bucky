@@ -314,7 +314,7 @@ export function downloadSelectionFromRows(rows: readonly ObjectRow[]): DownloadS
 	return keys.length === 0 && prefixes.length === 0 ? undefined : { keys, prefixes };
 }
 
-export type DownloadRequestIntent =
+type DownloadRequestIntent =
 	| { kind: "open-dialog"; dialog: DownloadDialogState }
 	| {
 			kind: "check-target";
@@ -424,7 +424,7 @@ export function downloadOptionsDialogState(
 
 // Confirmation: what confirming the download dialog resolves to.
 
-export type DownloadConfirmationDestinationIntent =
+type DownloadConfirmationDestinationIntent =
 	| { kind: "selected"; destination: string }
 	| { defaultDirectory?: string; kind: "choose-directory" }
 	| { defaultPath: string; kind: "choose-file" };

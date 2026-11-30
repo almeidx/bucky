@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type { DownloadDialogState } from "../../state/dialogState.js";
 import { confirmDownload } from "../transfers/downloadActions.js";
 
-export interface DownloadDialogFormValues {
+interface DownloadDialogFormValues {
 	alwaysAsk: boolean;
 	conflictPolicy: DownloadDialogState["conflictPolicy"];
 	destination: string;
@@ -48,7 +48,7 @@ export function useDownloadDialogForm(dialog: DownloadDialogFormSource) {
 
 export type DownloadDialogFormApi = ReturnType<typeof useDownloadDialogForm>;
 
-export function downloadDialogFormValues(dialog: DownloadDialogFormSource): DownloadDialogFormValues {
+function downloadDialogFormValues(dialog: DownloadDialogFormSource): DownloadDialogFormValues {
 	return {
 		alwaysAsk: dialog.alwaysAsk,
 		conflictPolicy: dialog.conflictPolicy,

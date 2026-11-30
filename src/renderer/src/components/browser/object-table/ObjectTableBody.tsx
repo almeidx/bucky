@@ -6,7 +6,7 @@ import type { ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import { ObjectTableRow } from "./ObjectTableRow.js";
 import type { ObjectTableVirtualRow } from "./objectTableTypes.js";
 
-export interface ObjectTableBodyProps {
+interface ObjectTableBodyProps {
 	activeCellElementId?: string;
 	activeRowElementId?: string;
 	bottomPadding: number;

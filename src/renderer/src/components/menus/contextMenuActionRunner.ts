@@ -53,16 +53,3 @@ export function runBucketContextMenuAction(
 	}
 	action(menu);
 }
-
-// TRANSITIONAL(untangle): remove with app/controller
-export interface ContextMenuActions {
-	runBucketContextMenuAction: typeof runBucketContextMenuAction;
-	runContextMenuAction: typeof runContextMenuAction;
-}
-
-const contextMenuActions: ContextMenuActions = { runBucketContextMenuAction, runContextMenuAction };
-
-// TRANSITIONAL(untangle): remove with app/controller
-export function createContextMenuActions(_options?: unknown): ContextMenuActions {
-	return contextMenuActions;
-}

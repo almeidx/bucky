@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { vi, type Mock } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
-import { APP_SIDEBAR_OVERLAY_QUERY } from "../../components/app/useResponsiveAppSidebar.js";
+import { APP_SIDEBAR_OVERLAY_QUERY } from "../../components/app/AppShell.js";
 import { makeSnapshot, makeState } from "../../test/appTestHarness.js";
 
 export const archiveConnectionId = "conn_archive" as ConnectionId;

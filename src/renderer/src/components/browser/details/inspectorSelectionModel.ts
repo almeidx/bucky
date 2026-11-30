@@ -9,7 +9,7 @@ interface InspectorSelectionModelOptions {
 	selectedRows: ObjectRow[];
 }
 
-export type InspectorSelectionModel =
+type InspectorSelectionModel =
 	| { kind: "empty" }
 	| { kind: "selection" }
 	| { kind: "loading"; key: string }

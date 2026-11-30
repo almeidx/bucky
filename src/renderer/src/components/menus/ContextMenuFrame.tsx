@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "../ui/context-menu.js";
 
-export interface MenuPosition {
+interface MenuPosition {
 	x: number;
 	y: number;
 }

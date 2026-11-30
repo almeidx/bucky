@@ -2,9 +2,9 @@ import { tableFeatures, type Column } from "@tanstack/react-table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { OBJECT_TABLE_SORT_LABELS, type ObjectTableSortColumn } from "./objectTableTypes.js";
 
-export type ObjectTableColumnCellRole = "cell" | "rowheader";
+type ObjectTableColumnCellRole = "cell" | "rowheader";
 
-export interface ObjectTableColumnMeta {
+interface ObjectTableColumnMeta {
 	ariaColIndex: number;
 	cellRole: ObjectTableColumnCellRole;
 	colClassName: string;

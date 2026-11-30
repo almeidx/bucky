@@ -1,6 +1,6 @@
 import type { DiagnosticEntry, RendererConnectionMetadata } from "../../../../shared/types.js";
 
-export interface DiagnosticsPanelModel {
+interface DiagnosticsPanelModel {
 	entries: DiagnosticEntryModel[];
 	verboseLoggingStatus: string;
 }
@@ -17,7 +17,7 @@ export interface DiagnosticEntryModel {
 	raw?: string;
 }
 
-export interface DiagnosticDetailModel {
+interface DiagnosticDetailModel {
 	label: string;
 	value: string;
 }

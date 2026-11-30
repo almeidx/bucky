@@ -286,18 +286,18 @@ export interface UploadDropPayload {
 	items: DataTransferItem[];
 }
 
-export interface UploadDropDataTransfer {
+interface UploadDropDataTransfer {
 	files: ArrayLike<File> | Iterable<File>;
 	items?: ArrayLike<DataTransferItem> | Iterable<DataTransferItem> | null;
 }
 
-export type UploadDragOverPlan =
+type UploadDragOverPlan =
 	| { kind: "noop"; preventDefault: false }
 	| { dropEffect: "copy"; kind: "show-drag-feedback"; preventDefault: true };
 
-export type UploadDragLeavePlan = { kind: "clear-drag-feedback" } | { kind: "noop" };
+type UploadDragLeavePlan = { kind: "clear-drag-feedback" } | { kind: "noop" };
 
-export type UploadDropPlan =
+type UploadDropPlan =
 	| { kind: "noop"; preventDefault: false }
 	| { kind: "inspect-dropped-paths"; payload: UploadDropPayload; preventDefault: true };
 

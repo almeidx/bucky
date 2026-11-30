@@ -2,7 +2,7 @@ import type { ObjectRow } from "../../../../../shared/types.js";
 import { formatRowStatus } from "../../../formatters/objectRowFormatters.js";
 
 export type ObjectTableRowIconKind = "file" | "folder" | "folder-open";
-export type ObjectTableRowStatusVariant = "destructive" | "secondary";
+type ObjectTableRowStatusVariant = "destructive" | "secondary";
 
 export interface ObjectTableRowPresentationModel {
 	ariaRowIndex: number;

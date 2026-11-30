@@ -4,6 +4,7 @@ import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { refreshBuckets } from "../../app/buckets/bucketList.js";
 import { openManualBucketDialog } from "../../app/buckets/manualBucket.js";
 import { openConnectionEditor } from "../../app/connections/connectionEditor.js";
+import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Button } from "../ui/button.js";
 import { Spinner } from "../ui/spinner.js";
@@ -12,15 +13,10 @@ import type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
 
 interface SidebarBucketNoticeProps {
 	activeConnection?: ConnectionMetadata;
-	closeOverlay?: () => void;
 	notice?: SidebarBucketNoticeModel;
 }
 
-export function SidebarBucketNotice({
-	activeConnection,
-	closeOverlay,
-	notice,
-}: SidebarBucketNoticeProps): ReactElement | null {
+export function SidebarBucketNotice({ activeConnection, notice }: SidebarBucketNoticeProps): ReactElement | null {
 	if (!notice) {
 		return null;
 	}
@@ -50,7 +46,7 @@ export function SidebarBucketNotice({
 				<div className="col-span-full mt-1 flex flex-wrap gap-1">
 					<Button
 						onClick={() => {
-							closeOverlay?.();
+							closeOverlayNavigation();
 							openConnectionEditor(activeConnection);
 						}}
 						size="sm"
@@ -75,7 +71,7 @@ export function SidebarBucketNotice({
 					</Button>
 					<Button
 						onClick={() => {
-							closeOverlay?.();
+							closeOverlayNavigation();
 							openManualBucketDialog("sidebar");
 						}}
 						size="sm"

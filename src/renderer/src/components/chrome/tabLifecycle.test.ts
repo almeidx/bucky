@@ -13,7 +13,6 @@ import {
 	activateTab,
 	activateTabFailureStatus,
 	activatingTabObjectPageState,
-	clearTabDetailState,
 	closeTab,
 	closeTabFailureStatus,
 	isStaleActivationResponse,
@@ -293,16 +292,6 @@ describe("tabLifecycleCloseContext", () => {
 		},
 	])("$name", ({ activeBeforeClose, expected, tabToClose }) => {
 		expect(tabLifecycleCloseContext(tabToClose, activeBeforeClose)).toEqual(expected);
-	});
-});
-
-describe("clearTabDetailState", () => {
-	it("drops the inspected object, the preview, row focus and open menus", () => {
-		seedTabDetailState();
-
-		clearTabDetailState();
-
-		expect(readTabDetailState()).toEqual(CLEARED_TAB_DETAIL_STATE);
 	});
 });
 

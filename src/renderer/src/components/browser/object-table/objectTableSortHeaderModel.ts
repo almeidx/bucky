@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import { OBJECT_TABLE_SORT_LABELS, type ObjectTableSortColumn, type ObjectTableSortState } from "./objectTableTypes.js";
 
-export interface ObjectTableSortHeaderModel {
+interface ObjectTableSortHeaderModel {
 	ariaLabel: string;
 	ariaSort?: "ascending" | "descending";
 	buttonVariant: "ghost" | "secondary";

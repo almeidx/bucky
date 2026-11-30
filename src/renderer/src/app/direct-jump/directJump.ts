@@ -27,7 +27,7 @@ import {
 	staleDirectJumpObjectPage,
 } from "./directJumpState.js";
 
-export interface DirectJumpRetryOptions {
+interface DirectJumpRetryOptions {
 	feedbackTarget?: "field" | "page";
 	regionAdoptionAttempted?: boolean;
 }

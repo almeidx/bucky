@@ -9,12 +9,12 @@ import { localDownloadPath } from "../transfers/downloadPathHelpers.js";
 export type DownloadDestinationKind = NonNullable<DownloadRequest["destinationKind"]>;
 export type DownloadConflictPolicy = DownloadDialogState["conflictPolicy"];
 
-export interface DownloadConflictPolicyOption {
+interface DownloadConflictPolicyOption {
 	label: string;
 	value: DownloadConflictPolicy;
 }
 
-export interface DownloadPathLayoutOption {
+interface DownloadPathLayoutOption {
 	description: string;
 	label: string;
 }

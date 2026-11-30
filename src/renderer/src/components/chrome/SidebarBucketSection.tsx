@@ -20,8 +20,6 @@ interface SidebarBucketSectionProps {
 	buckets: BucketSummary[];
 	bucketListNotice?: BucketListNotice;
 	bucketSelectionStatus?: string;
-	/** Closes the navigation sheet the section is shown in, when it is shown in one. */
-	closeOverlay?: () => void;
 	openingBucket?: string;
 }
 
@@ -32,7 +30,6 @@ export function SidebarBucketSection({
 	buckets,
 	bucketListNotice,
 	bucketSelectionStatus,
-	closeOverlay,
 	openingBucket,
 }: SidebarBucketSectionProps): ReactElement {
 	const focusedBucketRef = useRef<string | undefined>(undefined);
@@ -61,12 +58,11 @@ export function SidebarBucketSection({
 			<SidebarBucketSectionHeader
 				activeConnection={activeConnection}
 				announceCount={model.announceCount}
-				closeOverlay={closeOverlay}
 				countLabel={model.countLabel}
 				refreshing={model.refreshing}
 			/>
 			<SidebarGroupContent className="flex flex-col gap-2">
-				<SidebarBucketNotice activeConnection={activeConnection} closeOverlay={closeOverlay} notice={model.notice} />
+				<SidebarBucketNotice activeConnection={activeConnection} notice={model.notice} />
 				{bucketSelectionStatus && (
 					<output aria-label="Bucket selection status" aria-live="polite">
 						<Alert role="presentation" variant="destructive">
@@ -76,12 +72,11 @@ export function SidebarBucketSection({
 					</output>
 				)}
 				{model.showEmpty && activeConnection ? (
-					<SidebarBucketEmptyState activeConnection={activeConnection} closeOverlay={closeOverlay} />
+					<SidebarBucketEmptyState activeConnection={activeConnection} />
 				) : (
 					<SidebarBucketList
 						announceStatus={announceStatus}
 						buckets={buckets}
-						closeOverlay={closeOverlay}
 						loading={model.notice?.kind === "loading"}
 						onBucketFocus={(name) => {
 							focusedBucketRef.current = name;
@@ -94,7 +89,7 @@ export function SidebarBucketSection({
 	);
 }
 
-export interface SidebarBucketSectionModel {
+interface SidebarBucketSectionModel {
 	announceCount: boolean;
 	countLabel?: string;
 	notice?: SidebarBucketNoticeModel;
@@ -103,7 +98,7 @@ export interface SidebarBucketSectionModel {
 	showEmpty: boolean;
 }
 
-export interface SidebarBucketSectionModelOptions {
+interface SidebarBucketSectionModelOptions {
 	activeBucket?: BrowseTabState["bucket"];
 	buckets: readonly BucketSummary[];
 	bucketListNotice?: BucketListNotice;

@@ -26,17 +26,22 @@ export function clearInspectorDetails(): void {
 	setObjectDetailsRequest(undefined);
 }
 
-/** Drops everything that belongs to the listing being left: in-flight requests, details, preview, focus, menus. */
-export function clearBrowserSelection(): void {
-	invalidateDirectJumpRequest();
-	invalidatePageListRequest();
-	invalidateLoadAllRequest();
+/** Drops what belonged to the listing the tab showed before: object details, preview, row focus and open menus. */
+export function clearTabDetailState(): void {
 	clearInspectorDetails();
 	setPreview(undefined);
 	setSelectedIndexAnchor(undefined);
 	setFocusedRowId(undefined);
 	setNavigationRowId(undefined);
 	closeContextMenus();
+}
+
+/** Drops everything that belongs to the listing being left: its in-flight requests as well as its detail state. */
+export function clearBrowserSelection(): void {
+	invalidateDirectJumpRequest();
+	invalidatePageListRequest();
+	invalidateLoadAllRequest();
+	clearTabDetailState();
 }
 
 // The rendered overlay can outlive the store flags (a cleared preview stays on

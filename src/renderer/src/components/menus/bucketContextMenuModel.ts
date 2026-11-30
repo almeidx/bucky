@@ -3,7 +3,7 @@ import { requestDeleteBucket } from "../../app/buckets/bucketDelete.js";
 import { copyText } from "../../commands/clipboard.js";
 import type { BucketContextMenuState } from "../../state/contextMenuStore.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
-import { chooseBucket } from "../chrome/sidebarNavigation.js";
+import { chooseBucket, openBucketInNewTab } from "../chrome/sidebarNavigation.js";
 import { isLocalPinnedBucketRemoval } from "../dialogs/dialogHelpers.js";
 import { runBucketContextMenuAction } from "./contextMenuActionRunner.js";
 
@@ -14,12 +14,12 @@ export type BucketContextMenuItem =
 	| { id: "delete-provider"; label: "Delete Bucket" }
 	| { id: "remove-pinned"; label: "Remove Pinned Bucket" };
 
-export interface BucketContextMenuGroup {
+interface BucketContextMenuGroup {
 	id: "navigation" | "clipboard" | "removal";
 	items: readonly BucketContextMenuItem[];
 }
 
-export interface BucketContextMenuModel {
+interface BucketContextMenuModel {
 	bucketName: string;
 	groups: readonly BucketContextMenuGroup[];
 }
@@ -52,18 +52,15 @@ export function buildBucketContextMenuModel(bucket: BucketSummary): BucketContex
 	};
 }
 
-/** How the surface showing a bucket menu opens the bucket. */
-export interface BucketMenuOpeners {
-	/** Replaces opening the bucket in the current tab, for a surface that has its own way to. */
-	openInCurrentTab?: () => void;
-	openInNewTab: (bucketName: string) => void | Promise<void>;
-}
-
-/** Does what `item` stands for to `bucket`, as seen from the connection in `source`. */
+/**
+ * Does what `item` stands for to `bucket`, as seen from the connection in
+ * `source`. `openInCurrentTab` replaces opening the bucket in the current tab,
+ * for a surface that has its own way to.
+ */
 export function runBucketMenuItem(
 	item: BucketContextMenuItem,
 	{ bucket, source }: { bucket: BucketSummary; source: ConnectionDialogSource },
-	{ openInCurrentTab, openInNewTab }: BucketMenuOpeners,
+	openInCurrentTab?: () => void,
 ): void {
 	switch (item.id) {
 		case "copy-name":
@@ -81,7 +78,7 @@ export function runBucketMenuItem(
 			}
 			break;
 		case "open-new-tab":
-			void openInNewTab(bucket.name);
+			void openBucketInNewTab(bucket.name);
 			break;
 	}
 }
@@ -94,7 +91,7 @@ export function runBucketMenuItem(
 export function bucketContextMenuAction(
 	item: BucketContextMenuItem,
 	menu: BucketContextMenuState | undefined,
-	openers: BucketMenuOpeners,
+	openInCurrentTab?: () => void,
 ): () => void {
-	return () => runBucketContextMenuAction(menu, (open) => runBucketMenuItem(item, open, openers));
+	return () => runBucketContextMenuAction(menu, (open) => runBucketMenuItem(item, open, openInCurrentTab));
 }

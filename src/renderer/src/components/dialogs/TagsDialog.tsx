@@ -111,7 +111,7 @@ export function TagsDialog({ dialog }: TagsDialogProps): ReactElement {
 	);
 }
 
-export interface TagDialogFormValues {
+interface TagDialogFormValues {
 	tags: string;
 }
 

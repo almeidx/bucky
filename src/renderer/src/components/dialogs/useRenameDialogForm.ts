@@ -49,7 +49,7 @@ export type RenameDialogFormFieldChange = <K extends RenameDialogFormField>(
 	value: RenameDialogFormValues[K],
 ) => void;
 
-export function renameDialogFormValues(dialog: RenameDialogState): RenameDialogFormValues {
+function renameDialogFormValues(dialog: RenameDialogState): RenameDialogFormValues {
 	return {
 		destinationBucket: dialog.destinationBucket,
 		destinationPrefix: dialog.destinationPrefix,

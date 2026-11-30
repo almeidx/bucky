@@ -8,7 +8,7 @@ import { useRendererActiveConnection, useRendererCapabilityWarnings } from "../.
 import { dismissWarning, useDismissedWarningKeys } from "../../state/transferActivityStore.js";
 import { connectionHasStoredSecret, isHttpEndpoint } from "../connections/connectionHelpers.js";
 
-export type StatusWarningKind = "http" | "runtime" | "tls";
+type StatusWarningKind = "http" | "runtime" | "tls";
 
 export interface StatusWarning {
 	key: string;
@@ -123,7 +123,7 @@ export function useStatusWarnings(): StatusWarning[] {
 	return buildStatusWarningModel({ activeConnection, capabilityWarnings, dismissedWarningKeys });
 }
 
-export interface StatusWarningModelOptions {
+interface StatusWarningModelOptions {
 	activeConnection?: ConnectionMetadata;
 	capabilityWarnings: readonly string[];
 	dismissedWarningKeys: ReadonlySet<string>;

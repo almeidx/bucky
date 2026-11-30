@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
-import { objectTableRef } from "../app/focusTargets.js";
+import { focusFilterInput, focusPathInput, objectTableRef } from "../app/focusTargets.js";
 import { refreshPrefix } from "../app/prefixes/prefixListing.js";
 import { copySelection } from "../commands/clipboard.js";
-import { focusFilterInput, focusPathInput } from "../commands/inputFocus.js";
 import { requestDelete } from "../components/browser/object-actions/delete/objectDelete.js";
 import { previewObject } from "../components/browser/preview/objectPreview.js";
 import {
@@ -17,7 +16,6 @@ import { toggleInspector } from "../components/chrome/workspaceLayout.js";
 import { openRenameDialog } from "../components/dialogs/objectRename.js";
 import { requestDownload } from "../components/transfers/downloadActions.js";
 import { requestUpload } from "../components/transfers/uploadActions.js";
-import { useControlOrMetaHotkeys } from "../hooks/shortcuts/useControlOrMetaHotkeys.js";
 import { openCommandPalette } from "../state/commandPaletteStore.js";
 import { useRendererActiveTab } from "../state/rendererSnapshotStore.js";
 import {
@@ -32,9 +30,10 @@ import {
 	isAppTransientSurfaceOpen,
 	useAppTransientSurfaceState,
 } from "./appTransientSurfaces.js";
+import { useControlOrMetaHotkeys } from "./useControlOrMetaHotkeys.js";
 
 /** What the window keydown listener knows about the workspace: the state of the render that registered it. */
-export interface AppKeyboardShortcutState extends AppTransientSurfaceState {
+interface AppKeyboardShortcutState extends AppTransientSurfaceState {
 	activeTab?: BrowseTabState;
 	selectedRows: readonly ObjectRow[];
 	visibleRows: readonly ObjectRow[];
@@ -73,9 +72,7 @@ export function useAppKeyboardShortcuts(): void {
 	});
 }
 
-export function createAppKeyboardShortcutListener(
-	state: AppKeyboardShortcutState,
-): (event: globalThis.KeyboardEvent) => void {
+function createAppKeyboardShortcutListener(state: AppKeyboardShortcutState): (event: globalThis.KeyboardEvent) => void {
 	return (event) => {
 		const tableHasKeyboardFocus = isTableKeyboardFocus(document.activeElement, objectTableRef.current);
 		const plan = resolveAppKeyboardShortcutCommands({

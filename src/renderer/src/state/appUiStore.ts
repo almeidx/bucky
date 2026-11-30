@@ -8,7 +8,7 @@ export interface OpeningBucketTarget {
 	tabId: TabId;
 }
 
-export interface AppUiState {
+interface AppUiState {
 	draggingUpload: boolean;
 	openingBucket?: OpeningBucketTarget;
 	startupError?: string;
@@ -16,18 +16,18 @@ export interface AppUiState {
 	testingConnectionId?: ConnectionId;
 }
 
-export type BooleanUpdater = boolean | ((current: boolean) => boolean);
-export type OptionalStringUpdater = string | undefined | ((current: string | undefined) => string | undefined);
-export type OptionalConnectionUpdater =
+type BooleanUpdater = boolean | ((current: boolean) => boolean);
+type OptionalStringUpdater = string | undefined | ((current: string | undefined) => string | undefined);
+type OptionalConnectionUpdater =
 	| ConnectionId
 	| undefined
 	| ((current: ConnectionId | undefined) => ConnectionId | undefined);
-export type OptionalOpeningBucketUpdater =
+type OptionalOpeningBucketUpdater =
 	| OpeningBucketTarget
 	| undefined
 	| ((current: OpeningBucketTarget | undefined) => OpeningBucketTarget | undefined);
 
-export const INITIAL_APP_UI_STATE: AppUiState = {
+const INITIAL_APP_UI_STATE: AppUiState = {
 	draggingUpload: false,
 };
 
@@ -89,10 +89,6 @@ export function setSwitchingConnectionId(update: OptionalConnectionUpdater): voi
 
 export function setTestingConnectionId(update: OptionalConnectionUpdater): void {
 	appUiStore.actions.setTestingConnectionId(update);
-}
-
-export function useAppUiState(): AppUiState {
-	return useSelector(appUiStore);
 }
 
 export function useDraggingUpload(): boolean {

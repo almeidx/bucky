@@ -4,7 +4,7 @@ import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { confirmRowSoftCeiling } from "./rowSoftCeiling.js";
 import { isValidRowSoftCeiling } from "./rowSoftCeilingState.js";
 
-export interface RowCeilingDialogFormValues {
+interface RowCeilingDialogFormValues {
 	nextCeiling: number;
 }
 

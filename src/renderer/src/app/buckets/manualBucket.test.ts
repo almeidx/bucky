@@ -15,7 +15,7 @@ import {
 	manualBucketDialog,
 	rendererSnapshot,
 	source,
-} from "./manualBucketActionRunnerTestFixtures.js";
+} from "./manualBucketTestFixtures.js";
 
 const staleStatus = "Manual bucket context changed. Open the bucket dialog again to continue.";
 const otherConnectionTab = activeTab({ connectionId: "other-connection" as ConnectionId });

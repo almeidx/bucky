@@ -147,7 +147,7 @@ export function keyboardFocusRow(inputs: KeyboardFocusInputs): ObjectRow | undef
 	return index === undefined ? undefined : inputs.visibleRows[index];
 }
 
-export type ObjectSelectionKeyboardPlan =
+type ObjectSelectionKeyboardPlan =
 	| { kind: "noop"; preventDefault: false; stopPropagation: false }
 	| { kind: "clear-selection"; preventDefault: true; stopPropagation: true }
 	| {

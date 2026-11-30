@@ -1,34 +1,10 @@
-import type { RefObject } from "react";
 import type {
 	BrowseTabState,
 	ConnectionId,
 	ConnectionMetadata,
 	RendererSnapshot,
 	TabId,
-} from "../../../../shared/types.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
-
-export function appRefs(): {
-	filterInputRef: RefObject<HTMLInputElement | null>;
-	pathInputRef: RefObject<HTMLInputElement | null>;
-	tableRef: RefObject<HTMLDivElement | null>;
-} {
-	return {
-		filterInputRef: { current: null },
-		pathInputRef: { current: null },
-		tableRef: { current: null },
-	};
-}
-
-export function objectPage(): ObjectPageState {
-	return {
-		fullyLoaded: false,
-		isTruncated: false,
-		loading: false,
-		rows: [],
-		status: "Loaded.",
-	};
-}
+} from "../../../shared/types.js";
 
 export function makeTab(connectionId: ConnectionId): BrowseTabState {
 	return {

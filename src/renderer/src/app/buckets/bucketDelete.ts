@@ -28,7 +28,7 @@ import { buckyApi } from "../buckyApi.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 import { invalidateBucketListLoad } from "./bucketList.js";
 
-export type BucketDeleteConfirmationPlan =
+type BucketDeleteConfirmationPlan =
 	| { kind: "noop" }
 	| { kind: "stale"; bucket: BucketSummary; source: ConnectionDialogSource }
 	| {

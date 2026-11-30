@@ -40,6 +40,6 @@ export function rowSoftCeilingSavedStatus(nextCeiling: number): string {
 	return `Row limit set to ${formatCount(nextCeiling)} rows.`;
 }
 
-export function suggestedRowSoftCeiling(loadedCount: number, ceiling: number): number {
+function suggestedRowSoftCeiling(loadedCount: number, ceiling: number): number {
 	return Math.max(loadedCount + 1000, ceiling + 1000, ceiling * 2);
 }

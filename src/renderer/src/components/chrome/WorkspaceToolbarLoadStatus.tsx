@@ -65,7 +65,7 @@ export function WorkspaceToolbarLoadStatus({ filterText, page }: WorkspaceToolba
 	);
 }
 
-export interface WorkspaceToolbarLoadStatusModel {
+interface WorkspaceToolbarLoadStatusModel {
 	loadAllAction?: WorkspaceToolbarLoadAllAction;
 }
 
@@ -76,7 +76,7 @@ interface WorkspaceToolbarLoadAllActionBase {
 	label: string;
 }
 
-export type WorkspaceToolbarLoadAllAction = WorkspaceToolbarLoadAllActionBase &
+type WorkspaceToolbarLoadAllAction = WorkspaceToolbarLoadAllActionBase &
 	(
 		| { kind: "cancel"; reason?: undefined }
 		| {
@@ -87,7 +87,7 @@ export type WorkspaceToolbarLoadAllAction = WorkspaceToolbarLoadAllActionBase &
 		  }
 	);
 
-export interface WorkspaceToolbarLoadStatusModelOptions {
+interface WorkspaceToolbarLoadStatusModelOptions {
 	filterText: string;
 	loadAllRequest?: LoadAllRequestState;
 	page: Pick<ObjectPageState, "fullyLoaded" | "isTruncated" | "rows">;

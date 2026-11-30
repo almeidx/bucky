@@ -22,11 +22,11 @@ import { loadBuckets } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 
-export type ConnectionSaveRequest =
+type ConnectionSaveRequest =
 	| { kind: "create"; input: CreateConnectionInput }
 	| { kind: "update"; input: UpdateConnectionInput };
 
-export interface ConnectionTestFailureState {
+interface ConnectionTestFailureState {
 	message: string;
 	status: string;
 	validation: ValidationResult;

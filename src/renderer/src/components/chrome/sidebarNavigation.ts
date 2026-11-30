@@ -32,10 +32,11 @@ import {
 } from "../../state/dialogSourceStateGuards.js";
 import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
 import { type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
+import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+import { clearTabDetailState } from "../browser/cleanup/browserCleanup.js";
 import {
 	activatingTabObjectPageState,
-	clearTabDetailState,
 	staleTabActivationObjectPageState,
 	tabShellObjectPageState,
 } from "./tabLifecycle.js";
@@ -45,7 +46,7 @@ const BUCKET_SELECTION_CHANGED_STATUS = "Bucket selection changed. Select the bu
 const POSITIONLESS_BUCKET_CONTEXT_MENU_INSET = 24;
 const CONNECTION_SELECTION_CHANGED_STATUS = "Connection selection changed. Select the connection again to open it.";
 
-export interface BucketSelectionOptions {
+interface BucketSelectionOptions {
 	/** Runs once the selection is known to apply, before the bucket's listing loads. */
 	onAccepted?: () => void;
 }
@@ -157,8 +158,13 @@ export async function chooseBucket(bucket: string, options?: BucketSelectionOpti
 	}
 }
 
-/** Opens the root of `bucket` on the active connection in a new tab and loads the listing. */
+/**
+ * Opens the root of `bucket` on the active connection in a new tab and loads
+ * the listing. The overlay navigation sheet is dismissed first: the new tab is
+ * what the user asked to see.
+ */
 export async function openBucketInNewTab(bucket: string): Promise<void> {
+	closeOverlayNavigation();
 	const source = connectionDialogSourceFromTab(getRendererActiveTab());
 	if (!source) {
 		return;
@@ -211,13 +217,9 @@ export function openBucketContextMenu(bucket: BucketSummary, event: MouseEvent):
 	}
 }
 
-export function isBucketNewTabAuxClick(event: { button: number }): boolean {
-	return event.button === 1;
-}
-
 /** A middle click on a bucket opens it in a new tab; other buttons are left to their default handling. */
 export function openBucketFromAuxClick(bucket: string, event: MouseEvent): void {
-	if (!isBucketNewTabAuxClick(event)) {
+	if (event.button !== 1) {
 		return;
 	}
 	void openBucketInNewTab(bucket);

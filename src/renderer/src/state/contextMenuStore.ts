@@ -31,7 +31,7 @@ export interface ContextMenusState {
 	workspaceContextMenu?: WorkspaceContextMenuState;
 }
 
-export const INITIAL_CONTEXT_MENUS_STATE: ContextMenusState = {};
+const INITIAL_CONTEXT_MENUS_STATE: ContextMenusState = {};
 
 export const contextMenuStore = sessionStore(INITIAL_CONTEXT_MENUS_STATE, (store) => ({
 	showContextMenu(menu: ContextMenuState): void {
@@ -140,12 +140,4 @@ export function isBucketContextMenuOpen(): boolean {
 
 export function useBucketContextMenuOpen(): boolean {
 	return useSelector(contextMenuStore, (state) => Boolean(state.bucketContextMenu));
-}
-
-export function useWorkspaceContextMenu(): WorkspaceContextMenuState | undefined {
-	return useSelector(contextMenuStore, (state) => state.workspaceContextMenu);
-}
-
-export function useWorkspaceContextMenuOpen(): boolean {
-	return useSelector(contextMenuStore, (state) => Boolean(state.workspaceContextMenu));
 }

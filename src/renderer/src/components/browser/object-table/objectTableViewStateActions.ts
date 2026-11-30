@@ -60,16 +60,3 @@ export function objectTableSortActionPlan({
 	}
 	return { kind: "update-view-state", sort: { ...sort, complete: pageFullyLoaded } };
 }
-
-// TRANSITIONAL(untangle): remove with app/controller
-export interface ObjectTableViewStateActions {
-	requestSort: (column: ObjectTableSortColumn) => Promise<void>;
-	updateFilterText: (filterText: string) => Promise<void>;
-}
-
-const objectTableViewStateActions: ObjectTableViewStateActions = { requestSort, updateFilterText };
-
-// TRANSITIONAL(untangle): remove with app/controller
-export function createObjectTableViewStateActions(_options: object): ObjectTableViewStateActions {
-	return objectTableViewStateActions;
-}

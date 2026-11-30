@@ -41,9 +41,9 @@ export type SelectionContextMenuItem = SelectionContextMenuItemState &
 		| { id: "presign"; objectKey: string }
 	);
 
-export type SelectionContextMenuSection = readonly SelectionContextMenuItem[];
+type SelectionContextMenuSection = readonly SelectionContextMenuItem[];
 
-export interface SelectionContextMenuModel {
+interface SelectionContextMenuModel {
 	sections: readonly SelectionContextMenuSection[];
 	singleObject?: ObjectRow;
 }

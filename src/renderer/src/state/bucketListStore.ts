@@ -10,18 +10,18 @@ export interface BucketListNotice {
 	title?: string;
 }
 
-export interface BucketListState {
+interface BucketListState {
 	bucketListNotice?: BucketListNotice;
 	buckets: BucketSummary[];
 }
 
-export type BucketArrayUpdater = BucketSummary[] | ((current: BucketSummary[]) => BucketSummary[]);
-export type BucketListNoticeUpdater =
+type BucketArrayUpdater = BucketSummary[] | ((current: BucketSummary[]) => BucketSummary[]);
+type BucketListNoticeUpdater =
 	| BucketListNotice
 	| undefined
 	| ((current: BucketListNotice | undefined) => BucketListNotice | undefined);
 
-export const INITIAL_BUCKET_LIST_STATE: BucketListState = {
+const INITIAL_BUCKET_LIST_STATE: BucketListState = {
 	buckets: [],
 };
 
@@ -53,10 +53,6 @@ export function setBucketListNotice(update: BucketListNoticeUpdater): void {
 
 export function setBuckets(update: BucketArrayUpdater): void {
 	bucketListStore.actions.setBuckets(update);
-}
-
-export function useBucketListState(): BucketListState {
-	return useSelector(bucketListStore);
 }
 
 export function useBucketListNotice(): BucketListNotice | undefined {

@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
-import { APP_SIDEBAR_OVERLAY_QUERY } from "../../components/app/useResponsiveAppSidebar.js";
+import { APP_SIDEBAR_OVERLAY_QUERY } from "../../components/app/AppShell.js";
 import {
 	connectionId,
 	installAppTestHooks,

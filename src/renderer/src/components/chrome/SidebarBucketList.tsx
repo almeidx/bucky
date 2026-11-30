@@ -2,6 +2,7 @@ import { CircleCheck, CircleHelp, CircleX, Folder } from "lucide-react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { cn } from "../../lib/utils.js";
+import { closeOverlayNavigation } from "../../state/overlayNavigationStore.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
 import { BucketDropdownMenu } from "../menus/BucketDropdownMenu.js";
 import {
@@ -13,19 +14,12 @@ import {
 } from "../ui/sidebar.js";
 import { Spinner } from "../ui/spinner.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
-import {
-	chooseBucket,
-	isBucketNewTabAuxClick,
-	openBucketContextMenu,
-	openBucketFromAuxClick,
-} from "./sidebarNavigation.js";
+import { chooseBucket, openBucketContextMenu, openBucketFromAuxClick } from "./sidebarNavigation.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 
 interface SidebarBucketListProps {
 	announceStatus?: boolean;
 	buckets: BucketSummary[];
-	/** Closes the navigation sheet the list is shown in, when it is shown in one. */
-	closeOverlay?: () => void;
 	loading: boolean;
 	onBucketFocus: (name: string) => void;
 	rows: SidebarBucketRowModel[];
@@ -34,14 +28,13 @@ interface SidebarBucketListProps {
 export function SidebarBucketList({
 	announceStatus = false,
 	buckets,
-	closeOverlay,
 	loading,
 	onBucketFocus,
 	rows,
 }: SidebarBucketListProps): ReactElement {
 	function openBucket(bucket: SidebarBucketRowModel): void {
 		if (!bucket.opening) {
-			void chooseBucket(bucket.name, closeOverlay ? { onAccepted: closeOverlay } : undefined);
+			void chooseBucket(bucket.name, { onAccepted: closeOverlayNavigation });
 		}
 	}
 
@@ -83,12 +76,7 @@ export function SidebarBucketList({
 									className="pr-14!"
 									data-bucket-name={bucket.name}
 									isActive={bucket.active || menuOpen}
-									onAuxClick={(event) => {
-										openBucketFromAuxClick(bucket.name, event);
-										if (isBucketNewTabAuxClick(event)) {
-											closeOverlay?.();
-										}
-									}}
+									onAuxClick={(event) => openBucketFromAuxClick(bucket.name, event)}
 									onClick={() => openBucket(bucket)}
 									onContextMenu={(event) => openBucketContextMenu(sourceBucket, event)}
 									onFocus={() => onBucketFocus(bucket.name)}
