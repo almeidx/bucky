@@ -849,28 +849,5 @@ describe("S3Adapter copy", () => {
 			expect(sentInput(0)).not.toHaveProperty("TaggingDirective");
 			expect(fallback).toHaveBeenCalledOnce();
 		});
-
-		it("rethrows tag-copy rejection without a request header when no fallback is configured", async () => {
-			const { S3Client } = await import("@aws-sdk/client-s3");
-			const { sendCopyObjectWithTaggingFallback } = await import("./s3CopyFallback.js");
-			const unsupported = notImplementedError("TaggingDirective is not supported");
-			awsMock.send.mockRejectedValueOnce(unsupported);
-
-			await expect(
-				sendCopyObjectWithTaggingFallback({
-					client: new S3Client({}),
-					input: {
-						Bucket: "bucket",
-						Key: "api/meta2.json",
-						CopySource: "bucket/api/meta.json",
-						MetadataDirective: "COPY",
-					},
-					runSdk: async (fn) => fn(),
-				}),
-			).rejects.toBe(unsupported);
-
-			expect(awsMock.send).toHaveBeenCalledOnce();
-			expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
-		});
 	});
 });

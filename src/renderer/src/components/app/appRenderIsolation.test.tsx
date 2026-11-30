@@ -30,7 +30,7 @@ interface RenderCounts {
 	sidebar: number;
 	statusBar: number;
 	statusWarnings: number;
-	topBar: number;
+	toolbar: number;
 	transferDrawer: number;
 	workspace: number;
 }
@@ -43,7 +43,7 @@ const counts = vi.hoisted(() => ({
 	sidebar: 0,
 	statusBar: 0,
 	statusWarnings: 0,
-	topBar: 0,
+	toolbar: 0,
 	transferDrawer: 0,
 	workspace: 0,
 }));
@@ -57,12 +57,12 @@ vi.mock("../workspace/Workspace.js", async (importOriginal) => {
 		},
 	};
 });
-vi.mock("../workspace/WorkspaceTopBarSection.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../workspace/WorkspaceTopBarSection.js")>();
+vi.mock("../chrome/WorkspaceToolbar.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../chrome/WorkspaceToolbar.js")>();
 	return {
-		WorkspaceTopBarSection: () => {
-			counts.topBar += 1;
-			return actual.WorkspaceTopBarSection();
+		WorkspaceToolbar: () => {
+			counts.toolbar += 1;
+			return actual.WorkspaceToolbar();
 		},
 	};
 });
@@ -149,7 +149,7 @@ const noRenders: RenderCounts = {
 	sidebar: 0,
 	statusBar: 0,
 	statusWarnings: 0,
-	topBar: 0,
+	toolbar: 0,
 	transferDrawer: 0,
 	workspace: 0,
 };
@@ -179,7 +179,7 @@ describe("app render isolation", () => {
 
 	it("re-renders only the toolbar and status bar for a page list request", async () => {
 		expect(await measure(() => setPageListRequest({ requestId: "list-1", kind: "refresh", canceling: false }))).toEqual(
-			{ ...noRenders, statusBar: 1, topBar: 1 },
+			{ ...noRenders, statusBar: 1, toolbar: 1 },
 		);
 	});
 
@@ -211,7 +211,7 @@ describe("app render isolation", () => {
 			inspectorPanel: 1,
 			sidebar: 1,
 			statusBar: 1,
-			topBar: 1,
+			toolbar: 1,
 		});
 	});
 
@@ -264,7 +264,7 @@ describe("app render isolation", () => {
 			sidebar: 1,
 			statusBar: 1,
 			statusWarnings: 1,
-			topBar: 1,
+			toolbar: 1,
 			transferDrawer: 1,
 			workspace: 1,
 		});

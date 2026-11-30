@@ -121,10 +121,8 @@ export async function rewriteMetadata(
 		},
 		abortSignal: input.abortSignal,
 		runSdk: replacement.runSdk,
-		onUnsupportedTaggingDirective: capabilities.copyObjectTaggingFallback
-			? async () => {
-					await clientSideCopyObject(clients, selfCopy, { ...replacement, preserveSourceHeaders: false });
-				}
-			: undefined,
+		onUnsupportedTaggingDirective: async () => {
+			await clientSideCopyObject(clients, selfCopy, { ...replacement, preserveSourceHeaders: false });
+		},
 	});
 }

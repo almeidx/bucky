@@ -3,7 +3,7 @@ import { vi } from "vitest";
 import type { OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueueRuntime } from "./operationQueueRuntime.js";
-import { connectionId, drainReadable, makeLogger } from "./operationQueueTestUtils.js";
+import { connectionId, drainReadable, makeQueueOptions } from "./operationQueueTestUtils.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 
 type UploadAdapter = Pick<S3Adapter, "headObject" | "putObject">;
@@ -39,7 +39,7 @@ export function makeTransfer(key: string): TransferItem {
 
 /** A real runtime whose transfer-controller registration can be observed. */
 export function makeRuntime(adapter: UploadAdapter = makeAdapter()): OperationQueueRuntime {
-	const runtime = new OperationQueueRuntime({ adapter: adapter as S3Adapter, logger: makeLogger() });
+	const runtime = new OperationQueueRuntime(makeQueueOptions(adapter as S3Adapter));
 	vi.spyOn(runtime, "setAbortController");
 	vi.spyOn(runtime, "deleteAbortController");
 	return runtime;

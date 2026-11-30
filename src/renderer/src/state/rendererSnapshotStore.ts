@@ -1,15 +1,10 @@
 import { useSelector } from "@tanstack/react-store";
 import type { AppState, BrowseTabState, ConnectionMetadata, RendererSnapshot, TabId } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update, withField } from "./appSession.js";
 
 interface RendererSnapshotState {
 	snapshot?: RendererSnapshot;
 }
-
-type RendererSnapshotUpdater =
-	| RendererSnapshot
-	| undefined
-	| ((current: RendererSnapshot | undefined) => RendererSnapshot | undefined);
 
 export const INITIAL_RENDERER_SNAPSHOT_STATE: RendererSnapshotState = {};
 
@@ -17,14 +12,8 @@ export const rendererSnapshotStore = sessionStore(INITIAL_RENDERER_SNAPSHOT_STAT
 	resetRendererSnapshot(): void {
 		store.setState(() => INITIAL_RENDERER_SNAPSHOT_STATE);
 	},
-	setRendererSnapshot(update: RendererSnapshotUpdater): void {
-		store.setState((state) => {
-			const snapshot = typeof update === "function" ? update(state.snapshot) : update;
-			if (snapshot === state.snapshot) {
-				return state;
-			}
-			return snapshot === undefined ? INITIAL_RENDERER_SNAPSHOT_STATE : { snapshot };
-		});
+	setRendererSnapshot(update: Update<RendererSnapshot | undefined>): void {
+		store.setState((state) => withField(state, "snapshot", update));
 	},
 }));
 
@@ -32,7 +21,7 @@ export function resetRendererSnapshot(): void {
 	rendererSnapshotStore.actions.resetRendererSnapshot();
 }
 
-export function setRendererSnapshot(update: RendererSnapshotUpdater): void {
+export function setRendererSnapshot(update: Update<RendererSnapshot | undefined>): void {
 	rendererSnapshotStore.actions.setRendererSnapshot(update);
 }
 
@@ -88,10 +77,6 @@ export function getRendererSnapshot(): RendererSnapshot | undefined {
 
 export function getRendererActiveTab(): BrowseTabState | undefined {
 	return activeTabFromSnapshot(rendererSnapshotStore.state.snapshot);
-}
-
-export function useRendererSnapshot(): RendererSnapshot | undefined {
-	return useSelector(rendererSnapshotStore, (state) => state.snapshot);
 }
 
 const EMPTY_RENDERER_CONNECTIONS: RendererSnapshot["config"]["connections"] = [];
@@ -199,10 +184,6 @@ export function useRendererLayout(): RendererSnapshot["state"]["layout"] | undef
 
 export function getRendererRowSoftCeiling(): RendererSnapshot["config"]["rowSoftCeiling"] | undefined {
 	return rendererSnapshotStore.state.snapshot?.config.rowSoftCeiling;
-}
-
-export function useRendererRowSoftCeiling(): RendererSnapshot["config"]["rowSoftCeiling"] | undefined {
-	return useSelector(rendererSnapshotStore, (state) => state.snapshot?.config.rowSoftCeiling);
 }
 
 export function useRendererInspectorOpen(): boolean {

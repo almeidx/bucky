@@ -5,25 +5,17 @@ export async function sendCopyObjectWithTaggingFallback(input: {
 	input: CopyObjectCommandInput;
 	abortSignal?: AbortSignal;
 	runSdk: <T>(fn: () => Promise<T>) => Promise<T>;
-	onUnsupportedTaggingDirective?: () => Promise<void>;
+	onUnsupportedTaggingDirective: () => Promise<void>;
 }): Promise<void> {
 	try {
 		await input.runSdk(() => input.client.send(new CopyObjectCommand(input.input), { abortSignal: input.abortSignal }));
 	} catch (error) {
 		const taggingDirectiveUnsupported = isUnsupportedCopyTaggingDirectiveError(error);
-		if (
-			taggingDirectiveUnsupported &&
-			input.onUnsupportedTaggingDirective &&
-			shouldStreamCopyAfterTaggingDirectiveError(error)
-		) {
+		if (taggingDirectiveUnsupported && shouldStreamCopyAfterTaggingDirectiveError(error)) {
 			await input.onUnsupportedTaggingDirective();
 			return;
 		}
-		if (
-			!taggingDirectiveUnsupported &&
-			input.onUnsupportedTaggingDirective &&
-			isUnsupportedServerSideCopyError(error)
-		) {
+		if (!taggingDirectiveUnsupported && isUnsupportedServerSideCopyError(error)) {
 			await input.onUnsupportedTaggingDirective();
 			return;
 		}
@@ -31,11 +23,8 @@ export async function sendCopyObjectWithTaggingFallback(input: {
 			throw error;
 		}
 		if (!input.input.TaggingDirective) {
-			if (input.onUnsupportedTaggingDirective) {
-				await input.onUnsupportedTaggingDirective();
-				return;
-			}
-			throw error;
+			await input.onUnsupportedTaggingDirective();
+			return;
 		}
 		const retryInput: CopyObjectCommandInput = { ...input.input };
 		delete retryInput.TaggingDirective;
@@ -45,10 +34,9 @@ export async function sendCopyObjectWithTaggingFallback(input: {
 			);
 		} catch (retryError) {
 			if (
-				input.onUnsupportedTaggingDirective &&
-				(isUnsupportedCopyTaggingDirectiveError(retryError) ||
-					isUnsupportedServerSideCopyError(retryError) ||
-					isUnsupportedProviderOperationError(retryError))
+				isUnsupportedCopyTaggingDirectiveError(retryError) ||
+				isUnsupportedServerSideCopyError(retryError) ||
+				isUnsupportedProviderOperationError(retryError)
 			) {
 				await input.onUnsupportedTaggingDirective();
 				return;

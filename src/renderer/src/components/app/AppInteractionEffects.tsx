@@ -5,7 +5,6 @@ import {
 	type CommandId,
 	COMMANDS,
 	type KeyBinding,
-	type NativeMenuCommand,
 } from "../../../../shared/commands.js";
 import type { ObjectRow } from "../../../../shared/types.js";
 import { buckyApi } from "../../app/buckyApi.js";
@@ -34,6 +33,7 @@ import { isObjectPreviewOpen, useObjectPreviewOpen } from "../../state/objectDet
 import { getRendererLayout, useRendererDiagnosticsOpen } from "../../state/rendererSnapshotStore.js";
 import { isPreviewRequestOpen, usePreviewRequest } from "../../state/requestLifecycleStore.js";
 import { navigateFromMouseButton, suppressNativeHistoryNavigation } from "../browser/navigation/browserNavigation.js";
+import { isPreviewOverlayOpen } from "../browser/preview/objectPreview.js";
 import { currentKeyboardRowIndex } from "../browser/selection/objectSelection.js";
 import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
 
@@ -89,7 +89,6 @@ export function hasOpenAppTransientSurfaceElement(root: ParentNode | null): bool
 	return Boolean(root?.querySelector(OPEN_TRANSIENT_SURFACE_SELECTOR));
 }
 
-/** The store-tracked surfaces, subscribed: the caller re-renders when one opens or closes. */
 function useAppTransientSurfaceState(): AppTransientSurfaceState {
 	const bucketContextMenuOpen = useBucketContextMenuOpen();
 	const contextMenuOpen = useContextMenuOpen();
@@ -108,7 +107,6 @@ function useAppTransientSurfaceState(): AppTransientSurfaceState {
 	};
 }
 
-/** Whether any transient surface is open right now, in the stores or in the document. */
 function isAnyAppTransientSurfaceOpen(): boolean {
 	return (
 		isAppTransientSurfaceOpen({
@@ -136,7 +134,6 @@ interface WindowKeyPress {
 	context: CommandContext;
 	event: KeyPress;
 	keyboardRowIndex?: number;
-	/** Focus is inside the object workspace. */
 	objectScopeFocused: boolean;
 	tableHasKeyboardFocus: boolean;
 	transientSurfaceOpen: boolean;
@@ -202,7 +199,6 @@ function isAliasPress(event: KeyPress): boolean {
 	);
 }
 
-/** Decides which commands a keydown on the window runs and whether it swallows the browser default. */
 export function resolveWindowShortcut(press: WindowKeyPress): WindowShortcutPlan {
 	const { context, event } = press;
 	if (press.transientSurfaceOpen) {
@@ -276,10 +272,6 @@ export function isTableKeyboardFocus(activeElement: Element | null, tableElement
 	return Boolean(activeElement && tableElement?.contains(activeElement));
 }
 
-/**
- * Registers the keys the renderer answers itself: Ctrl/Cmd+K for the palette
- * and every command whose key binding has a window scope.
- */
 function useWindowShortcuts(context: CommandContext, transientSurfaceOpen: boolean): void {
 	const { visibleRows } = useBrowserViewModel();
 	const root = typeof document === "undefined" ? null : document;
@@ -310,9 +302,7 @@ function useWindowShortcuts(context: CommandContext, transientSurfaceOpen: boole
 				// Kept as found: only this listener also counts a preview overlay
 				// element that is in the document without being marked open.
 				transientSurfaceOpen:
-					transientSurfaceOpen ||
-					Boolean(document.querySelector("[data-preview-overlay]")) ||
-					hasOpenAppTransientSurfaceElement(document),
+					transientSurfaceOpen || isPreviewOverlayOpen() || hasOpenAppTransientSurfaceElement(document),
 				visibleRows,
 			});
 			if (plan.preventDefault) {
@@ -340,7 +330,6 @@ export function nativeMenuFacts(
 	});
 }
 
-/** Pushes the command facts to the main process after every render and focus change that alters them. */
 function useNativeMenuFacts(context: CommandContext, transientSurfaceOpen: boolean): void {
 	const latest = { context, transientSurfaceOpen };
 	const latestRef = useRef(latest);
@@ -384,8 +373,7 @@ function useNativeMenuFacts(context: CommandContext, transientSurfaceOpen: boole
 	}, [syncFacts]);
 }
 
-/** Runs a command the native menu sent, unless a transient surface has taken the keyboard since. */
-export async function runNativeMenuCommand(command: NativeMenuCommand): Promise<void> {
+export async function runNativeMenuCommand(command: CommandId): Promise<void> {
 	if (!isAnyAppTransientSurfaceOpen()) {
 		await runCommand(command);
 	}

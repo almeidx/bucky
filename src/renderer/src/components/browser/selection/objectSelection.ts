@@ -19,10 +19,11 @@ import {
 } from "../../../state/objectListFocusStore.js";
 import { getObjectPageRows } from "../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { clearInspectorDetails, isPreviewOverlayOpen } from "../cleanup/browserCleanup.js";
+import { clearInspectorDetails } from "../cleanup/browserCleanup.js";
 import { loadInspector } from "../details/objectDetails.js";
 import { openRow } from "../navigation/browserNavigation.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
+import { isPreviewOverlayOpen } from "../preview/objectPreview.js";
 import { getVisibleObjectRows } from "../shell/useBrowserViewModel.js";
 import { updateViewState } from "../view-state/viewState.js";
 import {
@@ -99,7 +100,6 @@ export async function clearSelectedRows(): Promise<void> {
 	}
 }
 
-/** Selects from a row click: Shift extends from the anchor, Ctrl/Cmd toggles the row, a plain click replaces. */
 export async function selectRow(
 	row: ObjectRow,
 	index: number,
@@ -135,7 +135,6 @@ export async function selectAllLoaded(): Promise<void> {
 	await applySelectedRows(visibleRows);
 }
 
-/** Opens the selection menu for a right-clicked row. */
 export async function openRowContextMenu(
 	row: ObjectRow,
 	event: { clientX: number; clientY: number; preventDefault: () => void; stopPropagation: () => void },
@@ -145,10 +144,6 @@ export async function openRowContextMenu(
 	await openContextMenuForRow(row, event.clientX || 24, event.clientY || 24, row.id);
 }
 
-/**
- * Opens the selection menu at a point. A row outside the selection becomes the
- * selection first; a row inside it opens the menu for the whole selection.
- */
 async function openContextMenuForRow(row: ObjectRow, x: number, y: number, triggerId?: string): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab) {
@@ -179,7 +174,6 @@ async function openContextMenuForRow(row: ObjectRow, x: number, y: number, trigg
 	});
 }
 
-/** Index in the visible rows of the row keyboard commands act on. */
 export function currentKeyboardRowIndex(tab: BrowseTabState): number | undefined {
 	return keyboardRowIndex({
 		focusedRowId: getFocusedRowId(),
@@ -208,7 +202,6 @@ export async function handleTableKeyDown(event: {
 			event.key === "PageDown" || event.key === "PageUp"
 				? objectSelectionKeyboardPageSize()
 				: DEFAULT_OBJECT_SELECTION_PAGE_SIZE,
-		previewOverlayOpen: false,
 		rows: getObjectPageRows(),
 		selectionAnchorRowId: getSelectionAnchorRowId(),
 		shiftKey: event.shiftKey,
@@ -355,7 +348,6 @@ function persistSelectedRowIds(
 	return mutation;
 }
 
-/** A single selected object shows its details; anything else leaves the inspector and preview empty. */
 function applySelectionEffects(rowIds: string[], rows: ObjectRow[]): void {
 	const selectedRows = objectRowsForIds(rows, rowIds);
 	const singleSelection = selectedRows.length === 1 ? selectedRows[0] : undefined;

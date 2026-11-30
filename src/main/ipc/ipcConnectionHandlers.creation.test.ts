@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CONNECTION_CREATION_ROLLBACK_FAILED_ERROR, PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { RendererSnapshot } from "../../shared/types.js";
-import { ConfigStore } from "../config/configStore.js";
-import { createConnectionInput, useTempConfigDir } from "../config/configStoreTestHarness.js";
+import { createConnectionInput, openConfigStore, useTempConfigDir } from "../config/configStoreTestHarness.js";
 import { SecretStore } from "../security/secretStore.js";
 import { makeSafeStorage } from "../security/secretStoreTestHarness.js";
 import { makeIpcConnectionInputHarness } from "./ipcConnectionHandlersTestHarness.js";
@@ -17,7 +16,7 @@ describe.each(["manual", "import"] as const)("%s connection creation persistence
 	beforeEach(resetIpcTestHarnessMocks);
 
 	async function setup() {
-		const configStore = new ConfigStore(temp.paths);
+		const configStore = openConfigStore(temp.paths);
 		await configStore.load();
 		const safeStorage = makeSafeStorage();
 		const secretStore = new SecretStore(configStore, { safeStorage });
@@ -60,14 +59,14 @@ describe.each(["manual", "import"] as const)("%s connection creation persistence
 			const upsert = vi.spyOn(configStore, "upsertConnection");
 
 			await expect(create()).rejects.toThrow(PLAINTEXT_CONSENT_REQUIRED_ERROR);
-			expect((await new ConfigStore(temp.paths).load()).connections).toHaveLength(0);
+			expect((await openConfigStore(temp.paths).load()).connections).toHaveLength(0);
 			expect(configStore.snapshot.connections).toHaveLength(0);
 			expect(context.broadcast).not.toHaveBeenCalled();
 			expect(s3.invalidateClientCache).not.toHaveBeenCalled();
 			const failedId = (await upsert.mock.results[0]!.value).id;
 
 			await create(true);
-			const restored = new ConfigStore(temp.paths);
+			const restored = openConfigStore(temp.paths);
 			const retried = await restored.load();
 			expect(retried.connections).toHaveLength(1);
 			const connection = retried.connections[0]!;
@@ -90,13 +89,13 @@ describe.each(["manual", "import"] as const)("%s connection creation persistence
 
 		await expect(create()).rejects.toBe(saveError);
 
-		const restored = new ConfigStore(temp.paths);
+		const restored = openConfigStore(temp.paths);
 		expect((await restored.load()).connections).toEqual([storedExisting]);
 		expect(configStore.snapshot.connections).toEqual([storedExisting]);
 		expect(context.broadcast).not.toHaveBeenCalled();
 		expect(s3.invalidateClientCache).not.toHaveBeenCalled();
 		await create();
-		expect((await new ConfigStore(temp.paths).load()).connections).toHaveLength(2);
+		expect((await openConfigStore(temp.paths).load()).connections).toHaveLength(2);
 	});
 
 	it.each(["consent", "persistence"])(
@@ -127,7 +126,7 @@ describe.each(["manual", "import"] as const)("%s connection creation persistence
 			expect(remove).toHaveBeenCalledOnce();
 			// removeConnection has already changed memory, but its disk write failed.
 			expect(configStore.snapshot.connections).toHaveLength(0);
-			const persisted = (await new ConfigStore(temp.paths).load()).connections;
+			const persisted = (await openConfigStore(temp.paths).load()).connections;
 			expect(persisted).toHaveLength(1);
 			expect(persisted[0]!.id).toBe(remove.mock.calls[0]![0]);
 			expect(persisted[0]!.safeStorageSecret).toBeUndefined();
@@ -144,7 +143,7 @@ describe.each(["manual", "import"] as const)("%s connection creation persistence
 		}
 		const remove = vi.spyOn(configStore, "removeConnection");
 		const result = (await create(storage === "plaintext")) as RendererSnapshot;
-		const restored = new ConfigStore(temp.paths);
+		const restored = openConfigStore(temp.paths);
 		const persisted = (await restored.load()).connections;
 		expect(persisted).toHaveLength(1);
 		expect(persisted[0]).toMatchObject({
@@ -176,7 +175,7 @@ describe.each(["manual", "import"] as const)("%s connection creation persistence
 
 			await expect(create()).rejects.toBe(error);
 
-			const restored = new ConfigStore(temp.paths);
+			const restored = openConfigStore(temp.paths);
 			const persisted = (await restored.load()).connections;
 			expect(persisted).toHaveLength(1);
 			await expect(new SecretStore(restored, { safeStorage }).loadSecret(persisted[0]!)).resolves.toEqual(input.secret);

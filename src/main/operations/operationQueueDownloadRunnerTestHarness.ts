@@ -2,10 +2,11 @@
 import { vi } from "vitest";
 import type { DownloadRequest, OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
+import { DownloadDirectory } from "./operationQueueDownloadDirectory.js";
 import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
 import type { DownloadTransferContext } from "./operationQueueHistory.js";
 import { OperationQueueRuntime } from "./operationQueueRuntime.js";
-import { connectionId, makeLogger } from "./operationQueueTestUtils.js";
+import { connectionId, makeQueueOptions } from "./operationQueueTestUtils.js";
 
 export function makeContext(
 	destinationRoot: string,
@@ -24,6 +25,7 @@ export function makeContext(
 		},
 		destinationRoot,
 		stripPrefix: "",
+		directory: overrides.destinationKind === "file" ? undefined : new DownloadDirectory(destinationRoot),
 	};
 }
 
@@ -48,21 +50,15 @@ export function makeRuntime(input: {
 	partialRegistry?: DownloadPartialRegistry;
 }): OperationQueueRuntime {
 	const client = { send: input.send } as Awaited<ReturnType<S3Adapter["bundle"]>>["client"];
-	const runtime = new OperationQueueRuntime({
-		adapter: {
-			bundle: vi.fn(async () => ({ client }) as Awaited<ReturnType<S3Adapter["bundle"]>>),
-		} as unknown as S3Adapter,
-		logger: makeLogger(),
-		partialRegistry: input.partialRegistry ?? makePartialRegistry(),
-	});
+	const runtime = new OperationQueueRuntime(
+		makeQueueOptions(
+			{ bundle: vi.fn(async () => ({ client }) as Awaited<ReturnType<S3Adapter["bundle"]>>) } as unknown as S3Adapter,
+			{
+				...(input.partialRegistry && { partialRegistry: input.partialRegistry }),
+			},
+		),
+	);
 	vi.spyOn(runtime, "setAbortController");
 	vi.spyOn(runtime, "deleteAbortController");
 	return runtime;
-}
-
-export function makePartialRegistry(): DownloadPartialRegistry {
-	return {
-		register: vi.fn(async () => undefined),
-		unregister: vi.fn(async () => undefined),
-	};
 }

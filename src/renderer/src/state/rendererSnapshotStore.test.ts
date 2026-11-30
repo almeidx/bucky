@@ -1,6 +1,14 @@
+/* @vitest-environment happy-dom */
+import { act, render, screen } from "@testing-library/react";
+import { createElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { RendererSnapshot } from "../../../shared/types.js";
 import { makeSnapshot, makeState } from "../test/appTestFixtures.js";
+import {
+	makeConnection,
+	makeSnapshot as makeConnectionSnapshot,
+	makeTab,
+} from "../test/connectionSnapshotTestFixtures.js";
 import { endAppSession } from "./appSession.js";
 import {
 	applyConfigSnapshot,
@@ -11,7 +19,20 @@ import {
 	applyVerboseLoggingSnapshot,
 	getRendererActiveTab,
 	getRendererSnapshot,
+	INITIAL_RENDERER_SNAPSHOT_STATE,
+	rendererSnapshotStore,
+	resetRendererSnapshot,
 	setRendererSnapshot,
+	useRendererActiveConnection,
+	useRendererActiveTab,
+	useRendererActiveTabId,
+	useRendererCapabilityWarnings,
+	useRendererConnections,
+	useRendererFirstRun,
+	useRendererImportAvailable,
+	useRendererInspectorOpen,
+	useRendererLayout,
+	useRendererTransferDrawerOpen,
 } from "./rendererSnapshotStore.js";
 
 function snapshotWithConfig(patch: Partial<RendererSnapshot["config"]>): RendererSnapshot {
@@ -160,3 +181,150 @@ describe("rendererSnapshotStore", () => {
 		});
 	});
 });
+
+const snapshotConnection = makeConnection();
+const snapshotTab = makeTab(snapshotConnection.id);
+const snapshot = makeConnectionSnapshot(snapshotConnection, snapshotTab);
+
+describe("rendererSnapshotStore state", () => {
+	it("preserves the current state object for no-op functional updates", () => {
+		setRendererSnapshot(snapshot);
+		const previous = rendererSnapshotStore.state;
+
+		setRendererSnapshot((current) => current);
+
+		expect(rendererSnapshotStore.state).toBe(previous);
+	});
+
+	it("updates and resets the renderer snapshot", () => {
+		setRendererSnapshot(snapshot);
+
+		expect(rendererSnapshotStore.state).toEqual({ snapshot });
+
+		resetRendererSnapshot();
+
+		expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
+	});
+
+	it("returns to the initial state when a functional update clears the snapshot", () => {
+		setRendererSnapshot(snapshot);
+
+		setRendererSnapshot(() => undefined);
+
+		expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
+	});
+});
+
+describe("rendererSnapshotStore selectors", () => {
+	it("returns stable chrome-action defaults before the renderer snapshot is ready", () => {
+		render(createElement(SnapshotSelectorProbe));
+
+		expect(readProbe()).toEqual({
+			activeConnectionName: null,
+			activeTabBucket: null,
+			activeTabId: null,
+			capabilityWarnings: [],
+			connectionCount: 0,
+			firstRun: false,
+			importAvailable: false,
+			inspectorOpen: false,
+			layout: undefined,
+			transferDrawerOpen: false,
+		});
+	});
+
+	it("selects chrome-action values from the renderer snapshot", () => {
+		setRendererSnapshot({
+			...snapshot,
+			capabilities: {
+				...snapshot.capabilities,
+				importAwsReadable: false,
+				importRcloneReadable: true,
+				warnings: ["Desktop integration fallback active."],
+			},
+			state: {
+				...snapshot.state,
+				layout: {
+					...snapshot.state.layout,
+					diagnosticsOpen: true,
+					inspectorOpen: false,
+					transferDrawerOpen: true,
+				},
+			},
+		});
+
+		render(createElement(SnapshotSelectorProbe));
+
+		expect(readProbe()).toEqual({
+			activeConnectionName: "AWS",
+			activeTabBucket: "demo-bucket",
+			activeTabId: snapshotTab.id,
+			capabilityWarnings: ["Desktop integration fallback active."],
+			connectionCount: 1,
+			firstRun: false,
+			importAvailable: true,
+			inspectorOpen: false,
+			layout: {
+				diagnosticsOpen: true,
+				inspectorOpen: false,
+				transferDrawerOpen: true,
+			},
+			transferDrawerOpen: true,
+		});
+	});
+
+	it("reports first run only once an empty snapshot has an unbound active tab", () => {
+		const emptyConfig = { ...snapshot.config, connections: [] };
+		setRendererSnapshot({ ...snapshot, config: emptyConfig });
+
+		render(createElement(SnapshotSelectorProbe));
+
+		expect((readProbe() as { firstRun: boolean }).firstRun).toBe(false);
+
+		act(() =>
+			setRendererSnapshot({
+				...snapshot,
+				config: emptyConfig,
+				state: {
+					...snapshot.state,
+					tabs: [{ ...snapshotTab, bucket: undefined, connectionId: undefined }],
+				},
+			}),
+		);
+
+		expect((readProbe() as { firstRun: boolean }).firstRun).toBe(true);
+	});
+});
+
+function SnapshotSelectorProbe(): ReactElement {
+	const activeConnection = useRendererActiveConnection();
+	const activeTab = useRendererActiveTab();
+	const activeTabId = useRendererActiveTabId();
+	const capabilityWarnings = useRendererCapabilityWarnings();
+	const connections = useRendererConnections();
+	const firstRun = useRendererFirstRun();
+	const importAvailable = useRendererImportAvailable();
+	const inspectorOpen = useRendererInspectorOpen();
+	const layout = useRendererLayout();
+	const transferDrawerOpen = useRendererTransferDrawerOpen();
+	return createElement(
+		"output",
+		{ "data-testid": "snapshot-selectors" },
+		JSON.stringify({
+			activeConnectionName: activeConnection?.displayName ?? null,
+			activeTabBucket: activeTab?.bucket ?? null,
+			activeTabId: activeTabId ?? null,
+			capabilityWarnings,
+			connectionCount: connections.length,
+			firstRun,
+			importAvailable,
+			inspectorOpen,
+			layout,
+			transferDrawerOpen,
+		}),
+	);
+}
+
+function readProbe(): unknown {
+	return JSON.parse(screen.getByTestId("snapshot-selectors").textContent ?? "{}");
+}

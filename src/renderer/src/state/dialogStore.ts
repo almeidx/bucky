@@ -1,14 +1,14 @@
 import { useSelector } from "@tanstack/react-store";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update } from "./appSession.js";
 import { type ConnectionSelectionSource, isActiveDialogSource } from "./dialogSources.js";
-import type { DialogState, DialogStateUpdater } from "./dialogState.js";
+import type { DialogState } from "./dialogState.js";
 import { setObjectPage } from "./objectPageStore.js";
 import { getRendererActiveTab } from "./rendererSnapshotStore.js";
 
-export const INITIAL_DIALOG_STATE: DialogState = { kind: "none" };
+const INITIAL_DIALOG_STATE: DialogState = { kind: "none" };
 
 export const dialogStore = sessionStore(INITIAL_DIALOG_STATE as DialogState, (store) => ({
-	setDialog(update: DialogStateUpdater): void {
+	setDialog(update: Update<DialogState>): void {
 		store.setState((current) => (typeof update === "function" ? update(current) : update));
 	},
 	resetDialog(): void {
@@ -16,7 +16,7 @@ export const dialogStore = sessionStore(INITIAL_DIALOG_STATE as DialogState, (st
 	},
 }));
 
-export function setDialog(update: DialogStateUpdater): void {
+export function setDialog(update: Update<DialogState>): void {
 	dialogStore.actions.setDialog(update);
 }
 
@@ -47,11 +47,6 @@ export function closeStaleDialog(isSubmittedDialog: (current: DialogState) => bo
 	setObjectPage((current) => ({ ...current, status: staleStatus }));
 }
 
-/**
- * Checks, before or after a step of a dialog's submission, that the active
- * tab is still at the dialog's `source`. When it is not, the submission ends
- * through `closeStaleDialog` and this returns true.
- */
 export function closeDialogIfSourceInactive(
 	source: ConnectionSelectionSource,
 	isSubmittedDialog: (current: DialogState) => boolean,

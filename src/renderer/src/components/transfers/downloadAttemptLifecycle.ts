@@ -10,6 +10,10 @@ import {
 let nextDownloadAttemptId = 1;
 
 export const DOWNLOAD_START_BUTTON_ID = "download-start";
+export const DESTINATION_PICKER_BUTTON_IDS: Record<"directory" | "file", string> = {
+	directory: "download-browse-directory",
+	file: "download-save-as-file",
+};
 
 export function beginDownloadAttempt(phase: DownloadAttemptPhase): DownloadAttemptState | undefined {
 	if (getDownloadAttempt()) {
@@ -43,6 +47,9 @@ export function downloadAttemptStatus(phase: DownloadAttemptPhase): string {
 	}
 }
 
+// The dialog disables its buttons for the length of an attempt, and a disabled
+// button cannot keep focus, so the one that started the attempt is focused
+// again once React has re-enabled it; the timeout runs after that render.
 export function restoreDownloadAttemptFocus(elementId: string): void {
 	globalThis.setTimeout(() => {
 		globalThis.document?.getElementById(elementId)?.focus({ preventScroll: true });

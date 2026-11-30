@@ -45,23 +45,6 @@ export function buildInspectorSelectionModel({
 	return { kind: "selection" };
 }
 
-export function matchingInspectorDetails(
-	activeTab: { bucket?: string; connectionId?: ConnectionId } | undefined,
-	selectedRows: ObjectRow[],
-	details: HeadObjectDetails | undefined,
-	request?: ObjectDetailsRequestState,
-): HeadObjectDetails | undefined {
-	const selectedRow = selectedRows.length === 1 ? selectedRows[0] : undefined;
-	return selectedRow &&
-		selectedRow.type !== "prefix" &&
-		!requestMatchesSelection(request, activeTab?.connectionId, activeTab?.bucket, selectedRow) &&
-		details &&
-		details.bucket === activeTab?.bucket &&
-		details.key === selectedRow.key
-		? details
-		: undefined;
-}
-
 function requestMatchesSelection(
 	request: ObjectDetailsRequestState | undefined,
 	connectionId: ConnectionId | undefined,

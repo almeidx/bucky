@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
+import { buildPreviewOverlayBodyModel } from "./previewOverlayModel.js";
 import { previewResult } from "./previewOverlayModelTestFixtures.js";
 
 describe("previewOverlayBodyModel", () => {
@@ -26,8 +26,6 @@ describe("previewOverlayBodyModel", () => {
 			text: "hello",
 		});
 		expect(buildPreviewOverlayBodyModel(previewResult({ kind: "unsupported", text: undefined }))).toEqual({
-			downloadAriaLabel: "Download object",
-			downloadLabel: "Download",
 			kind: "message",
 			message: "Preview unavailable.",
 		});

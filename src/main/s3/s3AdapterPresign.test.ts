@@ -138,4 +138,103 @@ describe("S3Adapter presign", () => {
 		expect(awsMock.clientConfigs).toEqual([]);
 		expect(awsMock.signedUrl).not.toHaveBeenCalled();
 	});
+
+	const request: PresignRequest = {
+		connectionId: "conn" as ConnectionId,
+		bucket: "bucket",
+		key: "key",
+		expiresInSeconds: 10_000,
+	};
+
+	it("builds safe content-disposition overrides for presigned filenames", async () => {
+		const adapter = await createAdapter();
+		awsMock.signedUrl.mockResolvedValue("https://signed.example.test");
+		const dispositionFor = async (filename: string): Promise<string | undefined> => {
+			await adapter.presign({ ...request, filename });
+			return awsMock.signedUrl.mock.calls.at(-1)?.[1]?.input.ResponseContentDisposition;
+		};
+
+		const disposition = await dispositionFor('résumé"\nreport.txt');
+		const reserved = await dispositionFor("report!*'().txt");
+		const c1Control = await dispositionFor("report\u0085next.txt");
+		const pathLike = await dispositionFor("reports/manifest\\latest.json");
+
+		expect(disposition).toBe(
+			'attachment; filename="r_sum_\\"_report.txt"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9%22_report.txt',
+		);
+		expect(reserved).toBe("attachment; filename=\"report!*'().txt\"; filename*=UTF-8''report%21%2A%27%28%29.txt");
+		expect(c1Control).toBe("attachment; filename=\"report_next.txt\"; filename*=UTF-8''report_next.txt");
+		expect(pathLike).toBe(
+			"attachment; filename=\"reports_manifest_latest.json\"; filename*=UTF-8''reports_manifest_latest.json",
+		);
+		expect(disposition).not.toContain("\n");
+		expect(c1Control).not.toContain("\u0085");
+		expect(c1Control).not.toContain("%C2%85");
+		expect(pathLike).not.toContain("/");
+		expect(pathLike).not.toContain("\\");
+		expect(pathLike).not.toContain("%2F");
+		expect(pathLike).not.toContain("%5C");
+		expect(await dispositionFor("   ")).toBeUndefined();
+	});
+
+	it("formats presign clamp durations for user-facing warnings", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
+		awsMock.signedUrl.mockResolvedValue("https://signed.example.test");
+		try {
+			const clampWarning = async (remainingSeconds: number) => {
+				const adapter = await createAdapter({
+					sessionToken: "token",
+					sessionExpiresAt: new Date(Date.now() + remainingSeconds * 1000).toISOString(),
+				});
+				return (await adapter.presign({ ...request, expiresInSeconds: 604_800 })).warnings.at(-1);
+			};
+
+			expect(await clampWarning(59)).toBe("Expiry was clamped to 59s.");
+			expect(await clampWarning(90)).toBe("Expiry was clamped to 2m.");
+			expect(await clampWarning(7200)).toBe("Expiry was clamped to 2h.");
+			expect(await clampWarning(172_800)).toBe("Expiry was clamped to 2d.");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("floors and bounds finite presign expiries", async () => {
+		const adapter = await createAdapter();
+		awsMock.signedUrl.mockResolvedValue("https://signed.example.test");
+
+		expect((await adapter.presign({ ...request, expiresInSeconds: 0 })).expiresInSeconds).toBe(1);
+		expect((await adapter.presign({ ...request, expiresInSeconds: 90.8 })).expiresInSeconds).toBe(90);
+	});
+
+	it("warns for temporary presign credentials even when expiration is unknown", async () => {
+		const adapter = await createAdapter({ sessionToken: "token" });
+		awsMock.signedUrl.mockResolvedValue("https://signed.example.test");
+
+		const result = await adapter.presign(request);
+
+		expect(result.expiresInSeconds).toBe(10_000);
+		expect(result.warnings).toContain(
+			"This connection uses temporary credentials; the URL expires when the session token expires.",
+		);
+	});
+
+	it("warns when temporary presign credentials are already expired", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
+		awsMock.signedUrl.mockResolvedValue("https://signed.example.test");
+		try {
+			const adapter = await createAdapter({ sessionToken: "token", sessionExpiresAt: "2026-06-13T11:59:30.000Z" });
+
+			const result = await adapter.presign({ ...request, expiresInSeconds: 900 });
+
+			expect(result.expiresInSeconds).toBe(1);
+			expect(result.warnings).toContain(
+				"Session expiration is already past; refresh credentials before sharing this URL.",
+			);
+			expect(result.warnings).toContain("Expiry was clamped to 1s.");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

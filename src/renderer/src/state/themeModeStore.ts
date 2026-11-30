@@ -6,9 +6,6 @@ export type ThemeMode = "system" | "light" | "dark";
 const THEME_MODE_STORAGE_KEY = "bucky.themeMode";
 
 export const themeModeStore = createStore(loadThemeMode(), (store) => ({
-	cycleThemeMode(): void {
-		store.setState((mode) => nextThemeMode(mode));
-	},
 	setThemeMode(mode: ThemeMode): void {
 		store.setState(() => mode);
 	},
@@ -35,20 +32,6 @@ export function loadThemeMode(): ThemeMode {
 
 export function themeModeFromValue(value: unknown): ThemeMode | undefined {
 	return value === "system" || value === "light" || value === "dark" ? value : undefined;
-}
-
-function nextThemeMode(mode: ThemeMode): ThemeMode {
-	if (mode === "system") {
-		return "light";
-	}
-	if (mode === "light") {
-		return "dark";
-	}
-	return "system";
-}
-
-export function cycleThemeMode(): void {
-	themeModeStore.actions.cycleThemeMode();
 }
 
 export function setThemeMode(mode: ThemeMode): void {

@@ -26,17 +26,6 @@ export async function expectNoHorizontalOverflow(locator: Locator): Promise<void
 	expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 }
 
-export async function expectNoOverflow(locator: Locator): Promise<void> {
-	const metrics = await locator.evaluate((element) => ({
-		clientHeight: element.clientHeight,
-		clientWidth: element.clientWidth,
-		scrollHeight: element.scrollHeight,
-		scrollWidth: element.scrollWidth,
-	}));
-	expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-	expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
-}
-
 export async function expectDialogWithinViewport(dialog: Locator, width: number, height: number): Promise<void> {
 	const box = await dialog.boundingBox();
 	expect(box).not.toBeNull();

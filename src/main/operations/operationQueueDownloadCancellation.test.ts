@@ -8,9 +8,17 @@ import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { OperationId, OperationReport, TransferId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
-import { failingReadable, hangingReadable, makePartialRegistry } from "./operationQueueDownloadTestHarness.js";
-import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import type { OperationQueue } from "./operationQueue.js";
+import { failingReadable, hangingReadable } from "./operationQueueDownloadTestHarness.js";
+import {
+	connectionId,
+	makeAdapter,
+	makeLogger,
+	makePartialRegistry,
+	makeQueue,
+	waitForCondition,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 type Deferred = PromiseWithResolvers<void>;
 
@@ -96,7 +104,7 @@ describe("operationQueue download cancellation", () => {
 			}
 			return callIndex === 1 ? { ContentLength: 5 } : { Body: Readable.from("hello") };
 		});
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger());
+		const queue = makeQueue(makeAdapter(bundling(send)));
 		const report = await startDownload(queue, root, { keys: ["file.txt"] });
 
 		await waitForCondition(() =>
@@ -127,7 +135,7 @@ describe("operationQueue download cancellation", () => {
 				throw new Error("provider bundle should not start after cancellation");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelOnRunning(queue, () => true);
 
 		const report = await startDownload(queue, root, { keys: ["first.txt", "second.txt"] });
@@ -156,7 +164,7 @@ describe("operationQueue download cancellation", () => {
 				throw new Error("prefix listing should not start after cancellation");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelOnRunning(queue, () => queue.transfers.length === 1);
 
 		const report = await startDownload(queue, root, {
@@ -205,7 +213,7 @@ describe("operationQueue download cancellation", () => {
 				yield { key: "prefix/b.txt" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await startDownload(queue, root, { prefixes: ["prefix/"] });
 
 		await waitForCondition(() => queue.transfers.length === 1);
@@ -238,7 +246,7 @@ describe("operationQueue download cancellation", () => {
 					}) as AsyncIterableIterator<{ key: string }>,
 			) as unknown as S3Adapter["listObjectsRecursive"],
 		});
-		const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+		const queue = makeQueue(adapter, { logger: { warn } as unknown as Logger });
 		const report = await startDownload(queue, root, { prefixes: ["prefix/"] });
 
 		await waitForCondition(() => queue.reports[0]?.status === "running");
@@ -283,7 +291,7 @@ describe("operationQueue download cancellation", () => {
 			}
 			return { ContentLength: 5 };
 		});
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger());
+		const queue = makeQueue(makeAdapter(bundling(send)));
 		const keys = Array.from(
 			{ length: DEFAULT_CONNECTION_CONCURRENCY + 1 },
 			(_item, index) => `${keyPrefix}-${index}.txt`,
@@ -346,7 +354,7 @@ describe("operationQueue download cancellation", () => {
 		const root = await makeRoot();
 		const send = vi.fn().mockResolvedValueOnce({ ContentLength: 5 }).mockResolvedValueOnce({ Body: hangingReadable() });
 		const registry: ReturnType<typeof makePartialRegistry> = makeRegistry();
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
+		const queue = makeQueue(makeAdapter(bundling(send)), { partialRegistry: registry });
 		const report = await startDownload(queue, root, { keys: ["file.txt"] });
 
 		await waitForCondition(() => (queue.transfers[0]?.bytesDone ?? 0) >= 3);
@@ -366,7 +374,7 @@ describe("operationQueue download cancellation", () => {
 		const root = await makeRoot();
 		const send = vi.fn().mockResolvedValueOnce({ ContentLength: 5 }).mockResolvedValueOnce({ Body: hangingReadable() });
 		const registry = makePartialRegistry();
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
+		const queue = makeQueue(makeAdapter(bundling(send)), { partialRegistry: registry });
 		const report = await startDownload(queue, root, { keys: ["file.txt"] });
 		await waitForCondition(() => (queue.transfers[0]?.bytesDone ?? 0) >= 3);
 		const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
@@ -387,7 +395,7 @@ describe("operationQueue download cancellation", () => {
 		const root = await makeRoot();
 		const send = vi.fn().mockResolvedValueOnce({ ContentLength: 5 }).mockResolvedValueOnce({ Body: hangingReadable() });
 		const registry = makePartialRegistry();
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
+		const queue = makeQueue(makeAdapter(bundling(send)), { partialRegistry: registry });
 		await startDownload(queue, root, { keys: ["file.txt"] });
 
 		await waitForCondition(() => (queue.transfers[0]?.bytesDone ?? 0) >= 3);
@@ -410,7 +418,7 @@ describe("operationQueue download cancellation", () => {
 			}),
 		};
 		const logger = makeLogger();
-		const queue = new OperationQueue(makeAdapter(bundling(send)), logger, registry);
+		const queue = makeQueue(makeAdapter(bundling(send)), { logger, partialRegistry: registry });
 		const report = await startDownload(queue, root, { keys: ["file.txt"] });
 		await waitForReport(queue, report.id);
 
@@ -430,7 +438,7 @@ describe("operationQueue download cancellation", () => {
 		const registry = makePartialRegistry();
 		vi.mocked(registry.unregister).mockRejectedValueOnce(new Error("registry cleanup failed"));
 		const logger = makeLogger();
-		const queue = new OperationQueue(makeAdapter(), logger, registry);
+		const queue = makeQueue(undefined, { logger, partialRegistry: registry });
 		const finalPath = join(root, "missing.txt");
 		queue.transfers.push({
 			id: "transfer_missing_part" as TransferId,
@@ -455,7 +463,7 @@ describe("operationQueue download cancellation", () => {
 	it("preserves unowned legacy parts even when matching failed transfers exist", async () => {
 		const root = await makeRoot();
 		const registry = makePartialRegistry();
-		const queue = new OperationQueue(makeAdapter(), makeLogger(), registry);
+		const queue = makeQueue(undefined, { partialRegistry: registry });
 		await mkdir(join(root, "blocked.txt.part"));
 		await writeFile(join(root, "regular.txt.part"), "unrelated");
 		for (const key of ["blocked.txt", "regular.txt"]) {
@@ -486,7 +494,7 @@ describe("operationQueue download cancellation", () => {
 			command.constructor.name === "GetObjectCommand" ? { Body: failingReadable() } : { ContentLength: 5 },
 		);
 		const registry = makePartialRegistry();
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
+		const queue = makeQueue(makeAdapter(bundling(send)), { partialRegistry: registry });
 		const report = await startDownload(queue, root, { keys: ["first.txt", "second.txt"] });
 		await waitForReport(queue, report.id);
 		const [replaced, retained] = vi.mocked(registry.register).mock.calls.map(([part]) => part.path);

@@ -1,11 +1,11 @@
 import { Activity, Ellipsis, FilePlus2, FolderPlus, PanelRight, TerminalSquare, Upload } from "lucide-react";
 import type { ReactElement } from "react";
+import { diagnosticsOpenerRef } from "../../app/focusTargets.js";
+import { runCommand } from "../../commands/commands.js";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
-import { openCreateObjectDialog } from "../browser/object-actions/create/objectCreation.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
 import { TRANSFER_DRAWER_REGION_ID } from "../transfers/TransferDrawer.js";
-import { requestUpload } from "../transfers/uploadActions.js";
 import { Button } from "../ui/button.js";
 import {
 	DropdownMenu,
@@ -20,11 +20,13 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
-import { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer } from "./workspaceLayout.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 interface WorkspaceToolbarActionsMenuProps {
-	model: Pick<WorkspaceToolbarModel, "createButton" | "inspectorButton" | "transferButton" | "uploadButton">;
+	model: Pick<
+		WorkspaceToolbarModel,
+		"inspectorButton" | "newFolderButton" | "newTextFileButton" | "transferButton" | "uploadButton"
+	>;
 }
 
 export function WorkspaceToolbarActionsMenu({ model }: WorkspaceToolbarActionsMenuProps): ReactElement {
@@ -39,6 +41,7 @@ export function WorkspaceToolbarActionsMenu({ model }: WorkspaceToolbarActionsMe
 						data-workspace-activity-control=""
 						data-workspace-toolbar-control="actions-menu"
 						data-workspace-transfer-toggle=""
+						ref={diagnosticsOpenerRef}
 						size="icon-lg"
 						type="button"
 						variant="outline"
@@ -53,28 +56,28 @@ export function WorkspaceToolbarActionsMenu({ model }: WorkspaceToolbarActionsMe
 					<DropdownMenuItem
 						data-workspace-toolbar-control="upload"
 						disabled={model.uploadButton.disabled}
-						onClick={() => void requestUpload()}
+						onClick={() => void runCommand("upload")}
 					>
 						<Upload />
-						Upload files or folders
+						{model.uploadButton.ariaLabel}
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						data-workspace-toolbar-control="new-folder"
-						disabled={model.createButton.disabled}
-						onClick={() => window.setTimeout(() => openCreateObjectDialog("folder"), 0)}
+						disabled={model.newFolderButton.disabled}
+						onClick={() => window.setTimeout(() => void runCommand("new-folder"), 0)}
 					>
 						<FolderPlus />
-						New Folder
+						{model.newFolderButton.ariaLabel}
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						data-workspace-toolbar-control="new-text-file"
-						disabled={model.createButton.disabled}
-						onClick={() => window.setTimeout(() => openCreateObjectDialog("text-file"), 0)}
+						disabled={model.newTextFileButton.disabled}
+						onClick={() => window.setTimeout(() => void runCommand("new-text-file"), 0)}
 					>
 						<FilePlus2 />
-						New Text File
+						{model.newTextFileButton.ariaLabel}
 					</DropdownMenuItem>
-					<DropdownMenuItem onClick={() => void setDiagnosticsOpen(true)}>
+					<DropdownMenuItem onClick={() => void runCommand("open-diagnostics")}>
 						<TerminalSquare />
 						Diagnostics
 					</DropdownMenuItem>
@@ -87,7 +90,7 @@ export function WorkspaceToolbarActionsMenu({ model }: WorkspaceToolbarActionsMe
 						closeOnClick
 						data-workspace-toolbar-control="inspector"
 						disabled={model.inspectorButton.disabled}
-						onCheckedChange={() => void toggleInspector()}
+						onCheckedChange={() => void runCommand("toggle-inspector")}
 					>
 						<PanelRight />
 						Inspector
@@ -98,7 +101,7 @@ export function WorkspaceToolbarActionsMenu({ model }: WorkspaceToolbarActionsMe
 						closeOnClick
 						data-workspace-toolbar-control="transfers"
 						disabled={model.transferButton.disabled}
-						onCheckedChange={() => void toggleTransferDrawer()}
+						onCheckedChange={() => void runCommand("toggle-transfers")}
 					>
 						<Activity />
 						Activity

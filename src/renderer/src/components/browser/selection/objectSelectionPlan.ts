@@ -121,7 +121,6 @@ interface KeyboardFocusInputs {
 	visibleRows: ObjectRow[];
 }
 
-/** The visible row keyboard commands act on: the focused row, else the selection anchor, else the first selected row. */
 export function keyboardRowIndex({
 	focusedRowId,
 	rows,
@@ -178,7 +177,6 @@ export interface ObjectSelectionKeyboardPlanOptions {
 	key: string;
 	navigationRowId?: string;
 	pageSize: number;
-	previewOverlayOpen: boolean;
 	rows: ObjectRow[];
 	selectionAnchorRowId?: string;
 	shiftKey: boolean;
@@ -202,10 +200,7 @@ export function isKeyboardNavigationKey(key: string): boolean {
 }
 
 export function objectSelectionKeyboardPlan(options: ObjectSelectionKeyboardPlanOptions): ObjectSelectionKeyboardPlan {
-	const { key, previewOverlayOpen, shiftKey } = options;
-	if (previewOverlayOpen) {
-		return noopKeyboardPlan();
-	}
+	const { key, shiftKey } = options;
 	if (key === "Escape") {
 		return { kind: "clear-selection", preventDefault: true, stopPropagation: true };
 	}

@@ -42,7 +42,6 @@ onAppSessionReset(() => {
 	pendingDialogs = new WeakSet();
 });
 
-/** Opens the move/copy dialog (or the single-file rename dialog) for `rows`, default: the active selection. */
 export function openRenameDialog(
 	rows?: ObjectRow[],
 	source?: DialogSource,
@@ -61,7 +60,6 @@ export function openRenameDialog(
 	}
 }
 
-/** Writes one edited field into the open rename dialog, unless `dialog` is no longer the one open. */
 export function updateRenameDialogField<K extends RenameDialogFormField>(
 	dialog: RenameDialogState,
 	field: K,
@@ -72,11 +70,6 @@ export function updateRenameDialogField<K extends RenameDialogFormField>(
 	);
 }
 
-/**
- * Queues the rename, move or copy described by `attempt` (default: the open
- * rename dialog). Ignored unless `attempt` is still the open dialog and has no
- * request in flight.
- */
 export async function confirmRename(attempt?: RenameDialogState): Promise<void> {
 	const currentDialog = getDialogState();
 	const dialog = attempt ?? (currentDialog.kind === "rename" ? currentDialog : undefined);

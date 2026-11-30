@@ -1,24 +1,13 @@
 import type { ReactElement } from "react";
-import { useObjectPageState } from "../../state/objectPageStore.js";
-import {
-	useRendererActiveTab,
-	useRendererInspectorOpen,
-	useRendererTabs,
-	useRendererTransferDrawerOpen,
-} from "../../state/rendererSnapshotStore.js";
-import { usePageListRequest } from "../../state/requestLifecycleStore.js";
+import { useRendererActiveTab, useRendererTabs } from "../../state/rendererSnapshotStore.js";
 import { WorkspaceTabStrip } from "../chrome/WorkspaceTabStrip.js";
 import { WorkspaceToolbar } from "../chrome/WorkspaceToolbar.js";
 import { Separator } from "../ui/separator.js";
 import { SidebarTrigger } from "../ui/sidebar.js";
 
 export function WorkspaceTopBarSection(): ReactElement {
-	const inspectorOpen = useRendererInspectorOpen();
-	const page = useObjectPageState();
-	const pageListRequest = usePageListRequest();
 	const tab = useRendererActiveTab();
 	const tabs = useRendererTabs();
-	const transferDrawerOpen = useRendererTransferDrawerOpen();
 
 	return (
 		<div className="row-start-1">
@@ -27,13 +16,7 @@ export function WorkspaceTopBarSection(): ReactElement {
 					<SidebarTrigger className="shrink-0" />
 					<WorkspaceTabStrip activeTab={tab} tabs={tabs} />
 				</div>
-				<WorkspaceToolbar
-					activeTab={tab}
-					inspectorOpen={inspectorOpen}
-					page={page}
-					pageListRequest={pageListRequest}
-					transferDrawerOpen={transferDrawerOpen}
-				/>
+				<WorkspaceToolbar />
 			</header>
 			<Separator />
 		</div>

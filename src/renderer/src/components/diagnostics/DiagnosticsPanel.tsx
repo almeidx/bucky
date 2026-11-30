@@ -29,10 +29,6 @@ onAppSessionReset(() => {
 	verboseLoggingSavePending = false;
 });
 
-/**
- * Saves the verbose-logging setting; a change made while another is being
- * saved is ignored. Resolves to the failure message when saving failed.
- */
 async function setVerboseLogging(enabled: boolean): Promise<string | undefined> {
 	if (verboseLoggingSavePending) {
 		return undefined;

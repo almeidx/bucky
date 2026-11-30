@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BrowseTabState, ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
-import { buildInspectorSelectionModel, matchingInspectorDetails } from "./inspectorSelectionModel.js";
+import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import { buildInspectorSelectionModel } from "./inspectorSelectionModel.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const bucket = "example-backups";
@@ -57,7 +57,6 @@ describe("inspectorSelectionModel", () => {
 				selectedRows: [row],
 			}),
 		).toEqual({ key: row.key, kind: "loading" });
-		expect(matchingInspectorDetails({ bucket, connectionId }, [row], details, request)).toBeUndefined();
 	});
 
 	it("only exposes failures for the current connection, bucket, and key", () => {
@@ -98,13 +97,11 @@ describe("inspectorSelectionModel", () => {
 		).toEqual({ kind: "selection" });
 	});
 
-	it("withholds action details when the current selection no longer matches", () => {
-		const activeTab = { bucket } as BrowseTabState;
+	it("withholds details when the current selection no longer matches", () => {
+		const shown = (selectedRows: ObjectRow[]) => buildInspectorSelectionModel({ bucket, details, selectedRows });
 
-		expect(matchingInspectorDetails(activeTab, [row], details)).toBe(details);
-		expect(
-			matchingInspectorDetails(activeTab, [{ ...row, id: "object:README.md", key: "README.md" }], details),
-		).toBeUndefined();
-		expect(matchingInspectorDetails(activeTab, [], details)).toBeUndefined();
+		expect(shown([row])).toEqual({ details, kind: "details" });
+		expect(shown([{ ...row, id: "object:README.md", key: "README.md" }])).toEqual({ kind: "selection" });
+		expect(shown([])).toEqual({ kind: "empty" });
 	});
 });

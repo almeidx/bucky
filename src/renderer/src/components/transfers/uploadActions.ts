@@ -40,10 +40,6 @@ function isSupersededOrStale(request: UploadReviewRequest): boolean {
 	return request.id !== latestUploadReviewId || closeStaleUploadDialog(request.source);
 }
 
-/**
- * Opens the upload dialog for `entries` (default: ask with the file picker)
- * targeting `source` (default: the active tab's location).
- */
 export async function requestUpload(
 	entries?: LocalUploadEntry[],
 	source = dialogSourceFromTab(getRendererActiveTab()),
@@ -74,7 +70,6 @@ async function reviewUpload(request: UploadReviewRequest, entries?: LocalUploadE
 	}
 }
 
-/** Starts the upload configured in the open upload dialog and shows its rows in the listing right away. */
 export async function confirmUpload(): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "upload") {
@@ -100,7 +95,7 @@ export async function confirmUpload(): Promise<void> {
 		}
 		const failure = `Upload start failed: ${userActionErrorMessage(error)}`;
 		setDialog((current) => (isSameUploadDialog(current, dialog) ? { ...current, error: failure } : current));
-		setObjectPage((current) => uploadStartFailedObjectPage(current, error));
+		setObjectPage((current) => ({ ...current, status: failure }));
 	}
 }
 
@@ -159,10 +154,6 @@ async function inspectDroppedUpload(payload: UploadDropPayload, source: DialogSo
 	await reviewUpload(request, entries);
 }
 
-// Stale guards: an upload targets the tab location it was requested for. Once
-// the active tab no longer shows that location, the dialog closes and the
-// object page says why instead of uploading into a view the user has left.
-
 export const STALE_UPLOAD_TARGET_STATUS = "Upload target changed. Choose the files or folders again to upload.";
 
 function closeStaleUploadDialog(source: DialogSource): boolean {
@@ -180,8 +171,6 @@ function closeStaleUploadDialogFor(uploadDialog: UploadDialogState): boolean {
 		STALE_UPLOAD_TARGET_STATUS,
 	);
 }
-
-// Request state: the dialog a selection opens and the request it starts.
 
 export const DROPPED_UPLOAD_NO_PATHS_STATUS = "Dropped items did not expose local paths for upload.";
 
@@ -220,13 +209,6 @@ export function uploadFileSelectionFailedObjectPage(current: ObjectPageState, er
 	};
 }
 
-export function uploadStartFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
-	return {
-		...current,
-		status: `Upload start failed: ${userActionErrorMessage(error)}`,
-	};
-}
-
 export function droppedUploadInspectionFailedObjectPage(current: ObjectPageState, error: unknown): ObjectPageState {
 	return {
 		...current,
@@ -240,8 +222,6 @@ export function droppedUploadNoPathsObjectPage(current: ObjectPageState): Object
 		status: DROPPED_UPLOAD_NO_PATHS_STATUS,
 	};
 }
-
-// Optimistic rows: a queued upload shows up in the loaded listing before the next refresh.
 
 export const UPLOAD_QUEUED_STATUS = "Upload queued.";
 
@@ -272,8 +252,6 @@ export function optimisticUploadObjectPage(current: ObjectPageState, uploadDialo
 		status: optimisticUploadLoadedRowsStatus(newRows.length),
 	};
 }
-
-// Drag and drop: what a drag event over the workspace should do.
 
 export interface UploadDropPayload {
 	files: File[];

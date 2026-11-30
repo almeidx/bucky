@@ -23,7 +23,7 @@ interface RenderCounts {
 	inspectorPanel: number;
 	statusBar: number;
 	statusWarnings: number;
-	topBar: number;
+	toolbar: number;
 	transferDrawer: number;
 	workspace: number;
 }
@@ -34,7 +34,7 @@ const counts = vi.hoisted(() => ({
 	inspectorPanel: 0,
 	statusBar: 0,
 	statusWarnings: 0,
-	topBar: 0,
+	toolbar: 0,
 	transferDrawer: 0,
 	workspace: 0,
 }));
@@ -50,14 +50,14 @@ vi.mock("./Workspace.js", async (importOriginal) => {
 		},
 	};
 });
-vi.mock("./WorkspaceTopBarSection.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("./WorkspaceTopBarSection.js")>();
+vi.mock("../chrome/WorkspaceToolbar.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../chrome/WorkspaceToolbar.js")>();
 	return {
-		WorkspaceTopBarSection: () => {
+		WorkspaceToolbar: () => {
 			useLayoutEffect(() => {
-				counts.topBar += 1;
+				counts.toolbar += 1;
 			});
-			return actual.WorkspaceTopBarSection();
+			return actual.WorkspaceToolbar();
 		},
 	};
 });
@@ -169,7 +169,7 @@ describe("workspace render isolation", () => {
 
 	it("re-renders the toolbar and the status bar for a page list request", async () => {
 		expect(await measure(() => setPageListRequest({ requestId: "list-1", kind: "refresh", canceling: false }))).toEqual(
-			{ ...noRenders, statusBar: 1, topBar: 1 },
+			{ ...noRenders, statusBar: 1, toolbar: 1 },
 		);
 	});
 
@@ -183,7 +183,7 @@ describe("workspace render isolation", () => {
 	it("re-renders only the drawer and its toolbar toggle when the drawer is toggled", async () => {
 		expect(await measure(() => toggleLayoutFlag("transferDrawerOpen"))).toEqual({
 			...noRenders,
-			topBar: 1,
+			toolbar: 1,
 			transferDrawer: 1,
 		});
 	});
@@ -197,7 +197,7 @@ describe("workspace render isolation", () => {
 			contentGrid: 1,
 			inspectorPanel: 1,
 			statusBar: 1,
-			topBar: 1,
+			toolbar: 1,
 		});
 	});
 
@@ -216,7 +216,7 @@ const noRenders: RenderCounts = {
 	inspectorPanel: 0,
 	statusBar: 0,
 	statusWarnings: 0,
-	topBar: 0,
+	toolbar: 0,
 	transferDrawer: 0,
 	workspace: 0,
 };

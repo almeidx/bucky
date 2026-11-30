@@ -45,11 +45,6 @@ export function openConnectionEditor(connection: ConnectionMetadata): void {
 	setDialog({ kind: "connection", connection, validation: connection.lastValidation });
 }
 
-/**
- * Saves the editor form: updates the connection the open dialog is editing, or
- * creates a new one, then closes the dialog. A failure stays in the dialog; a
- * save refused for want of plaintext-storage consent asks for it instead.
- */
 export async function saveConnection(values: ConnectionFormValues): Promise<void> {
 	const dialog = getDialogState();
 	const editingConnectionId = dialog.kind === "connection" ? dialog.connection?.id : undefined;
@@ -79,11 +74,6 @@ export async function saveConnection(values: ConnectionFormValues): Promise<void
 	}
 }
 
-/**
- * Tests `connectionToTest`, or the connection the open editor dialog is
- * editing, and shows the result in the dialog. A passing test also refreshes
- * the config and, when the connection is the active tab's, its bucket list.
- */
 export async function testConnectionFromEditor(connectionToTest?: ConnectionMetadata): Promise<void> {
 	const startState = connectionEditorValidationStartState(getDialogState(), connectionToTest);
 	if (!startState) {
@@ -201,7 +191,6 @@ export function createConnectionInputFromValues(values: ConnectionFormValues): C
 	};
 }
 
-/** An edit replaces the stored secret only when both key fields were filled in. */
 export function updateConnectionInputFromValues(
 	connectionId: ConnectionId,
 	values: ConnectionFormValues,
@@ -235,8 +224,6 @@ export function stringOrUndefined(value: string | undefined): string | undefined
 	return trimmed ? trimmed : undefined;
 }
 
-// A result lands only while the dialog still waits on this connection's test:
-// the user may have closed it or opened another connection in the meantime.
 function showConnectionTestResult(
 	connection: ConnectionMetadata,
 	validation: ValidationResult,

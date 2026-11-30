@@ -6,10 +6,10 @@ import { Readable } from "node:stream";
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { NodeHttpHandler } from "@smithy/node-http-handler";
 import { describe, expect, it } from "vitest";
-import { ConfigStore } from "../main/config/configStore.js";
+import { openConfigStore } from "../main/config/configStoreTestHarness.js";
 import { Logger } from "../main/logging/logger.js";
-import { OperationQueue } from "../main/operations/operationQueue.js";
-import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
+import type { OperationQueue } from "../main/operations/operationQueue.js";
+import { makeQueue, waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import { S3Adapter } from "../main/s3/s3Adapter.js";
 import { SecretStore } from "../main/security/secretStore.js";
 import type { OwnedPartialFile } from "../main/storage/ownedPartialFile.js";
@@ -209,7 +209,7 @@ async function createBuckyS3IntegrationRuntime(
 	}: S3IntegrationEnvironment,
 ): Promise<BuckyS3IntegrationRuntime> {
 	const paths = await createIntegrationPaths(root);
-	const configStore = new ConfigStore(paths);
+	const configStore = openConfigStore(paths);
 	await configStore.load();
 	const connection = await configStore.upsertConnection({
 		displayName: "Local Silo",
@@ -241,7 +241,7 @@ async function createBuckyS3IntegrationRuntime(
 		logger,
 		multipartCopyThresholdBytes === undefined ? undefined : { multipartCopyThresholdBytes },
 	);
-	const queue = new OperationQueue(adapter, logger);
+	const queue = makeQueue(adapter, { logger });
 
 	return {
 		adapter,
@@ -409,11 +409,14 @@ async function exerciseS3IntegrationResumeFlow(input: {
 		},
 	} as S3Adapter;
 	let ownedPart: OwnedPartialFile | undefined;
-	const resumeQueue = new OperationQueue(resumeAdapter, logger, {
-		register: async (file) => {
-			ownedPart = file;
+	const resumeQueue = makeQueue(resumeAdapter, {
+		logger,
+		partialRegistry: {
+			register: async (file) => {
+				ownedPart = file;
+			},
+			unregister: async () => undefined,
 		},
-		unregister: async () => undefined,
 	});
 	const failedResumeReport = await resumeQueue.startDownload({
 		connectionId,

@@ -81,3 +81,9 @@ function deleteVersioningWarning(status: DeleteVersioningStatus): string | undef
 	}
 	return undefined;
 }
+
+/** Suspended versioning still keeps the versions already written, so it counts as versioned. */
+export function isBucketVersioningVisible(status?: string): boolean {
+	const normalized = status?.trim().toLowerCase();
+	return normalized === "enabled" || normalized === "suspended";
+}

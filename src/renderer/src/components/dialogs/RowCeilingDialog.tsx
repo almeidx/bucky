@@ -12,8 +12,11 @@ import { Input } from "../ui/input.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
-import { confirmRowSoftCeiling } from "./rowSoftCeiling.js";
-import { isValidRowCeilingDialogFormValues, rowCeilingDialogFormValues } from "./rowSoftCeilingState.js";
+import {
+	confirmRowSoftCeiling,
+	isValidRowCeilingDialogFormValues,
+	rowCeilingDialogFormValues,
+} from "./rowSoftCeiling.js";
 import { useDialogFormSync } from "./useDialogFormSync.js";
 
 export function RowCeilingDialog({ dialog }: { dialog: RowCeilingDialogState }): ReactElement {

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markE2eRendererReady } from "./e2eReady.js";
 
+const envNames = ["BUCKY_E2E_MOCK", "BUCKY_E2E_QUIT_AFTER_READY", "BUCKY_E2E_READY_FILE", "NODE_ENV"] as const;
 const MARKER_CONTENT = '{\n  "readyAt": "2026-06-13T12:00:00.000Z",\n  "title": "Bucky"\n}\n';
 
 describe("E2E renderer readiness marker", () => {
@@ -14,6 +15,7 @@ describe("E2E renderer readiness marker", () => {
 	const tempRoots: string[] = [];
 
 	afterEach(async () => {
+		vi.useRealTimers();
 		restoreEnv("BUCKY_E2E_MOCK", originalE2eMock);
 		restoreEnv("BUCKY_E2E_QUIT_AFTER_READY", originalQuitAfterReady);
 		restoreEnv("BUCKY_E2E_READY_FILE", originalReadyFile);
@@ -25,6 +27,10 @@ describe("E2E renderer readiness marker", () => {
 		const root = await mkdtemp(join(tmpdir(), "bucky-e2e-ready-"));
 		tempRoots.push(root);
 		return join(root, "ready.json");
+	}
+
+	function setEnv(env: Partial<Record<(typeof envNames)[number], string>>): void {
+		for (const name of envNames) restoreEnv(name, env[name]);
 	}
 
 	function makeApp(): { quit: ReturnType<typeof vi.fn<() => void>> } {
@@ -49,8 +55,9 @@ describe("E2E renderer readiness marker", () => {
 	])("stays inactive $name", async ({ env }) => {
 		const app = makeApp();
 		const window = makeWindow();
+		setEnv(env);
 
-		await expect(markE2eRendererReady({ app, env, window })).resolves.toBe(false);
+		await expect(markE2eRendererReady({ app, window })).resolves.toBe(false);
 
 		expect(window.webContents.getTitle).not.toHaveBeenCalled();
 		expect(app.quit).not.toHaveBeenCalled();
@@ -63,20 +70,15 @@ describe("E2E renderer readiness marker", () => {
 		const readyFile = await makeReadyFilePath();
 		const app = makeApp();
 		const window = makeWindow();
+		setEnv({
+			BUCKY_E2E_MOCK: "1",
+			BUCKY_E2E_QUIT_AFTER_READY: quitAfterReady,
+			BUCKY_E2E_READY_FILE: readyFile,
+			NODE_ENV: "test",
+		});
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-13T12:00:00.000Z") });
 
-		await expect(
-			markE2eRendererReady({
-				app,
-				env: {
-					BUCKY_E2E_MOCK: "1",
-					BUCKY_E2E_QUIT_AFTER_READY: quitAfterReady,
-					BUCKY_E2E_READY_FILE: readyFile,
-					NODE_ENV: "test",
-				},
-				now: () => new Date("2026-06-13T12:00:00.000Z"),
-				window,
-			}),
-		).resolves.toBe(true);
+		await expect(markE2eRendererReady({ app, window })).resolves.toBe(true);
 
 		await new Promise<void>((resolve) => {
 			setImmediate(resolve);
@@ -91,10 +93,7 @@ describe("E2E renderer readiness marker", () => {
 		const readyFile = await makeReadyFilePath();
 		const app = makeApp();
 		const window = makeWindow();
-		process.env.BUCKY_E2E_MOCK = "1";
-		delete process.env.BUCKY_E2E_QUIT_AFTER_READY;
-		process.env.BUCKY_E2E_READY_FILE = readyFile;
-		process.env.NODE_ENV = "test";
+		setEnv({ BUCKY_E2E_MOCK: "1", BUCKY_E2E_READY_FILE: readyFile, NODE_ENV: "test" });
 
 		await expect(markE2eRendererReady({ app, window })).resolves.toBe(true);
 

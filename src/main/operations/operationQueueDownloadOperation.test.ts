@@ -8,9 +8,15 @@ import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
 import { hangingReadable } from "./operationQueueDownloadTestHarness.js";
-import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import {
+	connectionId,
+	makeAdapter,
+	makeLogger,
+	makeQueue,
+	waitForCondition,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 const MD5_HELLO = '"5d41402abc4b2a76b9719d911017c592"';
 
@@ -72,7 +78,7 @@ describe("operationQueue download operation", () => {
 				}
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await queue.startDownload({
 			connectionId,
 			bucket: "bucket",
@@ -101,7 +107,7 @@ describe("operationQueue download operation", () => {
 		const adapter = makeAdapter({
 			listObjectsRecursive: vi.fn(async function* () {}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startDownload({
 			connectionId: " conn ",
@@ -125,7 +131,7 @@ describe("operationQueue download operation", () => {
 
 	it("rejects malformed download requests before reports or provider calls", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		await expect(queue.startDownload(undefined)).rejects.toThrow("Download input must be an object");
 
@@ -142,7 +148,7 @@ describe("operationQueue download operation", () => {
 				yield { key: "configs/nested/hello.txt" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -167,7 +173,7 @@ describe("operationQueue download operation", () => {
 	it("drops the parent path of a single nested object", async () => {
 		const root = await makeRoot();
 		const adapter = makeAdapter(bundling(helloSend()));
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -194,7 +200,7 @@ describe("operationQueue download operation", () => {
 				yield { key: "backups/configs/nested/hello.txt" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -219,7 +225,7 @@ describe("operationQueue download operation", () => {
 				yield { key: "backups/configs/nested/hello.txt" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -246,7 +252,7 @@ describe("operationQueue download operation", () => {
 				yield { key: "configs/nested/hello.txt" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -323,7 +329,7 @@ describe("operationQueue download operation", () => {
 	])("$name", async ({ request, summary }) => {
 		const logger = makeLogger();
 		const adapter = makeAdapter(bundling(vi.fn()));
-		const queue = new OperationQueue(adapter, logger);
+		const queue = makeQueue(adapter, { logger });
 
 		const report = await queue.startDownload(request);
 		await waitForReport(queue, report.id);
@@ -345,7 +351,7 @@ describe("operationQueue download operation", () => {
 			unhandled.push(reason);
 		};
 		vi.mocked(logger.warn).mockRejectedValueOnce(new Error("log directory missing"));
-		const queue = new OperationQueue(makeAdapter(), logger);
+		const queue = makeQueue(undefined, { logger });
 		try {
 			process.on("unhandledRejection", onUnhandled);
 
@@ -403,7 +409,7 @@ describe("operationQueue download operation", () => {
 				throw new Error("listing failed");
 			}),
 		});
-		const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+		const queue = makeQueue(adapter, { logger: { warn } as unknown as Logger });
 		try {
 			const report = await queue.startDownload({
 				connectionId,
@@ -469,7 +475,7 @@ describe("operationQueue download operation", () => {
 				yield { key: "prefix/b.txt" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const summaries: string[] = [];
 		queue.onChange(() => {
 			const summary = queue.reports[0]?.summary;
@@ -529,7 +535,7 @@ describe("operationQueue download operation", () => {
 				secret: {},
 			})) as unknown as S3Adapter["bundle"],
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const primaryKeys = Array.from(
 			{ length: DEFAULT_CONNECTION_CONCURRENCY },
 			(_item, index) => `primary-${index}.txt`,
@@ -579,7 +585,7 @@ describe("operationQueue download progress summaries", () => {
 			if (!first) await held.promise;
 			return { Body: Readable.from([first ? "abc" : "de"]) };
 		});
-		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger());
+		const queue = makeQueue(makeAdapter(bundling(send)));
 		const expected = "Download running: 2 queued, 1 complete, 3 B / 5 B downloaded.";
 
 		const report = await queue.startDownload({
@@ -614,7 +620,7 @@ describe("operationQueue download progress summaries", () => {
 				yield { key: "logs/app.log" };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const summaries: string[] = [];
 		queue.onChange(() => {
 			const summary = queue.reports[0]?.summary;

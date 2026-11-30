@@ -20,7 +20,6 @@ export function openCreateObjectDialog(
 	setDialog({ kind: "create-object", objectKind: kind, name: "", source });
 }
 
-/** Creates the folder or file named in the open create dialog, at the location the dialog was opened from. */
 export async function confirmCreateObject(): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "create-object") {

@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-store";
 import type { ConnectionId, TabId } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update, withField } from "./appSession.js";
 
 export interface OpeningBucketTarget {
 	bucket: string;
@@ -16,79 +16,41 @@ interface AppUiState {
 	testingConnectionId?: ConnectionId;
 }
 
-type BooleanUpdater = boolean | ((current: boolean) => boolean);
-type OptionalStringUpdater = string | undefined | ((current: string | undefined) => string | undefined);
-type OptionalConnectionUpdater =
-	| ConnectionId
-	| undefined
-	| ((current: ConnectionId | undefined) => ConnectionId | undefined);
-type OptionalOpeningBucketUpdater =
-	| OpeningBucketTarget
-	| undefined
-	| ((current: OpeningBucketTarget | undefined) => OpeningBucketTarget | undefined);
-
 const INITIAL_APP_UI_STATE: AppUiState = {
 	draggingUpload: false,
 };
 
 export const appUiStore = sessionStore(INITIAL_APP_UI_STATE, (store) => ({
-	resetAppUi(): void {
+	reset(): void {
 		store.setState(() => INITIAL_APP_UI_STATE);
 	},
-	setDraggingUpload(update: BooleanUpdater): void {
-		store.setState((state) => {
-			const draggingUpload = typeof update === "function" ? update(state.draggingUpload) : update;
-			return draggingUpload === state.draggingUpload ? state : { ...state, draggingUpload };
-		});
-	},
-	setOpeningBucket(update: OptionalOpeningBucketUpdater): void {
-		store.setState((state) => {
-			const openingBucket = typeof update === "function" ? update(state.openingBucket) : update;
-			return openingBucket === state.openingBucket ? state : { ...state, openingBucket };
-		});
-	},
-	setStartupError(update: OptionalStringUpdater): void {
-		store.setState((state) => {
-			const startupError = typeof update === "function" ? update(state.startupError) : update;
-			return startupError === state.startupError ? state : { ...state, startupError };
-		});
-	},
-	setSwitchingConnectionId(update: OptionalConnectionUpdater): void {
-		store.setState((state) => {
-			const switchingConnectionId = typeof update === "function" ? update(state.switchingConnectionId) : update;
-			return switchingConnectionId === state.switchingConnectionId ? state : { ...state, switchingConnectionId };
-		});
-	},
-	setTestingConnectionId(update: OptionalConnectionUpdater): void {
-		store.setState((state) => {
-			const testingConnectionId = typeof update === "function" ? update(state.testingConnectionId) : update;
-			return testingConnectionId === state.testingConnectionId ? state : { ...state, testingConnectionId };
-		});
+	setField<K extends keyof AppUiState>(key: K, update: Update<AppUiState[K]>): void {
+		store.setState((state) => withField(state, key, update));
 	},
 }));
 
 export function resetAppUi(): void {
-	appUiStore.actions.resetAppUi();
+	appUiStore.actions.reset();
 }
 
-export function setDraggingUpload(update: BooleanUpdater): void {
-	appUiStore.actions.setDraggingUpload(update);
+export function setDraggingUpload(update: Update<boolean>): void {
+	appUiStore.actions.setField("draggingUpload", update);
 }
 
-export function setOpeningBucket(update: OptionalOpeningBucketUpdater): void {
-	appUiStore.actions.setOpeningBucket(update);
+export function setOpeningBucket(update: Update<OpeningBucketTarget | undefined>): void {
+	appUiStore.actions.setField("openingBucket", update);
 }
 
-export function setStartupError(update: OptionalStringUpdater): void {
-	appUiStore.actions.setStartupError(update);
+export function setStartupError(update: Update<string | undefined>): void {
+	appUiStore.actions.setField("startupError", update);
 }
 
-export function setSwitchingConnectionId(update: OptionalConnectionUpdater): void {
-	appUiStore.actions.setSwitchingConnectionId(update);
+export function setSwitchingConnectionId(update: Update<ConnectionId | undefined>): void {
+	appUiStore.actions.setField("switchingConnectionId", update);
 }
 
-export function setTestingConnectionId(update: OptionalConnectionUpdater): void {
-	appUiStore.actions.setTestingConnectionId(update);
+export function setTestingConnectionId(update: Update<ConnectionId | undefined>): void {
+	appUiStore.actions.setField("testingConnectionId", update);
 }
 
 export function useDraggingUpload(): boolean {

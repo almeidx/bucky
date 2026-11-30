@@ -9,7 +9,7 @@ import {
 	createGuardedBoot,
 	installCrashHandlers,
 	installSingleInstanceGuard,
-	type CrashDialogLike,
+	type ErrorDialogLike,
 	type CrashEvent,
 	type CrashProcessLike,
 } from "./lifecycle.js";
@@ -46,7 +46,9 @@ describe("main lifecycle", () => {
 		};
 		const window = {
 			isMinimized: vi.fn(() => true),
+			isVisible: vi.fn(() => true),
 			restore: vi.fn(),
+			show: vi.fn(),
 			focus: vi.fn(),
 		};
 		const boot = vi.fn();
@@ -120,7 +122,9 @@ describe("main lifecycle", () => {
 		};
 		const window = {
 			isMinimized: vi.fn(() => false),
+			isVisible: vi.fn(() => true),
 			restore: vi.fn(),
+			show: vi.fn(),
 			focus: vi.fn(),
 		};
 
@@ -398,7 +402,7 @@ function makeFailingLogger(crashError: Error, warnError?: Error): Logger {
 	} as unknown as Logger;
 }
 
-function makeThrowingDialog(): CrashDialogLike {
+function makeThrowingDialog(): ErrorDialogLike {
 	return {
 		showErrorBox: vi.fn(() => {
 			throw new Error("dialog unavailable");
@@ -408,7 +412,7 @@ function makeThrowingDialog(): CrashDialogLike {
 
 async function reportCrash(input: {
 	logger: Logger;
-	dialog: CrashDialogLike;
+	dialog: ErrorDialogLike;
 	event?: CrashEvent;
 	reason?: unknown;
 }): Promise<unknown[]> {

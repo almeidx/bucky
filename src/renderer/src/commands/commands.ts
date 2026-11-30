@@ -1,5 +1,6 @@
-import type { CommandFacts, CommandId } from "../../../shared/commands.js";
-import type { AppState, BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../shared/types.js";
+import { useSelector } from "@tanstack/react-store";
+import { type CommandFacts, type CommandId, COMMANDS } from "../../../shared/commands.js";
+import type { AppState, BrowseLocation, BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../shared/types.js";
 import { refreshBuckets } from "../app/buckets/bucketList.js";
 import { openManualBucketDialog } from "../app/buckets/manualBucket.js";
 import {
@@ -13,6 +14,7 @@ import { calculateFolderSize } from "../app/objects/folderSize.js";
 import { refreshPrefix } from "../app/prefixes/prefixListing.js";
 import { openMetadataDialog, openPresignDialog, openTagsDialog } from "../components/browser/details/objectDetails.js";
 import { navigateHistory, navigateUp, openFolderInNewTab } from "../components/browser/navigation/browserNavigation.js";
+import { openCreateObjectDialog } from "../components/browser/object-actions/create/objectCreation.js";
 import { requestDelete } from "../components/browser/object-actions/delete/objectDelete.js";
 import { previewObject } from "../components/browser/preview/objectPreview.js";
 import { clearSelectedRows, selectAllLoaded } from "../components/browser/selection/objectSelection.js";
@@ -37,8 +39,8 @@ import {
 	type FolderSizePrefixRequestState,
 	getDownloadAttempt,
 	getFolderSizePrefixRequests,
+	requestLifecycleStore,
 	useDownloadAttempt,
-	useFolderSizeRequestLifecycle,
 } from "../state/requestLifecycleStore.js";
 import { setThemeMode, type ThemeMode } from "../state/themeModeStore.js";
 import { copySelection } from "./clipboard.js";
@@ -63,7 +65,6 @@ export interface CommandContext {
 	folderSizePrefixRequests: readonly FolderSizePrefixRequestState[];
 }
 
-/** The command context as the stores hold it now, for the moment a command runs. */
 export function currentCommandContext(): CommandContext {
 	const { activeTab, selectedRows } = getActiveObjectSelection();
 	return {
@@ -79,7 +80,6 @@ export function currentCommandContext(): CommandContext {
 	};
 }
 
-/** The command context, subscribed: the caller re-renders when any part of it changes. */
 export function useCommandContext(): CommandContext {
 	const { activeTab, selectedRows } = useActiveObjectSelection();
 	return {
@@ -91,7 +91,7 @@ export function useCommandContext(): CommandContext {
 		rows: selectedRows,
 		source: dialogSourceFromTab(activeTab),
 		downloadPending: Boolean(useDownloadAttempt()),
-		folderSizePrefixRequests: useFolderSizeRequestLifecycle().folderSizePrefixRequests ?? [],
+		folderSizePrefixRequests: useSelector(requestLifecycleStore, (state) => state.folderSizePrefixRequests) ?? [],
 	};
 }
 
@@ -103,7 +103,6 @@ interface CommandKeyboardState {
 
 const NO_KEYBOARD_STATE: CommandKeyboardState = { objectContextFocused: false, transientSurfaceOpen: false };
 
-/** The facts every surface judges commands by, for `context`. */
 export function commandFacts(context: CommandContext, keyboard = NO_KEYBOARD_STATE): CommandFacts {
 	const { layout, rows, source, tab } = context;
 	const prefixRows = rows.filter((row) => row.type === "prefix");
@@ -122,6 +121,8 @@ export function commandFacts(context: CommandContext, keyboard = NO_KEYBOARD_STA
 		objectContextFocused: keyboard.objectContextFocused,
 		canGoBack: Boolean(tab?.historyBack?.length),
 		canGoForward: Boolean(tab?.historyForward?.length),
+		backDestination: namesBucket(tab?.historyBack?.at(-1)),
+		forwardDestination: namesBucket(tab?.historyForward?.at(-1)),
 		canGoUp: Boolean(tab?.bucket && tab.prefix),
 		inspectorOpen: Boolean(layout?.inspectorOpen),
 		transferDrawerOpen: Boolean(layout?.transferDrawerOpen),
@@ -138,6 +139,10 @@ export function commandFacts(context: CommandContext, keyboard = NO_KEYBOARD_STA
 	};
 }
 
+function namesBucket(location?: BrowseLocation): boolean {
+	return Boolean(location?.connectionId && location.bucket);
+}
+
 export function hasActiveObjectSelection(tab?: BrowseTabState): boolean {
 	return Boolean(tab && (tab.selectedKeys.length > 0 || (tab.selectedRowIds?.length ?? 0) > 0));
 }
@@ -152,6 +157,25 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 	}
 	const tag = target.tagName.toLowerCase();
 	return target.isContentEditable || tag === "input" || tag === "textarea" || tag === "select";
+}
+
+function chordOn(
+	id: CommandId,
+	platform: string,
+	primaryModifiers: { apple: string; other: string },
+): string[] | undefined {
+	const primaryModifier = /Mac|iPhone|iPad/u.test(platform) ? primaryModifiers.apple : primaryModifiers.other;
+	return COMMANDS[id].key?.chord.split("+").map((part) => (part === "CmdOrCtrl" ? primaryModifier : part));
+}
+
+/** The key that runs `id`, as shown to the user on `platform`. */
+export function commandKeyHint(id: CommandId, platform: string): string | undefined {
+	return chordOn(id, platform, { apple: "⌘", other: "Ctrl" })?.join(" ");
+}
+
+/** The key that runs `id` on `platform`, in `aria-keyshortcuts` syntax. */
+export function commandAriaKeyShortcuts(id: CommandId, platform: string): string | undefined {
+	return chordOn(id, platform, { apple: "Meta", other: "Control" })?.join("+");
 }
 
 const THEME_COMMANDS = {
@@ -206,6 +230,8 @@ const COMMAND_RUNNERS: Record<CommandId, (context: CommandContext) => unknown> =
 	"select-all": () => selectAllLoaded(),
 	"clear-selection": () => clearSelectedRows(),
 	upload: () => requestUpload(),
+	"new-folder": ({ source }) => openCreateObjectDialog("folder", source),
+	"new-text-file": ({ source }) => openCreateObjectDialog("text-file", source),
 
 	download: ({ rows, source }) => requestDownload(false, rows, source),
 	"download-options": ({ rows, source }) => requestDownload(true, rows, source),

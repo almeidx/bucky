@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-store";
 import type { HeadObjectDetails, PreviewResult } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update, withField } from "./appSession.js";
 import type { DialogSource } from "./dialogSources.js";
 
 export interface ObjectPreviewTarget {
@@ -14,63 +14,43 @@ interface ObjectDetailsState {
 	previewTarget?: ObjectPreviewTarget;
 }
 
-type ObjectDetailsUpdater<T extends object> = T | undefined | ((current: T | undefined) => T | undefined);
-
 const INITIAL_OBJECT_DETAILS_STATE: ObjectDetailsState = {};
 
 export const objectDetailsStore = sessionStore(INITIAL_OBJECT_DETAILS_STATE, (store) => ({
-	resetObjectDetails(): void {
+	reset(): void {
 		store.setState(() => INITIAL_OBJECT_DETAILS_STATE);
 	},
-	setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void {
-		store.setState((state) => {
-			const inspector = resolveObjectDetailsUpdate(state.inspector, update);
-			return inspector === state.inspector ? state : { ...state, inspector };
-		});
+	setField<K extends keyof ObjectDetailsState>(key: K, update: Update<ObjectDetailsState[K]>): void {
+		store.setState((state) => withField(state, key, update));
 	},
-	setPreview(update: ObjectDetailsUpdater<PreviewResult>): void {
-		store.setState((state) => {
-			if (update === undefined) {
-				return state.preview === undefined && state.previewTarget === undefined
-					? state
-					: { ...state, preview: undefined, previewTarget: undefined };
-			}
-			const preview = resolveObjectDetailsUpdate(state.preview, update);
-			if (preview === state.preview) {
-				return state;
-			}
-			return { ...state, preview };
-		});
-	},
-	setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void {
-		store.setState((state) => {
-			const previewTarget = resolveObjectDetailsUpdate(state.previewTarget, update);
-			return previewTarget === state.previewTarget ? state : { ...state, previewTarget };
-		});
+	clearPreview(): void {
+		store.setState((state) =>
+			state.preview === undefined && state.previewTarget === undefined
+				? state
+				: { ...state, preview: undefined, previewTarget: undefined },
+		);
 	},
 }));
 
-function resolveObjectDetailsUpdate<T extends object>(
-	current: T | undefined,
-	update: ObjectDetailsUpdater<T>,
-): T | undefined {
-	return typeof update === "function" ? update(current) : update;
-}
-
 export function resetObjectDetails(): void {
-	objectDetailsStore.actions.resetObjectDetails();
+	objectDetailsStore.actions.reset();
 }
 
-export function setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void {
-	objectDetailsStore.actions.setInspector(update);
+export function setInspector(update: Update<HeadObjectDetails | undefined>): void {
+	objectDetailsStore.actions.setField("inspector", update);
 }
 
-export function setPreview(update: ObjectDetailsUpdater<PreviewResult>): void {
-	objectDetailsStore.actions.setPreview(update);
+/** Clearing the preview (passing undefined itself, not an updater returning it) also forgets its target. */
+export function setPreview(update: Update<PreviewResult | undefined>): void {
+	if (update === undefined) {
+		objectDetailsStore.actions.clearPreview();
+	} else {
+		objectDetailsStore.actions.setField("preview", update);
+	}
 }
 
-export function setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void {
-	objectDetailsStore.actions.setPreviewTarget(update);
+export function setPreviewTarget(update: Update<ObjectPreviewTarget | undefined>): void {
+	objectDetailsStore.actions.setField("previewTarget", update);
 }
 
 export function getInspectorDetails(): HeadObjectDetails | undefined {

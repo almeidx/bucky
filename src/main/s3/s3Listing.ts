@@ -2,7 +2,7 @@ import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { MAX_LIST_KEYS } from "../../shared/constants.js";
 import { escapeKeyForDisplay } from "../../shared/modelTextEscaping.js";
 import type { FolderSizeResult, ListPrefixInput, ListPrefixResult, ObjectRow } from "../../shared/types.js";
-import { normalizeError } from "../errors/errors.js";
+import { errorDiagnosticFields, normalizeError } from "../errors/errors.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
 import type { AdapterRecursiveListInput, S3OperationOptions } from "./s3Inputs.js";
 import {
@@ -82,11 +82,8 @@ export async function listPrefix(
 			endpoint: connection.endpoint,
 			region: connection.region,
 			durationMs: Math.round(performance.now() - started),
-			httpStatus: normalized.httpStatus,
-			providerRequestId: normalized.providerRequestId,
-			retryCount: normalized.retryCount,
 			message: normalized.message,
-			raw: normalized.redactedDetail,
+			...errorDiagnosticFields(normalized),
 		});
 		throw normalized;
 	}

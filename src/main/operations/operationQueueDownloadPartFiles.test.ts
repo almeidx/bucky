@@ -8,8 +8,8 @@ import {
 	cleanupTransferPartFile,
 	prepareDownloadPartFile,
 	unregisterMissingTransferPartFile,
-	type DownloadPartialRegistry,
 } from "./operationQueueDownloadPartFiles.js";
+import { makePartialRegistry } from "./operationQueueTestUtils.js";
 
 vi.mock("node:crypto", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("node:crypto")>();
@@ -18,7 +18,7 @@ vi.mock("node:crypto", async (importOriginal) => {
 
 const identity = { etag: '"etag"', contentLength: 5 };
 
-async function createPart(finalPath: string, contents: string, partialRegistry?: DownloadPartialRegistry) {
+async function createPart(finalPath: string, contents: string, partialRegistry = makePartialRegistry()) {
 	const result = await prepareDownloadPartFile({
 		finalPath,
 		currentResumeIdentity: identity,
@@ -58,7 +58,11 @@ describe("operationQueueDownloadPartFiles", () => {
 		try {
 			const finalPath = join(root, "object.txt");
 			await writeFile(`${finalPath}.part`, "unrelated");
-			const result = await prepareDownloadPartFile({ finalPath, currentResumeIdentity: identity });
+			const result = await prepareDownloadPartFile({
+				finalPath,
+				currentResumeIdentity: identity,
+				partialRegistry: makePartialRegistry(),
+			});
 			await result.handle.close();
 
 			expect(result.partPath).not.toBe(`${finalPath}.part`);
@@ -75,8 +79,16 @@ describe("operationQueueDownloadPartFiles", () => {
 		try {
 			const finalPath = join(root, "object.txt");
 			const [first, second] = await Promise.all([
-				prepareDownloadPartFile({ finalPath, currentResumeIdentity: identity }),
-				prepareDownloadPartFile({ finalPath, currentResumeIdentity: identity }),
+				prepareDownloadPartFile({
+					finalPath,
+					currentResumeIdentity: identity,
+					partialRegistry: makePartialRegistry(),
+				}),
+				prepareDownloadPartFile({
+					finalPath,
+					currentResumeIdentity: identity,
+					partialRegistry: makePartialRegistry(),
+				}),
 			]);
 			await first.handle.writeFile("first");
 			await second.handle.writeFile("second");
@@ -149,6 +161,7 @@ describe("operationQueueDownloadPartFiles", () => {
 				const result = await prepareDownloadPartFile({
 					finalPath,
 					ownedPart,
+					partialRegistry: makePartialRegistry(),
 					previousResumeIdentity,
 					currentResumeIdentity: identity,
 				});
@@ -167,7 +180,11 @@ describe("operationQueueDownloadPartFiles", () => {
 		try {
 			const finalPath = join(root, "object.txt");
 			await mkdir(`${finalPath}.part`);
-			const result = await prepareDownloadPartFile({ finalPath, currentResumeIdentity: identity });
+			const result = await prepareDownloadPartFile({
+				finalPath,
+				currentResumeIdentity: identity,
+				partialRegistry: makePartialRegistry(),
+			});
 			await result.handle.close();
 
 			expect((await stat(`${finalPath}.part`)).isDirectory()).toBe(true);
@@ -225,7 +242,3 @@ describe("operationQueueDownloadPartFiles", () => {
 		}
 	});
 });
-
-function makePartialRegistry(): DownloadPartialRegistry {
-	return { register: vi.fn(async () => undefined), unregister: vi.fn(async () => undefined) };
-}

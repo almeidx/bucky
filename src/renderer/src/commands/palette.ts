@@ -5,7 +5,7 @@ import { jumpPath } from "../app/direct-jump/directJump.js";
 import { chooseBucket, selectConnection } from "../components/chrome/sidebarNavigation.js";
 import { completeCommandPaletteAction } from "../state/commandPaletteStore.js";
 import type { ThemeMode } from "../state/themeModeStore.js";
-import { type CommandContext, commandFacts, commandThemeMode, runCommand } from "./commands.js";
+import { type CommandContext, commandFacts, commandKeyHint, commandThemeMode, runCommand } from "./commands.js";
 
 export interface PaletteAction {
 	current?: boolean;
@@ -226,15 +226,9 @@ export function paletteActionThemeMode(value: string): ThemeMode | undefined {
 	return entry && commandThemeMode(entry.command);
 }
 
-/** The key that runs the palette item `value`, as shown on `platform`. */
 export function paletteActionShortcut(value: string, platform: string): string | undefined {
 	const entry = ENTRY_BY_VALUE.get(value);
-	const chord = entry && COMMANDS[entry.hintFrom ?? entry.command].key?.chord;
-	const primaryModifier = /Mac|iPhone|iPad/u.test(platform) ? "⌘" : "Ctrl";
-	return chord
-		?.split("+")
-		.map((part) => (part === "CmdOrCtrl" ? primaryModifier : part))
-		.join(" ");
+	return entry && commandKeyHint(entry.hintFrom ?? entry.command, platform);
 }
 
 /**

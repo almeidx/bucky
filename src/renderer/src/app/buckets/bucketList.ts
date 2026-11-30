@@ -16,9 +16,7 @@ import { upsertVisibleBucket } from "../state/appCollectionState.js";
 import { bucketDiscoveryErrorMessage, normalizedProviderError } from "../state/appErrorState.js";
 
 interface BucketListLoadOptions {
-	/** A refresh: the buckets already listed stay when discovery fails. */
 	preserveOnError?: boolean;
-	/** The result is dropped once this tab and connection are no longer the active ones. */
 	source?: ConnectionDialogSource;
 }
 
@@ -50,7 +48,6 @@ export async function loadBuckets(
 	}
 }
 
-/** Rediscovers a connection's buckets, keeping the ones already listed when discovery fails. */
 export async function refreshBuckets(connection: ConnectionMetadata): Promise<void> {
 	await loadBuckets(connection.id, {
 		preserveOnError: true,
@@ -58,7 +55,6 @@ export async function refreshBuckets(connection: ConnectionMetadata): Promise<vo
 	});
 }
 
-/** Loads the bucket list and keeps `bucket` in it even when discovery omits it or fails. */
 export async function loadBucketsWithVisibleBucket(
 	connectionId: ConnectionId,
 	bucket: string,
@@ -87,7 +83,6 @@ export async function loadBucketsWithVisibleBucket(
 	}
 }
 
-/** Makes any bucket list load in flight stale and drops its loading or error notice. */
 export function invalidateBucketListLoad(): void {
 	invalidateBucketListRequest();
 	setBucketListNotice(undefined);

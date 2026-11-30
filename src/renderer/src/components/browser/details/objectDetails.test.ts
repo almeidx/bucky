@@ -13,7 +13,12 @@ import { invalidateObjectDetailsRequest } from "../../../app/request-guards/requ
 import { bucketListStore } from "../../../state/bucketListStore.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
 import { getDialogState } from "../../../state/dialogStore.js";
-import { getInspectorDetails, objectDetailsStore, setPreview } from "../../../state/objectDetailsStore.js";
+import {
+	getInspectorDetails,
+	objectDetailsStore,
+	setInspector,
+	setPreview,
+} from "../../../state/objectDetailsStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
 import { getObjectDetailsRequest, type ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
@@ -180,6 +185,20 @@ describe("loadObjectDetailsForLocation", () => {
 		expect(getObjectDetailsRequest()).toBeUndefined();
 	});
 
+	it("empties the inspector and shows the load as pending until it lands", async () => {
+		const pending = Promise.withResolvers<HeadObjectDetails>();
+		installMockApi(undefined, { headObject: vi.fn<HeadObject>(() => pending.promise) });
+		seedBrowser();
+		setInspector(objectDetails({ key: "earlier.json" }));
+
+		const load = loadObjectDetailsForLocation(connectionId, bucket, key);
+
+		expect(getInspectorDetails()).toBeUndefined();
+		expect(getObjectDetailsRequest()).toMatchObject({ bucket, connectionId, key, status: "loading" });
+		pending.resolve(objectDetails());
+		await load;
+	});
+
 	it("ignores detail loads superseded by newer overlapping requests", async () => {
 		const staleDetails = objectDetails({ key: "stale.json" });
 		const currentDetails = objectDetails({ key: "current.json" });
@@ -214,16 +233,13 @@ describe("loadObjectDetailsForLocation", () => {
 });
 
 describe("loadInspector", () => {
-	it.each([
-		{ label: "loads inspector details for the active bucket tab", withTags: true },
-		{ label: "uses the non-tagged inspector load by default", withTags: undefined },
-	])("$label", async ({ withTags }) => {
+	it("loads untagged inspector details for the active bucket tab", async () => {
 		const api = installMockApi();
 		seedBrowser();
 
-		await loadInspector(key, withTags);
+		await loadInspector(key);
 
-		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, key, withTags ?? false);
+		expect(api.headObject).toHaveBeenCalledWith(connectionId, bucket, key, false);
 	});
 
 	it("keeps the loaded details when the tab location changes during the load", async () => {

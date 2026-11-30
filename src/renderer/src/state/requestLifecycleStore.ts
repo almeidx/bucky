@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-store";
 import type { ConnectionId } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update, withField } from "./appSession.js";
 import type { DialogSource } from "./dialogSources.js";
 
 export interface FolderSizePrefixRequestState {
@@ -77,94 +77,47 @@ interface RequestLifecycleState {
 	previewRequest?: PreviewRequestState;
 }
 
-type RequestUpdater<T extends object> = T | undefined | ((current: T | undefined) => T | undefined);
-
 const INITIAL_REQUEST_LIFECYCLE_STATE: RequestLifecycleState = {};
 
 export const requestLifecycleStore = sessionStore(INITIAL_REQUEST_LIFECYCLE_STATE, (store) => ({
-	setFolderSizeBatchRequest(update: RequestUpdater<FolderSizeBatchRequestState>): void {
-		store.setState((state) => {
-			const folderSizeBatchRequest = resolveRequestUpdate(state.folderSizeBatchRequest, update);
-			return folderSizeBatchRequest === state.folderSizeBatchRequest ? state : { ...state, folderSizeBatchRequest };
-		});
-	},
-	setDownloadAttempt(update: RequestUpdater<DownloadAttemptState>): void {
-		store.setState((state) => {
-			const downloadAttempt = resolveRequestUpdate(state.downloadAttempt, update);
-			return downloadAttempt === state.downloadAttempt ? state : { ...state, downloadAttempt };
-		});
-	},
-	setFolderSizePrefixRequests(update: RequestUpdater<readonly FolderSizePrefixRequestState[]>): void {
-		store.setState((state) => {
-			const folderSizePrefixRequests = resolveRequestUpdate(state.folderSizePrefixRequests, update);
-			return folderSizePrefixRequests === state.folderSizePrefixRequests
-				? state
-				: { ...state, folderSizePrefixRequests };
-		});
-	},
-	setLoadAllRequest(update: RequestUpdater<LoadAllRequestState>): void {
-		store.setState((state) => {
-			const loadAllRequest = resolveRequestUpdate(state.loadAllRequest, update);
-			return loadAllRequest === state.loadAllRequest ? state : { ...state, loadAllRequest };
-		});
-	},
-	setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void {
-		store.setState((state) => {
-			const objectDetailsRequest = resolveRequestUpdate(state.objectDetailsRequest, update);
-			return objectDetailsRequest === state.objectDetailsRequest ? state : { ...state, objectDetailsRequest };
-		});
-	},
-	setPageListRequest(update: RequestUpdater<PageListRequestState>): void {
-		store.setState((state) => {
-			const pageListRequest = resolveRequestUpdate(state.pageListRequest, update);
-			return pageListRequest === state.pageListRequest ? state : { ...state, pageListRequest };
-		});
-	},
-	setPreviewRequest(update: RequestUpdater<PreviewRequestState>): void {
-		store.setState((state) => {
-			const previewRequest = resolveRequestUpdate(state.previewRequest, update);
-			return previewRequest === state.previewRequest ? state : { ...state, previewRequest };
-		});
-	},
-	resetRequestLifecycle(): void {
+	reset(): void {
 		store.setState(() => INITIAL_REQUEST_LIFECYCLE_STATE);
+	},
+	setField<K extends keyof RequestLifecycleState>(key: K, update: Update<RequestLifecycleState[K]>): void {
+		store.setState((state) => withField(state, key, update));
 	},
 }));
 
-export function setFolderSizeBatchRequest(update: RequestUpdater<FolderSizeBatchRequestState>): void {
-	requestLifecycleStore.actions.setFolderSizeBatchRequest(update);
+export function setFolderSizeBatchRequest(update: Update<FolderSizeBatchRequestState | undefined>): void {
+	requestLifecycleStore.actions.setField("folderSizeBatchRequest", update);
 }
 
-export function setDownloadAttempt(update: RequestUpdater<DownloadAttemptState>): void {
-	requestLifecycleStore.actions.setDownloadAttempt(update);
+export function setDownloadAttempt(update: Update<DownloadAttemptState | undefined>): void {
+	requestLifecycleStore.actions.setField("downloadAttempt", update);
 }
 
-export function setFolderSizePrefixRequests(update: RequestUpdater<readonly FolderSizePrefixRequestState[]>): void {
-	requestLifecycleStore.actions.setFolderSizePrefixRequests(update);
+export function setFolderSizePrefixRequests(update: Update<readonly FolderSizePrefixRequestState[] | undefined>): void {
+	requestLifecycleStore.actions.setField("folderSizePrefixRequests", update);
 }
 
-export function setLoadAllRequest(update: RequestUpdater<LoadAllRequestState>): void {
-	requestLifecycleStore.actions.setLoadAllRequest(update);
+export function setLoadAllRequest(update: Update<LoadAllRequestState | undefined>): void {
+	requestLifecycleStore.actions.setField("loadAllRequest", update);
 }
 
-export function setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void {
-	requestLifecycleStore.actions.setObjectDetailsRequest(update);
+export function setObjectDetailsRequest(update: Update<ObjectDetailsRequestState | undefined>): void {
+	requestLifecycleStore.actions.setField("objectDetailsRequest", update);
 }
 
-export function setPageListRequest(update: RequestUpdater<PageListRequestState>): void {
-	requestLifecycleStore.actions.setPageListRequest(update);
+export function setPageListRequest(update: Update<PageListRequestState | undefined>): void {
+	requestLifecycleStore.actions.setField("pageListRequest", update);
 }
 
-export function setPreviewRequest(update: RequestUpdater<PreviewRequestState>): void {
-	requestLifecycleStore.actions.setPreviewRequest(update);
+export function setPreviewRequest(update: Update<PreviewRequestState | undefined>): void {
+	requestLifecycleStore.actions.setField("previewRequest", update);
 }
 
 export function resetRequestLifecycle(): void {
-	requestLifecycleStore.actions.resetRequestLifecycle();
-}
-
-function resolveRequestUpdate<T extends object>(current: T | undefined, update: RequestUpdater<T>): T | undefined {
-	return typeof update === "function" ? update(current) : update;
+	requestLifecycleStore.actions.reset();
 }
 
 export function getDownloadAttempt(): DownloadAttemptState | undefined {

@@ -20,9 +20,14 @@ export function useTempConfigDir(): { readonly root: string; readonly paths: App
 	return current;
 }
 
+/** A store whose warnings go nowhere. */
+export function openConfigStore(paths: AppPaths): ConfigStore {
+	return new ConfigStore(paths, { warn: () => undefined });
+}
+
 export async function loadRestoredConfig(paths: AppPaths, toml: string): Promise<AppConfig> {
 	await writeFile(paths.configFile, toml);
-	return await new ConfigStore(paths).load();
+	return await openConfigStore(paths).load();
 }
 
 export function createConnectionInput(overrides: Partial<CreateConnectionInput> = {}): CreateConnectionInput {

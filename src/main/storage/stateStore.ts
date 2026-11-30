@@ -16,7 +16,7 @@ import { normalizeOptionalTrimmedString } from "../normalization.js";
 import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";
 import { isSupportedSchemaVersion, PrivateFile } from "./privateFile.js";
 
-export function defaultState(): AppState {
+function defaultState(): AppState {
 	const tab = createDefaultTab();
 	return {
 		schemaVersion: STATE_SCHEMA_VERSION,
@@ -172,7 +172,14 @@ function normalizeTab(input: Partial<BrowseTabState>): BrowseTabState {
 	};
 }
 
-export const SORT_COLUMNS: readonly SortColumn[] = ["name", "type", "size", "lastModified", "storageClass"];
+// Keyed by the union so that a column added to it cannot be forgotten here.
+export const SORT_COLUMNS = Object.keys({
+	name: true,
+	type: true,
+	size: true,
+	lastModified: true,
+	storageClass: true,
+} satisfies Record<SortColumn, true>) as SortColumn[];
 
 function normalizeTabSort(input: unknown): BrowseTabState["sort"] {
 	if (!isRecord(input)) {

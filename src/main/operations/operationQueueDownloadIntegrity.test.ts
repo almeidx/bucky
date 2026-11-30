@@ -6,14 +6,9 @@ import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { partialFileIdentity, removeOwnedPartialFile } from "../storage/ownedPartialFile.js";
-import { OperationQueue } from "./operationQueue.js";
-import {
-	type DownloadIntegrityMetadata,
-	integrityDecision,
-	verifyDownload,
-} from "./operationQueueDownloadIntegrity.js";
-import { makePartialRegistry } from "./operationQueueDownloadTestHarness.js";
-import { connectionId, makeAdapter, makeLogger, waitForReport } from "./operationQueueTestUtils.js";
+import type { OperationQueue } from "./operationQueue.js";
+import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
+import { connectionId, makeAdapter, makePartialRegistry, makeQueue, waitForReport } from "./operationQueueTestUtils.js";
 
 const MD5_HELLO = '"5d41402abc4b2a76b9719d911017c592"';
 const ETAG_ZEROS = '"00000000000000000000000000000000"';
@@ -86,7 +81,7 @@ async function runDownload(scenario: DownloadCase, assert: (context: DownloadCon
 		})) as unknown as S3Adapter["bundle"],
 	});
 	const registry = (scenario.registry ?? makePartialRegistry)();
-	const queue = new OperationQueue(adapter, makeLogger(), registry);
+	const queue = makeQueue(adapter, { partialRegistry: registry });
 	try {
 		const report = await queue.startDownload({
 			connectionId,
@@ -412,7 +407,7 @@ describe("operationQueue download integrity", () => {
 
 interface VerificationCase {
 	name: string;
-	metadata: DownloadIntegrityMetadata;
+	metadata: Parameters<typeof verifyDownload>[2];
 	result: "checksum" | "length-only";
 }
 
@@ -430,8 +425,14 @@ const verificationCases: VerificationCase[] = [
 		},
 		result: "checksum",
 	},
+	{
+		name: "a single supported full-object checksum",
+		metadata: { checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhg==" } },
+		result: "checksum",
+	},
 	...[
 		{},
+		{ checksum: { sha256: "abc" } },
 		{ checksumType: "FULL_OBJECT" },
 		{ checksumType: "FULL_OBJECT", checksum: {} },
 		{ checksumType: "FULL_OBJECT", checksum: { unknown: "anything" } },
@@ -454,15 +455,6 @@ const verificationCases: VerificationCase[] = [
 ];
 
 describe("download verification results", () => {
-	it("selects supported full-object integrity modes", () => {
-		expect(integrityDecision({})).toEqual({ type: "length-only" });
-		expect(integrityDecision({ checksum: { sha256: "abc" } })).toEqual({ type: "length-only" });
-		expect(integrityDecision({ checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhg==" } })).toEqual({
-			type: "checksum",
-			checksums: [{ algorithm: "crc32", expected: "NhCmhg==" }],
-		});
-	});
-
 	it("verifies the retained file and preserves a replacement path during checksum rejection", async () => {
 		const root = await mkdtemp(join(tmpdir(), "bucky-verification-ownership-"));
 		const stagingPath = join(root, "owned-staging-file");

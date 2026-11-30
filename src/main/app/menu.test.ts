@@ -97,7 +97,7 @@ describe("application menu", () => {
 	});
 
 	it("disables unavailable object and navigation commands while retaining native edit roles", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
+		const { createApplicationMenuTemplate } = await import("./menu.js");
 		const template = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
 			objectContextFocused: false,
@@ -106,35 +106,35 @@ describe("application menu", () => {
 			transientSurfaceOpen: true,
 		});
 
-		expect(menuItemById(template, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(false);
-		expect(menuItemById(template, nativeMenuCommandId("Go", "back"))?.enabled).toBe(false);
-		expect(menuItemById(template, nativeMenuCommandId("Providers", "new-connection"))?.enabled).toBe(false);
+		expect(menuItemById(template, "native-menu-edit-copy-key")?.enabled).toBe(false);
+		expect(menuItemById(template, "native-menu-go-back")?.enabled).toBe(false);
+		expect(menuItemById(template, "native-menu-providers-new-connection")?.enabled).toBe(false);
 		expect(menuItems(template).find((item) => item.role === "copy")?.enabled).not.toBe(false);
 	});
 
 	it("disables the native download command while preparation is pending", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
+		const { createApplicationMenuTemplate } = await import("./menu.js");
 		const template = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
 			downloadPending: true,
 		});
 
-		expect(menuItemById(template, nativeMenuCommandId("File", "download"))?.enabled).toBe(false);
+		expect(menuItemById(template, "native-menu-file-download")?.enabled).toBe(false);
 	});
 
 	it("disables selected S3 URI copy when no bucket is open", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
+		const { createApplicationMenuTemplate } = await import("./menu.js");
 		const template = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
 			bucketOpen: false,
 		});
 
-		expect(menuItemById(template, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(true);
-		expect(menuItemById(template, nativeMenuCommandId("Edit", "copy-uri"))?.enabled).toBe(false);
+		expect(menuItemById(template, "native-menu-edit-copy-key")?.enabled).toBe(true);
+		expect(menuItemById(template, "native-menu-edit-copy-uri")?.enabled).toBe(false);
 	});
 
 	it("gives object accelerators precedence only while the object workspace has focus", async () => {
-		const { createApplicationMenuTemplate, nativeMenuCommandId } = await import("./menu.js");
+		const { createApplicationMenuTemplate } = await import("./menu.js");
 		const objectTemplate = createApplicationMenuTemplate(vi.fn(), activeMenuState());
 		const locationTemplate = createApplicationMenuTemplate(vi.fn(), {
 			...activeMenuState(),
@@ -143,14 +143,13 @@ describe("application menu", () => {
 
 		expect(menuItems(objectTemplate).find((item) => item.role === "copy")?.enabled).toBe(false);
 		expect(menuItems(objectTemplate).find((item) => item.role === "selectAll")?.enabled).toBe(false);
-		expect(menuItemById(objectTemplate, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(true);
+		expect(menuItemById(objectTemplate, "native-menu-edit-copy-key")?.enabled).toBe(true);
 		expect(menuItems(locationTemplate).find((item) => item.role === "copy")?.enabled).toBe(true);
-		expect(menuItemById(locationTemplate, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(false);
+		expect(menuItemById(locationTemplate, "native-menu-edit-copy-key")?.enabled).toBe(false);
 	});
 
 	it("updates contextual menu state only from the active renderer", async () => {
 		const { installApplicationMenu } = await import("./menu.js");
-		const { nativeMenuCommandId } = await import("./menu.js");
 		const webContents = { send: vi.fn() };
 		installApplicationMenu(() => ({ webContents }) as never);
 		const listener = electronMock.listeners.get("menu:state");
@@ -160,10 +159,10 @@ describe("application menu", () => {
 
 		const template = electronMock.Menu.buildFromTemplate.mock.lastCall?.[0];
 		expect(template).toBeDefined();
-		expect(menuItemById(template!, nativeMenuCommandId("Edit", "copy-key"))).toMatchObject({
+		expect(menuItemById(template!, "native-menu-edit-copy-key")).toMatchObject({
 			enabled: true,
 		});
-		expect(menuItemById(template!, nativeMenuCommandId("View", "toggle-inspector"))).toMatchObject({
+		expect(menuItemById(template!, "native-menu-view-toggle-inspector")).toMatchObject({
 			label: "Hide Inspector",
 		});
 

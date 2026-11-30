@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../shared/types.js";
-import { formatItemCount, formatSelectionCount, pluralize } from "./countFormatters.js";
+import { formatSelectionCount, pluralize } from "./countFormatters.js";
 import {
 	formatChecksums,
 	formatMetadata,
@@ -47,7 +47,7 @@ describe("count formatters", () => {
 		{ count: 1, expected: "1 item" },
 		{ count: 12_345, expected: "12,345 items" },
 	])("formats an item count of $count as $expected", ({ count, expected }) => {
-		expect(formatItemCount(count)).toBe(expected);
+		expect(pluralize(count, "item")).toBe(expected);
 	});
 
 	it.each([

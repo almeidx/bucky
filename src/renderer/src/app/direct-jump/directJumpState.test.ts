@@ -12,7 +12,6 @@ import type { ObjectPageState } from "../../state/objectPageStore.js";
 import {
 	STALE_DIRECT_JUMP_STATUS,
 	directJumpFailurePlan,
-	directJumpObjectPageForRows,
 	directJumpResultPlan,
 	directJumpTabState,
 	directJumpTargetSource,
@@ -22,7 +21,7 @@ import {
 	resolvingDirectJumpObjectPage,
 	selectedDirectJumpRow,
 	staleDirectJumpObjectPage,
-} from "./directJumpState.js";
+} from "./directJump.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;
@@ -72,30 +71,6 @@ function listResult(rows: ObjectRow[], state: Partial<ListPrefixResult> = {}): L
 
 describe("direct jump state", () => {
 	describe("object page state", () => {
-		it("builds object-page state for row results", () => {
-			const rows = listResult([objectRow], {
-				continuationToken: "page-2",
-				isTruncated: true,
-				statusMessage: "Loaded first page.",
-			});
-
-			expect(directJumpObjectPageForRows(rows, false)).toEqual({
-				continuationToken: "page-2",
-				continuationMessage: "Loaded first page.",
-				continuationStatus: undefined,
-				fullyLoaded: false,
-				isTruncated: true,
-				loading: false,
-				rows: [objectRow],
-				status: "Loaded first page.",
-			});
-			expect(directJumpObjectPageForRows(rows, true)).toMatchObject({
-				continuationMessage: "Loaded 1 rows; row soft ceiling reached.",
-				continuationStatus: "row-ceiling",
-				status: "Loaded 1 rows; row soft ceiling reached.",
-			});
-		});
-
 		it("builds resolving, resolved, and stale object-page status updates", () => {
 			const readyPage = {
 				fullyLoaded: true,

@@ -10,6 +10,7 @@ import type {
 	TabId,
 } from "../../../../shared/types.js";
 import { enqueueTabWrite } from "../../components/browser/view-state/viewState.js";
+import { STALE_TAB_LIFECYCLE_STATUS } from "../../components/chrome/tabLifecycle.js";
 import { bucketListStore, setBuckets } from "../../state/bucketListStore.js";
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogState.js";
@@ -23,7 +24,6 @@ import { beginBucketListRequest, isCurrentBucketListRequest } from "../request-g
 import {
 	type ConnectionRemovalFollowUp,
 	type ConnectionRemovalFollowUpInput,
-	STALE_CONNECTION_REMOVAL_CLEANUP_STATUS,
 	appStateWithClearedActiveTab,
 	clearedConnectionObjectPage,
 	clearedConnectionSelectionPatch,
@@ -323,7 +323,7 @@ describe("clearing the active tab after removing the last connection", () => {
 		expect(getRendererSnapshot()).toBe(moved);
 		expect(isCurrentBucketListRequest(bucketListRequestId)).toBe(true);
 		expect(getFocusedRowId()).toBe(focusedRowId);
-		expect(getObjectPage().status).toBe(STALE_CONNECTION_REMOVAL_CLEANUP_STATUS);
+		expect(getObjectPage().status).toBe(STALE_TAB_LIFECYCLE_STATUS);
 	});
 });
 

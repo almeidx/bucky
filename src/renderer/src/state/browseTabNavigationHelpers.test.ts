@@ -3,7 +3,6 @@ import type { BrowseLocation, BrowseTabState, ConnectionId, TabId } from "../../
 import {
 	historyForDestination,
 	historyMouseDirection,
-	isHistoryMouseButton,
 	shellStatusForTab,
 	trimNavigationHistory,
 } from "./browseTabNavigationHelpers.js";
@@ -13,9 +12,6 @@ const tabId = "tab-1" as TabId;
 
 describe("browseTabNavigationHelpers", () => {
 	it("identifies browser history mouse buttons and directions", () => {
-		expect(isHistoryMouseButton(3)).toBe(true);
-		expect(isHistoryMouseButton(4)).toBe(true);
-		expect(isHistoryMouseButton(1)).toBe(false);
 		expect(historyMouseDirection(3)).toBe("back");
 		expect(historyMouseDirection(4)).toBe("forward");
 		expect(historyMouseDirection(1)).toBeUndefined();

@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { TransferId } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
+import type { OperationQueue } from "./operationQueue.js";
 import { failingReadable, hangingReadable } from "./operationQueueDownloadTestHarness.js";
-import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import { connectionId, makeAdapter, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 type SendMock = ReturnType<typeof vi.fn>;
 
@@ -25,7 +25,7 @@ afterEach(async () => {
 	await rm(root, { force: true, recursive: true });
 });
 
-function makeQueue(send: SendMock): OperationQueue {
+function queueSending(send: SendMock): OperationQueue {
 	const adapter = makeAdapter({
 		bundle: vi.fn(async () => ({
 			client: { send },
@@ -33,7 +33,7 @@ function makeQueue(send: SendMock): OperationQueue {
 			secret: {},
 		})) as unknown as S3Adapter["bundle"],
 	});
-	return new OperationQueue(adapter, makeLogger());
+	return makeQueue(adapter);
 }
 
 function retrySend(input: {
@@ -145,7 +145,7 @@ describe("operationQueue download retry", () => {
 		},
 	])("$name", async (row) => {
 		const send = retrySend(row);
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 
 		const failedReport = await startDownload(queue, "overwrite");
 		await waitForReport(queue, failedReport.id);
@@ -169,7 +169,7 @@ describe("operationQueue download retry", () => {
 			.fn()
 			.mockResolvedValueOnce({ ContentLength: 5 })
 			.mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 		await writeFile(join(root, "file.txt.part"), "stale");
 
 		const report = await startDownload(queue, "overwrite");
@@ -197,7 +197,7 @@ describe("operationQueue download retry", () => {
 			.mockRejectedValueOnce(new Error("temporary HEAD failure"))
 			.mockResolvedValueOnce({ ContentLength: 5, ETag: helloEtag })
 			.mockResolvedValueOnce({ Body: Readable.from(["lo"]) });
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 		const initial = await startDownload(queue, "overwrite");
 		await waitForReport(queue, initial.id);
 		const transfer = queue.transfers[0]!;
@@ -224,7 +224,7 @@ describe("operationQueue download retry", () => {
 			retriedHead: { ContentLength: 5, ETag: helloEtag },
 			retriedBody: "hello",
 		});
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 		const failedReport = await startDownload(queue, "overwrite");
 		await waitForReport(queue, failedReport.id);
 		const partPath = await ownedPartPath();
@@ -248,7 +248,7 @@ describe("operationQueue download retry", () => {
 			.mockResolvedValueOnce({ ContentLength: 5 })
 			.mockResolvedValueOnce({ ContentLength: 5, ETag: helloEtag })
 			.mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 		await writeFile(join(root, "file.txt"), "local");
 
 		const canceledReport = await queue.startDownload({
@@ -312,7 +312,7 @@ describe("operationQueue download retry", () => {
 			retriedBody: row.retriedBody,
 			retriedHead: { ContentLength: 5, ETag: helloEtag },
 		});
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 		await writeFile(join(root, "file.txt"), "local");
 
 		const failedReport = await startDownload(queue, "rename");
@@ -367,7 +367,7 @@ describe("operationQueue download retry", () => {
 			}
 			return { Body: Readable.from(["hello"]) };
 		});
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 		const blockingKeys = Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY }, (_item, index) => `block-${index}.txt`);
 		try {
 			const failedReport = await queue.startDownload({
@@ -436,7 +436,7 @@ describe("operationQueue download retry", () => {
 
 	it("rejects retry requests for missing or still-running transfers", async () => {
 		const send = vi.fn().mockResolvedValueOnce({ ContentLength: 5 }).mockResolvedValueOnce({ Body: hangingReadable() });
-		const queue = makeQueue(send);
+		const queue = queueSending(send);
 
 		await expect(queue.retryTransfer("missing" as TransferId)).rejects.toThrow("Transfer cannot be retried.");
 

@@ -13,24 +13,21 @@ import { mergeRows } from "../state/appCollectionState.js";
 import {
 	canceledPageListObjectPage,
 	cancelingPageListObjectPage,
-	cancelPageListFailureObjectPage,
 	cancelPageListRequestStatusLabel,
 	loadingNextPageObjectPage,
 	prefetchedNextPageObjectPage,
+	loadingPrefixObjectPage,
 	prefixPrefetchFailureState,
 	prefixPrefetchOptions,
-	stalePrefixRefreshObjectPage,
-} from "./prefixListing.js";
-import {
-	loadingPrefixObjectPage,
-	REFRESHING_OBJECTS_STATUS,
 	prefixRefreshFailureState,
 	prefixRefreshOptions,
 	prefixStateUpdateFailedObjectPage,
+	REFRESHING_OBJECTS_STATUS,
 	refreshedPrefixObjectPage,
 	refreshedPrefixTab,
 	restoredPrefixTab,
-} from "./prefixRefreshState.js";
+	stalePrefixRefreshObjectPage,
+} from "./prefixListing.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;
@@ -295,13 +292,7 @@ describe("prefixPageListStatusState", () => {
 		},
 	);
 
-	it("builds failed cancel and stale prefix refresh object-page statuses", () => {
-		expect(
-			cancelPageListFailureObjectPage(statusPage(), "Cancel next page load", new Error("Request already finished.")),
-		).toMatchObject({
-			loading: true,
-			status: "Cancel next page load failed: Request already finished.",
-		});
+	it("builds stale prefix refresh object-page statuses", () => {
 		expect(stalePrefixRefreshObjectPage(statusPage())).toMatchObject({
 			loading: false,
 			status: "Prefix context changed. Refresh again to continue.",

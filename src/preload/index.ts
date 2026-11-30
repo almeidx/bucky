@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { NativeMenuState } from "../shared/commands.js";
+import type { CommandFacts } from "../shared/commands.js";
 import { E2E_BOOT_RELEASE_CHANNEL } from "../shared/constants.js";
 import {
 	IPC_INVOKE,
@@ -69,7 +69,7 @@ function createIpcApi(): BuckyApi {
 	};
 }
 
-function setNativeMenuState(state: NativeMenuState): void {
+function setNativeMenuState(state: CommandFacts): void {
 	ipcRenderer.send(NATIVE_MENU_STATE_CHANNEL, state);
 }
 

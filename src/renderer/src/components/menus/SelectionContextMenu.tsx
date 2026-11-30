@@ -80,7 +80,6 @@ interface SelectionMenuItem extends SelectionMenuEntry {
 	pending: boolean;
 }
 
-/** The menu's groups for the rows `facts` describe, without the groups left empty. */
 export function selectionMenuSections(facts: CommandFacts): SelectionMenuItem[][] {
 	return SELECTION_MENU_SECTIONS.map((section) =>
 		section
@@ -98,11 +97,6 @@ export function selectionMenuSections(facts: CommandFacts): SelectionMenuItem[][
 	).filter((section) => section.length > 0);
 }
 
-/**
- * What choosing `command` does, for the menu it was shown in: the rows and
- * source are the ones the menu captured when it opened, and a menu whose tab
- * has since moved on reports that instead of acting.
- */
 export function selectionContextMenuAction(command: CommandId, menu: ContextMenuState | undefined): () => void {
 	return () =>
 		runContextMenuAction(
@@ -113,7 +107,6 @@ export function selectionContextMenuAction(command: CommandId, menu: ContextMenu
 
 interface SelectionContextMenuItemsProps {
 	dismissBeforeAction?: () => void;
-	/** The open menu the items are listed for and act on. */
 	menu: ContextMenuState | undefined;
 	runAfterDismissal?: (action: () => void, rememberReturnFocus: boolean) => void;
 }

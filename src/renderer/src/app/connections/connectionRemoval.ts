@@ -2,6 +2,8 @@ import type { AppState, BrowseTabState, ConnectionId, RendererSnapshot } from ".
 import { clearBrowserSelection } from "../../components/browser/cleanup/browserCleanup.js";
 import { updateActiveTab } from "../../components/browser/view-state/viewState.js";
 import { selectConnection } from "../../components/chrome/sidebarNavigation.js";
+import { STALE_TAB_LIFECYCLE_STATUS } from "../../components/chrome/tabLifecycle.js";
+import { shellStatusForTab } from "../../state/browseTabNavigationHelpers.js";
 import { setBuckets } from "../../state/bucketListStore.js";
 import {
 	type ConnectionSelectionSource,
@@ -15,8 +17,6 @@ import { invalidateBucketListLoad } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
 import { userActionErrorMessage } from "../state/appErrorState.js";
 
-export const STALE_CONNECTION_REMOVAL_CLEANUP_STATUS = "Tab context changed. Repeat the tab action to continue.";
-
 export type ConnectionRemovalFollowUp =
 	| { kind: "leave-current" }
 	| { kind: "select-fallback"; connectionId: ConnectionId }
@@ -29,11 +29,6 @@ export interface ConnectionRemovalFollowUpInput {
 	source?: ConnectionSelectionSource;
 }
 
-/**
- * Removes the connection named by the open confirmation dialog. When the
- * active tab was browsing it, the tab moves to the first remaining connection,
- * or is emptied when none remains.
- */
 export async function confirmRemoveConnection(): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "confirm-remove-connection") {
@@ -117,7 +112,7 @@ export function clearedConnectionObjectPage(status: string): ObjectPageState {
 // window does not keep browsing a connection that no longer exists.
 async function clearActiveConnectionSelection(): Promise<void> {
 	const reset = clearedConnectionSelectionPatch();
-	let status = "Choose a connection.";
+	let status = shellStatusForTab(undefined);
 	const source = connectionSelectionSourceFromTab(getRendererActiveTab());
 	try {
 		const updated = await updateActiveTab(reset, source ? { source } : {});
@@ -129,7 +124,7 @@ async function clearActiveConnectionSelection(): Promise<void> {
 			setObjectPage((current) => ({
 				...current,
 				loading: false,
-				status: STALE_CONNECTION_REMOVAL_CLEANUP_STATUS,
+				status: STALE_TAB_LIFECYCLE_STATUS,
 			}));
 			return;
 		}

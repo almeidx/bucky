@@ -4,8 +4,8 @@ import type { ConnectionId, OperationId, OperationReport } from "../../shared/ty
 import type { Logger } from "../logging/logger.js";
 import { ConnectionOperationLimiter } from "../s3/connectionOperationLimiter.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
-import { connectionId, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import type { OperationQueue } from "./operationQueue.js";
+import { connectionId, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
 	return {
@@ -74,7 +74,7 @@ describe("operationQueue delete operation", () => {
 				return batch.map(deletedOutcome);
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, {
 			keys,
@@ -114,7 +114,7 @@ describe("operationQueue delete operation", () => {
 			yield { key: "prefix/b.txt" };
 		});
 		const adapter = makeAdapter({ listObjectsRecursive });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { keys: ["root.txt"], prefixes: ["prefix/"] });
 
@@ -142,7 +142,7 @@ describe("operationQueue delete operation", () => {
 				return keys.map(deletedOutcome);
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const summaries: string[] = [];
 		queue.onChange(() => {
 			const summary = queue.reports[0]?.summary;
@@ -174,7 +174,7 @@ describe("operationQueue delete operation", () => {
 			}),
 			deleteObjects: vi.fn(async (_connectionId, _bucket, keys: string[]) => keys.map(deletedOutcome)),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { prefixes: ["prefix/"] });
 
@@ -195,7 +195,7 @@ describe("operationQueue delete operation", () => {
 
 	it("rejects malformed delete requests before reports or provider calls", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		await expect(queue.startDelete(undefined)).rejects.toThrow("Delete input must be an object");
 
@@ -217,7 +217,7 @@ describe("operationQueue delete cancellation", () => {
 				return batch.map(deletedOutcome);
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { keys });
 		await deleteStarted.promise;
@@ -264,7 +264,7 @@ describe("operationQueue delete cancellation", () => {
 				throw new Error("delete should not start after cancellation");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { prefixes: ["prefix/"] });
 
@@ -298,7 +298,7 @@ describe("operationQueue delete cancellation", () => {
 				throw new Error("delete should not start after cancellation");
 			}),
 		});
-		queue = new OperationQueue(adapter, makeLogger());
+		queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { prefixes: ["first/", "second/"] });
 		await waitForReport(queue, report.id);
@@ -336,7 +336,7 @@ describe("operationQueue delete cancellation", () => {
 				throw new Error("delete should not start after listing abort");
 			}),
 		});
-		const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+		const queue = makeQueue(adapter, { logger: { warn } as unknown as Logger });
 
 		const report = await startDelete(queue, { prefixes: ["prefix/"] });
 
@@ -369,7 +369,7 @@ describe("operationQueue delete cancellation", () => {
 				});
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { keys: ["a.txt", "b.txt"] });
 
@@ -398,7 +398,7 @@ describe("operationQueue delete failure", () => {
 		const adapter = makeAdapter({
 			deleteObjects: vi.fn(async (_connectionId, _bucket, batch: string[]) => batch.map(outcome)),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { keys });
 		await waitForReport(queue, report.id);
@@ -430,7 +430,7 @@ describe("operationQueue delete failure", () => {
 				throw new Error("delete should not start after listing failure");
 			}),
 		});
-		const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+		const queue = makeQueue(adapter, { logger: { warn } as unknown as Logger });
 
 		const report = await startDelete(queue, { prefixes: ["prefix/"] });
 		await waitForReport(queue, report.id);
@@ -513,7 +513,7 @@ describe("operationQueue delete failure", () => {
 		"records per-key delete failures from $name",
 		async ({ deleteObjects, keys, expectedReport, expectedSummary, expectedDetails }) => {
 			const adapter = makeAdapter({ deleteObjects: deleteObjects as S3Adapter["deleteObjects"] });
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const report = await startDelete(queue, { keys });
 
@@ -535,7 +535,7 @@ describe("operationQueue delete batch details", () => {
 				{ key: "b.txt", status: "failed" as const, message: "Access denied." },
 			]),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		try {
 			const report = await startDelete(queue, { keys: ["a.txt", "b.txt"] });
@@ -554,7 +554,7 @@ describe("operationQueue delete batch details", () => {
 
 	it("reports the adapter's successful outcomes as details", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { keys: ["a.txt", "b.txt"] });
 		await waitForReport(queue, report.id);
@@ -566,13 +566,12 @@ describe("operationQueue delete batch details", () => {
 	});
 
 	it("maps rejected batches to failed or canceled details", async () => {
-		const failedQueue = new OperationQueue(
+		const failedQueue = makeQueue(
 			makeAdapter({
 				deleteObjects: vi.fn(async () => {
 					throw new Error("provider denied");
 				}),
 			}),
-			makeLogger(),
 		);
 		const failed = await startDelete(failedQueue, { keys: ["blocked.txt"] });
 		await waitForReport(failedQueue, failed.id);
@@ -586,14 +585,13 @@ describe("operationQueue delete batch details", () => {
 
 		const deleteStarted = Promise.withResolvers<void>();
 		const rejected = Promise.withResolvers<never>();
-		const canceledQueue = new OperationQueue(
+		const canceledQueue = makeQueue(
 			makeAdapter({
 				deleteObjects: vi.fn(async () => {
 					deleteStarted.resolve();
 					return rejected.promise;
 				}),
 			}),
-			makeLogger(),
 		);
 		const canceled = await startDelete(canceledQueue, { keys: ["blocked.txt"] });
 		await deleteStarted.promise;
@@ -621,7 +619,7 @@ describe("operationQueue delete retry", () => {
 				);
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await startDelete(queue, { keys: ["ok.txt", "blocked.txt"] });
 		await waitForReport(queue, report.id);
@@ -694,7 +692,7 @@ describe("operationQueue delete retry", () => {
 					),
 				),
 			});
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const reportId = await prepare(queue);
 			const deleteCallCount = vi.mocked(adapter.deleteObjects).mock.calls.length;

@@ -4,7 +4,6 @@ import { ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
 import type { MetadataDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";
@@ -17,13 +16,9 @@ import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import {
-	metadataDialogHasChanges,
-	metadataDialogHasDuplicateUserMetadata,
-	metadataDialogHasInvalidUserMetadata,
+	isMetadataRewriteSubmittable,
 	metadataDialogOperationalWarnings,
 	metadataDialogUserMetadataWarnings,
-} from "./metadataRewriteValidationState.js";
-import {
 	metadataDialogWithFormValues,
 	type MetadataRewriteFormValues,
 	metadataRewriteFormValues,
@@ -91,14 +86,7 @@ export function MetadataRewriteDialog({ dialog }: { dialog: MetadataDialogState 
 								<DialogFormCancelButton disabled={isSubmitting} />
 								<Button
 									aria-label={isSubmitting ? "Rewriting metadata" : "Rewrite metadata"}
-									disabled={
-										!canSubmit ||
-										isSubmitting ||
-										Boolean(metadataRewriteRestoreWarning(currentDialog.storageClass)) ||
-										metadataDialogHasInvalidUserMetadata(currentDialog) ||
-										metadataDialogHasDuplicateUserMetadata(currentDialog) ||
-										!metadataDialogHasChanges(currentDialog)
-									}
+									disabled={!canSubmit || isSubmitting || !isMetadataRewriteSubmittable(currentDialog)}
 									type="submit"
 								>
 									{isSubmitting ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}

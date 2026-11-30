@@ -24,7 +24,6 @@ export function rememberReturnFocus(handoff: ReturnFocusHandoff, target: HTMLEle
 	}
 }
 
-/** Claims the element left for `handoff`; null when none was left or it is gone from the page. */
 export function takeReturnFocus(handoff: ReturnFocusHandoff): HTMLElement | null {
 	const target = remembered.get(handoff);
 	remembered.delete(handoff);

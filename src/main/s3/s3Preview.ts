@@ -10,13 +10,13 @@ import { headObject } from "./s3Read.js";
 import { isAsyncIterable, isIterable, isWebReadableStream } from "./s3ResponseBodyGuards.js";
 import type { S3Runtime } from "./s3Runtime.js";
 
-export class PreviewByteLimitError extends Error {
+class PreviewByteLimitError extends Error {
 	constructor() {
 		super("Preview exceeded byte limit.");
 	}
 }
 
-export class PreviewTimeoutError extends Error {
+class PreviewTimeoutError extends Error {
 	constructor() {
 		super("Preview timed out.");
 	}

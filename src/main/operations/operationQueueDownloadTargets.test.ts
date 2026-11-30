@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, realpath, readdir, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 import { DownloadTargetReservations } from "./operationQueueDownloadTargets.js";
 import { resolveDownloadTarget } from "./operationQueueDownloadTestHarness.js";
 
@@ -131,7 +132,7 @@ describe("download target reservations", () => {
 			destinationRoot: root,
 			key: "file.txt",
 			stripPrefix: "",
-			destinationKind: "directory",
+			directoryGuard: new DownloadDirectoryGuard(new DownloadDirectory(root)),
 			policy,
 			signal: controller.signal,
 			...overrides,
@@ -235,7 +236,7 @@ describe("download target reservations", () => {
 		await reserve("rename");
 		await expect(
 			reserve("rename", {
-				destinationKind: "file",
+				directoryGuard: undefined,
 				destinationRoot: join(root, "file.txt"),
 				key: "different-object.txt",
 			}),
@@ -251,7 +252,7 @@ describe("download target reservations", () => {
 			await reserve("rename", { key });
 			await expect(
 				reserve("rename", {
-					destinationKind: "file",
+					directoryGuard: undefined,
 					destinationRoot: join(alias, key),
 				}),
 			).resolves.toMatchObject({

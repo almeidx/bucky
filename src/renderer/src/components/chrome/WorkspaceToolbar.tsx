@@ -1,11 +1,9 @@
 import { ListFilter, X } from "lucide-react";
 import { type ReactElement, useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { BrowseTabState } from "../../../../shared/types.js";
 import { filterInputRef } from "../../app/focusTargets.js";
 import { cn } from "../../lib/utils.js";
 import { setFilterDraft, useFilterDraftValue } from "../../state/filterDraftStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
-import type { PageListRequestState } from "../../state/requestLifecycleStore.js";
+import { useObjectPageState } from "../../state/objectPageStore.js";
 import { PathBar } from "../browser/shell/PathBar.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../ui/input-group.js";
@@ -13,47 +11,30 @@ import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "./responsiveBreakpoints.js"
 import { useDebouncedFilterText } from "./workspaceToolbarActions.js";
 import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
-import { buildWorkspaceToolbarModel } from "./workspaceToolbarModel.js";
+import { useWorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";
 import { WorkspaceToolbarViewControls } from "./WorkspaceToolbarViewControls.js";
 
-interface WorkspaceToolbarProps {
-	activeTab?: BrowseTabState;
-	inspectorOpen: boolean;
-	page: ObjectPageState;
-	pageListRequest?: PageListRequestState;
-	transferDrawerOpen: boolean;
-}
-
-export function WorkspaceToolbar({
-	activeTab,
-	inspectorOpen,
-	page,
-	pageListRequest,
-	transferDrawerOpen,
-}: WorkspaceToolbarProps): ReactElement {
-	const model = buildWorkspaceToolbarModel({
-		activeTab,
-		inspectorOpen,
-		pageListRequest,
-		transferDrawerOpen,
-	});
-	const draftValue = useFilterDraftValue(activeTab?.id);
+export function WorkspaceToolbar(): ReactElement {
+	const page = useObjectPageState();
+	const model = useWorkspaceToolbarModel();
+	const activeTabId = model.pathContextKey;
+	const draftValue = useFilterDraftValue(activeTabId);
 	const filterText = draftValue ?? model.filterText;
 	const { compact, toolbarRef } = useWorkspaceToolbarLayout();
 	const persistFilterText = useDebouncedFilterText();
 
 	function clearFilter(): void {
-		if (activeTab) {
-			setFilterDraft(activeTab.id, "");
+		if (activeTabId) {
+			setFilterDraft(activeTabId, "");
 		}
 		persistFilterText("");
 		filterInputRef.current?.focus();
 	}
 
 	function changeFilter(value: string): void {
-		if (activeTab) {
-			setFilterDraft(activeTab.id, value);
+		if (activeTabId) {
+			setFilterDraft(activeTabId, value);
 		}
 		persistFilterText(value);
 	}

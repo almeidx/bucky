@@ -1,7 +1,11 @@
 import { AlertCircle, Archive, RefreshCw, ShieldAlert } from "lucide-react";
 import type { ReactElement, Ref } from "react";
 import type { ImportCandidate } from "../../../../shared/types.js";
-import { useRendererImportAwsReadable, useRendererImportRcloneReadable } from "../../state/rendererSnapshotStore.js";
+import {
+	useRendererImportAvailable,
+	useRendererImportAwsReadable,
+	useRendererImportRcloneReadable,
+} from "../../state/rendererSnapshotStore.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Badge } from "../ui/badge.js";
@@ -10,18 +14,19 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { Skeleton } from "../ui/skeleton.js";
 import { Spinner } from "../ui/spinner.js";
 import { ConnectionImportCandidateList } from "./ConnectionImportCandidateList.js";
-import type {
-	ConnectionImportHttpWarningModel,
-	ConnectionImportScanButtonModel,
-	ConnectionImportSectionModel,
+import {
+	buildConnectionImportSectionModel,
+	type ConnectionImportHttpWarningModel,
+	type ConnectionImportScanButtonModel,
 } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportPanelProps {
+	importCandidates?: readonly ImportCandidate[];
+	importError?: string;
 	importHttpWarningCandidate?: ImportCandidate;
 	importLoading: boolean;
-	importPending: boolean;
+	importingCandidateId?: string;
 	importPlaintextCandidate?: ImportCandidate;
-	model: ConnectionImportSectionModel;
 	selectedCandidateId?: string;
 	selectedCandidateRef?: Ref<HTMLButtonElement>;
 	onLoadImports: () => Promise<void>;
@@ -29,11 +34,12 @@ interface ConnectionImportPanelProps {
 }
 
 export function ConnectionImportPanel({
+	importCandidates,
+	importError,
 	importHttpWarningCandidate,
 	importLoading,
-	importPending,
+	importingCandidateId,
 	importPlaintextCandidate,
-	model,
 	selectedCandidateId,
 	selectedCandidateRef,
 	onLoadImports,
@@ -41,6 +47,14 @@ export function ConnectionImportPanel({
 }: ConnectionImportPanelProps): ReactElement {
 	const importAwsReadable = useRendererImportAwsReadable();
 	const importRcloneReadable = useRendererImportRcloneReadable();
+	const model = buildConnectionImportSectionModel({
+		importAvailable: useRendererImportAvailable(),
+		importCandidates,
+		importError,
+		importHttpWarningCandidate,
+		importLoading,
+		importingCandidateId,
+	});
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -76,7 +90,7 @@ export function ConnectionImportPanel({
 				</Empty>
 			)}
 			<ConnectionImportCandidateList
-				disabled={importPending || importLoading}
+				disabled={importingCandidateId !== undefined || importLoading}
 				rows={model.candidateRows}
 				selectedCandidateId={selectedCandidateId}
 				selectedCandidateRef={selectedCandidateRef}

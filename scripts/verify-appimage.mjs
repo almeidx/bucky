@@ -330,7 +330,7 @@ function appImageRuntimeCommandOutput(path, args) {
 	return `${result.stdout}${result.stderr}`;
 }
 
-export async function verifyPackagedApp(root = process.cwd()) {
+async function verifyPackagedApp(root = process.cwd()) {
 	const packagePath = resolve(root, "package.json");
 	const packageMetadata = JSON.parse(await readFile(packagePath, "utf8"));
 	const { appImagePath, asarPath, licensePath } = resolvePackagedPaths(root, packageMetadata);

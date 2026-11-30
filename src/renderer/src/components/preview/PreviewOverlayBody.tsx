@@ -10,7 +10,7 @@ import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
 import { requestDownload } from "../transfers/downloadActions.js";
 import { PreviewFindText, type PreviewFindMatches } from "./previewFind.js";
-import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
+import { PREVIEW_UNAVAILABLE_MESSAGE, type PreviewOverlayBodyModel } from "./previewOverlayModel.js";
 
 interface PreviewOverlayBodyProps {
 	activeMatchIndex: number;
@@ -57,7 +57,7 @@ function PreviewPane({
 	if (model.kind === "text") {
 		return <PreviewFindText text={model.text} matches={matches} activeMatchIndex={activeMatchIndex} />;
 	}
-	return <PreviewMessage model={model} />;
+	return <PreviewMessage message={model.message} />;
 }
 
 function PreviewImage({ model }: { model: Extract<PreviewOverlayBodyModel, { kind: "image" }> }): ReactElement {
@@ -66,17 +66,10 @@ function PreviewImage({ model }: { model: Extract<PreviewOverlayBodyModel, { kin
 	return (
 		<>
 			<output aria-atomic="true" aria-live="polite" className="sr-only">
-				{loadFailed ? "Preview unavailable." : ""}
+				{loadFailed ? PREVIEW_UNAVAILABLE_MESSAGE : ""}
 			</output>
 			{loadFailed ? (
-				<PreviewMessage
-					model={{
-						downloadAriaLabel: "Download object",
-						downloadLabel: "Download",
-						kind: "message",
-						message: "Preview unavailable.",
-					}}
-				/>
+				<PreviewMessage message={PREVIEW_UNAVAILABLE_MESSAGE} />
 			) : (
 				<img
 					className="mx-auto block max-h-full max-w-full object-contain"
@@ -89,17 +82,17 @@ function PreviewImage({ model }: { model: Extract<PreviewOverlayBodyModel, { kin
 	);
 }
 
-function PreviewMessage({ model }: { model: Extract<PreviewOverlayBodyModel, { kind: "message" }> }): ReactElement {
+function PreviewMessage({ message }: { message: string }): ReactElement {
 	const downloadPending = Boolean(useDownloadAttempt());
 	const previewTarget = useObjectPreviewTarget();
 	return (
 		<Empty className="h-full min-h-[120px]">
 			<EmptyHeader>
-				<EmptyDescription className="break-words [overflow-wrap:anywhere]">{model.message}</EmptyDescription>
+				<EmptyDescription className="break-words [overflow-wrap:anywhere]">{message}</EmptyDescription>
 			</EmptyHeader>
 			<EmptyContent>
 				<Button
-					aria-label={downloadPending ? "Preparing download" : model.downloadAriaLabel}
+					aria-label={downloadPending ? "Preparing download" : "Download object"}
 					disabled={downloadPending}
 					onClick={() => downloadPreviewedObject(previewTarget)}
 					type="button"
@@ -110,7 +103,7 @@ function PreviewMessage({ model }: { model: Extract<PreviewOverlayBodyModel, { k
 					) : (
 						<Download data-icon="inline-start" />
 					)}
-					{downloadPending ? "Preparing" : model.downloadLabel}
+					{downloadPending ? "Preparing" : "Download"}
 				</Button>
 			</EmptyContent>
 		</Empty>

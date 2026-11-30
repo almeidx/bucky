@@ -6,7 +6,7 @@ import { getInspectorDetails } from "../../../state/objectDetailsStore.js";
 import { getActiveObjectSelection } from "../../../state/objectSelectionStoreSelectors.js";
 import { getObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
 import { previewObject } from "../preview/objectPreview.js";
-import { matchingInspectorDetails } from "./inspectorSelectionModel.js";
+import { buildInspectorSelectionModel } from "./inspectorSelectionModel.js";
 import { openMetadataDialog, openPresignDialog, openTagsDialog } from "./objectDetails.js";
 
 // The inspector's buttons act on the object it is showing. Which object that is
@@ -77,5 +77,12 @@ export function previewShownObject(): void {
 
 function shownInspectorDetails(): HeadObjectDetails | undefined {
 	const { activeTab, selectedRows } = getActiveObjectSelection();
-	return matchingInspectorDetails(activeTab, selectedRows, getInspectorDetails(), getObjectDetailsRequest());
+	const model = buildInspectorSelectionModel({
+		bucket: activeTab?.bucket,
+		connectionId: activeTab?.connectionId,
+		details: getInspectorDetails(),
+		request: getObjectDetailsRequest(),
+		selectedRows,
+	});
+	return model.kind === "details" ? model.details : undefined;
 }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
 
-export interface DownloadIntegrityMetadata {
+interface DownloadIntegrityMetadata {
 	checksumType?: string;
 	checksum?: Record<string, string | undefined>;
 }
@@ -16,7 +16,7 @@ const FULL_OBJECT_CHECKSUM_PATTERNS = {
 
 type DownloadChecksumAlgorithm = keyof typeof FULL_OBJECT_CHECKSUM_PATTERNS;
 
-export function integrityDecision(
+function integrityDecision(
 	headers: DownloadIntegrityMetadata,
 ):
 	| { type: "checksum"; checksums: { algorithm: DownloadChecksumAlgorithm; expected: string }[] }

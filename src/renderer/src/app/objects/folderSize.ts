@@ -22,11 +22,6 @@ import { userActionErrorMessage } from "../state/appErrorState.js";
 // same folder started in the next one.
 let nextFolderSizeRequestId = 1;
 
-/**
- * Calculates the total size of each folder among `rows` that is not already
- * being calculated, writing every result onto its row as it arrives and the
- * batch's progress and outcome into the page status.
- */
 export async function calculateFolderSize(
 	rows: ObjectRow | readonly ObjectRow[],
 	source?: DialogSource,

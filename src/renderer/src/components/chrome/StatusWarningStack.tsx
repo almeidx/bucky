@@ -115,7 +115,6 @@ const warningPresentation: Record<StatusWarningKind, { icon: typeof ShieldAlert;
 	tls: { icon: ShieldAlert, title: "TLS verification disabled" },
 };
 
-/** The warnings to show above the workspace: runtime capability and active-connection risks not yet dismissed. */
 export function useStatusWarnings(): StatusWarning[] {
 	const activeConnection = useRendererActiveConnection();
 	const capabilityWarnings = useRendererCapabilityWarnings();

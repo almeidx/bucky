@@ -2,13 +2,13 @@ import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import { parse } from "smol-toml";
 import { describe, expect, it, vi } from "vitest";
-import { ConfigStore, defaultConfig } from "./configStore.js";
-import { createConnectionInput, useTempConfigDir } from "./configStoreTestHarness.js";
+import { ConfigStore } from "./configStore.js";
+import { createConnectionInput, openConfigStore, useTempConfigDir } from "./configStoreTestHarness.js";
 
 const temp = useTempConfigDir();
 const ciphertext = Buffer.from("encrypted-secret").toString("base64");
 
-async function openStore(logger?: { warn: (message: string, detail?: unknown) => void }) {
+async function openStore(logger: { warn: (message: string, detail?: unknown) => void } = { warn: () => undefined }) {
 	const store = new ConfigStore(temp.paths, logger);
 	await store.load();
 	return store;
@@ -41,7 +41,7 @@ maskedAccessKeyId = 42
 customCaBundlePath = 123
 `,
 			);
-			const store = new ConfigStore(temp.paths);
+			const store = openConfigStore(temp.paths);
 
 			const loaded = await store.load();
 			const legacy = loaded.connections[0]!;
@@ -98,7 +98,7 @@ plaintextSecret = { accessKeyId = "AKIA_FUTURE", secretAccessKey = "future-secre
 `;
 			await writeFile(temp.paths.configFile, futureConfig);
 
-			const loaded = await new ConfigStore(temp.paths).load();
+			const loaded = await openConfigStore(temp.paths).load();
 
 			expect(loaded).toEqual(
 				expect.objectContaining({
@@ -120,7 +120,7 @@ rowSoftCeiling = 9000
 			);
 			await chmod(temp.paths.configFile, 0o644);
 
-			const loaded = await new ConfigStore(temp.paths).load();
+			const loaded = await openConfigStore(temp.paths).load();
 
 			expect(loaded.rowSoftCeiling).toBe(9000);
 			expect((await stat(temp.paths.configFile)).mode & 0o777).toBe(0o600);
@@ -133,7 +133,7 @@ rowSoftCeiling = 9000
 
 			const loaded = await new ConfigStore(temp.paths, logger).load();
 
-			expect(loaded).toEqual(defaultConfig());
+			expect(loaded).toEqual(openConfigStore(temp.paths).snapshot);
 			await expect(readFile(temp.paths.configFile, "utf8")).rejects.toMatchObject({
 				code: "ENOENT",
 			});
@@ -145,9 +145,9 @@ rowSoftCeiling = 9000
 		});
 
 		it("still initializes defaults when the config file is missing", async () => {
-			const loaded = await new ConfigStore(temp.paths).load();
+			const loaded = await openConfigStore(temp.paths).load();
 
-			expect(loaded).toEqual(defaultConfig());
+			expect(loaded).toEqual(openConfigStore(temp.paths).snapshot);
 			const raw = await readFile(temp.paths.configFile, "utf8");
 			expect((parse(raw) as { schemaVersion: number }).schemaVersion).toBe(2);
 			const entries = await readdir(temp.root);
@@ -160,7 +160,7 @@ rowSoftCeiling = 9000
 
 			const loaded = await new ConfigStore(temp.paths, logger).load();
 
-			expect(loaded).toEqual(defaultConfig());
+			expect(loaded).toEqual(openConfigStore(temp.paths).snapshot);
 			const entries = await readdir(temp.root);
 			const preservedNames = entries.filter(
 				(name) => name === "config.toml" || name.startsWith("config.toml.corrupt-"),
@@ -180,7 +180,7 @@ rowSoftCeiling = 9000
 				store.setVerboseLogging(true),
 			]);
 
-			const loaded = await new ConfigStore(temp.paths).load();
+			const loaded = await openConfigStore(temp.paths).load();
 
 			expect(loaded.connections).toHaveLength(1);
 			expect(loaded.connections[0]?.displayName).toBe("Local");
@@ -204,7 +204,7 @@ rowSoftCeiling = 9000
 				const loaded = await store.load();
 				await chmod(temp.root, 0o700);
 
-				expect(loaded).toEqual(defaultConfig());
+				expect(loaded).toEqual(openConfigStore(temp.paths).snapshot);
 				expect(await readFile(temp.paths.configFile, "utf8")).toBe(corruptContent);
 
 				await store.setVerboseLogging(true);
@@ -310,7 +310,7 @@ rowSoftCeiling = 9000
 			expect(store.snapshot.connections.map((connection) => connection.id)).toEqual([created.id, patched.id]);
 			expect(store.findConnection(patched.id)).toEqual(expectedPatched);
 
-			const reloaded = new ConfigStore(temp.paths);
+			const reloaded = openConfigStore(temp.paths);
 			await reloaded.load();
 			expect(reloaded.findConnection(patched.id)).toEqual(expectedPatched);
 		});
@@ -468,7 +468,7 @@ rowSoftCeiling = 9000
 			expect(raw).toContain("schemaVersion = 2");
 			expect(raw).toContain(ciphertext);
 
-			const loaded = await new ConfigStore(temp.paths).load();
+			const loaded = await openConfigStore(temp.paths).load();
 			expect(loaded.connections[0]).toEqual(
 				expect.objectContaining({
 					secretStorage: "safe-storage",

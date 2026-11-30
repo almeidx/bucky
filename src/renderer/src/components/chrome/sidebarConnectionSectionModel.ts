@@ -32,7 +32,7 @@ export function buildSidebarConnectionSectionModel({
 	testingConnectionId,
 }: SidebarConnectionSectionModelOptions): SidebarConnectionSectionModel {
 	return {
-		countLabel: formatConnectionCount(connections.length),
+		countLabel: formatCount(connections.length),
 		rows: connections.map((connection) =>
 			sidebarConnectionRowModel(connection, activeConnection, switchingConnectionId, testingConnectionId),
 		),
@@ -58,10 +58,6 @@ function sidebarConnectionRowModel(
 	};
 }
 
-function formatConnectionCount(count: number): string {
-	return formatCount(count);
-}
-
 function connectionProviderSummary(connection: ConnectionMetadata): string {
 	const providerName = getProviderTemplate(connection.provider).name;
 	return connection.region ? `${providerName} · ${connection.region}` : providerName;
@@ -69,7 +65,7 @@ function connectionProviderSummary(connection: ConnectionMetadata): string {
 
 function connectionErrorDetail(
 	connection: ConnectionMetadata,
-	status: ConnectionMetadata["status"] = connection.status,
+	status: ConnectionMetadata["status"],
 ): string | undefined {
 	if (status !== "error") {
 		return undefined;

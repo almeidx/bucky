@@ -1,5 +1,10 @@
 import type { ImportCandidate } from "../../../../shared/types.js";
-import { providerDisplayName, redactedEndpointPreview } from "./connectionHelpers.js";
+import {
+	importSourceLabel,
+	isImportCandidateAvailable,
+	providerDisplayName,
+	redactedEndpointPreview,
+} from "./connectionHelpers.js";
 
 interface ConnectionImportSectionModelOptions {
 	importAvailable: boolean;
@@ -33,7 +38,7 @@ export interface ConnectionImportScanButtonModel {
 	loading: boolean;
 }
 
-export interface ConnectionImportSectionModel {
+interface ConnectionImportSectionModel {
 	candidateRows: ConnectionImportCandidateRowModel[];
 	emptyMessage?: string;
 	errorMessage?: string;
@@ -81,7 +86,7 @@ function buildConnectionImportCandidateRows(
 }
 
 function connectionImportCandidateRowModel(candidate: ImportCandidate): ConnectionImportCandidateRowModel {
-	const sourceLabel = candidate.source === "aws" ? "AWS CLI" : "rclone";
+	const sourceLabel = importSourceLabel(candidate.source);
 	const providerLabel = providerDisplayName(candidate.provider ?? (candidate.source === "aws" ? "aws-s3" : "custom"));
 	const unavailableReason =
 		candidate.unavailableReason ??
@@ -89,7 +94,7 @@ function connectionImportCandidateRowModel(candidate: ImportCandidate): Connecti
 
 	return {
 		ariaLabel: `Select ${candidate.displayName} from ${sourceLabel}, ${providerLabel}`,
-		available: unavailableReason === undefined,
+		available: isImportCandidateAvailable(candidate),
 		credentialLabel: candidate.maskedAccessKeyId ? `Access key ${candidate.maskedAccessKeyId}` : "Access key not found",
 		id: candidate.id,
 		providerLabel,

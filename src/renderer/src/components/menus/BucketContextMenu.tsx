@@ -7,7 +7,6 @@ import { bucketContextMenuAction, buildBucketContextMenuModel } from "./bucketCo
 import { ContextMenuFrame } from "./ContextMenuFrame.js";
 
 interface BucketContextMenuItemsProps {
-	/** The bucket the items are listed for. */
 	bucket: BucketSummary;
 	dismissBeforeAction?: () => void;
 	/** The open menu the items act on; without one they do nothing. */

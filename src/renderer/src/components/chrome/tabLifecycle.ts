@@ -5,7 +5,7 @@ import { createDefaultTab } from "../../../../shared/modelDefaults.js";
 import type { AppState, BrowseTabState, TabId } from "../../../../shared/types.js";
 import { invalidateBucketListLoad, loadBuckets } from "../../app/buckets/bucketList.js";
 import { buckyApi } from "../../app/buckyApi.js";
-import { refreshPrefix } from "../../app/prefixes/prefixListing.js";
+import { LOADING_PREFIX_STATUS, refreshPrefix } from "../../app/prefixes/prefixListing.js";
 import { beginTabActivationRequest, isCurrentTabActivationRequest } from "../../app/request-guards/requestGuards.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset, sessionStore } from "../../state/appSession.js";
@@ -61,7 +61,6 @@ export function useCreatingNewTab(): boolean {
 	return useSelector(tabStripProgressStore, (state) => state.creatingNewTab);
 }
 
-/** Makes `tab` the active tab and loads what it shows: its buckets and, when it has a bucket, its prefix. */
 export async function activateTab(tab: BrowseTabState): Promise<void> {
 	const source = connectionSelectionSourceFromTab(getRendererActiveTab());
 	const requestId = beginTabActivationRequest();
@@ -98,7 +97,6 @@ export async function activateTab(tab: BrowseTabState): Promise<void> {
 	setObjectPage(tabShellObjectPageState(tab));
 }
 
-/** Activates a tab picked in the tab strip, which shows that tab as busy until the activation settles. */
 export function activateTabFromStrip(tab: BrowseTabState): void {
 	stripActivationSequence += 1;
 	const sequence = stripActivationSequence;
@@ -142,7 +140,6 @@ export function closeTabFromAuxClick(tabToClose: BrowseTabState, event: MouseEve
 	void closeTab(tabToClose);
 }
 
-/** Opens a new empty tab. While one is being created, further requests join it instead of creating another. */
 export function openNewTab(): Promise<void> {
 	if (newTabRequest) {
 		return newTabRequest;
@@ -309,12 +306,11 @@ export function activatingTabObjectPageState(): ObjectPageState {
 		rows: [],
 		isTruncated: false,
 		loading: true,
-		status: "Loading prefix.",
+		status: LOADING_PREFIX_STATUS,
 		fullyLoaded: false,
 	};
 }
 
-/** The empty listing of a tab with nothing loaded; its status says what the tab still needs. */
 export function tabShellObjectPageState(tab: BrowseTabState | undefined): ObjectPageState {
 	return {
 		rows: [],

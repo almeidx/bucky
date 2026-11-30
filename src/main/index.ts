@@ -90,7 +90,13 @@ async function boot(): Promise<void> {
 		await stateStore.setRecentReports(compactReports);
 	}
 	reportArchive.prune(new Set(stateStore.snapshot.recentReports.map((report) => report.id)));
-	const queue = new OperationQueue(s3, logger, partialRegistry, reportArchive, paths.tempDir);
+	const queue = new OperationQueue({
+		adapter: s3,
+		logger,
+		partialRegistry,
+		reportArchive,
+		historyDirectory: paths.tempDir,
+	});
 	appQueue = queue;
 	const capabilityCache = createCapabilityCache(() =>
 		loadMainCapabilities({

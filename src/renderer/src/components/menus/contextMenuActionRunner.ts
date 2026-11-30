@@ -16,7 +16,6 @@ export const STALE_BUCKET_CONTEXT_MENU_STATUS = "Bucket context changed. Open th
 // already been cleared. The component that rendered the menu supplies the one it
 // was showing.
 
-/** Closes the selection menu and runs `action`, unless the tab has moved away from where the menu was opened. */
 export function runContextMenuAction(
 	menu: ContextMenuState | undefined,
 	action: (menu: ContextMenuState) => void,
@@ -35,7 +34,6 @@ export function runContextMenuAction(
 	action(menu);
 }
 
-/** Closes the bucket menu and runs `action`, unless the tab has moved to another connection since the menu was opened. */
 export function runBucketContextMenuAction(
 	menu: BucketContextMenuState | undefined,
 	action: (menu: BucketContextMenuState) => void,

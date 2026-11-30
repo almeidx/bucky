@@ -5,6 +5,7 @@ import { SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } fr
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { openConnectionEditor, openNewConnectionDialog } from "../../app/connections/connectionEditor.js";
+import { newConnectionButtonRef } from "../../app/focusTargets.js";
 import { connectionStatusBadgeVariant, connectionStatusLabel } from "../connections/connectionStatusPresentation.js";
 import { Spinner } from "../ui/spinner.js";
 import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.js";
@@ -24,6 +25,7 @@ export function SidebarConnectionList({ activeConnection, rows }: SidebarConnect
 					aria-label="New connection"
 					data-connection-dialog-opener="sidebar"
 					onClick={openNewConnectionDialog}
+					ref={newConnectionButtonRef}
 					size={rows.length === 0 ? "lg" : "default"}
 					tooltip="New connection"
 					type="button"

@@ -20,7 +20,7 @@ import {
 	connectionFormViewState,
 	validateConnectionFormSubmit,
 } from "./connectionFormState.js";
-import { providerDisplayName } from "./connectionHelpers.js";
+import { isImportCandidateAvailable, providerDisplayName } from "./connectionHelpers.js";
 import { ConnectionImportDialog } from "./ConnectionImportDialog.js";
 import { ConnectionImportSection } from "./ConnectionImportSection.js";
 import { ConnectionSecuritySection } from "./ConnectionSecuritySection.js";
@@ -29,7 +29,6 @@ import { useConnectionForm } from "./useConnectionForm.js";
 
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role -- The focusable group is the keyboard scroll target inside the stock Base ScrollArea. */
 
-/** The import view is a list to pick from and gets the narrower width. */
 export function connectionDialogClassName(dialog: ConnectionDialogState): string {
 	return dialog.importMode ? "sm:max-w-xl" : "sm:max-w-2xl";
 }
@@ -42,9 +41,7 @@ export const connectionDialogFocus: DialogFocus<ConnectionDialogState> = {
 		if (dialog.importLoading) {
 			return "#connection-import-dialog";
 		}
-		return dialog.importCandidates?.some(
-			(candidate) => candidate.hasSecret && candidate.unavailableReason === undefined,
-		)
+		return dialog.importCandidates?.some(isImportCandidateAvailable)
 			? "[aria-pressed='true']"
 			: "#connection-import-scan";
 	},

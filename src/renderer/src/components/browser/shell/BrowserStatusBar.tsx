@@ -5,10 +5,11 @@ import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/
 import { Separator } from "#components/ui/separator";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
-import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
+import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJump.js";
 import { objectTableRef } from "../../../app/focusTargets.js";
+import { isLoadAllProgressStatus } from "../../../app/load-all/loadAll.js";
 import { cancelPageListRequest, prefetchNextPage } from "../../../app/prefixes/prefixListing.js";
-import { formatItemCount, formatSelectionCount } from "../../../formatters/countFormatters.js";
+import { formatSelectionCount, pluralize } from "../../../formatters/countFormatters.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import {
 	type LoadAllRequestState,
@@ -188,9 +189,7 @@ export function buildBrowserStatusBarModel({
 	const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
 	const prefetching = pageListRequest?.kind === "prefetch";
 	const continuationActive = prefetching || page.status === page.continuationMessage;
-	const activeLoadAllProgress = Boolean(
-		loadAllRequest && (page.status === "Canceling load all." || page.status.startsWith("Loading all rows")),
-	);
+	const activeLoadAllProgress = Boolean(loadAllRequest && isLoadAllProgressStatus(page.status));
 	return {
 		announcement: page.rows.length === 0 || refreshingExistingRows || activeLoadAllProgress ? page.status : undefined,
 		contextItems: [
@@ -217,7 +216,7 @@ export function buildBrowserStatusBarModel({
 			: [
 					{
 						key: "items",
-						label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
+						label: loadingWithoutRows ? "Loading items" : pluralize(page.rows.length, "item"),
 					},
 					{ key: "selection", label: formatSelectionCount(selectedRowCount) },
 					...(page.rows.length === 0 ||

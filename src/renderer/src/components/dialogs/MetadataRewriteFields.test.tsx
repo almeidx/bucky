@@ -7,7 +7,7 @@ import type { MetadataDialogState } from "../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { makeMetadataDialog } from "./metadataDialogStateTestFixtures.js";
 import { MetadataRewriteFields, useMetadataRewriteForm } from "./MetadataRewriteDialog.js";
-import { metadataDialogUserMetadataWarnings } from "./metadataRewriteValidationState.js";
+import { metadataDialogUserMetadataWarnings } from "./metadataRewriteValues.js";
 
 describe("MetadataRewriteFields", () => {
 	afterEach(() => {

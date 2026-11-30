@@ -139,11 +139,9 @@ export async function copyObject(
 		},
 		abortSignal: input.abortSignal,
 		runSdk,
-		onUnsupportedTaggingDirective: capabilities.copyObjectTaggingFallback
-			? async () => {
-					result = await clientSideCopyObject(await getClients(), input, options);
-				}
-			: undefined,
+		onUnsupportedTaggingDirective: async () => {
+			result = await clientSideCopyObject(await getClients(), input, options);
+		},
 	});
 	return result;
 }

@@ -7,7 +7,7 @@ import { nowIso } from "../../shared/modelDefaults.js";
 import type { DownloadRequest, TransferItem } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import { ownsPartialFile, removeOwnedPartialFile, type OwnedPartialFile } from "../storage/ownedPartialFile.js";
-import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
+import { DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
 import {
 	cleanupTransferPartFile,
@@ -46,10 +46,7 @@ export async function runDownloadTransfer(
 	runtime.setAbortController(transfer.id, controller);
 	let releaseTarget: (() => void) | undefined;
 	let acceptedPartFile = false;
-	const directoryGuard =
-		request.destinationKind === "file"
-			? undefined
-			: new DownloadDirectoryGuard((context.directory ??= new DownloadDirectory(destinationRoot)));
+	const directoryGuard = context.directory && new DownloadDirectoryGuard(context.directory);
 	try {
 		transfer.status = "running";
 		transfer.startedAt = nowIso();
@@ -70,7 +67,6 @@ export async function runDownloadTransfer(
 			key: transfer.key,
 			stripPrefix,
 			policy: request.conflictPolicy,
-			destinationKind: request.destinationKind ?? "directory",
 			preferredPath: preferredDestination,
 			signal: controller.signal,
 			directoryGuard,
@@ -166,7 +162,7 @@ async function writeDownloadTransferFile(input: {
 	ownedPart?: OwnedPartialFile;
 	onPartFileAccepted: (file: OwnedPartialFile) => void;
 	head: DownloadObjectHead;
-	partialRegistry?: DownloadPartialRegistry;
+	partialRegistry: DownloadPartialRegistry;
 	signal: AbortSignal;
 	onResumeIdentityAccepted: (identity: DownloadResumeIdentity) => void;
 	onProgress?: () => void;
@@ -233,7 +229,7 @@ async function writeDownloadTransferFile(input: {
 		input.signal.throwIfAborted();
 		await rename(partFile.partPath, input.finalPath);
 		await fsyncDirectory(dirname(input.finalPath));
-		await input.partialRegistry?.unregister(partFile.ownedPart).catch(() => undefined);
+		await input.partialRegistry.unregister(partFile.ownedPart).catch(() => undefined);
 	} finally {
 		await partFile.handle.close();
 	}

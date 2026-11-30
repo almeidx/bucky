@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { FormEvent, ReactElement, useState } from "react";
 import { jumpPath } from "../../../app/direct-jump/directJump.js";
 import { pathInputRef } from "../../../app/focusTargets.js";
-import { useObjectPageFieldDirectJumpFeedback } from "../../../state/objectPageStore.js";
+import { DIRECT_JUMP_RESOLVING_STATUS, useObjectPageFieldDirectJumpFeedback } from "../../../state/objectPageStore.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../../ui/input-group.js";
 import { Spinner } from "../../ui/spinner.js";
@@ -90,7 +90,7 @@ export function PathBar({ contextKey, value }: { contextKey?: string; value: str
 					</InputGroup>
 					{pending && (
 						<output aria-live="polite" className="sr-only">
-							Resolving path.
+							{DIRECT_JUMP_RESOLVING_STATUS}
 						</output>
 					)}
 					{invalid && <FieldError id="workspace-path-error">{fieldFeedback.error}</FieldError>}

@@ -4,8 +4,7 @@ import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
-import { waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import { makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 const fsMock = vi.hoisted(() => ({
 	lstat: vi.fn(),
@@ -42,7 +41,7 @@ describe("OperationQueue upload discovery", () => {
 			}),
 		});
 		const logger = makeLogger();
-		const queue = new OperationQueue(adapter, logger);
+		const queue = makeQueue(adapter, { logger });
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -102,7 +101,7 @@ describe("OperationQueue upload discovery", () => {
 				throw new Error("Canceled blocked upload");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await queue.startUpload({
 			connectionId,
 			bucket: "bucket",
@@ -133,7 +132,7 @@ describe("OperationQueue upload discovery", () => {
 		let discovered = 0;
 		let maxOutstanding = 0;
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		fsMock.lstat.mockImplementation(async (path: string) =>
 			path === "/upload" ? { isDirectory: () => true, isFile: () => false } : fileStats(1),
 		);
@@ -196,7 +195,7 @@ describe("OperationQueue upload discovery", () => {
 				};
 			}),
 		});
-		const queue = new OperationQueue(adapter, logger);
+		const queue = makeQueue(adapter, { logger });
 		const report = await queue.startUpload({
 			connectionId,
 			bucket: "bucket",

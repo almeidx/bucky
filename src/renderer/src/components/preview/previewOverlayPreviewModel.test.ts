@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { previewResult } from "./previewOverlayModelTestFixtures.js";
 import {
 	formatPreviewKind,
 	isSafeImagePreviewDataUrl,
 	previewOverlaySubtitle,
 	previewOverlayTitle,
-} from "./previewOverlayPreviewModel.js";
+} from "./previewOverlayModel.js";
+import { previewResult } from "./previewOverlayModelTestFixtures.js";
 
 describe("previewOverlayPreviewModel", () => {
 	it("formats preview title, subtitle, and kind labels", () => {

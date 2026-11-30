@@ -218,8 +218,6 @@ export type OpenDialogState =
 
 export type DialogState = { kind: "none" } | OpenDialogState;
 
-export type DialogStateUpdater = DialogState | ((current: DialogState) => DialogState);
-
 export function isSameDeleteBucketDialog(
 	dialog: DialogState,
 	bucket: BucketSummary,

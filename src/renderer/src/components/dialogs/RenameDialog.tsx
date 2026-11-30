@@ -22,7 +22,6 @@ export const renameDialogFocus: DialogFocus<RenameDialogState> = {
 			firstConnected([...claimed, opener]) ?? objectTableRef.current ?? pathInputRef.current,
 };
 
-/** The rename dialog: one object renamed in place, or a selection moved or copied. */
 export function RenameDialog({ dialog }: { dialog: RenameDialogState }): ReactElement {
 	const form = useRenameDialogForm(dialog);
 	const singleObject = singleObjectRenameRow(dialog);

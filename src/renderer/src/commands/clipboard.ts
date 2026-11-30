@@ -16,13 +16,8 @@ import { getRendererActiveTab, getRendererSnapshot } from "../state/rendererSnap
 // and inspector details are read when the copy happens: a copy triggered after
 // the selection moved copies what is selected now.
 
-export type CopySelectionKind = "key" | "uri" | "public-url";
+type CopySelectionKind = "key" | "uri" | "public-url";
 
-/**
- * Writes `text` to the clipboard and confirms with a toast. With a `source`,
- * the outcome is only reported while the active tab still matches it; a failed
- * write is shown in the object-page status.
- */
 export async function copyText(label: string, text: string, source?: CopyContextSource): Promise<void> {
 	try {
 		await navigator.clipboard.writeText(text);
@@ -42,7 +37,6 @@ export async function copyText(label: string, text: string, source?: CopyContext
 	}
 }
 
-/** Copies the given rows, or the active selection, as keys, S3 URIs or unsigned URLs. */
 export async function copySelection(kind: CopySelectionKind, rows?: ObjectRow[], source?: DialogSource): Promise<void> {
 	const selection = getActiveObjectSelection();
 	const copiedRows = rows ?? selection.selectedRows;

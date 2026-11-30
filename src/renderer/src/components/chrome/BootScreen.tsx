@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#components/ui/card";
 import { Spinner } from "#components/ui/spinner";
-import { pathInputRef } from "../../app/focusTargets.js";
+import { newConnectionButtonRef, pathInputRef } from "../../app/focusTargets.js";
 import { loadInitialSnapshot } from "../../app/startup/startup.js";
 import { useStartupError } from "../../state/appUiStore.js";
 import { useRendererSnapshotReady } from "../../state/rendererSnapshotStore.js";
@@ -26,10 +26,8 @@ export function BootGate({ children }: { children: ReactNode }): ReactNode {
 			return;
 		}
 		recoveryFocusPendingRef.current = false;
-		// The first-run shell has no path input and no focus target of its own, so
-		// its "New connection" button is found by label.
-		const target = pathInputRef.current ?? document.querySelector<HTMLButtonElement>('[aria-label="New connection"]');
-		target?.focus();
+		// The first-run shell has no path input.
+		(pathInputRef.current ?? newConnectionButtonRef.current)?.focus();
 	}, [ready]);
 
 	if (ready) {

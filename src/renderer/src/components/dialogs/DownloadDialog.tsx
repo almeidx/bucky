@@ -8,7 +8,11 @@ import type { DownloadPathLayout } from "../../../../shared/types.js";
 import type { DownloadDialogState } from "../../state/dialogState.js";
 import { type DownloadAttemptPhase, useDownloadAttempt } from "../../state/requestLifecycleStore.js";
 import { chooseDownloadDestination, confirmDownload } from "../transfers/downloadActions.js";
-import { DOWNLOAD_START_BUTTON_ID, downloadAttemptStatus } from "../transfers/downloadAttemptLifecycle.js";
+import {
+	DESTINATION_PICKER_BUTTON_IDS,
+	DOWNLOAD_START_BUTTON_ID,
+	downloadAttemptStatus,
+} from "../transfers/downloadAttemptLifecycle.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../ui/input-group.js";
@@ -113,7 +117,7 @@ export function DownloadDialog({ dialog }: { dialog: DownloadDialogState }): Rea
 const DOWNLOAD_DESTINATION_DESCRIPTION_ID = "download-destination-description";
 
 interface DownloadDestinationControlsProps {
-	disabled?: boolean;
+	disabled: boolean;
 	pendingPhase?: DownloadAttemptPhase;
 	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
@@ -121,7 +125,7 @@ interface DownloadDestinationControlsProps {
 }
 
 function DownloadDestinationControls({
-	disabled = false,
+	disabled,
 	pendingPhase,
 	dialog,
 	form,
@@ -150,7 +154,7 @@ function DownloadDestinationControls({
 						<InputGroupAddon align="block-end" className="flex-wrap">
 							<InputGroupButton
 								disabled={disabled}
-								id="download-browse-directory"
+								id={DESTINATION_PICKER_BUTTON_IDS.directory}
 								onClick={() => void chooseDownloadDestination("directory")}
 								type="button"
 							>
@@ -160,7 +164,7 @@ function DownloadDestinationControls({
 							{model.showSaveAsFileButton && (
 								<InputGroupButton
 									disabled={disabled}
-									id="download-save-as-file"
+									id={DESTINATION_PICKER_BUTTON_IDS.file}
 									onClick={() => void chooseDownloadDestination("file")}
 									type="button"
 								>
@@ -183,18 +187,13 @@ const DOWNLOAD_PATH_LAYOUT_ID = "download-keep-bucket-path";
 const DOWNLOAD_PATH_LAYOUT_DESCRIPTION_ID = "download-keep-bucket-path-description";
 
 interface DownloadOptionsControlsProps {
-	disabled?: boolean;
+	disabled: boolean;
 	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	model: Pick<DownloadDialogModel, "conflictPolicyOptions" | "pathLayoutOption" | "showRememberDefault">;
 }
 
-function DownloadOptionsControls({
-	disabled = false,
-	dialog,
-	form,
-	model,
-}: DownloadOptionsControlsProps): ReactElement {
+function DownloadOptionsControls({ disabled, dialog, form, model }: DownloadOptionsControlsProps): ReactElement {
 	return (
 		<>
 			{model.pathLayoutOption && (
@@ -217,18 +216,13 @@ function DownloadOptionsControls({
 }
 
 interface DownloadPathLayoutControlProps {
-	disabled?: boolean;
+	disabled: boolean;
 	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	option: NonNullable<DownloadDialogModel["pathLayoutOption"]>;
 }
 
-function DownloadPathLayoutControl({
-	disabled = false,
-	dialog,
-	form,
-	option,
-}: DownloadPathLayoutControlProps): ReactElement {
+function DownloadPathLayoutControl({ disabled, dialog, form, option }: DownloadPathLayoutControlProps): ReactElement {
 	return (
 		<form.Field name="pathLayout">
 			{(field) => (
@@ -257,14 +251,14 @@ function DownloadPathLayoutControl({
 }
 
 interface DownloadConflictPolicyControlProps {
-	disabled?: boolean;
+	disabled: boolean;
 	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	options: DownloadDialogModel["conflictPolicyOptions"];
 }
 
 function DownloadConflictPolicyControl({
-	disabled = false,
+	disabled,
 	dialog,
 	form,
 	options,
@@ -300,14 +294,14 @@ function DownloadConflictPolicyControl({
 }
 
 interface DownloadPreferenceControlsProps {
-	disabled?: boolean;
+	disabled: boolean;
 	dialog: DownloadDialogState;
 	form: DownloadDialogFormApi;
 	showRememberDefault: boolean;
 }
 
 function DownloadPreferenceControls({
-	disabled = false,
+	disabled,
 	dialog,
 	form,
 	showRememberDefault,

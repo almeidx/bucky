@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-store";
 import type { ObjectRow } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update } from "./appSession.js";
 
 export const DIRECT_JUMP_RESOLVING_STATUS = "Resolving path.";
 
@@ -20,8 +20,6 @@ export interface ObjectPageState {
 	fullyLoaded: boolean;
 }
 
-type ObjectPageUpdater = ObjectPageState | ((current: ObjectPageState) => ObjectPageState);
-
 export const INITIAL_OBJECT_PAGE_STATE: ObjectPageState = {
 	rows: [],
 	isTruncated: false,
@@ -34,11 +32,8 @@ export const objectPageStore = sessionStore(INITIAL_OBJECT_PAGE_STATE, (store) =
 	resetObjectPage(): void {
 		store.setState(() => INITIAL_OBJECT_PAGE_STATE);
 	},
-	setObjectPage(update: ObjectPageUpdater): void {
-		store.setState((state) => {
-			const page = typeof update === "function" ? update(state) : update;
-			return page === state ? state : page;
-		});
+	setObjectPage(update: Update<ObjectPageState>): void {
+		store.setState((state) => (typeof update === "function" ? update(state) : update));
 	},
 }));
 
@@ -46,7 +41,7 @@ export function resetObjectPage(): void {
 	objectPageStore.actions.resetObjectPage();
 }
 
-export function setObjectPage(update: ObjectPageUpdater): void {
+export function setObjectPage(update: Update<ObjectPageState>): void {
 	objectPageStore.actions.setObjectPage(update);
 }
 

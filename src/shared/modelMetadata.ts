@@ -2,10 +2,10 @@ import { MAX_OBJECT_TAGS } from "./constants.js";
 import { isRecord } from "./guards.js";
 import type { MetadataRewriteInput } from "./types.js";
 
-export const METADATA_REWRITE_IMPLEMENTATION_NOTICE =
+const METADATA_REWRITE_IMPLEMENTATION_NOTICE =
 	"Changing system or user metadata has no in-place API; Bucky rewrites the object server-side with CopyObject and MetadataDirective=REPLACE. This may change the ETag and creates a new version on versioned buckets.";
 
-export const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
+const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
 
 export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
 	const warnings = [METADATA_REWRITE_IMPLEMENTATION_NOTICE];

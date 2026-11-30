@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { OperationReport } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
+import type { OperationQueue } from "./operationQueue.js";
 import { copiedSourceIdentity, makeRenameAdapter } from "./operationQueueRenameTestHarness.js";
-import { connectionId, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import { connectionId, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 const singleItem = {
 	sourceKey: "old/a.txt",
@@ -56,7 +56,7 @@ describe("operationQueue rename cancellation", () => {
 				};
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await startRename(queue);
 
 		await waitForCondition(() => Boolean(headSignal));
@@ -97,7 +97,7 @@ describe("operationQueue rename cancellation", () => {
 				};
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await startRename(queue);
 
 		await waitForCondition(() => Boolean(headSignal));
@@ -150,7 +150,7 @@ describe("operationQueue rename cancellation", () => {
 				return { sourceIdentity: copiedSourceIdentity };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await startRename(queue);
 
 		await waitForCondition(() => Boolean(copySignal));
@@ -186,7 +186,7 @@ describe("operationQueue rename cancellation", () => {
 				throw new Error("Copy should not start after cancellation.");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelOnRunning(queue, () => true);
 
 		const report = await startRename(queue);
@@ -215,7 +215,7 @@ describe("operationQueue rename cancellation", () => {
 				yield { key: "old/b.txt", size: 200 };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await startRename(queue, {
 			items: [],
 			prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],
@@ -267,7 +267,7 @@ describe("operationQueue rename cancellation", () => {
 				throw new Error("Second prefix should not be listed after cancellation.");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelOnRunning(queue, (succeeded) => succeeded === 1);
 
 		const report = await startRename(queue, {
@@ -314,7 +314,7 @@ describe("operationQueue rename cancellation", () => {
 					}) as AsyncIterableIterator<{ key: string; size?: number }>,
 			) as unknown as S3Adapter["listObjectsRecursive"],
 		});
-		const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+		const queue = makeQueue(adapter, { logger: { warn } as unknown as Logger });
 		const report = await startRename(queue, {
 			items: [],
 			prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],

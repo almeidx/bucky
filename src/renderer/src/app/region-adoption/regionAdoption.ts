@@ -24,11 +24,6 @@ interface RegionAdoptionRetryTarget {
 
 export const STALE_REGION_ADOPTION_STATUS = "The original location changed, so the request was not retried.";
 
-/**
- * Remembers the region the open mismatch dialog reports for its bucket, then
- * retries the path jump or prefix listing that failed, provided its location is
- * still the active one.
- */
 export async function confirmRegionAdoption(): Promise<void> {
 	const regionDialog = getDialogState();
 	if (regionDialog.kind !== "region-mismatch") {

@@ -12,7 +12,7 @@ import type {
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import { type Logger, warnBestEffort } from "../logging/logger.js";
-import { OperationReportArchive } from "../reports/operationReportArchive.js";
+import type { OperationReportArchive } from "../reports/operationReportArchive.js";
 import { ConnectionOperationLimiter } from "../s3/connectionOperationLimiter.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { cleanupTransferPartFile, type DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
@@ -44,12 +44,12 @@ interface TransferProgress {
 	active: Map<TransferItem, ByteProgress>;
 }
 
-interface OperationQueueRuntimeOptions {
+export interface OperationQueueOptions {
 	adapter: S3Adapter;
 	logger: Logger;
-	partialRegistry?: DownloadPartialRegistry;
-	reportArchive?: OperationReportArchive;
-	historyDirectory?: string;
+	partialRegistry: DownloadPartialRegistry;
+	reportArchive: OperationReportArchive;
+	historyDirectory: string;
 }
 
 export function completeSkippedTransfer(transfer: TransferItem, message: string): void {
@@ -83,7 +83,7 @@ export class OperationQueueRuntime {
 	readonly downloadTargets = new DownloadTargetReservations();
 	readonly history: OperationQueueHistory;
 	readonly adapter: S3Adapter;
-	readonly partialRegistry?: DownloadPartialRegistry;
+	readonly partialRegistry: DownloadPartialRegistry;
 
 	private readonly logger: Logger;
 	private readonly archive: OperationReportArchive;
@@ -96,11 +96,11 @@ export class OperationQueueRuntime {
 	private readonly tracked = new Map<TransferId, OperationId>();
 	private retentionError?: Error;
 
-	constructor(options: OperationQueueRuntimeOptions) {
+	constructor(options: OperationQueueOptions) {
 		this.adapter = options.adapter;
 		this.logger = options.logger;
 		this.partialRegistry = options.partialRegistry;
-		this.archive = options.reportArchive ?? new OperationReportArchive();
+		this.archive = options.reportArchive;
 		this.history = new OperationQueueHistory(options.historyDirectory);
 	}
 

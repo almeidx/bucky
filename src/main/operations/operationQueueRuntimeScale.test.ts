@@ -6,9 +6,15 @@ import type { OperationDetail, UploadRequest } from "../../shared/types.js";
 import { OperationReportArchive } from "../reports/operationReportArchive.js";
 import { normalizeOperationReport } from "../reports/reportPersistence.js";
 import { partialFileIdentity } from "../storage/ownedPartialFile.js";
-import { OperationQueue } from "./operationQueue.js";
 import { OperationQueueRuntime } from "./operationQueueRuntime.js";
-import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import {
+	connectionId,
+	makeAdapter,
+	makeQueue,
+	makeQueueOptions,
+	waitForCondition,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -21,12 +27,7 @@ async function harness(blockedHistory = false) {
 	const archive = new OperationReportArchive(join(root, "reports"));
 	const historyDirectory = blockedHistory ? join(root, "blocked-history") : root;
 	if (blockedHistory) await writeFile(historyDirectory, "Cannot create a directory here");
-	const runtime = new OperationQueueRuntime({
-		adapter: makeAdapter(),
-		logger: makeLogger(),
-		reportArchive: archive,
-		historyDirectory,
-	});
+	const runtime = new OperationQueueRuntime(makeQueueOptions(undefined, { reportArchive: archive, historyDirectory }));
 	return { root, archive, historyDirectory, runtime };
 }
 
@@ -237,7 +238,7 @@ describe("operation queue resource bounds", () => {
 		const source = join(root, "source");
 		await mkdir(source);
 		await Promise.all(Array.from({ length: 400 }, (_, index) => writeFile(join(source, `key-${index}`), "content")));
-		const queue = new OperationQueue(adapter, makeLogger(), undefined, archive, historyDirectory);
+		const queue = makeQueue(adapter, { reportArchive: archive, historyDirectory });
 		const started = await queue.startUpload({
 			connectionId,
 			bucket: "bucket",

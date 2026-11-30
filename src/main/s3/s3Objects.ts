@@ -28,6 +28,7 @@ export async function putObject(runtime: S3Runtime, input: AdapterPutObjectInput
 
 export async function createObject(runtime: S3Runtime, input: CreateObjectRequest): Promise<ObjectRow> {
 	const key = createObjectKey(input.prefix, input.name, input.kind);
+	const contentType = input.kind === "text-file" ? "text/plain; charset=utf-8" : undefined;
 	const { client } = await runtime.bundle(input.connectionId, input.bucket);
 	try {
 		const response = await runtime.runSdk(input.connectionId, () =>
@@ -37,7 +38,7 @@ export async function createObject(runtime: S3Runtime, input: CreateObjectReques
 					Key: key,
 					Body: "",
 					ContentLength: 0,
-					ContentType: input.kind === "text-file" ? "text/plain; charset=utf-8" : undefined,
+					ContentType: contentType,
 					IfNoneMatch: "*",
 				}),
 			),
@@ -48,7 +49,7 @@ export async function createObject(runtime: S3Runtime, input: CreateObjectReques
 			type: input.kind === "folder" ? "prefix" : "object",
 			size: 0,
 			etag: normalizeOptionalTrimmedString(response.ETag),
-			contentType: input.kind === "text-file" ? "text/plain; charset=utf-8" : undefined,
+			contentType,
 		});
 	} catch (error) {
 		const normalizedError = normalizeError(error, "create object");

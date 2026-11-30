@@ -3,7 +3,7 @@ import { parentPrefixFor } from "../../../../../shared/modelPathHelpers.js";
 import type { AppState, BrowseLocation, BrowseTabState, ConnectionId, ObjectRow } from "../../../../../shared/types.js";
 import { loadBucketsWithVisibleBucket } from "../../../app/buckets/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
-import { refreshPrefix } from "../../../app/prefixes/prefixListing.js";
+import { LOADING_PREFIX_STATUS, refreshPrefix } from "../../../app/prefixes/prefixListing.js";
 import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import {
@@ -12,16 +12,19 @@ import {
 	locationFromTab,
 	trimNavigationHistory,
 } from "../../../state/browseTabNavigationHelpers.js";
+import { isCommandPaletteOpen } from "../../../state/commandPaletteStore.js";
+import { isBucketContextMenuOpen, isContextMenuOpen } from "../../../state/contextMenuStore.js";
 import {
 	type DialogSource,
 	dialogSourceFromTab,
 	isActiveDialogSource,
 	isActiveDialogSourceInState,
 } from "../../../state/dialogSources.js";
+import { isDialogOpen } from "../../../state/dialogStore.js";
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { clearBrowserSelection, shouldIgnoreHistoryMouseNavigation } from "../cleanup/browserCleanup.js";
-import { previewObject } from "../preview/objectPreview.js";
+import { clearBrowserSelection } from "../cleanup/browserCleanup.js";
+import { isPreviewOverlayOpen, previewObject } from "../preview/objectPreview.js";
 import { enqueueTabWrite } from "../view-state/viewState.js";
 
 export const STALE_PREFIX_NAVIGATION_STATUS = "Navigation context changed. Repeat the navigation to continue.";
@@ -61,7 +64,6 @@ export async function navigateUp(): Promise<void> {
 	await navigateFromTab(tab, prefixNavigationTab(tab, parentPrefixFor(tab.prefix)));
 }
 
-/** Opens a folder row in the active tab, or previews an object row. */
 export async function openRow(row: ObjectRow): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab) {
@@ -102,11 +104,6 @@ async function navigateFromTab(
 	});
 }
 
-/**
- * Persists `target` as the active tab once earlier tab writes have settled,
- * unless the tab stopped matching `source` in the meantime. Reports a stale or
- * refused navigation in the object-page status and resolves false.
- */
 function updateNavigationState(source: DialogSource, target: BrowseTabState, failureLabel: string): Promise<boolean> {
 	const targetSource = dialogSourceFromTab(target);
 	if (!targetSource) {
@@ -136,7 +133,7 @@ function updateNavigationState(source: DialogSource, target: BrowseTabState, fai
 			rows: [],
 			isTruncated: false,
 			loading: true,
-			status: "Loading prefix.",
+			status: LOADING_PREFIX_STATUS,
 			transition: "navigation",
 			fullyLoaded: false,
 		});
@@ -221,14 +218,19 @@ export function suppressNativeHistoryNavigation(event: HistoryMouseEvent): void 
 	}
 }
 
-/** Navigates tab history for a back/forward mouse button event. */
 export function navigateFromMouseButton(event: HistoryMouseEvent): void {
 	const direction = historyMouseDirection(event.button);
 	if (!direction) {
 		return;
 	}
 	event.preventDefault();
-	if (shouldIgnoreHistoryMouseNavigation()) {
+	if (
+		isDialogOpen() ||
+		isCommandPaletteOpen() ||
+		isContextMenuOpen() ||
+		isBucketContextMenuOpen() ||
+		isPreviewOverlayOpen()
+	) {
 		return;
 	}
 	if (

@@ -46,7 +46,6 @@ interface BucketSelectionOptions {
 	onAccepted?: () => void;
 }
 
-/** Points the active tab at another connection, with no bucket chosen, and lists that connection's buckets. */
 export async function selectConnection(connectionId: ConnectionId): Promise<void> {
 	const activeTab = getRendererActiveTab();
 	if (activeTab?.connectionId === connectionId) {
@@ -97,7 +96,6 @@ export async function selectConnection(connectionId: ConnectionId): Promise<void
 	await loadBuckets(connectionId, { source: { tabId: nextTab.id, connectionId } });
 }
 
-/** Points the active tab at the root of `bucket` on its connection and loads the listing. */
 export async function chooseBucket(bucket: string, options?: BucketSelectionOptions): Promise<void> {
 	const activeTab = getRendererActiveTab();
 	const source = bucketSelectionSourceFromTab(activeTab);
@@ -153,11 +151,7 @@ export async function chooseBucket(bucket: string, options?: BucketSelectionOpti
 	}
 }
 
-/**
- * Opens the root of `bucket` on the active connection in a new tab and loads
- * the listing. The overlay navigation sheet is dismissed first: the new tab is
- * what the user asked to see.
- */
+/** The overlay navigation sheet is dismissed first: the new tab is what the user asked to see. */
 export async function openBucketInNewTab(bucket: string): Promise<void> {
 	closeOverlayNavigation();
 	const source = connectionDialogSourceFromTab(getRendererActiveTab());
@@ -212,7 +206,6 @@ export function openBucketContextMenu(bucket: BucketSummary, event: MouseEvent):
 	}
 }
 
-/** A middle click on a bucket opens it in a new tab; other buttons are left to their default handling. */
 export function openBucketFromAuxClick(bucket: string, event: MouseEvent): void {
 	if (event.button !== 1) {
 		return;
@@ -246,7 +239,6 @@ function isTabAtBucketRoot(
 	);
 }
 
-/** The status a failed or superseded bucket selection left behind, for the sidebar to offer a retry; else undefined. */
 export function bucketSelectionRetryStatus(status: string): string | undefined {
 	return status.startsWith("Bucket selection failed:") || status === BUCKET_SELECTION_CHANGED_STATUS
 		? status

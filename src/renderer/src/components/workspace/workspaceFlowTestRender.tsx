@@ -18,7 +18,6 @@ import {
 	tab as defaultTab,
 } from "./workspaceFlowTestFixtures.js";
 
-/** Renders the workspace against the real stores and returns the mock api its actions call. */
 export function renderWorkspace({
 	api: apiOverrides = {},
 	connection = {},

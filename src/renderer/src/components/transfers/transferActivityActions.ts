@@ -94,7 +94,6 @@ export function exportOperationReport(id: OperationReport["id"]): Promise<Operat
 	return runOperationAction(id, "export", "Export report", () => buckyApi().exportOperationReport(id));
 }
 
-/** A row action reports its failure as a toast; the row itself stays as it is. */
 async function runTransferRowAction(
 	id: TransferItem["id"],
 	kind: TransferRowActionKind,
@@ -119,7 +118,6 @@ async function runTransferRowAction(
 	}
 }
 
-/** An operation action returns its failure for the report card to show, and mirrors it in the object-page status. */
 async function runOperationAction(
 	id: OperationReport["id"],
 	kind: "cancel" | "export" | "retry",

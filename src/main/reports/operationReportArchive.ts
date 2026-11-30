@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, createReadStream, mkdirSync, mkdtempSync, readdirSync, unlinkSync } from "node:fs";
+import { appendFileSync, createReadStream, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { open, rename, rm, type FileHandle } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { REPORT_DETAIL_PREVIEW_LIMIT } from "../../shared/constants.js";
 import type { OperationDetail, OperationId, OperationReport } from "../../shared/types.js";
@@ -12,7 +11,7 @@ import { normalizeOperationDetails, normalizeOperationReport } from "./reportPer
 export class OperationReportArchive {
 	private prepared = false;
 
-	constructor(private directory?: string) {}
+	constructor(private readonly directory: string) {}
 
 	/** Migrate older inline histories without appending duplicate results after an interrupted boot. */
 	async compactLegacyReports(reports: OperationReport[]): Promise<OperationReport[]> {
@@ -22,7 +21,6 @@ export class OperationReportArchive {
 				compacted.push(report);
 				continue;
 			}
-			if (!this.directory) this.directory = mkdtempSync(join(tmpdir(), "bucky-reports-"));
 			mkdirSync(this.directory, { recursive: true, mode: 0o700 });
 			const target = this.path(report.id);
 			await replaceFile(`${target}.migration`, target, "w", async (output) => {
@@ -41,7 +39,6 @@ export class OperationReportArchive {
 
 	append(id: OperationId, detail: OperationDetail): void {
 		const line = serializeDetail(detail, "Cannot archive an invalid operation detail.");
-		if (!this.directory) this.directory = mkdtempSync(join(tmpdir(), "bucky-reports-"));
 		if (!this.prepared) {
 			mkdirSync(this.directory, { recursive: true, mode: 0o700 });
 			this.prepared = true;
@@ -72,7 +69,6 @@ export class OperationReportArchive {
 	}
 
 	prune(retainedIds: ReadonlySet<OperationId>): void {
-		if (!this.directory) return;
 		const retainedNames = new Set(
 			[...retainedIds].map((id) => `${createHash("sha256").update(id).digest("hex")}.jsonl`),
 		);
@@ -88,7 +84,6 @@ export class OperationReportArchive {
 	}
 
 	private path(id: OperationId): string {
-		if (!this.directory) throw new Error("The complete operation report is unavailable.");
 		// Restored IDs are not paths and may originate in a manually edited state file.
 		return join(this.directory, `${createHash("sha256").update(id).digest("hex")}.jsonl`);
 	}

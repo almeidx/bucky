@@ -6,12 +6,8 @@ import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { describe, expect, it, vi } from "vitest";
 import * as partialOwnership from "../storage/ownedPartialFile.js";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import {
-	makeContext,
-	makeRuntime,
-	makePartialRegistry,
-	makeTransfer,
-} from "./operationQueueDownloadRunnerTestHarness.js";
+import { makeContext, makeRuntime, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
+import { makePartialRegistry } from "./operationQueueTestUtils.js";
 
 describe("download finalization", () => {
 	it("honors cancellation during the final staging ownership check", async () => {

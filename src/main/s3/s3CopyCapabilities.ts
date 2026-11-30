@@ -6,7 +6,6 @@ export interface ProviderCapabilities {
 	conditionalMultipartCopy: boolean;
 	conditionalSourceDelete: boolean;
 	copyObjectTaggingDirective: boolean;
-	copyObjectTaggingFallback: boolean;
 	objectTagging: boolean;
 	serverSideCopy: boolean;
 	singleCopyObject: boolean;
@@ -16,7 +15,6 @@ const DEFAULT_PROVIDER_CAPABILITIES: ProviderCapabilities = {
 	conditionalMultipartCopy: false,
 	conditionalSourceDelete: false,
 	copyObjectTaggingDirective: true,
-	copyObjectTaggingFallback: true,
 	objectTagging: true,
 	serverSideCopy: true,
 	singleCopyObject: true,
@@ -27,7 +25,6 @@ const PROVIDER_CAPABILITIES: Partial<Record<ConnectionMetadata["provider"], Part
 	"digitalocean-spaces": { conditionalMultipartCopy: true },
 	"cloudflare-r2": {
 		copyObjectTaggingDirective: false,
-		copyObjectTaggingFallback: true,
 		objectTagging: false,
 		serverSideCopy: false,
 		singleCopyObject: false,

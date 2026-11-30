@@ -6,6 +6,7 @@ import {
 	isRenameDisabled,
 	isSameRenameDialogScope,
 	renameDialogWithFieldValue,
+	renameDialogWithFormValues,
 	renameOverwriteExamples,
 	singleObjectRenameDefaultName,
 	singleObjectRenameDestinationKey,
@@ -285,5 +286,31 @@ describe("single-object rename", () => {
 		expect(singleObjectRenameDestinationKey(renameDialog({ singleObjectName: undefined }), renameObjectRow)).toBe(
 			`${renameDialogSource.prefix}report.txt`,
 		);
+	});
+});
+
+describe("rename dialog form values", () => {
+	it("preserves batch rename dialogs without a single-object name", () => {
+		const dialog = renameDialog({
+			rows: [renameObjectRow, { ...renameObjectRow, id: "object:docs/other.txt", key: "docs/other.txt" }],
+			singleObjectName: undefined,
+		});
+
+		expect(
+			renameDialogWithFormValues(dialog, {
+				destinationBucket: "archive",
+				destinationPrefix: "reports/",
+				remoteConflictPolicy: "skip",
+				singleObjectName: "ignored.txt",
+				typed: "source-bucket",
+			}),
+		).toEqual({
+			...dialog,
+			destinationBucket: "archive",
+			destinationPrefix: "reports/",
+			remoteConflictPolicy: "skip",
+			singleObjectName: undefined,
+			typed: "source-bucket",
+		});
 	});
 });

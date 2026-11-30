@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import {
-	getNextObjectTableSort,
-	objectTableSortStateForView,
-	visibleObjectTableRowCount,
-	visibleObjectTableRows,
-} from "./objectTableViewModel.js";
+import { getNextObjectTableSort, objectTableSortStateForView, visibleObjectTableRows } from "./objectTableViewModel.js";
 import { objectTableSortActionPlan } from "./objectTableViewStateActions.js";
 
 const rows: ObjectRow[] = [
@@ -52,17 +47,6 @@ describe("objectTableViewModel", () => {
 		expect(restored).toEqual(first);
 		expect(restored).not.toBe(first);
 		expect(visibleObjectTableRows(source, textState)).toBe(restored);
-	});
-
-	it("counts filtered rows without paying for the sort the table applies", () => {
-		const state = {
-			filterText: "text",
-			sort: { column: "name" as const, direction: "asc" as const },
-		};
-
-		expect(visibleObjectTableRowCount(rows, state)).toBe(visibleObjectTableRows(rows, state).length);
-		expect(visibleObjectTableRowCount(rows, { filterText: "text" })).toBe(2);
-		expect(visibleObjectTableRowCount(rows)).toBe(rows.length);
 	});
 
 	it("ignores persisted sorts for columns that are not in the rendered table", () => {

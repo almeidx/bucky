@@ -29,13 +29,19 @@ export function sessionStore<T extends object, TActions extends StoreActionMap>(
 	return store;
 }
 
-/** Registers module state other than a session store to be cleared with the session. */
-export function onAppSessionReset(reset: () => void): void {
-	resets.push(reset);
+export type Update<T> = T | ((current: T) => T);
+
+/**
+ * `state` with one field replaced, or `state` itself when the field's value is
+ * unchanged: a store that keeps its state object does not notify subscribers.
+ */
+export function withField<S extends object, K extends keyof S>(state: S, key: K, update: Update<S[K]>): S {
+	const value = typeof update === "function" ? (update as (current: S[K]) => S[K])(state[key]) : update;
+	return value === state[key] ? state : { ...state, [key]: value };
 }
 
-export function isAppSessionActive(): boolean {
-	return active;
+export function onAppSessionReset(reset: () => void): void {
+	resets.push(reset);
 }
 
 export function beginAppSession(): void {
@@ -47,7 +53,6 @@ export function endAppSession(): void {
 	clearSessionState();
 }
 
-/** Returns to a clean, active session; the state a fresh renderer starts in. */
 export function resetAppSession(): void {
 	clearSessionState();
 	active = true;

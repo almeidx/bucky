@@ -3,7 +3,7 @@ import { isRecord } from "./guards.js";
 // The command catalogue: what each user command is called, which key runs it
 // and when it is available, declared once. Every surface that offers commands
 // (the native menu in the main process; the palette, window shortcuts, context
-// menus and inspector in the renderer) projects from it: a surface owns which
+// menus, toolbar and inspector in the renderer) projects from it: a surface owns which
 // commands it shows, in what order and with what chrome, and nothing else.
 // What a command runs is bound to its id in the renderer
 // (`renderer/src/commands/commands.ts`), the only process that can run it.
@@ -34,6 +34,9 @@ export interface CommandFacts {
 	objectContextFocused: boolean;
 	canGoBack: boolean;
 	canGoForward: boolean;
+	/** The nearest history entry that way names a connection and a bucket. */
+	backDestination: boolean;
+	forwardDestination: boolean;
 	canGoUp: boolean;
 	inspectorOpen: boolean;
 	transferDrawerOpen: boolean;
@@ -59,6 +62,8 @@ export const NO_COMMAND_FACTS: CommandFacts = {
 	objectContextFocused: false,
 	canGoBack: false,
 	canGoForward: false,
+	backDestination: false,
+	forwardDestination: false,
 	canGoUp: false,
 	inspectorOpen: false,
 	transferDrawerOpen: false,
@@ -107,7 +112,7 @@ export interface KeyBinding {
 	alias?: string;
 }
 
-export interface CommandBlock {
+interface CommandBlock {
 	reason?: string;
 	/** The wording where the selection is already in view (its context menu), where that differs. */
 	shortReason?: string;
@@ -117,18 +122,22 @@ export interface CommandBlock {
 
 type FactRule = (facts: CommandFacts) => boolean;
 
-export interface CommandSpec {
+interface CommandSpec {
 	/** A function where the name is the state the command switches to. */
 	label: string | ((facts: CommandFacts) => string);
 	/** The native menu's wording, where it differs. */
 	menuLabel?: string;
 	/** The wording where the selection is already in view (its context menu, the inspector), where it differs. */
 	shortLabel?: string;
+	/** The toolbar's wording, where it differs. */
+	toolbarLabel?: CommandSpec["label"];
 	key?: KeyBinding;
 	/** Whether the command has something to act on. Absent: always. */
 	applies?: FactRule;
 	/** The palette's own rule for listing the command, where it is not `applies`. */
 	paletteLists?: FactRule;
+	/** The toolbar's own rule for enabling the command's control, where it is not `applies`. */
+	toolbarEnables?: FactRule;
 	/** Why the command cannot run although it applies: surfaces show it disabled. */
 	blocked?: (facts: CommandFacts) => CommandBlock | undefined;
 }
@@ -168,9 +177,25 @@ const CATALOGUE = {
 		applies: (facts) => facts.activeTab,
 	},
 
-	back: { label: "Back", key: { chord: "Alt+Left" }, applies: (facts) => facts.canGoBack },
-	forward: { label: "Forward", key: { chord: "Alt+Right" }, applies: (facts) => facts.canGoForward },
-	up: { label: "Up One Level", key: { chord: "Alt+Up" }, applies: (facts) => facts.canGoUp },
+	back: {
+		label: "Back",
+		key: { chord: "Alt+Left" },
+		applies: (facts) => facts.canGoBack,
+		toolbarEnables: (facts) => facts.bucketOpen && facts.backDestination,
+	},
+	forward: {
+		label: "Forward",
+		key: { chord: "Alt+Right" },
+		applies: (facts) => facts.canGoForward,
+		toolbarEnables: (facts) => facts.bucketOpen && facts.forwardDestination,
+	},
+	up: {
+		label: "Up One Level",
+		toolbarLabel: "Up one level",
+		key: { chord: "Alt+Up" },
+		applies: (facts) => facts.canGoUp,
+		toolbarEnables: (facts) => facts.bucketOpen && facts.canGoUp,
+	},
 	"focus-path": {
 		label: "Focus Path Bar",
 		menuLabel: "Focus Location",
@@ -182,18 +207,29 @@ const CATALOGUE = {
 	refresh: {
 		label: "Refresh",
 		menuLabel: "Refresh Objects",
+		toolbarLabel: "Refresh objects",
 		key: { chord: "CmdOrCtrl+R", alias: "F5", scope: "anywhere", alwaysClaimed: true },
 		applies: (facts) => facts.bucketOpen,
 		paletteLists: always,
+		toolbarEnables: always,
 	},
 
 	"toggle-inspector": {
 		label: showOrHide("Inspector", (facts) => facts.inspectorOpen),
+		toolbarLabel: showOrHide("inspector", (facts) => facts.inspectorOpen),
 		key: { chord: "CmdOrCtrl+I", scope: "outside-text" },
 	},
-	"toggle-transfers": { label: showOrHide("Activity", (facts) => facts.transferDrawerOpen) },
+	"toggle-transfers": {
+		label: showOrHide("Activity", (facts) => facts.transferDrawerOpen),
+		toolbarLabel: showOrHide("activity", (facts) => facts.transferDrawerOpen),
+	},
 	"toggle-diagnostics": { label: showOrHide("Diagnostics", (facts) => facts.diagnosticsOpen) },
-	"open-diagnostics": { label: "Open Diagnostics", applies: (facts) => !facts.diagnosticsOpen },
+	"open-diagnostics": {
+		label: "Open Diagnostics",
+		toolbarLabel: "Open diagnostics",
+		applies: (facts) => !facts.diagnosticsOpen,
+		toolbarEnables: always,
+	},
 	"close-diagnostics": { label: "Close Diagnostics", applies: (facts) => facts.diagnosticsOpen },
 	"theme-system": { label: "Use System Theme" },
 	"theme-light": { label: "Use Light Theme" },
@@ -214,9 +250,12 @@ const CATALOGUE = {
 	upload: {
 		label: "Upload Files or Folders",
 		menuLabel: "Upload Files or Folders…",
+		toolbarLabel: "Upload files or folders",
 		key: { chord: "CmdOrCtrl+U", scope: "objects", alwaysClaimed: true },
 		applies: (facts) => facts.bucketOpen,
 	},
+	"new-folder": { label: "New Folder", applies: (facts) => facts.bucketOpen },
+	"new-text-file": { label: "New Text File", applies: (facts) => facts.bucketOpen },
 
 	download: {
 		label: "Download Selection",
@@ -277,10 +316,10 @@ export type CommandId = keyof typeof CATALOGUE;
 
 export const COMMANDS: Readonly<Record<CommandId, CommandSpec>> = CATALOGUE;
 
-export function commandLabel(id: CommandId, facts: CommandFacts, wording?: "menu" | "short"): string {
+export function commandLabel(id: CommandId, facts: CommandFacts, wording?: "menu" | "short" | "toolbar"): string {
 	const spec = COMMANDS[id];
-	const variant = wording === "menu" ? spec.menuLabel : wording === "short" ? spec.shortLabel : undefined;
-	return variant ?? (typeof spec.label === "function" ? spec.label(facts) : spec.label);
+	const label = (wording && spec[`${wording}Label`]) ?? spec.label;
+	return typeof label === "function" ? label(facts) : label;
 }
 
 export function commandApplies(id: CommandId, facts: CommandFacts): boolean {
@@ -290,7 +329,3 @@ export function commandApplies(id: CommandId, facts: CommandFacts): boolean {
 export function commandBlock(id: CommandId, facts: CommandFacts): CommandBlock | undefined {
 	return COMMANDS[id].blocked?.(facts);
 }
-
-/** The names the IPC contract gives what crosses it: the facts one way, the chosen command the other. */
-export type NativeMenuState = CommandFacts;
-export type NativeMenuCommand = CommandId;

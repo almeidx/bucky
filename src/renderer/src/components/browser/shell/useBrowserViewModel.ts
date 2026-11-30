@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo } from "react";
 import type { BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../../../shared/types.js";
-import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
-import { REFRESHING_OBJECTS_STATUS } from "../../../app/prefixes/prefixRefreshState.js";
+import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJump.js";
+import { REFRESHING_OBJECTS_STATUS } from "../../../app/prefixes/prefixListing.js";
 import { selectedRowsForTab } from "../../../app/state/appCollectionState.js";
 import { getFilterDraftValue, useFilterDraftValue } from "../../../state/filterDraftStore.js";
 import { setNavigationRowId, useNavigationRowId } from "../../../state/objectListFocusStore.js";

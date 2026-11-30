@@ -15,8 +15,7 @@ import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../test/appTestFixtures.js";
 import { installMockApi } from "../../test/appTestRender.js";
 import { invalidateDirectJumpRequest } from "../request-guards/requestGuards.js";
-import { jumpPathFromTab } from "./directJump.js";
-import { STALE_DIRECT_JUMP_STATUS } from "./directJumpState.js";
+import { jumpPathFromTab, STALE_DIRECT_JUMP_STATUS } from "./directJump.js";
 
 type DirectJump = BuckyApi["directJump"];
 type ListBuckets = BuckyApi["listBuckets"];

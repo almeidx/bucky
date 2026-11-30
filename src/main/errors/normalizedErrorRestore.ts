@@ -32,21 +32,24 @@ export function normalizeRestoredError(input: unknown): NormalizedError | undefi
 	};
 }
 
+// Typed as a record so that a category added to the union cannot be forgotten here.
+const ERROR_CATEGORIES: Record<ErrorCategory, true> = {
+	"access-denied": true,
+	"not-found": true,
+	signature: true,
+	"credentials-unavailable": true,
+	"session-expired": true,
+	"region-mismatch": true,
+	throttling: true,
+	"clock-skew": true,
+	network: true,
+	tls: true,
+	"invalid-object-state": true,
+	"precondition-failed": true,
+	"partial-batch": true,
+	unknown: true,
+};
+
 function isErrorCategory(value: unknown): value is ErrorCategory {
-	return (
-		value === "access-denied" ||
-		value === "not-found" ||
-		value === "signature" ||
-		value === "credentials-unavailable" ||
-		value === "session-expired" ||
-		value === "region-mismatch" ||
-		value === "throttling" ||
-		value === "clock-skew" ||
-		value === "network" ||
-		value === "tls" ||
-		value === "invalid-object-state" ||
-		value === "precondition-failed" ||
-		value === "partial-batch" ||
-		value === "unknown"
-	);
+	return typeof value === "string" && Object.hasOwn(ERROR_CATEGORIES, value);
 }

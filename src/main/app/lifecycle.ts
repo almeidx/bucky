@@ -14,9 +14,9 @@ export function configureAppMetadata(app: MetadataApp): void {
 
 interface MainWindowLike {
 	isMinimized: () => boolean;
-	isVisible?: () => boolean;
+	isVisible: () => boolean;
 	restore: () => void;
-	show?: () => void;
+	show: () => void;
 	focus: () => void;
 }
 
@@ -51,8 +51,8 @@ export function installSingleInstanceGuard(input: {
 		}
 		if (mainWindow.isMinimized()) {
 			mainWindow.restore();
-		} else if (mainWindow.isVisible?.() === false) {
-			mainWindow.show?.();
+		} else if (!mainWindow.isVisible()) {
+			mainWindow.show();
 		}
 		mainWindow.focus();
 	});
@@ -60,15 +60,11 @@ export function installSingleInstanceGuard(input: {
 	return true;
 }
 
-interface BootFailureDialogLike {
+export interface ErrorDialogLike {
 	showErrorBox: (title: string, content: string) => void;
 }
 
-export function createGuardedBoot(input: {
-	boot: () => Promise<void>;
-	dialog: BootFailureDialogLike;
-	quit: () => void;
-}): {
+export function createGuardedBoot(input: { boot: () => Promise<void>; dialog: ErrorDialogLike; quit: () => void }): {
 	run: () => Promise<void>;
 	hasCompleted: () => boolean;
 } {
@@ -107,7 +103,7 @@ export function createGuardedBoot(input: {
 
 export function createBeforeQuitHandler(input: {
 	getQueue: () => ShutdownQueueLike | undefined;
-	cleanupTemp?: () => Promise<void>;
+	cleanupTemp: () => Promise<void>;
 	quit: () => void;
 }): (event: BeforeQuitEventLike) => void {
 	let quitting = false;
@@ -124,7 +120,7 @@ export function createBeforeQuitHandler(input: {
 				// Best-effort cleanup must not block a user-requested quit.
 			}
 			try {
-				await input.cleanupTemp?.();
+				await input.cleanupTemp();
 			} catch {
 				// Startup also sweeps temp data, so a normal-exit failure is recoverable.
 			}
@@ -138,14 +134,10 @@ export interface CrashProcessLike {
 	on: (event: CrashEvent, listener: (error: unknown) => void) => void;
 }
 
-export interface CrashDialogLike {
-	showErrorBox: (title: string, content: string) => void;
-}
-
 export function installCrashHandlers(input: {
 	process: CrashProcessLike;
 	logger: Logger;
-	dialog: CrashDialogLike;
+	dialog: ErrorDialogLike;
 }): void {
 	const reportCrash = (error: unknown): void => {
 		void input.logger
@@ -167,7 +159,7 @@ export function installCrashHandlers(input: {
 	input.process.on("unhandledRejection", reportCrash);
 }
 
-function showCrashDialog(dialog: CrashDialogLike, title: string, content: string): void {
+function showCrashDialog(dialog: ErrorDialogLike, title: string, content: string): void {
 	try {
 		dialog.showErrorBox(title, content);
 	} catch {

@@ -1,13 +1,11 @@
 import { parentPrefixFor } from "./modelPathHelpers.js";
 import { sanitizeControlText } from "./modelTextEscaping.js";
 
-export function sanitizeLocalPathSegment(segment: string): string {
+function sanitizeLocalPathSegment(segment: string): string {
 	const cleaned = sanitizeControlText(segment)
 		.replaceAll("\n", "_")
-		.replaceAll("\r", "_")
 		.replaceAll("\t", "_")
 		.replaceAll("\\", "_")
-		.replaceAll("/", "_")
 		.replaceAll("..", "_")
 		.trim();
 	return isReservedLocalPathName(cleaned) ? "_" : cleaned;

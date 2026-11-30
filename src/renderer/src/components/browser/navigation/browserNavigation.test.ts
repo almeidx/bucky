@@ -10,21 +10,28 @@ import type {
 	HeadObjectDetails,
 	ListPrefixResult,
 	ObjectRow,
+	PreviewResult,
 	TabId,
 } from "../../../../../shared/types.js";
 import { resetAppSession } from "../../../state/appSession.js";
 import { bucketListStore } from "../../../state/bucketListStore.js";
-import { closeContextMenus, isContextMenuOpen, showContextMenu } from "../../../state/contextMenuStore.js";
+import { closeCommandPalette, openCommandPalette } from "../../../state/commandPaletteStore.js";
+import {
+	closeContextMenus,
+	isContextMenuOpen,
+	showBucketContextMenu,
+	showContextMenu,
+} from "../../../state/contextMenuStore.js";
 import { resetDialog, setDialog } from "../../../state/dialogStore.js";
 import { downloadDialog } from "../../../state/dialogTestFixtures.js";
-import { getInspectorDetails, setInspector } from "../../../state/objectDetailsStore.js";
+import { getInspectorDetails, setInspector, setPreview } from "../../../state/objectDetailsStore.js";
 import { getFocusedRowId, setFocusedRowId } from "../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererSnapshot, setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
-import { requestLifecycleStore } from "../../../state/requestLifecycleStore.js";
+import { requestLifecycleStore, setPreviewRequest } from "../../../state/requestLifecycleStore.js";
 import { makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { objectMenu } from "../../menus/contextMenuTestFixtures.js";
+import { bucketMenu, objectMenu } from "../../menus/contextMenuTestFixtures.js";
 import { enqueueTabWrite } from "../view-state/viewState.js";
 import {
 	type HistoryMouseEvent,
@@ -38,6 +45,8 @@ import {
 } from "./browserNavigation.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
+
+const preview: PreviewResult = { bytesFetched: 12, kind: "text", text: "ok", title: "logs/app.log" };
 type UpdateTab = BuckyApi["updateTab"];
 
 const connectionId = "connection-1" as ConnectionId;
@@ -590,6 +599,35 @@ describe("browser history mouse navigation", () => {
 		overlay.remove();
 		await press(mouseEvent({ button: 3, timeStamp: 1_005 }));
 
+		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
+	});
+
+	it("ignores history mouse navigation while modal or overlay surfaces are active", async () => {
+		const api = setupHistory();
+		const overlay = document.createElement("div");
+		overlay.setAttribute("data-preview-overlay", "");
+		const surfaces: [open: () => void, close: () => void][] = [
+			[() => setDialog(downloadDialog()), resetDialog],
+			[openCommandPalette, closeCommandPalette],
+			[() => setPreview(preview), () => setPreview(undefined)],
+			[() => showContextMenu(objectMenu()), closeContextMenus],
+			[() => showBucketContextMenu(bucketMenu()), closeContextMenus],
+			[
+				() => setPreviewRequest({ canceling: false, key: "logs/app.log", requestId: "preview-1" }),
+				() => setPreviewRequest(undefined),
+			],
+			[() => document.body.append(overlay), () => overlay.remove()],
+		];
+		onTestFinished(() => overlay.remove());
+
+		for (const [index, [open, close]] of surfaces.entries()) {
+			open();
+			await press(mouseEvent({ button: 3, timeStamp: 1_000 * (index + 1) }));
+			close();
+		}
+
+		expect(navigatedPrefixes(api)).toEqual([]);
+		await press(mouseEvent({ button: 3, timeStamp: 10_000 }));
 		expect(navigatedPrefixes(api)).toEqual(["back-1/"]);
 	});
 

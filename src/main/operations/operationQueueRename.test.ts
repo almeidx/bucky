@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId, RenamePlan, RenamePlanItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
 import { copiedSourceIdentity, makeRenameAdapter, minimalRenamePlan } from "./operationQueueRenameTestHarness.js";
-import { connectionId, makeLogger, waitForReport } from "./operationQueueTestUtils.js";
+import { connectionId, makeQueue, waitForReport } from "./operationQueueTestUtils.js";
 
 const abortOptions = expect.objectContaining({ abortSignal: expect.any(AbortSignal) });
 
@@ -73,7 +72,7 @@ describe("operationQueue rename operation", () => {
 				yield { key: " old-prefix/b.txt", size: 7 };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(" conn ", {
 			sourceBucket: " source ",
@@ -131,7 +130,7 @@ describe("operationQueue rename operation", () => {
 
 	it("rejects malformed rename plans before reports or provider calls", async () => {
 		const adapter = makeRenameAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const validPlan = minimalRenamePlan();
 
 		await expect(queue.startRename(" ", validPlan)).rejects.toThrow("Connection id must not be empty");
@@ -191,7 +190,7 @@ describe("operationQueue rename operation", () => {
 			expectedDetailMessage,
 		}) => {
 			const adapter = makeRenameAdapter();
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const report = await queue.startRename(connectionId, {
 				operation,
@@ -243,7 +242,7 @@ describe("operationQueue rename operation", () => {
 			size: 10 * 1024 * 1024 * 1024,
 		};
 		const adapter = makeRenameAdapter({ copyObject: vi.fn(async () => ({ sourceIdentity })) });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(
 			connectionId,
@@ -274,7 +273,7 @@ describe("operationQueue rename operation", () => {
 
 	it("retains the original and reports a failed move when copy returns no source identity", async () => {
 		const adapter = makeRenameAdapter({ copyObject: vi.fn(async () => ({})) });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan());
 		await waitForReport(queue, report.id);
@@ -318,7 +317,7 @@ describe("operationQueue rename operation", () => {
 				},
 			})),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan());
 		await waitForReport(queue, report.id);
@@ -348,7 +347,7 @@ describe("operationQueue rename operation", () => {
 				};
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan());
 
@@ -391,7 +390,7 @@ describe("operationQueue rename operation", () => {
 				},
 			})),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan());
 
@@ -431,7 +430,7 @@ describe("operationQueue rename operation", () => {
 				return { key, status: "succeeded" as const, message: "Deleted current version." };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan());
 
@@ -495,7 +494,7 @@ describe("operationQueue rename conflict operation", () => {
 		"applies the $remoteConflictPolicy policy when the remote destination exists",
 		async ({ remoteConflictPolicy, expectedReport, expectedDetail }) => {
 			const adapter = makeRenameAdapter({ headObject: existingDestinationHead() });
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const report = await queue.startRename(connectionId, renamePlan({ remoteConflictPolicy }));
 			await waitForReport(queue, report.id);
@@ -509,7 +508,7 @@ describe("operationQueue rename conflict operation", () => {
 
 	it("overwrites rename destinations only after copy succeeds", async () => {
 		const adapter = makeRenameAdapter({ headObject: existingDestinationHead() });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan({ remoteConflictPolicy: "overwrite" }));
 		await waitForReport(queue, report.id);
@@ -535,7 +534,7 @@ describe("operationQueue rename conflict operation", () => {
 				};
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan());
 		await waitForReport(queue, report.id);
@@ -626,7 +625,7 @@ describe("operationQueue rename retry operation", () => {
 			expectedCopyCountsBySource,
 		}) => {
 			const adapter = makeRenameAdapter({ copyObject: failFirstCopyFor(failingKey) });
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const report = await queue.startRename(connectionId, renamePlan({ items, requiresMultipartCopy }));
 			await waitForReport(queue, report.id);
@@ -669,7 +668,7 @@ describe("operationQueue rename retry operation", () => {
 
 	it("falls back to the plan operation when retrying stale rename details", async () => {
 		const adapter = makeRenameAdapter({ copyObject: failFirstCopyFor("old/stale.txt") });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(
 			connectionId,
@@ -724,7 +723,7 @@ describe("operationQueue rename retry operation", () => {
 				return { sourceIdentity: copiedSourceIdentity };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, renamePlan({ prefixItems: [] }));
 		await waitForReport(queue, report.id);
@@ -757,7 +756,7 @@ describe("operationQueue recursive prefix rename", () => {
 			listObjectsRecursive,
 			headObject: existingDestinationHead(),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, prefixRenamePlan({ remoteConflictPolicy: "cancel" }));
 		await waitForReport(queue, report.id);
@@ -787,7 +786,7 @@ describe("operationQueue recursive prefix rename", () => {
 			yield { key: "outside/b.txt", size: 200 };
 		});
 		const adapter = makeRenameAdapter({ listObjectsRecursive });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, prefixRenamePlan({ remoteConflictPolicy: "cancel" }));
 		await waitForReport(queue, report.id);
@@ -854,7 +853,7 @@ describe("operationQueue recursive prefix rename", () => {
 		async ({ operation, remoteConflictPolicy, warning, expectedDeleteCalls, expectedKind }) => {
 			const listObjectsRecursive = prefixListing();
 			const adapter = makeRenameAdapter({ listObjectsRecursive });
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const report = await queue.startRename(
 				connectionId,
@@ -911,7 +910,7 @@ describe("operationQueue recursive prefix rename", () => {
 					}) as AsyncIterableIterator<{ key: string; size?: number }>,
 			) as unknown as S3Adapter["listObjectsRecursive"],
 		});
-		const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+		const queue = makeQueue(adapter, { logger: { warn } as unknown as Logger });
 
 		const report = await queue.startRename(connectionId, prefixRenamePlan());
 		await waitForReport(queue, report.id);
@@ -948,7 +947,7 @@ describe("operationQueue recursive prefix rename", () => {
 				return { sourceIdentity: copiedSourceIdentity };
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startRename(connectionId, prefixRenamePlan({ remoteConflictPolicy: "cancel" }));
 		await waitForReport(queue, report.id);

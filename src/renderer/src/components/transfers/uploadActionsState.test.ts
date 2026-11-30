@@ -20,7 +20,6 @@ import {
 	uploadDropPlan,
 	uploadFileSelectionFailedObjectPage,
 	uploadQueuedObjectPage,
-	uploadStartFailedObjectPage,
 	uploadStartRequest,
 	usableUploadEntries,
 } from "./uploadActions.js";
@@ -104,10 +103,6 @@ describe("upload request state", () => {
 		expect(uploadFileSelectionFailedObjectPage(objectPage(), new Error("Portal unavailable."))).toEqual({
 			...objectPage(),
 			status: "Upload file selection failed: Portal unavailable.",
-		});
-		expect(uploadStartFailedObjectPage(objectPage(), new Error("Queue unavailable."))).toEqual({
-			...objectPage(),
-			status: "Upload start failed: Queue unavailable.",
 		});
 		expect(droppedUploadInspectionFailedObjectPage(objectPage(), new Error("Local file access denied."))).toEqual({
 			...objectPage(),

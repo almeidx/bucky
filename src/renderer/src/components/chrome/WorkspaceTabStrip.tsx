@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { paletteActionShortcut } from "../../commands/palette.js";
+import { commandAriaKeyShortcuts, commandKeyHint } from "../../commands/commands.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { Button } from "../ui/button.js";
 import { ScrollArea } from "../ui/scroll-area.js";
@@ -36,8 +36,8 @@ export function WorkspaceTabStrip({ activeTab, tabs }: WorkspaceTabStripProps): 
 	const activatingTabId = useActivatingTabId();
 	const creatingNewTab = useCreatingNewTab();
 	const tabItems = buildWorkspaceTabStripModel(tabs);
-	const newTabShortcut = paletteActionShortcut("new-tab", navigator.platform);
-	const newTabAriaShortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T";
+	const newTabShortcut = commandKeyHint("new-tab", navigator.platform);
+	const newTabAriaShortcut = commandAriaKeyShortcuts("new-tab", navigator.platform);
 	const [pendingCloseTabIds, setPendingCloseTabIds] = useState<ReadonlySet<BrowseTabState["id"]>>(() => new Set());
 	const newTabButtonRef = useRef<HTMLButtonElement>(null);
 	const previousActiveTabIdRef = useRef(activeTab?.id);

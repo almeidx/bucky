@@ -9,7 +9,6 @@ import { buckyApi } from "../buckyApi.js";
 import { userActionErrorMessage } from "../state/appErrorState.js";
 import { isPlaintextConsentRequiredError } from "./connectionEditor.js";
 
-/** Scans for AWS CLI and rclone profiles and lists them in the connection dialog's import view. */
 export async function loadImportCandidates(): Promise<void> {
 	setDialog(connectionImportScanStartedDialogState);
 	try {

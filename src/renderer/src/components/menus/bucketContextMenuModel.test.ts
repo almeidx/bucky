@@ -17,7 +17,6 @@ import { bucketMenu, openMenuWorkspace } from "./contextMenuTestFixtures.js";
 describe("bucketContextMenuModel", () => {
 	it("builds bucket action items in stable order", () => {
 		expect(buildBucketContextMenuModel(bucket())).toEqual({
-			bucketName: "example-backups",
 			groups: [
 				{
 					id: "navigation",

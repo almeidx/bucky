@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	beginAppSession,
-	endAppSession,
-	isAppSessionActive,
-	onAppSessionReset,
-	resetAppSession,
-	sessionStore,
-} from "./appSession.js";
+import { beginAppSession, endAppSession, onAppSessionReset, resetAppSession, sessionStore } from "./appSession.js";
 
 const counterStore = sessionStore({ count: 0 }, (store) => ({
 	increment(): void {
@@ -24,7 +17,6 @@ describe("appSession", () => {
 		resetAppSession();
 
 		expect(counterStore.state).toEqual({ count: 0 });
-		expect(isAppSessionActive()).toBe(true);
 	});
 
 	it("clears state and drops later writes once the session has ended", () => {
@@ -34,7 +26,6 @@ describe("appSession", () => {
 		counterStore.actions.increment();
 
 		expect(counterStore.state).toEqual({ count: 0 });
-		expect(isAppSessionActive()).toBe(false);
 	});
 
 	it("accepts writes again when a new session begins", () => {

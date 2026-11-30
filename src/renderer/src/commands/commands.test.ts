@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { BuckyApi } from "../../../preload/api.js";
-import type { NativeMenuCommand } from "../../../shared/commands.js";
+import type { CommandId } from "../../../shared/commands.js";
 import type { AppState, BrowseTabState, ConnectionId, ObjectRow, RendererSnapshot } from "../../../shared/types.js";
 import { filterInputRef, pathInputRef } from "../app/focusTargets.js";
 import { nativeMenuFacts, runNativeMenuCommand } from "../components/app/AppInteractionEffects.js";
@@ -215,7 +215,7 @@ const paletteGuards: [string, Expectation][] = [
 	["calculate-folder-size", (api) => expect(api.calculateFolderSize).not.toHaveBeenCalled()],
 ];
 
-const nativeRoutes: [NativeMenuCommand, Expectation, WorkspaceOptions?][] = [
+const nativeRoutes: [CommandId, Expectation, WorkspaceOptions?][] = [
 	["command-palette", () => expect(isCommandPaletteOpen()).toBe(true)],
 	["new-connection", () => expect(getDialogState()).toEqual({ kind: "connection" })],
 	[
@@ -270,14 +270,14 @@ const nativeRoutes: [NativeMenuCommand, Expectation, WorkspaceOptions?][] = [
 	["refresh", (api) => expect(api.listPrefix).toHaveBeenCalledOnce()],
 ];
 
-const nativeGuards: [NativeMenuCommand, Expectation][] = [
+const nativeGuards: [CommandId, Expectation][] = [
 	["edit-connection", () => expect(getDialogState().kind).toBe("none")],
 	["import-connections", (api) => expect(api.importCandidates).not.toHaveBeenCalled()],
 	["toggle-diagnostics", (api) => expect(api.setLayout).not.toHaveBeenCalled()],
 	["refresh", (api) => expect(api.listPrefix).not.toHaveBeenCalled()],
 ];
 
-const nativeTransientSurfaceGuards: [NativeMenuCommand, Expectation][] = [
+const nativeTransientSurfaceGuards: [CommandId, Expectation][] = [
 	["command-palette", () => expect(isCommandPaletteOpen()).toBe(false)],
 	["close-tab", (api) => expect(api.closeTab).not.toHaveBeenCalled()],
 	["refresh", (api) => expect(api.listPrefix).not.toHaveBeenCalled()],
@@ -445,6 +445,8 @@ describe("native menu facts", () => {
 			objectContextFocused: true,
 			canGoBack: true,
 			canGoForward: true,
+			backDestination: true,
+			forwardDestination: true,
 			canGoUp: true,
 			inspectorOpen: true,
 			transferDrawerOpen: false,

@@ -10,10 +10,6 @@ import type { ObjectRow, RemoteConflictPolicy, RenamePlan } from "../../../../sh
 import { isSameDialogSource } from "../../state/dialogSources.js";
 import { areObjectRowsEqual, type DialogState, type RenameDialogState } from "../../state/dialogState.js";
 
-// What a rename dialog state means: which of its two forms it shows (one
-// object renamed in place, or a selection moved or copied), the plan it would
-// queue, and why it cannot be submitted yet.
-
 export interface RenameDialogFormValues {
 	destinationBucket: string;
 	destinationPrefix: string;
@@ -61,7 +57,6 @@ export function renameDialogWithFieldValue<K extends RenameDialogFormField>(
 	return { ...rest, [field]: value, error: undefined };
 }
 
-/** Whether `current` is the dialog `expected` was read from, whatever its fields now hold. */
 export function isSameRenameDialogScope(
 	current: DialogState,
 	expected: RenameDialogState,
@@ -77,7 +72,6 @@ export function isSameRenameDialogScope(
 	);
 }
 
-/** The object a single-object rename dialog renames; undefined for the move/copy form. */
 export function singleObjectRenameRow(dialog: RenameDialogState): ObjectRow | undefined {
 	const row = dialog.rows[0];
 	return dialog.operation === "move" &&

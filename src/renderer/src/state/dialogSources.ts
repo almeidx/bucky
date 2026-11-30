@@ -68,7 +68,6 @@ export function isSameDialogSource(left: ConnectionSelectionSource, right: Conne
 	);
 }
 
-/** Whether `tab` is still at the location `source` recorded. */
 export function isActiveDialogSource(tab: BrowseTabState | undefined, source: ConnectionSelectionSource): boolean {
 	const location = connectionSelectionSourceFromTab(tab);
 	return location !== undefined && isSameDialogSource(location, source);

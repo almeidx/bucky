@@ -83,7 +83,7 @@ type MenuEntrySpec =
 
 export function createApplicationMenuTemplate(
 	sendCommand: (command: CommandId) => void,
-	facts: CommandFacts = NO_COMMAND_FACTS,
+	facts: CommandFacts,
 	platform: NodeJS.Platform = process.platform,
 ): MenuItemConstructorOptions[] {
 	const sectionItems: MenuItemConstructorOptions[] = menuSections(platform).map((section) => ({
@@ -98,10 +98,6 @@ export function createApplicationMenuTemplate(
 	const helpIndex = sectionItems.findIndex((item) => item.label === "Help");
 	sectionItems.splice(helpIndex, 0, { role: "windowMenu" });
 	return [{ role: "appMenu" }, ...sectionItems];
-}
-
-export function nativeMenuCommandId(sectionLabel: string, command: CommandId): string {
-	return `native-menu-${sectionLabel.toLowerCase()}-${command}`;
 }
 
 // The native Copy and Select All yield their keys to the object commands
@@ -198,7 +194,8 @@ function menuEntryToMenuItem(
 		const label = commandLabel(command, facts, "menu");
 		const key = COMMANDS[command].key;
 		return {
-			id: nativeMenuCommandId(sectionLabel, command),
+			// The Electron e2e specs look menu items up by this id.
+			id: `native-menu-${sectionLabel.toLowerCase()}-${command}`,
 			label,
 			accessibilityLabel: label,
 			enabled:

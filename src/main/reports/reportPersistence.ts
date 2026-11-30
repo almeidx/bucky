@@ -133,7 +133,7 @@ function normalizeOperationDetail(input: unknown): OperationDetail | undefined {
 }
 
 function isOperationDetailStatus(value: unknown): value is OperationDetail["status"] {
-	return value === "succeeded" || value === "failed" || value === "skipped" || value === "canceled";
+	return isOperationStatus(value) && isTerminalOperationStatus(value);
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -184,28 +184,32 @@ function detailBackedCounts(
 	};
 }
 
+// Typed as records so that a member added to either union cannot be forgotten here.
+const OPERATION_KINDS: Record<OperationKind, true> = {
+	download: true,
+	upload: true,
+	delete: true,
+	copy: true,
+	rename: true,
+	"tag-edit": true,
+	"metadata-rewrite": true,
+};
+const OPERATION_STATUSES: Record<OperationStatus, true> = {
+	queued: true,
+	running: true,
+	canceling: true,
+	succeeded: true,
+	failed: true,
+	canceled: true,
+	skipped: true,
+};
+
 function isOperationKind(value: unknown): value is OperationKind {
-	return (
-		value === "download" ||
-		value === "upload" ||
-		value === "delete" ||
-		value === "copy" ||
-		value === "rename" ||
-		value === "tag-edit" ||
-		value === "metadata-rewrite"
-	);
+	return typeof value === "string" && Object.hasOwn(OPERATION_KINDS, value);
 }
 
 function isOperationStatus(value: unknown): value is OperationStatus {
-	return (
-		value === "queued" ||
-		value === "running" ||
-		value === "canceling" ||
-		value === "succeeded" ||
-		value === "failed" ||
-		value === "canceled" ||
-		value === "skipped"
-	);
+	return typeof value === "string" && Object.hasOwn(OPERATION_STATUSES, value);
 }
 
 function normalizeCount(value: unknown): number {

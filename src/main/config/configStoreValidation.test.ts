@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ValidationResult } from "../../shared/types.js";
-import { ConfigStore } from "./configStore.js";
-import { createConnectionInput, useTempConfigDir } from "./configStoreTestHarness.js";
+import { createConnectionInput, openConfigStore, useTempConfigDir } from "./configStoreTestHarness.js";
 
 const temp = useTempConfigDir();
 const validation: ValidationResult = {
@@ -11,7 +10,7 @@ const validation: ValidationResult = {
 };
 
 async function openStore() {
-	const store = new ConfigStore(temp.paths);
+	const store = openConfigStore(temp.paths);
 	await store.load();
 	const created = await store.upsertConnection(createConnectionInput());
 	await store.patchConnection({
@@ -42,7 +41,7 @@ describe("ConfigStore connection validation", () => {
 		});
 		expect(current?.updatedAt).not.toBe(connection.updatedAt);
 
-		const reloaded = new ConfigStore(temp.paths);
+		const reloaded = openConfigStore(temp.paths);
 		await reloaded.load();
 		expect(reloaded.findConnection(connection.id)).toEqual(current);
 	});
@@ -80,7 +79,7 @@ describe("ConfigStore connection validation", () => {
 		expect(edited?.updatedAt).toBe(connection.updatedAt);
 		expect(store.findConnection(connection.id)).toBe(edited);
 		expect(save).not.toHaveBeenCalled();
-		const reloaded = new ConfigStore(temp.paths);
+		const reloaded = openConfigStore(temp.paths);
 		await reloaded.load();
 		expect(reloaded.findConnection(connection.id)).toEqual(edited);
 	});
@@ -94,7 +93,7 @@ describe("ConfigStore connection validation", () => {
 
 		expect(store.findConnection(connection.id)).toBeUndefined();
 		expect(save).not.toHaveBeenCalled();
-		const reloaded = new ConfigStore(temp.paths);
+		const reloaded = openConfigStore(temp.paths);
 		await reloaded.load();
 		expect(reloaded.findConnection(connection.id)).toBeUndefined();
 	});

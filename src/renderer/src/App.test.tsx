@@ -71,4 +71,20 @@ describe("Bucky renderer", () => {
 		await waitFor(() => expect(pathInput).toHaveFocus());
 		expect(snapshot).toHaveBeenCalledTimes(2);
 	});
+
+	it("focuses the sidebar's new-connection button when a retry recovers into first run", async () => {
+		const firstRunSnapshot = makeSnapshot(makeState({ connectionId: undefined, bucket: undefined }));
+		firstRunSnapshot.config = { ...firstRunSnapshot.config, connections: [] };
+		const snapshot = vi
+			.fn<() => Promise<ReturnType<typeof makeSnapshot>>>()
+			.mockRejectedValueOnce(new Error("The saved application state could not be read from disk."))
+			.mockResolvedValueOnce(firstRunSnapshot);
+		const user = userEvent.setup();
+		await renderWithMockApi({ api: { snapshot } });
+
+		await user.click(await screen.findByRole("button", { name: "Retry startup" }));
+
+		const newConnection = await screen.findByRole("button", { name: "New connection" });
+		await waitFor(() => expect(newConnection).toHaveFocus());
+	});
 });

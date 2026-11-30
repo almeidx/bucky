@@ -3,7 +3,7 @@ import { createObjectKey } from "../shared/modelCreateObject.js";
 import { makeObjectRow } from "../shared/modelObjectRows.js";
 import { maskAccessKey } from "../shared/modelPathHelpers.js";
 import { appStateAfterTabClose } from "../shared/modelTabState.js";
-import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../shared/providerTemplates.js";
+import { PROVIDER_TEMPLATES } from "../shared/providerTemplates.js";
 import type {
 	AppState,
 	ConnectionId,
@@ -12,7 +12,6 @@ import type {
 	LocalUploadEntry,
 	NormalizedError,
 	OperationReport,
-	ProviderTemplateId,
 	RendererConfig,
 	RendererConnectionMetadata,
 	RendererSnapshot,
@@ -345,20 +344,13 @@ function importedConnectionInput(
 	};
 }
 
+// The renderer's connection form validates and shapes what it sends, so the mock stores it as given.
 function createdConnection(input: CreateConnectionInput, sequence: number): RendererConnectionMetadata {
+	const { secret, acceptPlaintextStorage: _acceptPlaintextStorage, ...settings } = input;
 	return {
+		...settings,
 		id: `conn_e2e_${sequence}` as ConnectionId,
-		displayName: trimmedString(input.displayName, "Untitled connection"),
-		provider: knownProvider(input.provider),
-		endpoint: trimmedString(input.endpoint, ""),
-		region: trimmedString(input.region, "us-east-1"),
-		addressing: input.addressing === "virtual" ? "virtual" : "path",
-		maskedAccessKeyId: maskAccessKey(trimmedString(input.secret?.accessKeyId, "")),
-		customCaBundlePath: nonBlankString(input.customCaBundlePath),
-		skipTlsVerify: input.skipTlsVerify === true,
-		acceptedHttpWarning: input.acceptedHttpWarning === true,
-		acceptedTlsWarning: input.acceptedTlsWarning === true,
-		pinnedBuckets: uniqueTrimmedStrings(input.pinnedBuckets),
+		maskedAccessKeyId: maskAccessKey(secret.accessKeyId),
 		bucketRegions: {},
 		status: "unverified",
 		secretStorage: "safe-storage",
@@ -371,64 +363,11 @@ function updatedConnection(
 	existing: RendererConnectionMetadata,
 	input: UpdateConnectionInput,
 ): RendererConnectionMetadata {
-	const updated: RendererConnectionMetadata = { ...existing, updatedAt: e2eTimestamp };
-	if (input.displayName !== undefined) {
-		updated.displayName = trimmedString(input.displayName, "Untitled connection");
-	}
-	if (input.provider !== undefined) {
-		updated.provider = knownProvider(input.provider);
-	}
-	if (input.endpoint !== undefined) {
-		updated.endpoint = trimmedString(input.endpoint, "");
-	}
-	if (input.region !== undefined) {
-		updated.region = trimmedString(input.region, "us-east-1");
-	}
-	if (input.addressing !== undefined) {
-		updated.addressing = input.addressing === "virtual" ? "virtual" : "path";
-	}
-	if (Object.hasOwn(input, "customCaBundlePath")) {
-		updated.customCaBundlePath = nonBlankString(input.customCaBundlePath);
-	}
-	if (input.skipTlsVerify !== undefined) {
-		updated.skipTlsVerify = input.skipTlsVerify === true;
-	}
-	if (input.acceptedHttpWarning !== undefined) {
-		updated.acceptedHttpWarning = input.acceptedHttpWarning === true;
-	}
-	if (input.acceptedTlsWarning !== undefined) {
-		updated.acceptedTlsWarning = input.acceptedTlsWarning === true;
-	}
-	if (input.pinnedBuckets !== undefined) {
-		updated.pinnedBuckets = uniqueTrimmedStrings(input.pinnedBuckets);
-	}
-	if (input.secret) {
-		updated.maskedAccessKeyId = maskAccessKey(trimmedString(input.secret.accessKeyId, ""));
-	}
-	return updated;
-}
-
-function trimmedString(value: unknown, fallback: string): string {
-	return (typeof value === "string" && value.trim()) || fallback;
-}
-
-function nonBlankString(value: unknown): string | undefined {
-	return typeof value === "string" && value.trim() ? value : undefined;
-}
-
-function knownProvider(value: unknown): ProviderTemplateId {
-	return PROVIDER_TEMPLATES.find((template) => template.id === value)?.id ?? CUSTOM_PROVIDER_TEMPLATE.id;
-}
-
-function uniqueTrimmedStrings(value: unknown): string[] {
-	if (!Array.isArray(value)) {
-		return [];
-	}
-	const items = new Set<string>();
-	for (const item of value) {
-		if (typeof item === "string" && item.trim()) {
-			items.add(item.trim());
-		}
-	}
-	return Array.from(items);
+	const { id: _id, secret, acceptPlaintextStorage: _acceptPlaintextStorage, ...changes } = input;
+	return {
+		...existing,
+		...changes,
+		...(secret ? { maskedAccessKeyId: maskAccessKey(secret.accessKeyId) } : {}),
+		updatedAt: e2eTimestamp,
+	};
 }

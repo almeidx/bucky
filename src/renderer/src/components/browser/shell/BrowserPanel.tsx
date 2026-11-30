@@ -1,6 +1,6 @@
 import { type ReactElement, useEffect, useRef } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
+import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJump.js";
 import { objectTableRef } from "../../../app/focusTargets.js";
 import { useObjectPageState } from "../../../state/objectPageStore.js";
 import { ObjectTable } from "../object-table/ObjectTable.js";

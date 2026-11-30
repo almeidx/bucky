@@ -1,4 +1,4 @@
-import type { NormalizedError } from "../../shared/types.js";
+import type { DiagnosticEntry, NormalizedError } from "../../shared/types.js";
 import { normalizeHttpStatus, normalizeNonNegativeInteger, normalizeOptionalTrimmedString } from "../normalization.js";
 import { redact } from "../security/redaction.js";
 
@@ -68,6 +68,18 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
 			...signals.common,
 		}
 	);
+}
+
+/** What a diagnostic entry records about the provider's answer when it reports `error`. */
+export function errorDiagnosticFields(
+	error: NormalizedError,
+): Pick<DiagnosticEntry, "httpStatus" | "providerRequestId" | "retryCount" | "raw"> {
+	return {
+		httpStatus: error.httpStatus,
+		providerRequestId: error.providerRequestId,
+		retryCount: error.retryCount,
+		raw: error.redactedDetail,
+	};
 }
 
 function isNormalizedError(error: unknown): error is NormalizedError {

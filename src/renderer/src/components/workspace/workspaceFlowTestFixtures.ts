@@ -65,7 +65,7 @@ export const connection: ConnectionMetadata = {
 	updatedAt: "2026-06-20T00:00:00.000Z",
 };
 
-export interface WorkspaceSnapshotOptions {
+interface WorkspaceSnapshotOptions {
 	connection: ConnectionMetadata;
 	layout: Pick<RendererSnapshot["state"]["layout"], "inspectorOpen" | "transferDrawerOpen">;
 	tab?: BrowseTabState;

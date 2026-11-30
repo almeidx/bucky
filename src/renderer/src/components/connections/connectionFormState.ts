@@ -2,10 +2,6 @@ import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { connectionHasStoredSecret, isHttpEndpoint } from "./connectionHelpers.js";
 
-// The connection form as data: its values, how a provider template fills the
-// endpoint fields, what the current values require of the user, and what
-// keeps the form from being saved.
-
 export interface ConnectionFormValues {
 	displayName: string;
 	provider: ConnectionMetadata["provider"];
@@ -98,16 +94,11 @@ export function connectionFormViewState(
 	const requiresCredentialPair = !connection || replacingCredentials;
 	const missingCredentialPair =
 		Boolean(connection) && replacingCredentials && !(values.accessKeyId && values.secretAccessKey);
-	const requiresHttpWarning =
-		isHttpEndpoint(values.endpoint) &&
-		Boolean(
-			values.accessKeyId || values.secretAccessKey || values.sessionToken || connectionHasStoredSecret(connection),
-		);
-	const requiresTlsWarning =
-		values.skipTlsVerify &&
-		Boolean(
-			values.accessKeyId || values.secretAccessKey || values.sessionToken || connectionHasStoredSecret(connection),
-		);
+	const sendsCredentials = Boolean(
+		values.accessKeyId || values.secretAccessKey || values.sessionToken || connectionHasStoredSecret(connection),
+	);
+	const requiresHttpWarning = isHttpEndpoint(values.endpoint) && sendsCredentials;
+	const requiresTlsWarning = values.skipTlsVerify && sendsCredentials;
 	const requiresPlaintextConsent =
 		(!connection || replacingCredentials) && (keyringAvailable === false || forcePlaintextConsent);
 

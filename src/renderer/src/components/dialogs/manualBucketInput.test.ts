@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { manualBucketInputError, normalizeManualBucketName } from "./dialogHelpers.js";
+import { manualBucketInputError, normalizeManualBucketName } from "./manualBucketInput.js";
 
 describe("manual bucket input parsing", () => {
 	it.each([

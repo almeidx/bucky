@@ -1,15 +1,12 @@
 import { useSelector } from "@tanstack/react-store";
 import type { OperationReport, TransferItem } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update, withField } from "./appSession.js";
 
 interface TransferActivityState {
 	dismissedWarningKeys: ReadonlySet<string>;
 	reports: OperationReport[];
 	transfers: TransferItem[];
 }
-
-type ArrayUpdater<T> = T[] | ((current: T[]) => T[]);
-type WarningKeysUpdater = ReadonlySet<string> | ((current: ReadonlySet<string>) => ReadonlySet<string>);
 
 const INITIAL_TRANSFER_ACTIVITY_STATE: TransferActivityState = {
 	dismissedWarningKeys: new Set(),
@@ -29,26 +26,11 @@ export const transferActivityStore = sessionStore(INITIAL_TRANSFER_ACTIVITY_STAT
 			};
 		});
 	},
-	resetTransferActivity(): void {
+	reset(): void {
 		store.setState(() => INITIAL_TRANSFER_ACTIVITY_STATE);
 	},
-	setDismissedWarningKeys(update: WarningKeysUpdater): void {
-		store.setState((state) => {
-			const dismissedWarningKeys = typeof update === "function" ? update(state.dismissedWarningKeys) : update;
-			return dismissedWarningKeys === state.dismissedWarningKeys ? state : { ...state, dismissedWarningKeys };
-		});
-	},
-	setReports(update: ArrayUpdater<OperationReport>): void {
-		store.setState((state) => {
-			const reports = typeof update === "function" ? update(state.reports) : update;
-			return reports === state.reports ? state : { ...state, reports };
-		});
-	},
-	setTransfers(update: ArrayUpdater<TransferItem>): void {
-		store.setState((state) => {
-			const transfers = typeof update === "function" ? update(state.transfers) : update;
-			return transfers === state.transfers ? state : { ...state, transfers };
-		});
+	setField<K extends keyof TransferActivityState>(key: K, update: Update<TransferActivityState[K]>): void {
+		store.setState((state) => withField(state, key, update));
 	},
 }));
 
@@ -57,19 +39,19 @@ export function dismissWarning(key: string): void {
 }
 
 export function resetTransferActivity(): void {
-	transferActivityStore.actions.resetTransferActivity();
+	transferActivityStore.actions.reset();
 }
 
-export function setDismissedWarningKeys(update: WarningKeysUpdater): void {
-	transferActivityStore.actions.setDismissedWarningKeys(update);
+export function setDismissedWarningKeys(update: Update<ReadonlySet<string>>): void {
+	transferActivityStore.actions.setField("dismissedWarningKeys", update);
 }
 
-export function setReports(update: ArrayUpdater<OperationReport>): void {
-	transferActivityStore.actions.setReports(update);
+export function setReports(update: Update<OperationReport[]>): void {
+	transferActivityStore.actions.setField("reports", update);
 }
 
-export function setTransfers(update: ArrayUpdater<TransferItem>): void {
-	transferActivityStore.actions.setTransfers(update);
+export function setTransfers(update: Update<TransferItem[]>): void {
+	transferActivityStore.actions.setField("transfers", update);
 }
 
 export function useDismissedWarningKeys(): ReadonlySet<string> {

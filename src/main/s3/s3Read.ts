@@ -1,9 +1,9 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
-import { isBucketVersioningVisible } from "../../shared/modelIntegrity.js";
 import { objectDetailsToInspector } from "../../shared/modelObjectRows.js";
 import { startsWithS3UriScheme } from "../../shared/modelPathHelpers.js";
+import { isBucketVersioningVisible } from "../../shared/modelPlans.js";
 import type { DirectJumpResult, HeadObjectDetails, PresignRequest, PresignResult } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
@@ -134,7 +134,7 @@ function normalizeS3UriBucketSegment(segment: string): string {
 export async function presign(runtime: S3Runtime, request: PresignRequest): Promise<PresignResult> {
 	const { client, secret } = await runtime.bundle(request.connectionId, request.bucket);
 	const { expiresInSeconds, warnings } = clampPresignExpiry(
-		request,
+		request.expiresInSeconds,
 		secret.sessionExpiresAt,
 		Boolean(secret.sessionToken),
 	);
@@ -150,14 +150,14 @@ export async function presign(runtime: S3Runtime, request: PresignRequest): Prom
 	};
 }
 
-export function clampPresignExpiry(
-	request: PresignRequest,
-	sessionExpiresAt?: string,
-	hasSessionToken = Boolean(sessionExpiresAt),
+function clampPresignExpiry(
+	requestedSeconds: number,
+	sessionExpiresAt: string | undefined,
+	hasSessionToken: boolean,
 ): { expiresInSeconds: number; warnings: string[] } {
 	const warnings: string[] = [];
 	let max = MAX_SIGV4_PRESIGN_SECONDS;
-	const requested = normalizePresignExpirySeconds(request.expiresInSeconds);
+	const requested = Number.isFinite(requestedSeconds) ? Math.floor(requestedSeconds) : DEFAULT_PRESIGN_SECONDS;
 	if (hasSessionToken) {
 		warnings.push("This connection uses temporary credentials; the URL expires when the session token expires.");
 	}
@@ -179,16 +179,8 @@ export function clampPresignExpiry(
 	return { expiresInSeconds, warnings };
 }
 
-function normalizePresignExpirySeconds(value: unknown): number {
-	const parsed = Number(value);
-	return Number.isFinite(parsed) ? Math.floor(parsed) : DEFAULT_PRESIGN_SECONDS;
-}
-
-export function contentDispositionForFilename(filename?: unknown): string | undefined {
-	if (typeof filename !== "string") {
-		return undefined;
-	}
-	const trimmed = filename.trim();
+function contentDispositionForFilename(filename: string | undefined): string | undefined {
+	const trimmed = filename?.trim();
 	const normalized = trimmed ? sanitizeContentDispositionFilename(trimmed) : undefined;
 	if (!normalized) {
 		return undefined;

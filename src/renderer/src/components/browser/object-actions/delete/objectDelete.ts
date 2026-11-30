@@ -1,6 +1,5 @@
 import { formatCount } from "../../../../../../shared/modelFormatting.js";
-import { isBucketVersioningVisible } from "../../../../../../shared/modelIntegrity.js";
-import { deleteConfirmationPlan } from "../../../../../../shared/modelPlans.js";
+import { deleteConfirmationPlan, isBucketVersioningVisible } from "../../../../../../shared/modelPlans.js";
 import type {
 	AppState,
 	BrowseTabState,
@@ -31,7 +30,7 @@ import {
 } from "../../../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../../../state/dialogStore.js";
 import { setInspector } from "../../../../state/objectDetailsStore.js";
-import { setFocusedRowId, setSelectedIndexAnchor } from "../../../../state/objectListFocusStore.js";
+import { setFocusedRowId, setSelectionAnchorRowId } from "../../../../state/objectListFocusStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../../state/objectPageStore.js";
 import { getActiveObjectSelection } from "../../../../state/objectSelectionStoreSelectors.js";
 import { applyTabState, getRendererActiveTab, setRendererSnapshot } from "../../../../state/rendererSnapshotStore.js";
@@ -58,10 +57,6 @@ interface OptimisticDeletePlan {
 // of an attempt made in the next one.
 let nextDeleteAttemptId = 0;
 
-/**
- * Opens the delete confirmation for `rows` (default: the active selection) at
- * once, then fills in whether the bucket is versioned when the lookup returns.
- */
 export async function requestDelete(rows?: ObjectRow[], source?: DialogSource): Promise<void> {
 	const selection = getActiveObjectSelection();
 	const capturedRows = (rows ?? selection.selectedRows).map((row) => ({ ...row }));
@@ -89,7 +84,6 @@ export async function requestDelete(rows?: ObjectRow[], source?: DialogSource): 
 	setDialog((current) => updateDeleteDialogVersioning(current, attemptId, versioningStatus));
 }
 
-/** Queues the delete described by the open confirmation and removes its rows from the loaded page. */
 export async function confirmDelete(): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "confirm-delete") {
@@ -124,7 +118,6 @@ export async function confirmDelete(): Promise<void> {
 	}
 }
 
-/** True when the tab left the location the attempt was opened from; the attempt's dialog, if still open, is closed. */
 function closeStaleDeleteDialog(source: DialogSource, attemptId: number): boolean {
 	if (isActiveDialogSource(getRendererActiveTab(), source)) {
 		return false;
@@ -163,7 +156,7 @@ async function applyOptimisticDelete(source: DialogSource, keys: string[], prefi
 
 	setObjectPage((current) => optimisticDeleteObjectPage(current, deletedKeySet, prefixes));
 	setFocusedRowId((current) => (current && removedRowIds.has(current) ? undefined : current));
-	setSelectedIndexAnchor(undefined);
+	setSelectionAnchorRowId(undefined);
 	closeContextMenus();
 	setInspector((current) => optimisticDeleteInspectorDetails(current, deletedKeySet, prefixes));
 	clearDeletedPreviewState(deletedKeySet, prefixes);

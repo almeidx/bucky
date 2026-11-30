@@ -25,7 +25,7 @@ export async function prepareDownloadPartFile(input: {
 	ownedPart?: OwnedPartialFile;
 	previousResumeIdentity?: DownloadResumeIdentity;
 	currentResumeIdentity: DownloadResumeIdentity;
-	partialRegistry?: DownloadPartialRegistry;
+	partialRegistry: DownloadPartialRegistry;
 }): Promise<{
 	partPath: string;
 	ownedPart: OwnedPartialFile;
@@ -35,13 +35,13 @@ export async function prepareDownloadPartFile(input: {
 	let ownedPart = input.ownedPart;
 	let handle = ownedPart ? await openOwnedPartialFile(ownedPart) : undefined;
 	if (!handle) {
-		if (ownedPart) await input.partialRegistry?.unregister(ownedPart).catch(() => undefined);
+		if (ownedPart) await input.partialRegistry.unregister(ownedPart).catch(() => undefined);
 		const path = join(dirname(resolve(input.finalPath)), `.bucky-download-${randomUUID()}.part`);
 		handle = await open(path, constants.O_CREAT | constants.O_EXCL | constants.O_RDWR | constants.O_NOFOLLOW, 0o600);
 		ownedPart = undefined;
 		try {
 			ownedPart = partialFileIdentity(path, await handle.stat({ bigint: true }));
-			await input.partialRegistry?.register(ownedPart);
+			await input.partialRegistry.register(ownedPart);
 		} catch (error) {
 			await handle.close();
 			if (ownedPart) await removeOwnedPartialFile(ownedPart);
@@ -69,21 +69,21 @@ export async function prepareDownloadPartFile(input: {
 }
 
 export async function cleanupTransferPartFile(
-	partialRegistry: DownloadPartialRegistry | undefined,
+	partialRegistry: DownloadPartialRegistry,
 	ownedPart?: OwnedPartialFile,
 ): Promise<boolean> {
 	if (!ownedPart) return false;
 	const removed = await removeOwnedPartialFile(ownedPart);
-	await partialRegistry?.unregister(ownedPart).catch(() => undefined);
+	await partialRegistry.unregister(ownedPart).catch(() => undefined);
 	return removed;
 }
 
 export async function unregisterMissingTransferPartFile(
-	partialRegistry: DownloadPartialRegistry | undefined,
+	partialRegistry: DownloadPartialRegistry,
 	ownedPart?: OwnedPartialFile,
 ): Promise<void> {
 	if (ownedPart && !(await ownsPartialFile(ownedPart))) {
-		await partialRegistry?.unregister(ownedPart).catch(() => undefined);
+		await partialRegistry.unregister(ownedPart).catch(() => undefined);
 	}
 }
 

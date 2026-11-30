@@ -26,7 +26,7 @@ import { normalizeStoredPlaintextSecret } from "../security/secretPayloadNormali
 import { isMissingFileError } from "../storage/fsErrors.js";
 import { isSupportedSchemaVersion, PrivateFile } from "../storage/privateFile.js";
 
-export function defaultConfig(): AppConfig {
+function defaultConfig(): AppConfig {
 	return {
 		schemaVersion: CONFIG_SCHEMA_VERSION,
 		rowSoftCeiling: DEFAULT_ROW_SOFT_CEILING,
@@ -44,7 +44,7 @@ export class ConfigStore {
 
 	constructor(
 		paths: AppPaths,
-		private readonly logger: WarningLogger = { warn: () => undefined },
+		private readonly logger: WarningLogger,
 	) {
 		this.file = new PrivateFile(paths.configFile);
 	}

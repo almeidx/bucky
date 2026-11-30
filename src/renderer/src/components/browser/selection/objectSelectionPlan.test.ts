@@ -171,19 +171,6 @@ const keyboardPlanTab: BrowseTabState = {
 const noopPlan = { kind: "noop", preventDefault: false, stopPropagation: false };
 
 describe("objectSelectionKeyboardPlan", () => {
-	it("ignores handled keys while the preview overlay is open", () => {
-		for (const key of ["Escape", "ContextMenu", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Enter"]) {
-			expect(
-				objectSelectionKeyboardPlan(
-					keyboardPlanOptions({
-						key,
-						previewOverlayOpen: true,
-					}),
-				),
-			).toEqual(noopPlan);
-		}
-	});
-
 	it("plans Escape selection cleanup without requiring an active tab", () => {
 		expect(
 			objectSelectionKeyboardPlan(
@@ -397,7 +384,6 @@ function keyboardPlanOptions(
 		activeTab: keyboardPlanTab,
 		key: "ArrowDown",
 		pageSize: 10,
-		previewOverlayOpen: false,
 		rows: keyboardPlanRows,
 		shiftKey: false,
 		visibleRows: keyboardPlanRows,

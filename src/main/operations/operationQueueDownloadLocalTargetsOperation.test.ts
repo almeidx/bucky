@@ -17,9 +17,15 @@ import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
-import { makePartialRegistry } from "./operationQueueDownloadTestHarness.js";
-import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import type { OperationQueue } from "./operationQueue.js";
+import {
+	connectionId,
+	makeAdapter,
+	makePartialRegistry,
+	makeQueue,
+	waitForCondition,
+	waitForReport,
+} from "./operationQueueTestUtils.js";
 
 type SendMock = ReturnType<typeof vi.fn>;
 
@@ -43,9 +49,9 @@ function bodyResponse(text = "hello"): Record<string, unknown> {
 	return { Body: Readable.from([text]) };
 }
 
-function makeQueue(
+function queueAnswering(
 	responses: unknown[],
-	registry?: ReturnType<typeof makePartialRegistry>,
+	registry = makePartialRegistry(),
 ): { queue: OperationQueue; send: SendMock } {
 	const send = vi.fn();
 	for (const response of responses) {
@@ -58,7 +64,7 @@ function makeQueue(
 			secret: {},
 		})) as unknown as S3Adapter["bundle"],
 	});
-	return { queue: new OperationQueue(adapter, makeLogger(), registry), send };
+	return { queue: makeQueue(adapter, { partialRegistry: registry }), send };
 }
 
 describe("operationQueue download local targets operation", () => {
@@ -66,7 +72,7 @@ describe("operationQueue download local targets operation", () => {
 		"preserves an unrelated part sibling under %s policy",
 		async (conflictPolicy) => {
 			await writeFile(join(root, "file.txt.part"), "unrelated");
-			const { queue } = makeQueue([headResponse(), bodyResponse()]);
+			const { queue } = queueAnswering([headResponse(), bodyResponse()]);
 			const report = await queue.startDownload({
 				connectionId,
 				bucket: "bucket",
@@ -95,7 +101,7 @@ describe("operationQueue download local targets operation", () => {
 				secret: {},
 			})) as unknown as S3Adapter["bundle"],
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await queue.startDownload({
 			connectionId,
 			bucket: "bucket",
@@ -162,7 +168,7 @@ describe("operationQueue download local targets operation", () => {
 					secret: {},
 				})) as unknown as S3Adapter["bundle"],
 			});
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 			try {
 				const first = await queue.startDownload({
 					connectionId,
@@ -210,7 +216,7 @@ describe("operationQueue download local targets operation", () => {
 
 	it("preserves exact download destination paths with edge spaces", async () => {
 		const destination = join(root, " downloads ");
-		const { queue } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -235,7 +241,7 @@ describe("operationQueue download local targets operation", () => {
 	it("downloads a single object to an exact selected file path", async () => {
 		const finalPath = join(root, "custom-name.txt");
 		const registry = makePartialRegistry();
-		const { queue } = makeQueue([headResponse(helloEtag), bodyResponse()], registry);
+		const { queue } = queueAnswering([headResponse(helloEtag), bodyResponse()], registry);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -316,7 +322,7 @@ describe("operationQueue download local targets operation", () => {
 		},
 	])("$name", async (row) => {
 		await writeFile(join(root, "file.txt"), "local");
-		const { queue, send } = makeQueue(row.responses);
+		const { queue, send } = queueAnswering(row.responses);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -339,7 +345,7 @@ describe("operationQueue download local targets operation", () => {
 	it("records the renamed destination when local conflicts are renamed", async () => {
 		await writeFile(join(root, "file.txt"), "local");
 		await writeFile(join(root, "file (1).txt"), "existing");
-		const { queue } = makeQueue([headResponse(helloEtag), bodyResponse()]);
+		const { queue } = queueAnswering([headResponse(helloEtag), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -380,7 +386,7 @@ describe("operationQueue download local targets operation", () => {
 			name: "maps separator-only object keys to a safe local placeholder file",
 		},
 	])("$name", async (row) => {
-		const { queue } = makeQueue([headResponse(helloEtag), bodyResponse()]);
+		const { queue } = queueAnswering([headResponse(helloEtag), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -406,7 +412,7 @@ describe("operationQueue download local targets operation", () => {
 
 	it("fails overwrite downloads before reading the body when the target is a directory", async () => {
 		await mkdir(join(root, "file.txt"));
-		const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue, send } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -449,7 +455,7 @@ describe("operationQueue download local targets operation", () => {
 			this.push("hello");
 			this.push(null);
 		});
-		const { queue, send } = makeQueue([headResponse(), { Body: new Readable({ read: readBody }) }]);
+		const { queue, send } = queueAnswering([headResponse(), { Body: new Readable({ read: readBody }) }]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -477,7 +483,7 @@ describe("operationQueue download local targets operation", () => {
 		await chmod(outside, 0o751);
 		const outsideMode = (await stat(outside)).mode;
 		await symlink(outside, join(destination, "linked"), "dir");
-		const { queue, send } = makeQueue([headResponse()]);
+		const { queue, send } = queueAnswering([headResponse()]);
 		send.mockRejectedValueOnce(new Error("remote body unavailable"));
 
 		const report = await queue.startDownload({
@@ -508,7 +514,7 @@ describe("operationQueue download local targets operation", () => {
 		const outsideMode = (await stat(outside)).mode;
 		const outsideFileMode = (await stat(outsideFile)).mode;
 		await symlink(outside, join(destination, "linked"), "dir");
-		const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue, send } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -534,7 +540,7 @@ describe("operationQueue download local targets operation", () => {
 		const actualRoot = join(root, "actual");
 		await mkdir(actualRoot);
 		await symlink(actualRoot, selectedRoot, "dir");
-		const { queue } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -558,7 +564,7 @@ describe("operationQueue download local targets operation", () => {
 		await mkdir(actualRoot);
 		await symlink(actualRoot, selectedRoot, "dir");
 		const finalPath = join(selectedRoot, "custom-name.txt");
-		const { queue } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -577,7 +583,7 @@ describe("operationQueue download local targets operation", () => {
 
 	it("treats dangling symlink download targets as existing local conflicts", async () => {
 		await symlink("missing-target.txt", join(root, "file.txt"));
-		const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue, send } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -610,7 +616,7 @@ describe("operationQueue download local targets operation", () => {
 		const outsideFileMode = (await stat(outsideFile)).mode;
 		const finalPath = join(destination, "file.txt");
 		await symlink(outsideFile, finalPath);
-		const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue, send } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -637,7 +643,7 @@ describe("operationQueue download local targets operation", () => {
 
 	it("preserves an unrelated symlink at the legacy part path", async () => {
 		await symlink("outside.txt", join(root, "file.txt.part"));
-		const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue, send } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,
@@ -663,7 +669,7 @@ describe("operationQueue download local targets operation", () => {
 
 	it("fails closed on local path probe errors before reading the body", async () => {
 		const longName = "a".repeat(300);
-		const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+		const { queue, send } = queueAnswering([headResponse(), bodyResponse()]);
 
 		const report = await queue.startDownload({
 			connectionId,

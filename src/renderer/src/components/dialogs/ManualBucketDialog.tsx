@@ -14,8 +14,8 @@ import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import type { DialogFocus } from "./DialogFrame.js";
-import { manualBucketInputError, normalizeManualBucketName } from "./dialogHelpers.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { manualBucketInputError, normalizeManualBucketName } from "./manualBucketInput.js";
 import { firstConnected } from "./returnFocus.js";
 import { useDialogFormSync } from "./useDialogFormSync.js";
 
@@ -33,25 +33,15 @@ export const manualBucketDialogFocus: DialogFocus<ManualBucketDialogState> = {
 };
 
 export function ManualBucketDialog({ dialog }: { dialog: ManualBucketDialogState }): ReactElement {
-	const { form, submitIntent } = useManualBucketDialogForm({ dialog, onSubmitStart: clearError });
+	const { form, submitIntent } = useManualBucketDialogForm(dialog, () => clearError({}));
 	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
-	function clearError(): void {
+	function clearError(edit: { bucket?: string }): void {
 		setDialog((current) =>
 			current.kind === "manual-bucket" &&
 			current.source.tabId === dialog.source.tabId &&
 			current.source.connectionId === dialog.source.connectionId
-				? { ...current, error: undefined }
-				: current,
-		);
-	}
-
-	function updateBucket(bucket: string): void {
-		setDialog((current) =>
-			current.kind === "manual-bucket" &&
-			current.source.tabId === dialog.source.tabId &&
-			current.source.connectionId === dialog.source.connectionId
-				? { ...current, bucket, error: undefined }
+				? { ...current, ...edit, error: undefined }
 				: current,
 		);
 	}
@@ -82,7 +72,11 @@ export function ManualBucketDialog({ dialog }: { dialog: ManualBucketDialogState
 			</DialogFormHeaderGroup>
 			<DialogScrollableBody>
 				<FieldGroup>
-					<ManualBucketDialogField disabled={isSubmitting} form={form} onBucketChange={updateBucket} />
+					<ManualBucketDialogField
+						disabled={isSubmitting}
+						form={form}
+						onBucketChange={(bucket) => clearError({ bucket })}
+					/>
 				</FieldGroup>
 			</DialogScrollableBody>
 			<ManualBucketDialogActions form={form} submitIntent={submitIntent} />
@@ -91,7 +85,7 @@ export function ManualBucketDialog({ dialog }: { dialog: ManualBucketDialogState
 }
 
 interface ManualBucketDialogFieldProps {
-	disabled?: boolean;
+	disabled: boolean;
 	form: ManualBucketDialogFormApi;
 	onBucketChange: (bucket: string) => void;
 }
@@ -99,11 +93,7 @@ interface ManualBucketDialogFieldProps {
 const MANUAL_BUCKET_DESCRIPTION_ID = "manual-bucket-name-description";
 const MANUAL_BUCKET_ERROR_ID = "manual-bucket-name-error";
 
-function ManualBucketDialogField({
-	disabled = false,
-	form,
-	onBucketChange,
-}: ManualBucketDialogFieldProps): ReactElement {
+function ManualBucketDialogField({ disabled, form, onBucketChange }: ManualBucketDialogFieldProps): ReactElement {
 	return (
 		<form.Field name="bucket">
 			{(field) => {
@@ -195,23 +185,18 @@ interface ManualBucketSubmitMeta {
 
 type ManualBucketSubmitIntent = "save" | "save-and-open";
 
-interface UseManualBucketDialogFormOptions {
-	dialog: ManualBucketDialogState;
-	onSubmitStart?: () => void;
-}
-
 const DEFAULT_MANUAL_BUCKET_SUBMIT_META: ManualBucketSubmitMeta = {
 	openAfterSave: true,
 };
 
-function useManualBucketDialogForm({ dialog, onSubmitStart }: UseManualBucketDialogFormOptions) {
+function useManualBucketDialogForm(dialog: ManualBucketDialogState, onSubmitStart: () => void) {
 	const [submitIntent, setSubmitIntent] = useState<ManualBucketSubmitIntent>();
 	const form = useForm({
 		defaultValues: manualBucketDialogFormValues(dialog),
 		onSubmitMeta: DEFAULT_MANUAL_BUCKET_SUBMIT_META,
 		onSubmit: async ({ meta }) => {
 			setSubmitIntent(meta.openAfterSave ? "save-and-open" : "save");
-			onSubmitStart?.();
+			onSubmitStart();
 			try {
 				await saveManualBucket(meta.openAfterSave);
 			} finally {

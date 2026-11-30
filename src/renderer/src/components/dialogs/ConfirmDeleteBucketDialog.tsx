@@ -12,13 +12,12 @@ import {
 } from "#components/ui/alert-dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#components/ui/field";
 import { Spinner } from "#components/ui/spinner";
-import { confirmDeleteBucket } from "../../app/buckets/bucketDelete.js";
+import { confirmDeleteBucket, isLocalPinnedBucketRemoval } from "../../app/buckets/bucketDelete.js";
 import type { DeleteBucketDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { DialogErrorAlert } from "./DialogErrorAlert.js";
 import type { DialogFocus } from "./DialogFrame.js";
-import { isLocalPinnedBucketRemoval } from "./dialogHelpers.js";
 import { typedConfirmationErrorMessage } from "./typedConfirmationValidation.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
 

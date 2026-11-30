@@ -1,6 +1,6 @@
 import { DeleteBucketCommand, HeadBucketCommand, ListBucketsCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import type { BucketSummary, ConnectionId, ConnectionMetadata, ValidationResult } from "../../shared/types.js";
-import { normalizeError } from "../errors/errors.js";
+import { errorDiagnosticFields, normalizeError } from "../errors/errors.js";
 import { normalizeConnectionId } from "../normalization.js";
 import type { AdapterBucketIdentity } from "./s3Inputs.js";
 import { dateToIsoString, providerString } from "./s3ProviderValues.js";
@@ -19,10 +19,7 @@ export async function listBuckets(runtime: S3Runtime, connectionId: ConnectionId
 					endpoint: connection.endpoint,
 					region: connection.region,
 					message: "Bucket discovery failed; showing manually pinned buckets.",
-					httpStatus: normalized.httpStatus,
-					providerRequestId: normalized.providerRequestId,
-					retryCount: normalized.retryCount,
-					raw: normalized.redactedDetail,
+					...errorDiagnosticFields(normalized),
 				});
 				return undefined;
 			}
@@ -102,11 +99,8 @@ export async function deleteBucket(runtime: S3Runtime, identity: AdapterBucketId
 			operation: "delete-bucket",
 			endpoint: connection.endpoint,
 			region: connection.region,
-			httpStatus: normalized.httpStatus,
-			providerRequestId: normalized.providerRequestId,
-			retryCount: normalized.retryCount,
 			message: normalized.message,
-			raw: normalized.redactedDetail,
+			...errorDiagnosticFields(normalized),
 		});
 		throw normalized;
 	}
@@ -155,11 +149,8 @@ export async function testConnection(runtime: S3Runtime, connectionId: unknown):
 			endpoint: connection?.endpoint,
 			region: connection?.region,
 			durationMs: Math.round(performance.now() - started),
-			httpStatus: normalized.httpStatus,
-			providerRequestId: normalized.providerRequestId,
-			retryCount: normalized.retryCount,
 			message: normalized.message,
-			raw: normalized.redactedDetail,
+			...errorDiagnosticFields(normalized),
 		});
 		return {
 			ok: false,

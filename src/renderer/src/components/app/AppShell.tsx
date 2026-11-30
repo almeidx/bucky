@@ -61,13 +61,6 @@ interface ResponsiveAppSidebarLayout {
 	onOpenChange: (open: boolean) => void;
 }
 
-/**
- * The sidebar is docked in a wide window and an overlay sheet in a narrow one.
- * Each layout keeps its own open state: the docked preference survives a visit
- * to the overlay layout, and the overlay always starts closed. Swapping layouts
- * closes any open context menu, whose anchor the swap removes, and hands focus
- * that was in the sidebar to the sidebar trigger.
- */
 export function useResponsiveAppSidebar(): ResponsiveAppSidebarLayout {
 	const [overlay, setOverlay] = useState(matchesSidebarOverlay);
 	const [dockedOpen, setDockedOpen] = useState(true);

@@ -24,7 +24,6 @@ import {
 	cancelingLoadAllObjectPage,
 	confirmLoadAll,
 	failedLoadAllObjectPage,
-	loadAllCancelFailureObjectPage,
 	loadAllProgressObjectPage,
 	loadAllSoftCeilingObjectPage,
 	loadingLoadAllObjectPage,
@@ -662,10 +661,6 @@ describe("load-all status pages", () => {
 		expect(cancelingLoadAllObjectPage(page)).toEqual({
 			...page,
 			status: "Canceling load all.",
-		});
-		expect(loadAllCancelFailureObjectPage(page, "Cancel load all", "IPC unavailable.")).toEqual({
-			...page,
-			status: "Cancel load all failed: IPC unavailable.",
 		});
 		expect(staleLoadAllObjectPage({ ...page, loading: true })).toEqual({
 			...page,

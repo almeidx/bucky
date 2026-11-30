@@ -1,12 +1,12 @@
 import { FilePlus2, FolderPlus } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
-import type { CreateObjectKind } from "../../../../shared/types.js";
+import { type CommandId, commandLabel } from "../../../../shared/commands.js";
+import { commandFacts, currentCommandContext, runCommand, useCommandContext } from "../../commands/commands.js";
 import {
 	closeWorkspaceContextMenu,
 	useContextMenuState,
 	type WorkspaceContextMenuState,
 } from "../../state/contextMenuStore.js";
-import { openCreateObjectDialog } from "../browser/object-actions/create/objectCreation.js";
 import { ContextMenuGroup, ContextMenuItem } from "../ui/context-menu.js";
 import { BucketContextMenu } from "./BucketContextMenu.js";
 import { ContextMenuFrame } from "./ContextMenuFrame.js";
@@ -33,21 +33,22 @@ export function AppContextMenuLayer({ children }: { children?: ReactNode }): Rea
 }
 
 function WorkspaceContextMenu({ contextMenu }: { contextMenu: WorkspaceContextMenuState }): ReactElement {
-	const runAfterDismissal = (kind: CreateObjectKind): void => {
+	const facts = commandFacts(useCommandContext());
+	const runAfterDismissal = (command: CommandId): void => {
 		closeWorkspaceContextMenu();
-		window.setTimeout(() => openCreateObjectDialog(kind, contextMenu.source), 0);
+		window.setTimeout(() => void runCommand(command, { ...currentCommandContext(), source: contextMenu.source }), 0);
 	};
 
 	return (
 		<ContextMenuFrame ariaLabel="Empty file list actions" position={contextMenu} onClose={closeWorkspaceContextMenu}>
 			<ContextMenuGroup>
-				<ContextMenuItem closeOnClick={false} onClick={() => runAfterDismissal("folder")}>
+				<ContextMenuItem closeOnClick={false} onClick={() => runAfterDismissal("new-folder")}>
 					<FolderPlus />
-					New Folder
+					{commandLabel("new-folder", facts)}
 				</ContextMenuItem>
-				<ContextMenuItem closeOnClick={false} onClick={() => runAfterDismissal("text-file")}>
+				<ContextMenuItem closeOnClick={false} onClick={() => runAfterDismissal("new-text-file")}>
 					<FilePlus2 />
-					New Text File
+					{commandLabel("new-text-file", facts)}
 				</ContextMenuItem>
 			</ContextMenuGroup>
 		</ContextMenuFrame>

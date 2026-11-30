@@ -1,8 +1,6 @@
 import { ArrowUp, ChevronLeft, ChevronRight, FilePlus2, FolderPlus, RefreshCw, Upload, X } from "lucide-react";
 import type { ReactElement } from "react";
-import { navigateHistory, navigateUp } from "../browser/navigation/browserNavigation.js";
-import { openCreateObjectDialog } from "../browser/object-actions/create/objectCreation.js";
-import { requestUpload } from "../transfers/uploadActions.js";
+import { runCommand } from "../../commands/commands.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { Button } from "../ui/button.js";
 import { Spinner } from "../ui/spinner.js";
@@ -13,7 +11,13 @@ import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 interface WorkspaceToolbarNavigationControlsProps {
 	model: Pick<
 		WorkspaceToolbarModel,
-		"backButton" | "createButton" | "forwardButton" | "refreshButton" | "upButton" | "uploadButton"
+		| "backButton"
+		| "forwardButton"
+		| "newFolderButton"
+		| "newTextFileButton"
+		| "refreshButton"
+		| "upButton"
+		| "uploadButton"
 	>;
 	showSecondaryActions?: boolean;
 }
@@ -38,7 +42,7 @@ export function WorkspaceToolbarNavigationControls({
 								className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
 								disabled={model.backButton.disabled}
 								focusableWhenDisabled
-								onClick={() => void navigateHistory("back")}
+								onClick={() => void runCommand("back")}
 								size="icon-lg"
 								type="button"
 								variant="outline"
@@ -58,7 +62,7 @@ export function WorkspaceToolbarNavigationControls({
 								className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
 								disabled={model.forwardButton.disabled}
 								focusableWhenDisabled
-								onClick={() => void navigateHistory("forward")}
+								onClick={() => void runCommand("forward")}
 								size="icon-lg"
 								type="button"
 								variant="outline"
@@ -78,7 +82,7 @@ export function WorkspaceToolbarNavigationControls({
 								className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
 								disabled={model.upButton.disabled}
 								focusableWhenDisabled
-								onClick={() => void navigateUp()}
+								onClick={() => void runCommand("up")}
 								size="icon-lg"
 								type="button"
 								variant="outline"
@@ -136,12 +140,12 @@ export function WorkspaceToolbarNavigationControls({
 							data-slot="button"
 							render={
 								<Button
-									aria-label="New Folder"
+									aria-label={model.newFolderButton.ariaLabel}
 									className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
 									data-workspace-toolbar-control="new-folder"
-									disabled={model.createButton.disabled}
+									disabled={model.newFolderButton.disabled}
 									focusableWhenDisabled
-									onClick={() => openCreateObjectDialog("folder")}
+									onClick={() => void runCommand("new-folder")}
 									size="icon-lg"
 									type="button"
 									variant="outline"
@@ -150,19 +154,19 @@ export function WorkspaceToolbarNavigationControls({
 						>
 							<FolderPlus data-icon="inline-start" />
 						</TooltipTrigger>
-						<TooltipContent>New Folder</TooltipContent>
+						<TooltipContent>{model.newFolderButton.tooltip}</TooltipContent>
 					</Tooltip>
 					<Tooltip>
 						<TooltipTrigger
 							data-slot="button"
 							render={
 								<Button
-									aria-label="New Text File"
+									aria-label={model.newTextFileButton.ariaLabel}
 									className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
 									data-workspace-toolbar-control="new-text-file"
-									disabled={model.createButton.disabled}
+									disabled={model.newTextFileButton.disabled}
 									focusableWhenDisabled
-									onClick={() => openCreateObjectDialog("text-file")}
+									onClick={() => void runCommand("new-text-file")}
 									size="icon-lg"
 									type="button"
 									variant="outline"
@@ -171,7 +175,7 @@ export function WorkspaceToolbarNavigationControls({
 						>
 							<FilePlus2 data-icon="inline-start" />
 						</TooltipTrigger>
-						<TooltipContent>New Text File</TooltipContent>
+						<TooltipContent>{model.newTextFileButton.tooltip}</TooltipContent>
 					</Tooltip>
 					<Tooltip>
 						<TooltipTrigger
@@ -183,7 +187,7 @@ export function WorkspaceToolbarNavigationControls({
 									data-workspace-toolbar-control="upload"
 									disabled={model.uploadButton.disabled}
 									focusableWhenDisabled
-									onClick={() => void requestUpload()}
+									onClick={() => void runCommand("upload")}
 									size="icon-lg"
 									type="button"
 									variant="outline"

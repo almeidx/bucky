@@ -4,10 +4,6 @@ const HISTORY_MOUSE_BACK_BUTTON = 3;
 const HISTORY_MOUSE_FORWARD_BUTTON = 4;
 const MAX_NAVIGATION_HISTORY = 50;
 
-export function isHistoryMouseButton(button: number): boolean {
-	return historyMouseDirection(button) !== undefined;
-}
-
 export function historyMouseDirection(button: number): "back" | "forward" | undefined {
 	if (button === HISTORY_MOUSE_BACK_BUTTON) {
 		return "back";

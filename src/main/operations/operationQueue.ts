@@ -11,13 +11,9 @@ import type {
 	TransferItem,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import type { Logger } from "../logging/logger.js";
 import { normalizeConnectionId } from "../normalization.js";
-import type { OperationReportArchive } from "../reports/operationReportArchive.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
 import { runDeleteOperation } from "./operationQueueDelete.js";
 import { runDownloadOperation, runDownloadTransferRetry } from "./operationQueueDownload.js";
-import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
 import type {
 	OperationRetryContext,
 	RenameRetryContext,
@@ -32,7 +28,11 @@ import {
 	normalizeUploadInput,
 } from "./operationQueueInputs.js";
 import { runRenameOperation } from "./operationQueueRename.js";
-import { type OperationQueueChange, OperationQueueRuntime } from "./operationQueueRuntime.js";
+import {
+	type OperationQueueChange,
+	type OperationQueueOptions,
+	OperationQueueRuntime,
+} from "./operationQueueRuntime.js";
 import { runUploadOperation, runUploadTransferRetry } from "./operationQueueUpload.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 
@@ -42,14 +42,8 @@ export class OperationQueue {
 	readonly reports: OperationReport[];
 	private readonly runtime: OperationQueueRuntime;
 
-	constructor(
-		adapter: S3Adapter,
-		logger: Logger,
-		partialRegistry?: DownloadPartialRegistry,
-		reportArchive?: OperationReportArchive,
-		historyDirectory?: string,
-	) {
-		this.runtime = new OperationQueueRuntime({ adapter, logger, partialRegistry, reportArchive, historyDirectory });
+	constructor(options: OperationQueueOptions) {
+		this.runtime = new OperationQueueRuntime(options);
 		this.transfers = this.runtime.transfers;
 		this.reports = this.runtime.reports;
 	}

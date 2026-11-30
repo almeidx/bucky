@@ -1,10 +1,16 @@
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { vi } from "vitest";
 import { isTerminalOperationStatus } from "../../shared/guards.js";
 import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
+import { OperationReportArchive } from "../reports/operationReportArchive.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import type { OperationQueue } from "./operationQueue.js";
+import { OperationQueue } from "./operationQueue.js";
+import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
+import type { OperationQueueOptions } from "./operationQueueRuntime.js";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 5000;
 
@@ -89,4 +95,34 @@ export function makeLogger(): Logger {
 	return {
 		warn: vi.fn<Logger["warn"]>(),
 	} as unknown as Logger;
+}
+
+export function makePartialRegistry(): DownloadPartialRegistry {
+	return {
+		register: vi.fn<DownloadPartialRegistry["register"]>(async () => undefined),
+		unregister: vi.fn<DownloadPartialRegistry["unregister"]>(async () => undefined),
+	};
+}
+
+/** Every collaborator a queue needs; its report archive and retry history go under a directory of their own. */
+export function makeQueueOptions(
+	adapter: S3Adapter = makeAdapter(),
+	overrides: Partial<Omit<OperationQueueOptions, "adapter">> = {},
+): OperationQueueOptions {
+	const root = join(tmpdir(), `bucky-queue-test-${randomUUID()}`);
+	return {
+		adapter,
+		logger: makeLogger(),
+		partialRegistry: makePartialRegistry(),
+		reportArchive: new OperationReportArchive(join(root, "reports")),
+		historyDirectory: join(root, "history"),
+		...overrides,
+	};
+}
+
+export function makeQueue(
+	adapter?: S3Adapter,
+	overrides?: Partial<Omit<OperationQueueOptions, "adapter">>,
+): OperationQueue {
+	return new OperationQueue(makeQueueOptions(adapter, overrides));
 }

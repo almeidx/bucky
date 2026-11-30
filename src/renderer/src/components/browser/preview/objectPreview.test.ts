@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { BrowseTabState, HeadObjectDetails, NormalizedError, PreviewResult } from "../../../../../shared/types.js";
 import { invalidateObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
@@ -9,15 +9,44 @@ import type { DialogSource } from "../../../state/dialogSources.js";
 import { objectDetailsStore, setPreview } from "../../../state/objectDetailsStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../../state/objectPageStore.js";
 import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
-import { requestLifecycleStore } from "../../../state/requestLifecycleStore.js";
+import { requestLifecycleStore, setPreviewRequest } from "../../../state/requestLifecycleStore.js";
 import { connectionId, makeSnapshot, makeState, tabId } from "../../../test/appTestFixtures.js";
 import { installMockApi } from "../../../test/appTestRender.js";
-import { cancelPreview, clearDeletedPreviewState, closePreviewOverlay, previewObject } from "./objectPreview.js";
+import {
+	cancelPreview,
+	clearDeletedPreviewState,
+	closePreviewOverlay,
+	isPreviewOverlayOpen,
+	previewObject,
+} from "./objectPreview.js";
 
 type Preview = BuckyApi["preview"];
 
 const bucket = "example-backups";
 const source: DialogSource = { tabId, connectionId, bucket, prefix: "" };
+
+describe("isPreviewOverlayOpen", () => {
+	it("detects preview overlays from preview state, request state, or the rendered overlay", () => {
+		expect(isPreviewOverlayOpen()).toBe(false);
+
+		setPreview(textPreview());
+		expect(isPreviewOverlayOpen()).toBe(true);
+		setPreview(undefined);
+
+		setPreviewRequest({ canceling: false, key: "logs/app.log", requestId: "preview-1" });
+		expect(isPreviewOverlayOpen()).toBe(true);
+		setPreviewRequest(undefined);
+
+		const overlay = document.createElement("div");
+		overlay.setAttribute("data-preview-overlay", "");
+		document.body.append(overlay);
+		onTestFinished(() => overlay.remove());
+		expect(isPreviewOverlayOpen()).toBe(true);
+		overlay.remove();
+
+		expect(isPreviewOverlayOpen()).toBe(false);
+	});
+});
 
 describe("previewObject", () => {
 	it("fetches the preview of the loaded object and shows its result", async () => {

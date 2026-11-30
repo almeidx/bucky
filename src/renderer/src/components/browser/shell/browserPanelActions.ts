@@ -12,7 +12,6 @@ export function refreshActivePrefix(): void {
 	}
 }
 
-/** A middle click on a folder row opens the folder in a new tab. */
 export function openFolderRowFromAuxClick(
 	row: ObjectRow,
 	event: { button: number; preventDefault: () => void; stopPropagation: () => void },
@@ -25,7 +24,6 @@ export function openFolderRowFromAuxClick(
 	void openFolderInNewTab(row);
 }
 
-/** Opens the workspace menu for a right click on empty list space. */
 export function openWorkspaceContextMenu(event: {
 	clientX: number;
 	clientY: number;

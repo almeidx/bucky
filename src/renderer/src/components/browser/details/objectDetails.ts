@@ -2,7 +2,7 @@ import { DEFAULT_PRESIGN_SECONDS } from "../../../../../shared/constants.js";
 import type { ConnectionId, HeadObjectDetails } from "../../../../../shared/types.js";
 import { updateVisibleBucketStatus } from "../../../app/buckets/bucketList.js";
 import { buckyApi } from "../../../app/buckyApi.js";
-import { isCurrentObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
+import { beginObjectDetailsRequest, isCurrentObjectDetailsRequest } from "../../../app/request-guards/requestGuards.js";
 import { normalizedProviderError, objectDetailsErrorMarksBucketError } from "../../../app/state/appErrorState.js";
 import { type DialogSource, dialogSourceFromTab, isActiveDialogSource } from "../../../state/dialogSources.js";
 import type { DialogState } from "../../../state/dialogState.js";
@@ -13,15 +13,9 @@ import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { type ObjectDetailsRequestState, setObjectDetailsRequest } from "../../../state/requestLifecycleStore.js";
 import { formatKeyValueLines } from "../../dialogs/keyValueDialogState.js";
 import { metadataValuesFromDetails } from "../../dialogs/metadataRewriteValues.js";
-import { beginObjectDetailsLoad } from "../cleanup/browserCleanup.js";
 
 type ObjectDetailDialogKind = "metadata" | "presign" | "tags";
 
-/**
- * Loads an object's details into the inspector. Resolves to `undefined` when
- * the load failed, was superseded by a newer one, or `expectedSource` is no
- * longer the active tab location.
- */
 export async function loadObjectDetailsForLocation(
 	connectionId: ConnectionId,
 	bucket: string,
@@ -29,10 +23,11 @@ export async function loadObjectDetailsForLocation(
 	includeTags = false,
 	expectedSource?: DialogSource,
 ): Promise<HeadObjectDetails | undefined> {
-	const requestId = beginObjectDetailsLoad();
+	const requestId = beginObjectDetailsRequest();
 	const requestTarget = { bucket, connectionId, key, requestId };
 	const clearRequestIfOwned = (current: ObjectDetailsRequestState | undefined) =>
 		current?.requestId === requestId ? undefined : current;
+	setInspector(undefined);
 	setObjectDetailsRequest({ ...requestTarget, status: "loading" });
 	const isCurrentLoadForSource = () =>
 		isCurrentObjectDetailsRequest(requestId) &&
@@ -64,12 +59,12 @@ export async function loadObjectDetailsForLocation(
 	}
 }
 
-export async function loadInspector(key: string, includeTags = false): Promise<void> {
+export async function loadInspector(key: string): Promise<void> {
 	const tab = getRendererActiveTab();
 	if (!tab?.connectionId || !tab.bucket) {
 		return;
 	}
-	await loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key, includeTags);
+	await loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key);
 }
 
 export function openMetadataDialog(key: string): Promise<void> {
@@ -92,7 +87,7 @@ async function openObjectDetailDialog(kind: ObjectDetailDialogKind, key: string)
 	const details = await loadObjectDetailsForLocation(source.connectionId, source.bucket, key, kind === "tags", source);
 	if (!details) {
 		if (!isActiveDialogSource(getRendererActiveTab(), source)) {
-			setObjectPage((current) => ({ ...current, status: objectDetailDialogStaleStatus(kind) }));
+			setObjectPage((current) => ({ ...current, status: OBJECT_DETAIL_DIALOG_STALE_STATUS[kind] }));
 		}
 		return;
 	}
@@ -100,16 +95,12 @@ async function openObjectDetailDialog(kind: ObjectDetailDialogKind, key: string)
 	setDialog(objectDetailDialogState(kind, source, details));
 }
 
-function objectDetailDialogStaleStatus(kind: ObjectDetailDialogKind): string {
-	switch (kind) {
-		case "metadata":
-			return "Metadata rewrite selection changed. Select the object again to rewrite metadata.";
-		case "presign":
-			return "Presign selection changed. Select the object again to create a presigned URL.";
-		case "tags":
-			return "Tag edit selection changed. Select the object again to edit tags.";
-	}
-}
+/** Shown when the tab leaves an object's location while one of its dialogs is opening or being submitted. */
+export const OBJECT_DETAIL_DIALOG_STALE_STATUS: Record<ObjectDetailDialogKind, string> = {
+	metadata: "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+	presign: "Presign selection changed. Select the object again to create a presigned URL.",
+	tags: "Tag edit selection changed. Select the object again to edit tags.",
+};
 
 function objectDetailDialogState(
 	kind: ObjectDetailDialogKind,

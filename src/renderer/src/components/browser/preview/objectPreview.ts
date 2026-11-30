@@ -4,10 +4,10 @@ import { isObjectKeyDeletedByRequest } from "../../../app/state/appCollectionSta
 import { normalizedProviderError, userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../../state/appSession.js";
 import { dialogSourceFromTab, isActiveDialogSource } from "../../../state/dialogSources.js";
-import { setPreview, setPreviewTarget } from "../../../state/objectDetailsStore.js";
+import { isObjectPreviewOpen, setPreview, setPreviewTarget } from "../../../state/objectDetailsStore.js";
 import { setObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { setPreviewRequest } from "../../../state/requestLifecycleStore.js";
+import { isPreviewRequestOpen, setPreviewRequest } from "../../../state/requestLifecycleStore.js";
 import { loadObjectDetailsForLocation } from "../details/objectDetails.js";
 
 interface PreviewFetch {
@@ -76,7 +76,6 @@ export async function previewObject(key: string): Promise<void> {
 	}
 }
 
-/** Stops the running preview fetch and leaves the overlay open on a "canceled" result. */
 export function cancelPreview(): void {
 	const fetch = currentFetch;
 	if (!fetch) {
@@ -97,6 +96,12 @@ export function closePreviewOverlay(): void {
 	dropCurrentFetch();
 	setPreviewRequest(undefined);
 	setPreview(undefined);
+}
+
+// The rendered overlay can outlive the store flags (a cleared preview stays on
+// screen until React removes the dialog), so it is checked as well.
+export function isPreviewOverlayOpen(): boolean {
+	return isObjectPreviewOpen() || isPreviewRequestOpen() || Boolean(document.querySelector("[data-preview-overlay]"));
 }
 
 export function clearDeletedPreviewState(keys: ReadonlySet<string>, prefixes: readonly string[]): void {

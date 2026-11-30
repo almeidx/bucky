@@ -3,7 +3,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { localRelativePathForKey } from "../../shared/modelLocalPaths.js";
 import type { DownloadRequest } from "../../shared/types.js";
 import { isMissingFileError, lstatIfExists } from "../storage/fsErrors.js";
-import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
+import type { DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 
 type DownloadTargetResolution =
 	| { status: "download"; path: string }
@@ -19,9 +19,9 @@ interface DownloadTargetInput {
 	key: string;
 	stripPrefix: string;
 	policy: DownloadRequest["conflictPolicy"];
-	destinationKind: NonNullable<DownloadRequest["destinationKind"]>;
 	preferredPath?: string;
-	directoryGuard?: DownloadDirectoryGuard;
+	/** Absent when `destinationRoot` is the exact file to write rather than a directory to write beneath. */
+	directoryGuard: DownloadDirectoryGuard | undefined;
 }
 
 /**
@@ -75,16 +75,12 @@ export class DownloadTargetReservations {
 }
 
 async function resolveTarget(
-	{ destinationRoot, key, stripPrefix, policy, destinationKind, preferredPath, directoryGuard }: DownloadTargetInput,
+	{ destinationRoot, key, stripPrefix, policy, preferredPath, directoryGuard: guard }: DownloadTargetInput,
 	isReserved: (path: string) => Promise<boolean>,
 ): Promise<DownloadTargetResolution> {
-	const parts = localRelativePathForKey(key, stripPrefix);
-	const guard =
-		destinationKind === "file"
-			? undefined
-			: (directoryGuard ?? new DownloadDirectoryGuard(new DownloadDirectory(destinationRoot)));
-	let basePath = destinationKind === "file" ? destinationRoot : join(destinationRoot, ...parts);
+	let basePath = destinationRoot;
 	if (guard) {
+		basePath = join(destinationRoot, ...localRelativePathForKey(key, stripPrefix));
 		basePath = await guard.resolvePath(basePath);
 		await guard.validate(basePath);
 		if (preferredPath) {

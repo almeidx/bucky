@@ -1,4 +1,4 @@
-import type { NativeMenuCommand } from "./commands.js";
+import type { CommandId } from "./commands.js";
 import type {
 	AppState,
 	BrowseTabState,
@@ -163,7 +163,7 @@ export interface IpcPushChannels {
 	"reports:changed": OperationReport[];
 	"config:changed": RendererConfig;
 	"state:changed": AppState;
-	"menu:command": NativeMenuCommand;
+	"menu:command": CommandId;
 }
 
 export type IpcPush = <Channel extends keyof IpcPushChannels>(
@@ -182,5 +182,5 @@ export const SNAPSHOT_PUSH_CHANNELS = [
 	"diagnostics:changed",
 ] as const satisfies readonly (keyof IpcPushChannels)[];
 
-/** Renderer → main, one-way (`ipcRenderer.send` / `ipcMain.on`): carries a `NativeMenuState`. */
+/** Renderer → main, one-way (`ipcRenderer.send` / `ipcMain.on`): carries the renderer's `CommandFacts`. */
 export const NATIVE_MENU_STATE_CHANNEL = "menu:state";

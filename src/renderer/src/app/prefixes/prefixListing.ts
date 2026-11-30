@@ -8,7 +8,12 @@ import type {
 } from "../../../../shared/types.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { setOpeningBucket } from "../../state/appUiStore.js";
-import { dialogSourceFromTab, isActiveDialogSource, isActiveDialogSourceInState } from "../../state/dialogSources.js";
+import {
+	type DialogSource,
+	dialogSourceFromTab,
+	isActiveDialogSource,
+	isActiveDialogSourceInState,
+} from "../../state/dialogSources.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { applyTabState, getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { updateVisibleBucketStatus } from "../buckets/bucketList.js";
@@ -24,20 +29,24 @@ import {
 	type PageListCancelState,
 	setPrefetchContinuation,
 } from "../request-guards/requestGuards.js";
-import { mergeRows } from "../state/appCollectionState.js";
+import { mergeRows, selectedRowsForTab, uniqueStrings } from "../state/appCollectionState.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
-import {
-	loadingPrefixObjectPage,
-	prefixRefreshFailureState,
-	prefixRefreshOptions,
-	type RegionRetryOptions,
-	prefixStateUpdateFailedObjectPage,
-	refreshedPrefixObjectPage,
-	refreshedPrefixTab,
-	restoredPrefixTab,
-} from "./prefixRefreshState.js";
 
-/** Lists the first page of `tab`'s prefix into the object page and persists the tab as loaded. */
+export interface RegionRetryOptions {
+	regionAdoptionAttempted?: boolean;
+	restoreSelection?: boolean;
+	source?: DialogSource;
+	staleStatus?: string;
+}
+
+interface PrefixListFailureState {
+	normalized?: NormalizedError;
+	status: string;
+}
+
+export const LOADING_PREFIX_STATUS = "Loading prefix.";
+export const REFRESHING_OBJECTS_STATUS = "Refreshing objects.";
+
 export async function refreshPrefix(tab: BrowseTabState, retryOptions: RegionRetryOptions = {}): Promise<void> {
 	const { bucket, connectionId } = tab;
 	if (!connectionId || !bucket) {
@@ -59,6 +68,11 @@ export async function refreshPrefix(tab: BrowseTabState, retryOptions: RegionRet
 			prefix: tab.prefix,
 			requestId: cancelState.requestId,
 		});
+		// Checked here rather than inside the awaited call: returning from this
+		// frame settles the request in the same tick as the status it reports.
+		if (stopForSettledPageListRequest(cancelState, options)) {
+			return;
+		}
 		await applyRefreshedPrefix(tab, bucket, options, cancelState, result);
 	} catch (error) {
 		if (stopForSettledPageListRequest(cancelState, options)) {
@@ -82,9 +96,6 @@ async function applyRefreshedPrefix(
 	cancelState: PageListCancelState,
 	result: ListPrefixResult,
 ): Promise<void> {
-	if (stopForSettledPageListRequest(cancelState, options)) {
-		return;
-	}
 	const reachedCeiling = isRowSoftCeilingReached(result.rows.length, result.isTruncated);
 	setObjectPage(refreshedPrefixObjectPage(result, reachedCeiling));
 	updateVisibleBucketStatus(bucket, "verified");
@@ -114,7 +125,6 @@ async function applyRefreshedPrefix(
 	applyTabState(state);
 }
 
-/** Appends the next page of the active tab's prefix, unless that page is already being fetched. */
 export async function prefetchNextPage(): Promise<void> {
 	const tab = getRendererActiveTab();
 	const page = getObjectPage();
@@ -177,7 +187,6 @@ export async function prefetchNextPage(): Promise<void> {
 	}
 }
 
-/** Cancels the refresh or next-page request in flight; its response then only reports the cancellation. */
 export function cancelPageListRequest(): void {
 	const cancelState = markPageListRequestCanceled();
 	if (!cancelState) {
@@ -187,11 +196,11 @@ export function cancelPageListRequest(): void {
 	setObjectPage((current) => cancelingPageListObjectPage(current, cancelState));
 }
 
-async function cancelListPrefixRequest(requestId: string, label: string): Promise<void> {
+export async function cancelListPrefixRequest(requestId: string, label: string): Promise<void> {
 	try {
 		await buckyApi().cancelListPrefixRequest(requestId);
 	} catch (error) {
-		setObjectPage((current) => cancelPageListFailureObjectPage(current, label, error));
+		setObjectPage((current) => ({ ...current, status: `${label} failed: ${userActionErrorMessage(error)}` }));
 	}
 }
 
@@ -199,7 +208,6 @@ export function setCanceledPageList(cancelState: PageListCancelState): void {
 	setObjectPage((current) => canceledPageListObjectPage(current, cancelState));
 }
 
-/** Reports in the page status, and returns true, when the active tab has left the location `options.source` names. */
 function showStalePrefixRefreshStatus(options: RegionRetryOptions): boolean {
 	if (!options.source || isActiveDialogSource(getRendererActiveTab(), options.source)) {
 		return false;
@@ -208,7 +216,6 @@ function showStalePrefixRefreshStatus(options: RegionRetryOptions): boolean {
 	return true;
 }
 
-/** A list response is dropped once its request was superseded, its location is no longer active, or it was canceled. */
 function stopForSettledPageListRequest(cancelState: PageListCancelState, options: RegionRetryOptions): boolean {
 	if (!isCurrentPageListRequest(cancelState) || showStalePrefixRefreshStatus(options)) {
 		return true;
@@ -237,17 +244,6 @@ export function cancelingPageListObjectPage(
 				: refreshingExistingRows
 					? "Canceling refresh."
 					: "Canceling prefix load.",
-	};
-}
-
-export function cancelPageListFailureObjectPage(
-	current: ObjectPageState,
-	label: string,
-	error: unknown,
-): ObjectPageState {
-	return {
-		...current,
-		status: `${label} failed: ${userActionErrorMessage(error)}`,
 	};
 }
 
@@ -291,7 +287,7 @@ export function loadingNextPageObjectPage(current: ObjectPageState): ObjectPageS
 }
 
 function prefetchRowSoftCeilingObjectPage(current: ObjectPageState): ObjectPageState {
-	const status = `Loaded ${formatCount(current.rows.length)} rows; row soft ceiling reached.`;
+	const status = rowSoftCeilingReachedStatus(current.rows.length);
 	return {
 		...current,
 		continuationMessage: status,
@@ -307,7 +303,7 @@ export function prefetchedNextPageObjectPage(
 	reachedCeiling: boolean,
 ): ObjectPageState {
 	const status = reachedCeiling
-		? `Loaded ${formatCount(rows.length)} rows; row soft ceiling reached.`
+		? rowSoftCeilingReachedStatus(rows.length)
 		: `Loaded ${formatCount(rows.length)} rows. ${result.statusMessage}`;
 	return {
 		rows,
@@ -321,12 +317,86 @@ export function prefetchedNextPageObjectPage(
 	};
 }
 
-export function prefixPrefetchFailureState(error: unknown): { normalized?: NormalizedError; status: string } {
+export function prefixPrefetchFailureState(error: unknown): PrefixListFailureState {
 	const normalized = normalizedProviderError(error);
 	return {
 		normalized,
 		status:
 			"Couldn't load more objects: " +
 			(normalized?.message ?? (error instanceof Error ? error.message : "The request failed.")),
+	};
+}
+
+export function rowSoftCeilingReachedStatus(rowCount: number): string {
+	return `Loaded ${formatCount(rowCount)} rows; row soft ceiling reached.`;
+}
+
+export function prefixRefreshOptions(tab: BrowseTabState, options: RegionRetryOptions): RegionRetryOptions {
+	return {
+		...options,
+		source: options.source ?? dialogSourceFromTab(tab),
+	};
+}
+
+export function loadingPrefixObjectPage(current: ObjectPageState): ObjectPageState {
+	return {
+		...current,
+		continuationMessage: undefined,
+		continuationStatus: undefined,
+		loading: true,
+		status: current.loading && current.status === LOADING_PREFIX_STATUS ? current.status : REFRESHING_OBJECTS_STATUS,
+	};
+}
+
+export function refreshedPrefixObjectPage(result: ListPrefixResult, reachedCeiling: boolean): ObjectPageState {
+	const status = reachedCeiling ? rowSoftCeilingReachedStatus(result.rows.length) : result.statusMessage;
+	return {
+		rows: result.rows,
+		continuationToken: result.continuationToken,
+		continuationMessage: result.isTruncated ? status : undefined,
+		continuationStatus: reachedCeiling ? "row-ceiling" : undefined,
+		isTruncated: result.isTruncated,
+		loading: false,
+		status,
+		fullyLoaded: !result.isTruncated,
+	};
+}
+
+export function refreshedPrefixTab(tab: BrowseTabState): BrowseTabState {
+	return {
+		...tab,
+		loaded: true,
+		selectedKeys: [],
+		selectedRowIds: [],
+	};
+}
+
+export function restoredPrefixTab(tab: BrowseTabState, rows: ObjectRow[]): BrowseTabState {
+	const selectedRows = selectedRowsForTab(tab, rows);
+	return {
+		...tab,
+		loaded: true,
+		selectedKeys: uniqueStrings(selectedRows.map((row) => row.key)),
+		selectedRowIds: selectedRows.map((row) => row.id),
+	};
+}
+
+export function prefixStateUpdateFailedObjectPage(
+	current: ObjectPageState,
+	error: unknown,
+	operation: "prefix" | "refresh" = "prefix",
+): ObjectPageState {
+	return {
+		...current,
+		loading: false,
+		status: `${operation === "refresh" ? "Refresh" : "Prefix"} state update failed: ${userActionErrorMessage(error)}`,
+	};
+}
+
+export function prefixRefreshFailureState(error: unknown): PrefixListFailureState {
+	const normalized = normalizedProviderError(error);
+	return {
+		normalized,
+		status: normalized?.message ?? (error instanceof Error ? error.message : "Refresh failed."),
 	};
 }

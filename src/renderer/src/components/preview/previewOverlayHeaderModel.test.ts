@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
+import { buildPreviewOverlayHeaderModel } from "./previewOverlayModel.js";
 import { previewResult } from "./previewOverlayModelTestFixtures.js";
 
 describe("previewOverlayHeaderModel", () => {
@@ -13,10 +13,6 @@ describe("previewOverlayHeaderModel", () => {
 			}),
 		).toEqual({
 			findCountLabel: "",
-			findInputLabel: "Find in preview",
-			findInputPlaceholder: "Find in preview",
-			findNextLabel: "Next match",
-			findPreviousLabel: "Previous match",
 			hasFindMatches: false,
 			showFind: false,
 			subtitle: "Loading preview",
@@ -32,10 +28,6 @@ describe("previewOverlayHeaderModel", () => {
 			}),
 		).toEqual({
 			findCountLabel: "2 of 2",
-			findInputLabel: "Find in preview",
-			findInputPlaceholder: "Find in preview",
-			findNextLabel: "Next match",
-			findPreviousLabel: "Previous match",
 			hasFindMatches: true,
 			showFind: true,
 			subtitle: "Text preview · 2.00 KiB read",

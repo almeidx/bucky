@@ -2,10 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { createObjectKey, createObjectNameError } from "./modelCreateObject.js";
 import { createId } from "./modelDefaults.js";
 import { formatBytes } from "./modelFormatting.js";
-import { isBucketVersioningVisible } from "./modelIntegrity.js";
-import { downloadSelectionRoot, localRelativePathForKey, sanitizeLocalPathSegment } from "./modelLocalPaths.js";
+import { downloadSelectionRoot, localRelativePathForKey } from "./modelLocalPaths.js";
 import { parentPrefixFor } from "./modelPathHelpers.js";
-import { deleteConfirmationPlan, estimateLoadAll } from "./modelPlans.js";
+import { deleteConfirmationPlan, estimateLoadAll, isBucketVersioningVisible } from "./modelPlans.js";
 import { escapeKeyForDisplay, sanitizeControlText } from "./modelTextEscaping.js";
 
 describe("shared model invariants", () => {
@@ -41,11 +40,11 @@ describe("shared model invariants", () => {
 
 	it("sanitizes local path segments without traversal", () => {
 		expect(localRelativePathForKey("prefix/../evil\nname.txt", "prefix/")).toEqual(["_", "evil_name.txt"]);
-		expect(sanitizeLocalPathSegment("NUL")).toBe("_");
-		expect(sanitizeLocalPathSegment("NUL.txt")).toBe("_");
-		expect(sanitizeLocalPathSegment("com1.log")).toBe("_");
-		expect(sanitizeLocalPathSegment("LPT9.csv")).toBe("_");
-		expect(sanitizeLocalPathSegment(" ..\\nested/path\t ")).toBe("__nested_path_");
+		expect(localRelativePathForKey("NUL")).toEqual(["_"]);
+		expect(localRelativePathForKey("NUL.txt")).toEqual(["_"]);
+		expect(localRelativePathForKey("com1.log")).toEqual(["_"]);
+		expect(localRelativePathForKey("LPT9.csv")).toEqual(["_"]);
+		expect(localRelativePathForKey(" ..\\nested\npath\t ")).toEqual(["__nested_path_"]);
 		expect(localRelativePathForKey("/")).toEqual(["_"]);
 		expect(localRelativePathForKey("prefix/", "prefix/")).toEqual(["_"]);
 	});

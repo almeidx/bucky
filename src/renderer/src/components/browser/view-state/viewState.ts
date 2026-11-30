@@ -30,11 +30,6 @@ export function enqueueTabWrite<T>(write: () => Promise<T>): Promise<T> {
 	return result;
 }
 
-/**
- * Persists a patch to the active tab. With a `source`, the write stands down
- * when the active tab no longer matches it, before or after the round trip.
- * Rejects when the main process refuses the write.
- */
 export function updateActiveTab(
 	patch: Partial<BrowseTabState>,
 	options: { source?: ConnectionSelectionSource; staleStatus?: string } = {},
@@ -59,7 +54,6 @@ export function updateActiveTab(
 	});
 }
 
-/** `updateActiveTab` guarded by the tab it started from, reporting a refused write in the object-page status. */
 export async function updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean> {
 	const source = connectionSelectionSourceFromTab(getRendererActiveTab());
 	try {

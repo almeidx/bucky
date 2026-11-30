@@ -9,11 +9,11 @@ import type {
 	TransferStatus,
 } from "../../shared/types.js";
 import { markTransferCanceled, OperationQueueRuntime, type OperationQueueChange } from "./operationQueueRuntime.js";
-import { connectionId, makeAdapter, makeLogger } from "./operationQueueTestUtils.js";
+import { connectionId, makeLogger, makeQueueOptions } from "./operationQueueTestUtils.js";
 
 function makeRuntime() {
 	const logger = makeLogger();
-	const runtime = new OperationQueueRuntime({ adapter: makeAdapter(), logger });
+	const runtime = new OperationQueueRuntime(makeQueueOptions(undefined, { logger }));
 	const listener = vi.fn<(change?: OperationQueueChange) => void>();
 	return { runtime, logger, listener };
 }

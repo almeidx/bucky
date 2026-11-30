@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { PresignDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { activeDialogSource, renderDialog } from "./dialogTestHarness.js";
-import { PresignDialogResult } from "./PresignDialog.js";
+import {
+	presignDialogFormValues,
+	PresignDialogResult,
+	presignExpiryDialogValue,
+	presignExpiryFieldValue,
+} from "./PresignDialog.js";
 
 describe("PresignDialog", () => {
 	it("announces each generated URL without exposing it and copies the latest result", async () => {
@@ -66,5 +71,21 @@ describe("PresignDialog", () => {
 		const alert = screen.getByText(warning).closest('[data-slot="alert"]');
 		expect(alert).toHaveClass("text-card-foreground");
 		expect(alert).not.toHaveClass("text-destructive");
+	});
+});
+
+describe("presign dialog form values", () => {
+	it("uses blank field state for non-finite stored expiry values", () => {
+		expect(presignDialogFormValues({ expires: Number.NaN, filename: "report.json" })).toEqual({
+			expires: "",
+			filename: "report.json",
+		});
+	});
+
+	it("coerces expiry field values between input and dialog state", () => {
+		expect(presignExpiryFieldValue("")).toBe("");
+		expect(presignExpiryDialogValue("")).toBeNaN();
+		expect(presignExpiryFieldValue("900")).toBe(900);
+		expect(presignExpiryDialogValue(900)).toBe(900);
 	});
 });

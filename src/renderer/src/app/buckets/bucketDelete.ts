@@ -7,15 +7,12 @@ import type {
 	RendererSnapshot,
 	UpdateConnectionInput,
 } from "../../../../shared/types.js";
-import { clearInspectorDetails } from "../../components/browser/cleanup/browserCleanup.js";
-import { isLocalPinnedBucketRemoval } from "../../components/dialogs/dialogHelpers.js";
+import { clearTabDetailState } from "../../components/browser/cleanup/browserCleanup.js";
+import { STALE_BUCKET_CONTEXT_MENU_STATUS } from "../../components/menus/contextMenuActionRunner.js";
 import { setBucketListNotice, setBuckets } from "../../state/bucketListStore.js";
-import { closeContextMenus } from "../../state/contextMenuStore.js";
 import { type ConnectionDialogSource, isActiveConnectionDialogSource } from "../../state/dialogSources.js";
 import { type DialogState, isSameDeleteBucketDialog } from "../../state/dialogState.js";
 import { closeStaleDialog, getDialogState, setDialog } from "../../state/dialogStore.js";
-import { setPreview } from "../../state/objectDetailsStore.js";
-import { setFocusedRowId, setNavigationRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
 import {
 	applyConfigSnapshot,
@@ -46,15 +43,15 @@ type BucketDeleteConfirmationPlan =
 
 type ConfirmedBucketDeletePlan = Exclude<BucketDeleteConfirmationPlan, { kind: "noop" } | { kind: "stale" }>;
 
+/** A pinned bucket the provider never confirmed exists only as a saved pin, so "deleting" it removes the pin. */
+export function isLocalPinnedBucketRemoval(bucket: BucketSummary): boolean {
+	return bucket.manuallyPinned && bucket.status !== "verified";
+}
+
 export function requestDeleteBucket(bucket: BucketSummary, source: ConnectionDialogSource): void {
 	setDialog({ kind: "confirm-delete-bucket", bucket, source, typed: "" });
 }
 
-/**
- * Carries out the open delete-bucket confirmation: deletes the bucket at the
- * provider, or only unpins one that is pinned locally and not verified, then
- * clears every saved tab that pointed at it.
- */
 export async function confirmDeleteBucket(): Promise<void> {
 	const plan = planBucketDeleteConfirmation(getDialogState(), getRendererActiveTab(), getRendererSnapshot());
 	if (plan.kind === "noop") {
@@ -172,12 +169,7 @@ async function completeBucketDelete(plan: ConfirmedBucketDeletePlan): Promise<vo
 	const status = failures.length ? cleanupFailureStatus(plan, completed, failures) : `${completed}.`;
 
 	if (activeBucketMatches) {
-		clearInspectorDetails();
-		setPreview(undefined);
-		setSelectedIndexAnchor(undefined);
-		setFocusedRowId(undefined);
-		setNavigationRowId(undefined);
-		closeContextMenus();
+		clearTabDetailState();
 		setObjectPage({
 			rows: [],
 			isTruncated: false,
@@ -201,10 +193,7 @@ async function completeBucketDelete(plan: ConfirmedBucketDeletePlan): Promise<vo
 }
 
 function closeDeleteBucketDialogAsStale(bucket: BucketSummary, source: ConnectionDialogSource): void {
-	closeStaleDialog(
-		(current) => isSameDeleteBucketDialog(current, bucket, source),
-		"Bucket context changed. Open the bucket menu again to continue.",
-	);
+	closeStaleDialog((current) => isSameDeleteBucketDialog(current, bucket, source), STALE_BUCKET_CONTEXT_MENU_STATUS);
 }
 
 function pinRemovalUpdate(connection: RendererConnectionMetadata, bucketName: string): UpdateConnectionInput {

@@ -1,5 +1,7 @@
 import { Activity, ChevronDown, PanelRight, TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
+import { diagnosticsOpenerRef } from "../../app/focusTargets.js";
+import { runCommand } from "../../commands/commands.js";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
@@ -14,11 +16,10 @@ import {
 } from "../ui/dropdown-menu.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
-import { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer } from "./workspaceLayout.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 interface WorkspaceToolbarViewControlsProps {
-	model: Pick<WorkspaceToolbarModel, "inspectorButton" | "transferButton">;
+	model: Pick<WorkspaceToolbarModel, "diagnosticsButton" | "inspectorButton" | "transferButton">;
 }
 
 export function WorkspaceToolbarViewControls({ model }: WorkspaceToolbarViewControlsProps): ReactElement {
@@ -37,10 +38,10 @@ export function WorkspaceToolbarViewControls({ model }: WorkspaceToolbarViewCont
 				variant="outline"
 				onValueChange={(nextValue) => {
 					if (nextValue.includes("inspector") !== model.inspectorButton.pressed) {
-						void toggleInspector();
+						void runCommand("toggle-inspector");
 					}
 					if (nextValue.includes("transfers") !== model.transferButton.pressed) {
-						void toggleTransferDrawer();
+						void runCommand("toggle-transfers");
 					}
 				}}
 			>
@@ -82,17 +83,18 @@ export function WorkspaceToolbarViewControls({ model }: WorkspaceToolbarViewCont
 				<TooltipTrigger
 					render={
 						<Button
-							aria-label="Open diagnostics"
+							aria-label={model.diagnosticsButton.ariaLabel}
+							ref={diagnosticsOpenerRef}
 							size="icon-lg"
 							type="button"
 							variant="outline"
-							onClick={() => void setDiagnosticsOpen(true)}
+							onClick={() => void runCommand("open-diagnostics")}
 						/>
 					}
 				>
 					<TerminalSquare data-icon="inline-start" />
 				</TooltipTrigger>
-				<TooltipContent>Open diagnostics</TooltipContent>
+				<TooltipContent>{model.diagnosticsButton.tooltip}</TooltipContent>
 			</Tooltip>
 			<ThemeToggle />
 		</div>

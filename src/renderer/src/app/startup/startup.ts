@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { BrowseTabState, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
+import { staleTabActivationObjectPageState } from "../../components/chrome/tabLifecycle.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { onAppSessionReset } from "../../state/appSession.js";
 import { setStartupError } from "../../state/appUiStore.js";
@@ -16,12 +17,13 @@ import { applyTabState, getRendererActiveTab, setRendererSnapshot } from "../../
 import { setReports, setTransfers } from "../../state/transferActivityStore.js";
 import { loadBuckets, loadBucketsWithVisibleBucket } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
-import { setCanceledPageList } from "../prefixes/prefixListing.js";
 import {
+	LOADING_PREFIX_STATUS,
 	prefixStateUpdateFailedObjectPage,
 	refreshedPrefixObjectPage,
 	restoredPrefixTab,
-} from "../prefixes/prefixRefreshState.js";
+	setCanceledPageList,
+} from "../prefixes/prefixListing.js";
 import { regionAdoptionPromptState } from "../region-adoption/regionAdoptionPromptState.js";
 import {
 	beginPageListRequest,
@@ -38,11 +40,7 @@ const startupSnapshotRequests = createCounterRequestGuards();
 // must not match the id the next session's first load is given.
 onAppSessionReset(startupSnapshotRequests.invalidateRequest);
 
-/**
- * Loads the first snapshot, then keeps the stores in step with what the main
- * process pushes. It belongs to the app root rather than the workspace, so the
- * listeners are registered while the boot screen is up.
- */
+/** Belongs to the app root rather than the workspace, so the listeners are registered while the boot screen is up. */
 export function useStartupSnapshotListeners(): void {
 	useEffect(() => {
 		let subscribed = true;
@@ -73,11 +71,6 @@ export function useStartupSnapshotListeners(): void {
 	}, []);
 }
 
-/**
- * Fetches the snapshot the app starts from and kicks off the bucket list and
- * prefix load for the restored tab. A failure is reported on the boot screen,
- * which retries by calling this again.
- */
 export async function loadInitialSnapshot(): Promise<void> {
 	const requestId = startupSnapshotRequests.beginRequest();
 	try {
@@ -108,18 +101,13 @@ export async function loadInitialSnapshot(): Promise<void> {
 	}
 }
 
-/**
- * Lists the restored tab's prefix and persists the tab as loaded, judged against
- * `next`, the snapshot startup restored it from. A list failure leaves the page
- * asking for a refresh instead of reporting an error.
- */
 export async function loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): Promise<void> {
 	const source = dialogSourceFromTab(active);
 	if (!source) {
 		return;
 	}
 	const cancelState = beginPageListRequest("refresh", { allowRefreshSupersession: true });
-	setObjectPage((current) => ({ ...current, loading: true, status: "Loading prefix." }));
+	setObjectPage((current) => ({ ...current, loading: true, status: LOADING_PREFIX_STATUS }));
 	try {
 		const result = await buckyApi().listPrefix({
 			connectionId: source.connectionId,
@@ -175,7 +163,7 @@ async function persistStartupPrefixTab(
 			return;
 		}
 		if (!isActiveDialogSource(getRendererActiveTab(), source) || !isActiveDialogSourceInState(state, source)) {
-			showStaleStartupPrefixStatus();
+			setObjectPage(staleTabActivationObjectPageState);
 			return;
 		}
 		applyTabState(state);
@@ -191,13 +179,12 @@ async function persistStartupPrefixTab(
 	}
 }
 
-/** A list response is dropped once its request was superseded, its tab is no longer the active location, or it was canceled. */
 function stopForSettledStartupPrefixLoad(cancelState: PageListCancelState, source: DialogSource): boolean {
 	if (!isCurrentPageListRequest(cancelState)) {
 		return true;
 	}
 	if (!isActiveDialogSource(getRendererActiveTab(), source)) {
-		showStaleStartupPrefixStatus();
+		setObjectPage(staleTabActivationObjectPageState);
 		return true;
 	}
 	if (cancelState.canceled) {
@@ -205,12 +192,4 @@ function stopForSettledStartupPrefixLoad(cancelState: PageListCancelState, sourc
 		return true;
 	}
 	return false;
-}
-
-function showStaleStartupPrefixStatus(): void {
-	setObjectPage((current) => ({
-		...current,
-		loading: false,
-		status: "Tab activation changed. Select the tab again to load it.",
-	}));
 }

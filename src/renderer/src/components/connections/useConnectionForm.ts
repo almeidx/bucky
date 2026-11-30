@@ -18,10 +18,6 @@ interface UseConnectionFormOptions {
 	securityOptions: ConnectionFormSecurityOptions;
 }
 
-/**
- * The connection form together with the provider-template behaviour of its
- * endpoint fields: a provider switch fills the ones the user has not typed in.
- */
 export function useConnectionForm({
 	connection,
 	onSubmit,
@@ -42,7 +38,6 @@ export function useConnectionForm({
 
 	return {
 		form,
-		/** Fills the untouched endpoint fields from `provider`'s template; returns what it filled. */
 		applyProviderTemplate: (provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates => {
 			const updates = providerTemplateFieldUpdates(provider, editedFields);
 			if (updates.endpoint !== undefined) {
@@ -56,7 +51,6 @@ export function useConnectionForm({
 			}
 			return updates;
 		},
-		/** Records that the user typed in a template-filled field, so a later provider switch leaves it alone. */
 		markEdited: (field: keyof ProviderTemplateFieldUpdates): void => {
 			setEditedFields((current) => ({ ...current, [field]: true }));
 		},

@@ -22,6 +22,15 @@ export function isHttpEndpoint(endpoint: string | undefined): boolean {
 	return endpoint?.trim().toLowerCase().startsWith("http://") ?? false;
 }
 
+/** Whether a detected profile can be imported: it carries a secret and nothing else rules it out. */
+export function isImportCandidateAvailable(candidate: ImportCandidate): boolean {
+	return candidate.hasSecret && candidate.unavailableReason === undefined;
+}
+
+export function importSourceLabel(source: ImportCandidate["source"]): string {
+	return source === "aws" ? "AWS CLI" : "rclone";
+}
+
 export function requiresImportHttpWarning(candidate: ImportCandidate): boolean {
 	return candidate.requiresHttpWarning ?? Boolean(isHttpEndpoint(candidate.endpoint) && candidate.hasSecret);
 }

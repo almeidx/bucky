@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConfigStore } from "../main/config/configStore.js";
+import { openConfigStore } from "../main/config/configStoreTestHarness.js";
 import { Logger } from "../main/logging/logger.js";
 import { S3Adapter } from "../main/s3/s3Adapter.js";
 import { SecretStore } from "../main/security/secretStore.js";
@@ -20,7 +20,7 @@ describe.skipIf(reportIntegrationSkip("Silo/S3 TLS integration", tlsRequired))("
 		const paths = await createIntegrationPaths(root);
 
 		try {
-			const configStore = new ConfigStore(paths);
+			const configStore = openConfigStore(paths);
 			await configStore.load();
 			const customCaConnection = await configStore.upsertConnection({
 				displayName: "Local Silo TLS CA",

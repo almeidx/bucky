@@ -9,7 +9,7 @@ import {
 } from "../../state/objectListFocusStore.js";
 import { connectionId, makeManifestDetails, tabId } from "../../test/appTestFixtures.js";
 
-export interface TabDetailState {
+interface TabDetailState {
 	focus: ObjectListFocusState;
 	inspector?: HeadObjectDetails;
 	menus: ContextMenusState;
@@ -18,7 +18,6 @@ export interface TabDetailState {
 
 export const CLEARED_TAB_DETAIL_STATE: TabDetailState = { focus: {}, menus: {} };
 
-/** Leaves the stores as they are while an object of the active tab is inspected, previewed, focused and a menu is open. */
 export function seedTabDetailState(): void {
 	setInspector(makeManifestDetails());
 	setPreview({ kind: "json", title: "manifest.json", bytesFetched: 2, text: "{}" });

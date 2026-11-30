@@ -10,10 +10,14 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from "../ui/dialog.j
 import { Spinner } from "../ui/spinner.js";
 import { indexPreviewTextMatches, type PreviewFindMatches } from "./previewFind.js";
 import { PreviewOverlayBody } from "./PreviewOverlayBody.js";
-import { buildPreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 import { PreviewOverlayHeader } from "./PreviewOverlayHeader.js";
-import { buildPreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
-import type { PreviewRequestView } from "./previewOverlayTypes.js";
+import {
+	buildPreviewOverlayBodyModel,
+	buildPreviewOverlayFooterModel,
+	buildPreviewOverlayHeaderModel,
+	type PreviewOverlayFooterModel,
+	type PreviewRequestView,
+} from "./previewOverlayModel.js";
 
 export function PreviewOverlay(): ReactElement | null {
 	const preview = useObjectPreview();
@@ -171,27 +175,5 @@ function usePreviewFind(previewText: string | undefined): PreviewFindState {
 			setFindQuery(value);
 			setActiveMatchState({ index: 0, previewText });
 		},
-	};
-}
-
-export interface PreviewOverlayFooterModel {
-	cancelButton?: {
-		ariaLabel: string;
-		disabled: boolean;
-		label: string;
-	};
-}
-
-export function buildPreviewOverlayFooterModel(
-	previewRequest: PreviewRequestView | undefined,
-): PreviewOverlayFooterModel {
-	return {
-		cancelButton: previewRequest
-			? {
-					ariaLabel: "Cancel preview",
-					disabled: previewRequest.canceling,
-					label: previewRequest.canceling ? "Canceling" : "Cancel",
-				}
-			: undefined,
 	};
 }

@@ -7,17 +7,14 @@ import type { ImportCandidate } from "../../../../shared/types.js";
 import { importCandidate, loadImportCandidates } from "../../app/connections/connectionImport.js";
 import type { ConnectionDialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
-import { useRendererImportAvailable } from "../../state/rendererSnapshotStore.js";
 import { DialogFormFooter } from "../dialogs/DialogFormFooter.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
-import { requiresImportHttpWarning } from "./connectionHelpers.js";
+import { importSourceLabel, isImportCandidateAvailable, requiresImportHttpWarning } from "./connectionHelpers.js";
 import { ConnectionImportPanel } from "./ConnectionImportPanel.js";
-import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
 export function ConnectionImportDialog({ dialog }: { dialog: ConnectionDialogState }): ReactElement {
 	const { importCandidates, importError, importingCandidateId } = dialog;
 	const importLoading = dialog.importLoading ?? false;
-	const importAvailable = useRendererImportAvailable();
 	const [requestedCandidateId, setRequestedCandidateId] = useState<string>();
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const selectedCandidateRef = useRef<HTMLButtonElement>(null);
@@ -31,14 +28,6 @@ export function ConnectionImportDialog({ dialog }: { dialog: ConnectionDialogSta
 	const plaintextCandidate =
 		dialog.importPlaintextCandidate?.id === selectedCandidate?.id ? dialog.importPlaintextCandidate : undefined;
 	const importPending = importingCandidateId !== undefined;
-	const model = buildConnectionImportSectionModel({
-		importAvailable,
-		importCandidates,
-		importError,
-		importHttpWarningCandidate: httpWarningCandidate,
-		importLoading,
-		importingCandidateId,
-	});
 
 	function resetImportFeedback(): void {
 		setDialog((current) =>
@@ -127,11 +116,12 @@ export function ConnectionImportDialog({ dialog }: { dialog: ConnectionDialogSta
 			</DialogHeader>
 			<DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
 				<ConnectionImportPanel
+					importCandidates={importCandidates}
+					importError={importError}
 					importHttpWarningCandidate={httpWarningCandidate}
 					importLoading={importLoading}
-					importPending={importPending}
+					importingCandidateId={importingCandidateId}
 					importPlaintextCandidate={plaintextCandidate}
-					model={model}
 					selectedCandidateId={selectedCandidate?.id}
 					selectedCandidateRef={selectedCandidateRef}
 					onLoadImports={() => {
@@ -199,7 +189,7 @@ export function ConnectionImportDialog({ dialog }: { dialog: ConnectionDialogSta
 						importPending,
 					)}
 					className="w-full sm:w-auto"
-					disabled={importPending || importLoading || !selectedCandidate || !isCandidateAvailable(selectedCandidate)}
+					disabled={importPending || importLoading || !selectedCandidate}
 					onClick={() => {
 						if (!selectedCandidate) {
 							return;
@@ -234,13 +224,9 @@ function resolveSelectedCandidate(
 	requestedCandidateId: string | undefined,
 ): ImportCandidate | undefined {
 	return (
-		candidates?.find((candidate) => candidate.id === requestedCandidateId && isCandidateAvailable(candidate)) ??
-		candidates?.find(isCandidateAvailable)
+		candidates?.find((candidate) => candidate.id === requestedCandidateId && isImportCandidateAvailable(candidate)) ??
+		candidates?.find(isImportCandidateAvailable)
 	);
-}
-
-function isCandidateAvailable(candidate: ImportCandidate): boolean {
-	return candidate.hasSecret && candidate.unavailableReason === undefined;
 }
 
 function primaryActionLabel(
@@ -270,6 +256,5 @@ function primaryActionAriaLabel(
 	if (!selectedCandidate) {
 		return label;
 	}
-	const source = selectedCandidate.source === "aws" ? "AWS CLI" : "rclone";
-	return `${label}: ${selectedCandidate.displayName} from ${source}`;
+	return `${label}: ${selectedCandidate.displayName} from ${importSourceLabel(selectedCandidate.source)}`;
 }

@@ -1,10 +1,9 @@
 import type { BucketSummary } from "../../../../shared/types.js";
-import { requestDeleteBucket } from "../../app/buckets/bucketDelete.js";
+import { isLocalPinnedBucketRemoval, requestDeleteBucket } from "../../app/buckets/bucketDelete.js";
 import { copyText } from "../../commands/clipboard.js";
 import type { BucketContextMenuState } from "../../state/contextMenuStore.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import { chooseBucket, openBucketInNewTab } from "../chrome/sidebarNavigation.js";
-import { isLocalPinnedBucketRemoval } from "../dialogs/dialogHelpers.js";
 import { runBucketContextMenuAction } from "./contextMenuActionRunner.js";
 
 export type BucketContextMenuItem =
@@ -20,14 +19,12 @@ interface BucketContextMenuGroup {
 }
 
 interface BucketContextMenuModel {
-	bucketName: string;
 	groups: readonly BucketContextMenuGroup[];
 }
 
 export function buildBucketContextMenuModel(bucket: BucketSummary): BucketContextMenuModel {
 	const localPinnedRemoval = isLocalPinnedBucketRemoval(bucket);
 	return {
-		bucketName: bucket.name,
 		groups: [
 			{
 				id: "navigation",
@@ -52,11 +49,6 @@ export function buildBucketContextMenuModel(bucket: BucketSummary): BucketContex
 	};
 }
 
-/**
- * Does what `item` stands for to `bucket`, as seen from the connection in
- * `source`. `openInCurrentTab` replaces opening the bucket in the current tab,
- * for a surface that has its own way to.
- */
 export function runBucketMenuItem(
 	item: BucketContextMenuItem,
 	{ bucket, source }: { bucket: BucketSummary; source: ConnectionDialogSource },
@@ -83,11 +75,6 @@ export function runBucketMenuItem(
 	}
 }
 
-/**
- * What choosing `item` does in the context menu `menu`: the bucket and source
- * are the ones the menu captured when it opened, and a menu whose tab has since
- * moved to another connection reports that instead of acting.
- */
 export function bucketContextMenuAction(
 	item: BucketContextMenuItem,
 	menu: BucketContextMenuState | undefined,

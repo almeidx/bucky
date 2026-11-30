@@ -5,12 +5,21 @@ import type {
 	ConnectionId,
 	OperationId,
 	OperationReport,
+	TabId,
 	TransferId,
 	TransferItem,
 } from "../../shared/types.js";
 import type { OperationQueue } from "../operations/operationQueue.js";
-import { defaultState, type StateStore } from "../storage/stateStore.js";
+import type { StateStore } from "../storage/stateStore.js";
 import { installQueueBroadcast } from "./mainQueueBroadcast.js";
+
+const emptyState: AppState = {
+	schemaVersion: 1,
+	activeTabId: "tab_1" as TabId,
+	tabs: [],
+	layout: { inspectorOpen: true, transferDrawerOpen: true, diagnosticsOpen: false },
+	recentReports: [],
+};
 
 type ChangeListener = Parameters<OperationQueue["onChange"]>[0];
 
@@ -208,7 +217,7 @@ describe("main queue broadcast", () => {
 			queue.emitChange("terminal");
 		}
 		expect(stateStore.setRecentReports).toHaveBeenCalledOnce();
-		firstWrite.resolve(defaultState());
+		firstWrite.resolve(emptyState);
 		await settlePromises();
 		expect(stateStore.setRecentReports).toHaveBeenCalledTimes(2);
 		expect(stateStore.snapshot.recentReports).toHaveLength(20);
@@ -232,7 +241,7 @@ describe("main queue broadcast", () => {
 		queue.emitChange("terminal");
 		queue.emitChange("progress");
 		dispose();
-		write.resolve(defaultState());
+		write.resolve(emptyState);
 		await settlePromises();
 		queue.emitChange();
 		vi.advanceTimersByTime(100);
@@ -287,7 +296,7 @@ function createQueue(
 function createStateStore(
 	recentReports: OperationReport[],
 ): StateStore & { setRecentReports: ReturnType<typeof vi.fn<StateStore["setRecentReports"]>> } {
-	let state = { ...defaultState(), recentReports };
+	let state = { ...emptyState, recentReports };
 	const setRecentReports = vi.fn<StateStore["setRecentReports"]>(async (reports) => {
 		state = { ...state, recentReports: reports };
 		return state;

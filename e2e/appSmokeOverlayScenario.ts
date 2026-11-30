@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { e2eBucket, e2eConnectionName, e2eManifestKey, e2eTimestamp } from "../src/preload/e2eMockFixtures.js";
-import { expectNoOverflow, inspectorPanel, manifestRow } from "./workspace.js";
+import { inspectorPanel, manifestRow } from "./workspace.js";
 
 export async function exerciseOverlayScenario(page: Page): Promise<void> {
 	const inspector = inspectorPanel(page);
@@ -168,4 +168,15 @@ async function expectPreviewPopoverLayout(popover: Locator): Promise<void> {
 	expect(metrics.headerTop).toBeGreaterThanOrEqual(0);
 	expect(metrics.resolvedFooterCount).toBe(0);
 	expect(metrics.titleScrollWidth).toBeLessThanOrEqual(metrics.titleClientWidth + 1);
+}
+
+async function expectNoOverflow(locator: Locator): Promise<void> {
+	const metrics = await locator.evaluate((element) => ({
+		clientHeight: element.clientHeight,
+		clientWidth: element.clientWidth,
+		scrollHeight: element.scrollHeight,
+		scrollWidth: element.scrollWidth,
+	}));
+	expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+	expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
 }

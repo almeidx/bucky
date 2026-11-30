@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type {
@@ -26,6 +25,7 @@ export interface DownloadTransferContext {
 	stripPrefix: string;
 	resumeIdentity?: DownloadResumeIdentity;
 	ownedPart?: OwnedPartialFile;
+	/** Absent when the destination is an exact file rather than a directory. */
 	directory?: DownloadDirectory;
 }
 
@@ -64,7 +64,7 @@ interface RetiredDownload {
 export class OperationQueueHistory {
 	private directory?: string;
 
-	constructor(private readonly root?: string) {}
+	constructor(private readonly root: string) {}
 
 	rememberDownload(transfer: TransferItem, context: DownloadTransferContext): void {
 		this.append("downloads", {
@@ -114,8 +114,8 @@ export class OperationQueueHistory {
 
 	private append(key: string, value: unknown): void {
 		if (!this.directory) {
-			if (this.root) mkdirSync(this.root, { recursive: true, mode: 0o700 });
-			this.directory = mkdtempSync(join(this.root ?? tmpdir(), "bucky-transfers-"));
+			mkdirSync(this.root, { recursive: true, mode: 0o700 });
+			this.directory = mkdtempSync(join(this.root, "bucky-transfers-"));
 		}
 		appendFileSync(this.path(key), `${JSON.stringify(value)}\n`, { mode: 0o600 });
 	}

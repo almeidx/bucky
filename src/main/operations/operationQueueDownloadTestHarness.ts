@@ -1,9 +1,6 @@
-/* oxlint-disable vitest/require-mock-type-parameters */
 import { Readable } from "node:stream";
-import { vi } from "vitest";
 import type { DownloadRequest } from "../../shared/types.js";
-import type { DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
-import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
+import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 import { DownloadTargetReservations } from "./operationQueueDownloadTargets.js";
 
 export function failingReadable(): Readable {
@@ -37,13 +34,6 @@ export function hangingReadable(): Readable {
 	});
 }
 
-export function makePartialRegistry(): DownloadPartialRegistry {
-	return {
-		register: vi.fn<DownloadPartialRegistry["register"]>(async () => undefined),
-		unregister: vi.fn<DownloadPartialRegistry["unregister"]>(async () => undefined),
-	};
-}
-
 /** Resolves a target while nothing else is reserved, and gives the reservation straight back. */
 export async function resolveDownloadTarget(
 	destinationRoot: string,
@@ -59,9 +49,11 @@ export async function resolveDownloadTarget(
 		key,
 		stripPrefix,
 		policy,
-		destinationKind,
 		preferredPath,
-		directoryGuard,
+		directoryGuard:
+			destinationKind === "file"
+				? undefined
+				: (directoryGuard ?? new DownloadDirectoryGuard(new DownloadDirectory(destinationRoot))),
 		signal: new AbortController().signal,
 	});
 	if (target.status !== "download") return target;

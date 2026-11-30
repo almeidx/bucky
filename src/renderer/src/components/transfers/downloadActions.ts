@@ -21,6 +21,7 @@ import { getDownloadAttempt, type DownloadAttemptState } from "../../state/reque
 import {
 	advanceDownloadAttempt,
 	beginDownloadAttempt,
+	DESTINATION_PICKER_BUTTON_IDS,
 	DOWNLOAD_START_BUTTON_ID,
 	finishDownloadAttempt,
 	restoreDownloadAttemptFocus,
@@ -31,17 +32,6 @@ export type DownloadDestinationKind = DownloadDialogState["destinationKind"];
 
 type DownloadConfig = RendererSnapshot["config"];
 
-const DESTINATION_PICKER_BUTTON_IDS: Record<DownloadDestinationKind, string> = {
-	directory: "download-browse-directory",
-	file: "download-save-as-file",
-};
-
-/**
- * Starts a download of `rows` (default: the active selection) from `source`
- * (default: the active tab). A single object with a stored default folder and
- * a free target path starts immediately; everything else opens the download
- * dialog.
- */
 export async function requestDownload(forceOptions = false, rows?: ObjectRow[], source?: DialogSource): Promise<void> {
 	if (getDownloadAttempt()) {
 		return;
@@ -101,7 +91,6 @@ export async function requestDownload(forceOptions = false, rows?: ObjectRow[], 
 	}
 }
 
-/** Starts the download configured in the open download dialog, asking for a destination when it has none. */
 export async function confirmDownload(): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "download") {
@@ -195,10 +184,6 @@ async function startConfirmedDownload(
 	}
 }
 
-/**
- * Opens the folder picker, or the save-as picker for a single-object download,
- * and records the choice in the open download dialog.
- */
 export async function chooseDownloadDestination(kind: DownloadDestinationKind): Promise<void> {
 	const dialog = getDialogState();
 	if (dialog.kind !== "download") {
@@ -233,11 +218,6 @@ export async function chooseDownloadDestination(kind: DownloadDestinationKind): 
 	}
 }
 
-// Stale guards: a download belongs to the tab location it was requested from.
-// Once the active tab no longer shows that location, the dialog closes and the
-// object page says why instead of the download continuing against a view the
-// user has left.
-
 export const STALE_DOWNLOAD_SELECTION_STATUS =
 	"Download selection changed. Select the items again to start a download.";
 
@@ -257,7 +237,6 @@ function closeStaleDownloadDialogFor(dialog: DownloadDialogState): boolean {
 	);
 }
 
-/** Also stale when the snapshot a save returned shows the user moved away while it was in flight. */
 function closeStaleDownloadDialogAfterSnapshot(dialog: DownloadDialogState, snapshot: RendererSnapshot): boolean {
 	if (
 		isActiveDialogSource(getRendererActiveTab(), dialog.source) &&
@@ -287,8 +266,6 @@ export function downloadFailureStatus(
 ): string {
 	return `Download ${step} failed: ${userActionErrorMessage(error)}`;
 }
-
-// Request: what a download request does before any dialog is confirmed.
 
 export interface DownloadSelection {
 	keys: string[];
@@ -409,8 +386,6 @@ export function downloadOptionsDialogState(
 	};
 }
 
-// Confirmation: what confirming the download dialog resolves to.
-
 type DownloadConfirmationDestinationIntent =
 	| { kind: "selected"; destination: string }
 	| { defaultDirectory?: string; kind: "choose-directory" }
@@ -467,8 +442,6 @@ export function downloadConfirmationStartRequest(dialog: DownloadDialogState, de
 		conflictPolicy: dialog.conflictPolicy,
 	};
 }
-
-// Destination pickers: defaults offered to the picker and the dialog a pick produces.
 
 export function downloadDirectoryPickerDefault(
 	dialog: DownloadDialogState,

@@ -4,6 +4,7 @@ import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
+import { resetAppSession } from "../../state/appSession.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import {
@@ -15,7 +16,6 @@ import {
 	renderWithMockApi,
 	tabId,
 } from "../../test/appTestHarness.js";
-import { resetRendererStores } from "../../test/rendererStateResets.js";
 import { saveManualBucket } from "./manualBucket.js";
 import { manualBucketHeadingName } from "./manualBucketInputFlowTestHelpers.js";
 import { manualBucketDialog } from "./manualBucketTestFixtures.js";
@@ -51,7 +51,7 @@ describe("manual bucket focus restoration", () => {
 			// Keep the old action's pending frame while replacing the workspace, as
 			// happens between tests sharing the renderer module registry.
 			previousFocusTarget.remove();
-			resetRendererStores();
+			resetAppSession();
 			await renderWithMockApi();
 			await screen.findByText("manifest.json");
 			const nextControl = openAfterSave

@@ -319,8 +319,9 @@ describe("WorkspaceToolbarActionsMenu", () => {
 		const user = userEvent.setup();
 
 		renderActionsMenu({
-			createButton: menuButton(false, true),
-			uploadButton: menuButton(false, true),
+			newFolderButton: menuItem("New Folder", true),
+			newTextFileButton: menuItem("New Text File", true),
+			uploadButton: menuItem("Upload files or folders", true),
 		});
 
 		const trigger = screen.getByRole("button", { name: "More workspace actions" });
@@ -372,8 +373,9 @@ function renderNavigationControls(model: Partial<WorkspaceToolbarModel> = {}): v
 			<WorkspaceToolbarNavigationControls
 				model={{
 					backButton: disabledButton("Back"),
-					createButton: disabledButton("Create object"),
 					forwardButton: disabledButton("Forward"),
+					newFolderButton: disabledButton("New Folder"),
+					newTextFileButton: disabledButton("New Text File"),
 					refreshButton: refreshButton(false),
 					upButton: disabledButton("Up"),
 					uploadButton: disabledButton("Upload files or folders"),
@@ -389,6 +391,7 @@ function renderViewControls(model: Partial<WorkspaceToolbarModel> = {}): void {
 		<TooltipProvider>
 			<WorkspaceToolbarViewControls
 				model={{
+					diagnosticsButton: { ariaLabel: "Open diagnostics", disabled: false, tooltip: "Open diagnostics" },
 					inspectorButton: toggleButton("Toggle inspector", false),
 					transferButton: toggleButton("Show activity", false),
 					...model,
@@ -402,10 +405,11 @@ function renderActionsMenu(model: Partial<WorkspaceToolbarModel> = {}): void {
 	render(
 		<WorkspaceToolbarActionsMenu
 			model={{
-				createButton: menuButton(false),
 				inspectorButton: menuButton(false),
+				newFolderButton: menuItem("New Folder"),
+				newTextFileButton: menuItem("New Text File"),
 				transferButton: menuButton(false),
-				uploadButton: menuButton(false),
+				uploadButton: menuItem("Upload files or folders"),
 				...model,
 			}}
 		/>,
@@ -416,7 +420,7 @@ function renderToolbar(): void {
 	seedWorkspace();
 	render(
 		<TooltipProvider>
-			<WorkspaceToolbar activeTab={tab} inspectorOpen page={page} transferDrawerOpen={false} />
+			<WorkspaceToolbar />
 		</TooltipProvider>,
 	);
 }
@@ -446,6 +450,10 @@ function toggleButton(label: string, pressed: boolean, disabled = false) {
 
 function menuButton(pressed: boolean, disabled = false) {
 	return { ariaLabel: "Action", disabled, pressed, tooltip: "Action" };
+}
+
+function menuItem(label: string, disabled = false) {
+	return { ariaLabel: label, disabled, tooltip: label };
 }
 
 function objectPage(patch: Partial<ObjectPageState> = {}): ObjectPageState {

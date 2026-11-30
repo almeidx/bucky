@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import { ReadableStream } from "node:stream/web";
 import { describe, expect, it, vi } from "vitest";
-import { PreviewByteLimitError, previewBodyToBuffer, PreviewTimeoutError } from "./s3Preview.js";
+import { previewBodyToBuffer } from "./s3Preview.js";
 
 describe("s3Preview body reading", () => {
 	it("reads inline string and byte bodies within the cap", async () => {
@@ -13,8 +13,8 @@ describe("s3Preview body reading", () => {
 	});
 
 	it("rejects inline and streamed bodies that exceed the byte cap", async () => {
-		await expect(previewBodyToBuffer("hello", 4)).rejects.toBeInstanceOf(PreviewByteLimitError);
-		await expect(previewBodyToBuffer(Readable.from(["ab", "cd"]), 3)).rejects.toBeInstanceOf(PreviewByteLimitError);
+		await expect(previewBodyToBuffer("hello", 4)).rejects.toThrow("Preview exceeded byte limit.");
+		await expect(previewBodyToBuffer(Readable.from(["ab", "cd"]), 3)).rejects.toThrow("Preview exceeded byte limit.");
 	});
 
 	it("reads Blob-like bodies without reading oversized declared sizes", async () => {
@@ -22,7 +22,7 @@ describe("s3Preview body reading", () => {
 			size: 10,
 			arrayBuffer: vi.fn<() => Promise<ArrayBuffer>>(async () => new ArrayBuffer(0)),
 		};
-		await expect(previewBodyToBuffer(oversizeBlob, 5)).rejects.toBeInstanceOf(PreviewByteLimitError);
+		await expect(previewBodyToBuffer(oversizeBlob, 5)).rejects.toThrow("Preview exceeded byte limit.");
 		expect(oversizeBlob.arrayBuffer).not.toHaveBeenCalled();
 
 		const blob = {
@@ -63,7 +63,7 @@ describe("s3Preview body reading", () => {
 				10,
 				1,
 			),
-		).rejects.toBeInstanceOf(PreviewTimeoutError);
+		).rejects.toThrow("Preview timed out.");
 	});
 });
 

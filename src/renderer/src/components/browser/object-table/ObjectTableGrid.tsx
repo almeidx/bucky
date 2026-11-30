@@ -5,6 +5,7 @@ import { prefetchNextPage } from "../../../app/prefixes/prefixListing.js";
 import { getObjectPage } from "../../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import { handleTableKeyDown, selectRow } from "../selection/objectSelection.js";
+import { isKeyboardNavigationKey } from "../selection/objectSelectionPlan.js";
 import { openWorkspaceContextMenu } from "../shell/browserPanelActions.js";
 import { ObjectTableGridTable, type ObjectTableGridTableProps } from "./ObjectTableGridTable.js";
 import { objectTableCellElementId } from "./objectTableRowPresentationModel.js";
@@ -179,7 +180,7 @@ export function ObjectTableGrid({
 							return;
 						}
 						void handleTableKeyDown(event);
-						if (event.defaultPrevented && isObjectTableVerticalNavigationKey(key)) {
+						if (event.defaultPrevented && isKeyboardNavigationKey(key)) {
 							virtualizer.requestActiveRowReveal();
 						}
 					}
@@ -194,7 +195,6 @@ export function ObjectTableGrid({
 const OBJECT_TABLE_PREFETCH_THRESHOLD_PX = 320;
 const OBJECT_TABLE_SCROLL_THROTTLE_MS = 50;
 
-/** Scroll handler that loads the next page once per continuation token when the list nears its end. */
 function useObjectTablePrefetchScroll(): () => void {
 	const triggeredPrefetchKeyRef = useRef<string | undefined>(undefined);
 	return useThrottledCallback(
@@ -255,17 +255,6 @@ function objectTablePointerColumnIndex(
 }
 
 type ObjectTableHorizontalNavigationKey = "ArrowLeft" | "ArrowRight";
-
-function isObjectTableVerticalNavigationKey(key: string): boolean {
-	return (
-		key === "ArrowDown" ||
-		key === "ArrowUp" ||
-		key === "End" ||
-		key === "Home" ||
-		key === "PageDown" ||
-		key === "PageUp"
-	);
-}
 
 function isObjectTableHorizontalNavigationKey(key: string): key is ObjectTableHorizontalNavigationKey {
 	return key === "ArrowLeft" || key === "ArrowRight";

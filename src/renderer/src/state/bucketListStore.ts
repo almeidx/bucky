@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-store";
 import type { BucketSummary } from "../../../shared/types.js";
-import { sessionStore } from "./appSession.js";
+import { sessionStore, type Update, withField } from "./appSession.js";
 
 export interface BucketListNotice {
 	kind: "loading" | "error";
@@ -15,44 +15,29 @@ interface BucketListState {
 	buckets: BucketSummary[];
 }
 
-type BucketArrayUpdater = BucketSummary[] | ((current: BucketSummary[]) => BucketSummary[]);
-type BucketListNoticeUpdater =
-	| BucketListNotice
-	| undefined
-	| ((current: BucketListNotice | undefined) => BucketListNotice | undefined);
-
 const INITIAL_BUCKET_LIST_STATE: BucketListState = {
 	buckets: [],
 };
 
 export const bucketListStore = sessionStore(INITIAL_BUCKET_LIST_STATE, (store) => ({
-	resetBucketList(): void {
+	reset(): void {
 		store.setState(() => INITIAL_BUCKET_LIST_STATE);
 	},
-	setBucketListNotice(update: BucketListNoticeUpdater): void {
-		store.setState((state) => {
-			const bucketListNotice = typeof update === "function" ? update(state.bucketListNotice) : update;
-			return bucketListNotice === state.bucketListNotice ? state : { ...state, bucketListNotice };
-		});
-	},
-	setBuckets(update: BucketArrayUpdater): void {
-		store.setState((state) => {
-			const buckets = typeof update === "function" ? update(state.buckets) : update;
-			return buckets === state.buckets ? state : { ...state, buckets };
-		});
+	setField<K extends keyof BucketListState>(key: K, update: Update<BucketListState[K]>): void {
+		store.setState((state) => withField(state, key, update));
 	},
 }));
 
 export function resetBucketList(): void {
-	bucketListStore.actions.resetBucketList();
+	bucketListStore.actions.reset();
 }
 
-export function setBucketListNotice(update: BucketListNoticeUpdater): void {
-	bucketListStore.actions.setBucketListNotice(update);
+export function setBucketListNotice(update: Update<BucketListNotice | undefined>): void {
+	bucketListStore.actions.setField("bucketListNotice", update);
 }
 
-export function setBuckets(update: BucketArrayUpdater): void {
-	bucketListStore.actions.setBuckets(update);
+export function setBuckets(update: Update<BucketSummary[]>): void {
+	bucketListStore.actions.setField("buckets", update);
 }
 
 export function useBucketListNotice(): BucketListNotice | undefined {

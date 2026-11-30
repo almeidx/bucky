@@ -71,10 +71,6 @@ export function bucket(): BucketSummary {
 	};
 }
 
-/**
- * Puts the tab the menu fixtures were opened in (or a variation of it) into
- * the real stores as the active tab, behind a mock preload api.
- */
 export function openMenuWorkspace(tabPatch: Partial<BrowseTabState> = {}): BuckyApi {
 	const tab = activeTab(tabPatch);
 	const snapshot = makeSnapshot({ ...makeState(), activeTabId: tab.id, tabs: [tab] });

@@ -10,7 +10,7 @@ import {
 	InputGroupText,
 } from "#components/ui/input-group";
 import { cn } from "#lib/utils";
-import type { PreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
+import type { PreviewOverlayHeaderModel } from "./previewOverlayModel.js";
 
 interface PreviewOverlayHeaderProps {
 	findInputRef: RefObject<HTMLInputElement | null>;
@@ -51,17 +51,17 @@ export function PreviewOverlayHeader({
 				<FieldGroup className="mt-2 max-w-md">
 					<Field>
 						<FieldLabel className="sr-only" htmlFor="preview-find-input">
-							{model.findInputLabel}
+							Find in preview
 						</FieldLabel>
 						<InputGroup>
 							<InputGroupInput
-								aria-label={model.findInputLabel}
+								aria-label="Find in preview"
 								id="preview-find-input"
 								ref={findInputRef}
 								value={findQuery}
 								onChange={(event) => setFindQuery(event.currentTarget.value)}
 								onKeyDown={handleFindKeyDown}
-								placeholder={model.findInputPlaceholder}
+								placeholder="Find in preview"
 							/>
 							<InputGroupAddon align="inline-start">
 								<ListFilter data-icon="inline-start" />
@@ -69,7 +69,7 @@ export function PreviewOverlayHeader({
 							<InputGroupAddon align="inline-end">
 								<InputGroupText aria-live="polite">{model.findCountLabel}</InputGroupText>
 								<InputGroupButton
-									aria-label={model.findPreviousLabel}
+									aria-label="Previous match"
 									disabled={!model.hasFindMatches}
 									onClick={onPreviousMatch}
 									size="icon-xs"
@@ -77,7 +77,7 @@ export function PreviewOverlayHeader({
 									<ChevronUp data-icon="inline-start" />
 								</InputGroupButton>
 								<InputGroupButton
-									aria-label={model.findNextLabel}
+									aria-label="Next match"
 									disabled={!model.hasFindMatches}
 									onClick={onNextMatch}
 									size="icon-xs"

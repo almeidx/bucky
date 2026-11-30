@@ -8,8 +8,10 @@ import {
 	metadataDialogOperationalWarnings,
 	metadataDialogUserMetadataWarnings,
 	metadataDialogWarnings,
-} from "./metadataRewriteValidationState.js";
-import { metadataValuesFromDetails, metadataValuesFromDialog } from "./metadataRewriteValues.js";
+	metadataDialogWithFormValues,
+	metadataValuesFromDetails,
+	metadataValuesFromDialog,
+} from "./metadataRewriteValues.js";
 
 describe("metadataRewriteValues", () => {
 	it("normalizes metadata dialog values", () => {
@@ -71,7 +73,7 @@ describe("metadataRewriteValues", () => {
 	});
 });
 
-describe("metadataRewriteValidationState", () => {
+describe("metadata rewrite validation", () => {
 	it("detects unchanged metadata without presenting it as a validation warning", () => {
 		const dialog = makeMetadataDialog({
 			contentType: " application/json ",
@@ -115,5 +117,25 @@ describe("metadataRewriteValidationState", () => {
 			"User metadata keys are case-insensitive and must be unique.",
 		);
 		expect(metadataDialogOperationalWarnings(duplicateDialog)).toEqual([]);
+	});
+});
+
+describe("metadata rewrite form values", () => {
+	it("projects form values back into a metadata dialog shape", () => {
+		expect(
+			metadataDialogWithFormValues(makeMetadataDialog(), {
+				cacheControl: "max-age=3600",
+				contentDisposition: "attachment",
+				contentEncoding: "br",
+				contentType: "application/vnd.bucky+json",
+				userMetadata: "team=platform",
+			}),
+		).toMatchObject({
+			cacheControl: "max-age=3600",
+			contentDisposition: "attachment",
+			contentEncoding: "br",
+			contentType: "application/vnd.bucky+json",
+			userMetadata: "team=platform",
+		});
 	});
 });

@@ -1,6 +1,5 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
-import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { normalizedProviderError, userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../state/appSession.js";
@@ -14,18 +13,10 @@ import {
 } from "../../state/dialogState.js";
 import { closeDialogIfSourceInactive, getDialogState, setDialog } from "../../state/dialogStore.js";
 import { setObjectPage } from "../../state/objectPageStore.js";
+import { OBJECT_DETAIL_DIALOG_STALE_STATUS } from "../browser/details/objectDetails.js";
 import { parseKeyValueLines } from "./keyValueDialogState.js";
-import {
-	metadataDialogHasChanges,
-	metadataDialogHasDuplicateUserMetadata,
-	metadataDialogHasInvalidUserMetadata,
-} from "./metadataRewriteValidationState.js";
-import { metadataValuesFromDialog } from "./metadataRewriteValues.js";
+import { isMetadataRewriteSubmittable, metadataValuesFromDialog } from "./metadataRewriteValues.js";
 import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
-
-// Submit actions of the dialogs opened on one object of a tab's listing: metadata
-// rewrite, tag edit and presigned URL. A submission is abandoned, and its dialog
-// closed, once the tab no longer shows the listing the dialog was opened from.
 
 type MetadataRewriteRequest = Parameters<BuckyApi["startMetadataRewrite"]>[0];
 type PresignRequest = Parameters<BuckyApi["presign"]>[0];
@@ -55,7 +46,7 @@ export async function confirmMetadata(): Promise<void> {
 		kind: "metadata",
 		source: dialog.source,
 		isSubmittedDialog: (current) => isSameMetadataDialog(current, dialog),
-		staleStatus: "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+		staleStatus: OBJECT_DETAIL_DIALOG_STALE_STATUS.metadata,
 		request: metadataRewriteRequest(dialog),
 		start: (request) => buckyApi().startMetadataRewrite(request),
 		failureLabel: "Metadata rewrite start failed",
@@ -73,7 +64,7 @@ export async function confirmTags(): Promise<void> {
 		kind: "tags",
 		source,
 		isSubmittedDialog: (current) => isSameTagsDialog(current, dialog),
-		staleStatus: "Tag edit selection changed. Select the object again to edit tags.",
+		staleStatus: OBJECT_DETAIL_DIALOG_STALE_STATUS.tags,
 		request: submittable
 			? { connectionId: source.connectionId, bucket: source.bucket, key, tags: parseKeyValueLines(tags) }
 			: undefined,
@@ -96,7 +87,7 @@ export async function confirmPresign(): Promise<void> {
 	const submitted: SubmittedDialog = {
 		source,
 		isSubmittedDialog: (current) => current.kind === "presign" && isSameDialogSource(current.source, source),
-		staleStatus: "Presign selection changed. Select the object again to create a presigned URL.",
+		staleStatus: OBJECT_DETAIL_DIALOG_STALE_STATUS.presign,
 	};
 	if (abandonIfSourceInactive(submitted)) {
 		return;
@@ -156,12 +147,7 @@ function abandonIfSourceInactive({ source, isSubmittedDialog, staleStatus }: Sub
 }
 
 function metadataRewriteRequest(dialog: MetadataDialogState): MetadataRewriteRequest | undefined {
-	if (
-		metadataRewriteRestoreWarning(dialog.storageClass) ||
-		metadataDialogHasInvalidUserMetadata(dialog) ||
-		metadataDialogHasDuplicateUserMetadata(dialog) ||
-		!metadataDialogHasChanges(dialog)
-	) {
+	if (!isMetadataRewriteSubmittable(dialog)) {
 		return undefined;
 	}
 	const metadata = metadataValuesFromDialog(dialog);
@@ -195,7 +181,6 @@ function boundedPresignExpiry(value: number): number {
 	return Math.max(1, Math.min(Math.floor(value), MAX_SIGV4_PRESIGN_SECONDS));
 }
 
-/** Whether `current` is a presign dialog for `source` whose fields still produce `request`. */
 function isPresignRequestDialog(
 	current: DialogState,
 	source: DialogSource,

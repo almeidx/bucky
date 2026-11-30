@@ -4,6 +4,7 @@ import type { ConnectionId, HeadObjectDetails, PreviewResult } from "../../../..
 import {
 	beginDirectJumpRequest,
 	beginLoadAllRequest,
+	beginObjectDetailsRequest,
 	beginPageListRequest,
 	isCurrentDirectJumpRequest,
 	isCurrentLoadAllRequest,
@@ -11,24 +12,19 @@ import {
 	isCurrentPageListRequest,
 	setLoadAllPageRequest,
 } from "../../../app/request-guards/requestGuards.js";
-import { closeCommandPalette, openCommandPalette } from "../../../state/commandPaletteStore.js";
 import {
-	closeContextMenus,
 	contextMenuStore,
 	isBucketContextMenuOpen,
 	isContextMenuOpen,
 	showBucketContextMenu,
 	showContextMenu,
 } from "../../../state/contextMenuStore.js";
-import { resetDialog, setDialog } from "../../../state/dialogStore.js";
-import { downloadDialog } from "../../../state/dialogTestFixtures.js";
 import { objectDetailsStore, setInspector, setPreview } from "../../../state/objectDetailsStore.js";
 import { objectListFocusStore, setFocusedRowId, setSelectionAnchorRowId } from "../../../state/objectListFocusStore.js";
 import {
 	type ObjectDetailsRequestState,
 	requestLifecycleStore,
 	setObjectDetailsRequest,
-	setPreviewRequest,
 } from "../../../state/requestLifecycleStore.js";
 import {
 	CLEARED_TAB_DETAIL_STATE,
@@ -36,14 +32,7 @@ import {
 	seedTabDetailState,
 } from "../../chrome/tabDetailStateTestFixtures.js";
 import { bucketMenu, objectMenu } from "../../menus/contextMenuTestFixtures.js";
-import {
-	beginObjectDetailsLoad,
-	clearBrowserSelection,
-	clearInspectorDetails,
-	clearTabDetailState,
-	isPreviewOverlayOpen,
-	shouldIgnoreHistoryMouseNavigation,
-} from "./browserCleanup.js";
+import { clearBrowserSelection, clearInspectorDetails, clearTabDetailState } from "./browserCleanup.js";
 
 const inspector: HeadObjectDetails = {
 	bucket: "example-backups",
@@ -65,30 +54,9 @@ function detailsRequest(requestId: number): ObjectDetailsRequestState {
 	};
 }
 
-function renderPreviewOverlay(): HTMLElement {
-	const overlay = document.createElement("div");
-	overlay.setAttribute("data-preview-overlay", "");
-	document.body.append(overlay);
-	onTestFinished(() => overlay.remove());
-	return overlay;
-}
-
 describe("object details cleanup", () => {
-	it("begins object detail loads, clears inspector state, and returns the request id", () => {
-		const earlier = beginObjectDetailsLoad();
-		setInspector(inspector);
-		setObjectDetailsRequest(detailsRequest(earlier));
-
-		const requestId = beginObjectDetailsLoad();
-
-		expect(isCurrentObjectDetailsRequest(requestId)).toBe(true);
-		expect(isCurrentObjectDetailsRequest(earlier)).toBe(false);
-		expect(objectDetailsStore.state.inspector).toBeUndefined();
-		expect(requestLifecycleStore.state.objectDetailsRequest).toBeUndefined();
-	});
-
 	it("clears inspector state and invalidates object-detail requests", () => {
-		const requestId = beginObjectDetailsLoad();
+		const requestId = beginObjectDetailsRequest();
 		setInspector(inspector);
 		setObjectDetailsRequest(detailsRequest(requestId));
 
@@ -106,7 +74,7 @@ describe("browser selection cleanup", () => {
 		const pageList = beginPageListRequest("refresh");
 		const loadAll = beginLoadAllRequest(1);
 		setLoadAllPageRequest(loadAll, "load-all-1", 1);
-		const objectDetails = beginObjectDetailsLoad();
+		const objectDetails = beginObjectDetailsRequest();
 		setInspector(inspector);
 		setObjectDetailsRequest(detailsRequest(objectDetails));
 		setPreview(preview);
@@ -180,60 +148,6 @@ describe("browser selection cleanup", () => {
 			"navigationRowId",
 			"contextMenus",
 		]);
-	});
-});
-
-describe("overlay guards", () => {
-	it("detects preview overlays from preview state, request state, or the rendered overlay", () => {
-		expect(isPreviewOverlayOpen()).toBe(false);
-
-		setPreview(preview);
-		expect(isPreviewOverlayOpen()).toBe(true);
-		setPreview(undefined);
-
-		setPreviewRequest({ canceling: false, key: "logs/app.log", requestId: "preview-1" });
-		expect(isPreviewOverlayOpen()).toBe(true);
-		setPreviewRequest(undefined);
-
-		const overlay = renderPreviewOverlay();
-		expect(isPreviewOverlayOpen()).toBe(true);
-		overlay.remove();
-
-		expect(isPreviewOverlayOpen()).toBe(false);
-	});
-
-	it("ignores history mouse navigation while modal or overlay surfaces are active", () => {
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(false);
-
-		setDialog(downloadDialog());
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		resetDialog();
-
-		openCommandPalette();
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		closeCommandPalette();
-
-		setPreview(preview);
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		setPreview(undefined);
-
-		showContextMenu(objectMenu());
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		closeContextMenus();
-
-		showBucketContextMenu(bucketMenu());
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		closeContextMenus();
-
-		setPreviewRequest({ canceling: false, key: "logs/app.log", requestId: "preview-1" });
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		setPreviewRequest(undefined);
-
-		const overlay = renderPreviewOverlay();
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(true);
-		overlay.remove();
-
-		expect(shouldIgnoreHistoryMouseNavigation()).toBe(false);
 	});
 });
 

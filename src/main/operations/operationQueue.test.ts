@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { OperationQueue } from "./operationQueue.js";
-import { connectionId, makeAdapter, makeLogger, waitForReport } from "./operationQueueTestUtils.js";
+import { connectionId, makeAdapter, makeLogger, makeQueue, waitForReport } from "./operationQueueTestUtils.js";
 
 describe("OperationQueue", () => {
 	it("unsubscribes change listeners from later queue updates", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		let calls = 0;
 		const unsubscribe = queue.onChange(() => {
 			calls += 1;
@@ -41,7 +40,7 @@ describe("OperationQueue", () => {
 	it("isolates failing change listeners from later listeners and queue completion", async () => {
 		const adapter = makeAdapter();
 		const logger = makeLogger();
-		const queue = new OperationQueue(adapter, logger);
+		const queue = makeQueue(adapter, { logger });
 		const listenerError = new Error("listener failed");
 		const laterListener = vi.fn<() => void>();
 

@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_VERSION } from "../../shared/constants.js";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
-import { ConfigStore } from "../config/configStore.js";
-import { createConnectionInput, useTempConfigDir } from "../config/configStoreTestHarness.js";
+import { createConnectionInput, openConfigStore, useTempConfigDir } from "../config/configStoreTestHarness.js";
 import type { Logger } from "../logging/logger.js";
 import { SecretStore } from "../security/secretStore.js";
 import {
@@ -254,7 +253,7 @@ describe("S3Adapter connection", () => {
 
 		async function createStoredAdapter() {
 			const { S3Adapter } = await import("./s3Adapter.js");
-			const store = new ConfigStore(temp.paths);
+			const store = openConfigStore(temp.paths);
 			await store.load();
 			const created = await store.upsertConnection(createConnectionInput());
 			await store.patchConnection({
@@ -327,7 +326,7 @@ describe("S3Adapter connection", () => {
 						await pending;
 
 						expect(store.snapshot).toEqual(expected);
-						expect(await new ConfigStore(temp.paths).load()).toEqual(expected);
+						expect(await openConfigStore(temp.paths).load()).toEqual(expected);
 					} finally {
 						gate.resolve();
 						await pending;
@@ -355,7 +354,7 @@ describe("S3Adapter connection", () => {
 
 				expect((await pending).ok).toBe(false);
 				expect(store.snapshot).toEqual(expected);
-				expect(await new ConfigStore(temp.paths).load()).toEqual(expected);
+				expect(await openConfigStore(temp.paths).load()).toEqual(expected);
 			} finally {
 				gate.resolve();
 				await pending;
@@ -390,7 +389,7 @@ describe("S3Adapter connection", () => {
 
 				expect((await pending).ok).toBe(true);
 				expect(store.snapshot).toEqual(expected);
-				expect(await new ConfigStore(temp.paths).load()).toEqual(expected);
+				expect(await openConfigStore(temp.paths).load()).toEqual(expected);
 			} finally {
 				gate.resolve();
 				await pending;

@@ -2,8 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId, OperationReport } from "../../shared/types.js";
-import { OperationQueue } from "./operationQueue.js";
-import { makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import { makeAdapter, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 const connectionId = "conn" as ConnectionId;
 const abortOptions = expect.objectContaining({ abortSignal: expect.any(AbortSignal) });
@@ -42,7 +41,7 @@ function expectCanceledBeforeStart(report: OperationReport | undefined, key: str
 describe("operationQueue simple write operation", () => {
 	it("queues tag edits and metadata rewrites as operation reports", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const tagReport = await queue.startTagEdit(tagEditInput("manifest.json"));
 		const metadataReport = await queue.startMetadataRewrite({
@@ -106,7 +105,7 @@ describe("operationQueue simple write operation", () => {
 				}
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const tagReport = await queue.startTagEdit({
 			connectionId: " conn ",
@@ -157,7 +156,7 @@ describe("operationQueue simple write operation", () => {
 
 	it("rejects malformed tag and metadata write inputs before provider calls", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		await expect(queue.startMetadataRewrite(undefined)).rejects.toThrow("Metadata rewrite input must be an object");
 		await expect(queue.startTagEdit(undefined)).rejects.toThrow("Tag edit input must be an object");
@@ -213,7 +212,7 @@ describe("operationQueue simple write cancellation", () => {
 				}
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startTagEdit(tagEditInput("manifest.json"));
 
@@ -233,7 +232,7 @@ describe("operationQueue simple write cancellation", () => {
 				throw new Error("Provider write should not start after immediate cancellation.");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		let canceled = false;
 		queue.onChange(() => {
 			const report = queue.reports.find((item) => item.summary === "Tag edit queued.");
@@ -265,7 +264,7 @@ describe("operationQueue simple write cancellation", () => {
 				await releaseGate.promise;
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const activeReports = await Promise.all(
 			Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY }, (_item, index) =>
 				queue.startTagEdit(tagEditInput(`active-${index}.json`)),
@@ -299,7 +298,7 @@ describe("operationQueue simple write cancellation", () => {
 				throw new Error("Provider write should not start after queued cancellation.");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		let canceled = false;
 		queue.onChange(() => {
 			const report = queue.reports.find((item) => item.summary === "Tag edit queued.");
@@ -323,7 +322,7 @@ describe("operationQueue simple write cancellation", () => {
 describe("operationQueue simple write failure", () => {
 	it("keeps operation-specific access-denied hints in simple operation details", async () => {
 		const adapter = makeAdapter({ putTags: accessDeniedPutTags() });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startTagEdit(tagEditInput("manifest.json"));
 
@@ -334,7 +333,7 @@ describe("operationQueue simple write failure", () => {
 
 	it("emits simple write terminal failures only after failed details are attached", async () => {
 		const adapter = makeAdapter({ putTags: accessDeniedPutTags() });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const snapshots: OperationReport[] = [];
 		queue.onChange(() => {
 			const report = queue.reports[0];
@@ -376,7 +375,7 @@ describe("operationQueue simple write failure", () => {
 				};
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startMetadataRewrite({
 			connectionId,

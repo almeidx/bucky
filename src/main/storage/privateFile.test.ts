@@ -18,7 +18,7 @@ rowSoftCeiling = 9000
 			const chmodMock = await mockFailingChmod();
 			const { ConfigStore } = await import("../config/configStore.js");
 
-			const loaded = await new ConfigStore(paths).load();
+			const loaded = await new ConfigStore(paths, { warn: () => undefined }).load();
 
 			expect(loaded.rowSoftCeiling).toBe(9000);
 			expect(chmodMock).toHaveBeenCalledWith(paths.configFile, 0o600);

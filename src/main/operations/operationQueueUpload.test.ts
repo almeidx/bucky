@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId, OperationReport, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { OperationQueue } from "./operationQueue.js";
-import { drainReadable, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+import type { OperationQueue } from "./operationQueue.js";
+import { drainReadable, makeAdapter, makeQueue, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 type PutObjectInput = Parameters<S3Adapter["putObject"]>[0];
 
@@ -113,7 +113,7 @@ describe("operationQueue upload operation", () => {
 		await writeFile(join(directoryPath, "assets", "app.css"), "body{}");
 		const putObject = drainingPutObject();
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId: " conn ",
@@ -172,7 +172,7 @@ describe("operationQueue upload operation", () => {
 			}),
 			putObject: drainingPutObject(),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const expected = "Upload running: 2 queued, 1 complete, 3 B / 5 B uploaded.";
 
 		const report = await queue.startUpload({
@@ -199,7 +199,7 @@ describe("operationQueue upload operation", () => {
 		await symlink(join(directoryPath, "index.html"), join(directoryPath, "linked.html"));
 		const putObject = drainingPutObject();
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -224,7 +224,7 @@ describe("operationQueue upload operation", () => {
 		const directoryPath = join(root, "empty");
 		await mkdir(directoryPath);
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -253,7 +253,7 @@ describe("operationQueue upload operation", () => {
 		await writeFile(filePath, "linked");
 		await symlink(filePath, symlinkPath);
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -276,7 +276,7 @@ describe("operationQueue upload operation", () => {
 
 	it("rejects malformed upload requests before reports or provider calls", async () => {
 		const adapter = makeAdapter();
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		await expect(queue.startUpload(undefined)).rejects.toThrow("Upload input must be an object");
 
@@ -358,7 +358,7 @@ describe("operationQueue upload remote conflict policies", () => {
 			putObject,
 			...(row.headObject ? { headObject: row.headObject() } : {}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -413,7 +413,7 @@ describe("operationQueue upload stream failures", () => {
 			}),
 			putObject,
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await queue.startUpload({
 			connectionId,
 			bucket: "bucket",
@@ -483,7 +483,7 @@ describe("operationQueue upload stream failures", () => {
 			};
 		});
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		const report = await queue.startUpload({
 			connectionId,
 			bucket: "bucket",
@@ -546,7 +546,7 @@ describe("operationQueue upload cancellation", () => {
 				});
 			});
 			const adapter = makeAdapter({ putObject });
-			const queue = new OperationQueue(adapter, makeLogger());
+			const queue = makeQueue(adapter);
 
 			const report = await queue.startUpload({
 				connectionId,
@@ -596,7 +596,7 @@ describe("operationQueue upload cancellation", () => {
 		await writeFile(queuedPath, "queued");
 		const putObject = vi.fn<S3Adapter["putObject"]>(blockers.hold);
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -670,7 +670,7 @@ describe("operationQueue upload cancellation", () => {
 		const adapter = makeAdapter({
 			putObject: forbiddenPutObject("upload should not start after discovery cancellation"),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const report = await queue.startUpload({
 			connectionId,
@@ -701,7 +701,7 @@ describe("operationQueue upload cancellation", () => {
 		const adapter = makeAdapter({
 			putObject: forbiddenPutObject("upload should not start after immediate cancellation"),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelWhen(queue, (report) => report.summary.startsWith("Upload running:"));
 
 		const report = await queue.startUpload({
@@ -735,7 +735,7 @@ describe("operationQueue upload cancellation", () => {
 		const adapter = makeAdapter({
 			putObject: forbiddenPutObject("upload should not start after queue-time cancellation"),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelWhen(queue, () => queue.transfers.length > 0);
 
 		const report = await queue.startUpload({
@@ -782,7 +782,7 @@ describe("operationQueue upload cancellation", () => {
 		const adapter = makeAdapter({
 			putObject: forbiddenPutObject("upload should not start after nested walk cancellation"),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 		cancelWhen(queue, () => queue.transfers.length > 0);
 
 		const report = await queue.startUpload({
@@ -828,7 +828,7 @@ describe("operationQueue upload retry", () => {
 			}
 		});
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const failedReport = await queue.startUpload({
 			connectionId,
@@ -866,7 +866,7 @@ describe("operationQueue upload retry", () => {
 				throw new Error("provider denied");
 			}
 		});
-		const queue = new OperationQueue(makeAdapter({ putObject }), makeLogger());
+		const queue = makeQueue(makeAdapter({ putObject }));
 		const failedReport = await queue.startUpload({
 			connectionId,
 			bucket: "bucket",
@@ -930,7 +930,7 @@ describe("operationQueue upload retry", () => {
 			}
 			uploaded.push(Buffer.concat(chunks).toString());
 		});
-		const queue = new OperationQueue(makeAdapter({ putObject }), makeLogger());
+		const queue = makeQueue(makeAdapter({ putObject }));
 
 		const failedReport = await queue.startUpload({
 			connectionId,
@@ -973,7 +973,7 @@ describe("operationQueue upload retry", () => {
 			}
 		});
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const failedReport = await queue.startUpload({
 			connectionId,
@@ -1019,7 +1019,7 @@ describe("operationQueue upload retry", () => {
 				throw new Error("temporary upload failure");
 			}),
 		});
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const failedReport = await queue.startUpload({
 			connectionId,
@@ -1069,7 +1069,7 @@ describe("operationQueue upload retry", () => {
 			throw new Error("retry upload should not start after queued cancellation");
 		});
 		const adapter = makeAdapter({ putObject });
-		const queue = new OperationQueue(adapter, makeLogger());
+		const queue = makeQueue(adapter);
 
 		const failedReport = await queue.startUpload({
 			connectionId,

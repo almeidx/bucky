@@ -1,15 +1,17 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import { estimateLoadAll } from "../../../../shared/modelPlans.js";
-import type { ObjectRow } from "../../../../shared/types.js";
+import type { ObjectRow, SortColumn, SortDirection } from "../../../../shared/types.js";
 import { updateViewState } from "../../components/browser/view-state/viewState.js";
 import { isRowSoftCeilingReached, openRowSoftCeilingDialog } from "../../components/dialogs/rowSoftCeiling.js";
 import { type DialogSource, dialogSourceFromTab, isActiveDialogSource } from "../../state/dialogSources.js";
+import type { DialogState } from "../../state/dialogState.js";
 import { getDialogState, setDialog } from "../../state/dialogStore.js";
 import { getFilterDraftValue } from "../../state/filterDraftStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../../state/objectPageStore.js";
 import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { updateVisibleBucketStatus } from "../buckets/bucketList.js";
 import { buckyApi } from "../buckyApi.js";
+import { cancelListPrefixRequest, rowSoftCeilingReachedStatus } from "../prefixes/prefixListing.js";
 import {
 	beginLoadAllRequest,
 	cancelLoadAllRequest,
@@ -20,8 +22,10 @@ import {
 	setLoadAllPageRequest,
 } from "../request-guards/requestGuards.js";
 import { mergeRows } from "../state/appCollectionState.js";
-import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
-import type { LoadAllReason, LoadAllSort } from "./loadAllTypes.js";
+import { normalizedProviderError } from "../state/appErrorState.js";
+
+export type LoadAllReason = Extract<DialogState, { kind: "load-all" }>["reason"];
+type LoadAllSort = { column: SortColumn; direction: SortDirection };
 
 interface LoadAllPageSnapshot {
 	continuationToken: string | undefined;
@@ -34,8 +38,9 @@ interface LoadAllProgress extends LoadAllPageSnapshot {
 }
 
 export const STALE_LOAD_ALL_STATUS = "Load all context changed. Open the load-all action again to continue.";
+const LOADING_ALL_ROWS_STATUS_PREFIX = "Loading all rows";
+const CANCELING_LOAD_ALL_STATUS = "Canceling load all.";
 
-/** Asks to load every remaining row of the active prefix; `sort` is the sort to complete once they are loaded. */
 export function requestLoadAll(reason: LoadAllReason = "manual", sort?: LoadAllSort): void {
 	const activeTab = getRendererActiveTab();
 	const page = getObjectPage();
@@ -76,22 +81,11 @@ export function cancelLoadAllRows(): void {
 		return;
 	}
 	if (cancelState.requestId) {
-		void cancelListPrefixRequest(cancelState.requestId);
+		void cancelListPrefixRequest(cancelState.requestId, "Cancel load all");
 	}
 	setObjectPage(cancelingLoadAllObjectPage);
 }
 
-async function cancelListPrefixRequest(requestId: string): Promise<void> {
-	try {
-		await buckyApi().cancelListPrefixRequest(requestId);
-	} catch (error) {
-		setObjectPage((current) =>
-			loadAllCancelFailureObjectPage(current, "Cancel load all", userActionErrorMessage(error)),
-		);
-	}
-}
-
-/** Pages through the rest of `source`'s prefix. Resolves to whether every row is now loaded. */
 async function loadRemainingRows(source: DialogSource): Promise<boolean> {
 	const page = getObjectPage();
 	let progress: LoadAllProgress = {
@@ -193,7 +187,7 @@ export function loadingLoadAllObjectPage(current: ObjectPageState): ObjectPageSt
 		continuationMessage: undefined,
 		continuationStatus: undefined,
 		loading: true,
-		status: "Loading all rows.",
+		status: `${LOADING_ALL_ROWS_STATUS_PREFIX}.`,
 	};
 }
 
@@ -208,7 +202,9 @@ export function loadAllProgressObjectPage({
 		continuationToken,
 		isTruncated,
 		loading: Boolean(continuationToken),
-		status: continuationToken ? `Loading all rows (${formatCount(rows.length)} loaded).` : statusMessage,
+		status: continuationToken
+			? `${LOADING_ALL_ROWS_STATUS_PREFIX} (${formatCount(rows.length)} loaded).`
+			: statusMessage,
 		fullyLoaded: !isTruncated,
 	};
 }
@@ -254,21 +250,17 @@ export function loadAllSoftCeilingObjectPage({
 		continuationToken,
 		isTruncated,
 		loading: false,
-		status: `Loaded ${formatCount(rows.length)} rows; row soft ceiling reached.`,
+		status: rowSoftCeilingReachedStatus(rows.length),
 		fullyLoaded: !isTruncated,
 	};
 }
 
 export function cancelingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
-	return { ...current, status: "Canceling load all." };
+	return { ...current, status: CANCELING_LOAD_ALL_STATUS };
 }
 
-export function loadAllCancelFailureObjectPage(
-	current: ObjectPageState,
-	label: string,
-	message: string,
-): ObjectPageState {
-	return { ...current, status: `${label} failed: ${message}` };
+export function isLoadAllProgressStatus(status: string): boolean {
+	return status === CANCELING_LOAD_ALL_STATUS || status.startsWith(LOADING_ALL_ROWS_STATUS_PREFIX);
 }
 
 export function staleLoadAllObjectPage(current: ObjectPageState): ObjectPageState {

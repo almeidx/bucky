@@ -6,12 +6,8 @@ import { Readable } from "node:stream";
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import {
-	makeContext,
-	makeRuntime,
-	makePartialRegistry,
-	makeTransfer,
-} from "./operationQueueDownloadRunnerTestHarness.js";
+import { makeContext, makeRuntime, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
+import { makePartialRegistry } from "./operationQueueTestUtils.js";
 
 describe("operationQueueDownloadRunner", () => {
 	it("downloads through a part file and completes the transfer", async () => {
