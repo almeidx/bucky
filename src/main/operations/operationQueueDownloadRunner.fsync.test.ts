@@ -1,6 +1,6 @@
 import type { FileHandle } from "node:fs/promises";
 import { type Mock, describe, expect, it, vi } from "vitest";
-import { fsyncDirectory } from "./operationQueueDownloadTransferFile.js";
+import { fsyncDirectory } from "./operationQueueDownloadRunner.js";
 
 const openMock = vi.hoisted(() => vi.fn<(path: string) => Promise<FileHandle>>());
 

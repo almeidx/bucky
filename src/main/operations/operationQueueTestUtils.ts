@@ -4,6 +4,7 @@ import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { OperationQueue } from "./operationQueue.js";
+import { isTerminalOperationStatus } from "./operationQueueRuntime.js";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 5000;
 
@@ -14,7 +15,7 @@ interface WaitOptions {
 
 function hasTerminalReport(queue: OperationQueue, id: string): boolean {
 	const report = queue.reports.find((item) => item.id === id);
-	return Boolean(report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status));
+	return report !== undefined && isTerminalOperationStatus(report.status);
 }
 
 export async function waitForReport(queue: OperationQueue, id: string, options: WaitOptions = {}): Promise<void> {
@@ -58,9 +59,7 @@ export async function waitForCondition(fn: () => boolean, options: WaitOptions =
 export const connectionId = "conn" as ConnectionId;
 
 export async function drainReadable(readable: Readable): Promise<void> {
-	for await (const _chunk of readable) {
-		// drain stream
-	}
+	for await (const _chunk of readable);
 }
 
 /* oxlint-disable vitest/require-mock-type-parameters */

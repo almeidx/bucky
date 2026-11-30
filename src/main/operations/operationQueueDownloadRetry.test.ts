@@ -8,15 +8,8 @@ import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { TransferId } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
-import {
-	connectionId,
-	failingReadable,
-	hangingReadable,
-	makeAdapter,
-	makeLogger,
-	waitForCondition,
-	waitForReport,
-} from "./operationQueueDownloadTestHarness.js";
+import { failingReadable, hangingReadable } from "./operationQueueDownloadTestHarness.js";
+import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 type SendMock = ReturnType<typeof vi.fn>;
 

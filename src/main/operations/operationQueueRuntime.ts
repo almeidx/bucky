@@ -1,156 +1,324 @@
-import { TERMINAL_TRANSFER_LIMIT, TERMINAL_REPORT_LIMIT } from "../../shared/constants.js";
-import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
-import { type Logger, warnBestEffort, type WarningLogger } from "../logging/logger.js";
+import { REPORT_DETAIL_PREVIEW_LIMIT, TERMINAL_REPORT_LIMIT, TERMINAL_TRANSFER_LIMIT } from "../../shared/constants.js";
+import { createId, nowIso } from "../../shared/modelDefaults.js";
+import type {
+	ConnectionId,
+	OperationDetail,
+	OperationId,
+	OperationReport,
+	OperationStatus,
+	TransferId,
+	TransferItem,
+} from "../../shared/types.js";
+import { normalizeError } from "../errors/errors.js";
+import { type Logger, warnBestEffort } from "../logging/logger.js";
 import { OperationReportArchive } from "../reports/operationReportArchive.js";
+import { ConnectionOperationLimiter } from "../s3/connectionOperationLimiter.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { ConnectionOperationLimiter } from "./connectionOperationLimiter.js";
-import { cleanupIncompleteDownloadPartFiles } from "./operationQueueCleanup.js";
-import type { DownloadPartialRegistry, DownloadTransferContext } from "./operationQueueDownloadRunner.js";
-import { OperationQueueHistory } from "./operationQueueHistory.js";
-import { createRetryHost, type OperationQueueHostContext } from "./operationQueueHosts.js";
-import { isTerminalOperationStatus } from "./operationQueueReportState.js";
-import { retryOperation as retryOperationReport, retryTransfer as retryTransferItem } from "./operationQueueRetry.js";
-import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
+import { cleanupTransferPartFile, type DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
+import { DownloadTargetReservations } from "./operationQueueDownloadTargets.js";
 import {
-	createOperationQueueRuntimeHostContext,
-	type OperationQueueRetryStarters,
-} from "./operationQueueRuntimeHostContext.js";
-import {
-	cancelRuntimeOperation,
-	cancelRuntimeTransfer,
-	cleanupRuntimeIncompletePartFiles,
-	type OperationQueueRuntimeLifecycleState,
-	shutdownRuntimeOperations,
-} from "./operationQueueRuntimeLifecycle.js";
-import { OperationQueueRuntimeRecords } from "./operationQueueRuntimeRecords.js";
-import type { UploadRetryContext } from "./operationQueueUploadOperation.js";
+	type DownloadTransferContext,
+	OperationQueueHistory,
+	type OperationRetryContext,
+	type UploadRetryContext,
+} from "./operationQueueHistory.js";
+
+export type OperationQueueChange = "progress" | "change" | "terminal";
+
+interface ByteProgress {
+	done: number;
+	total?: number;
+}
+
+interface TransferProgress {
+	done: number;
+	total: number;
+	unknown: number;
+	active: Map<TransferItem, ByteProgress>;
+}
 
 interface OperationQueueRuntimeOptions {
 	adapter: S3Adapter;
 	logger: Logger;
 	partialRegistry?: DownloadPartialRegistry;
-	retryStarters: OperationQueueRetryStarters;
 	reportArchive?: OperationReportArchive;
 	historyDirectory?: string;
 }
 
+export function isTerminalOperationStatus(status: OperationStatus): boolean {
+	return status === "succeeded" || status === "failed" || status === "canceled" || status === "skipped";
+}
+
+export function completeSkippedTransfer(transfer: TransferItem, message: string): void {
+	transfer.status = "skipped";
+	transfer.message = message;
+	transfer.completedAt = nowIso();
+}
+
+export function completeCanceledTransfer(transfer: TransferItem, message = "Canceled."): void {
+	transfer.status = "canceled";
+	transfer.message = message;
+	transfer.completedAt = nowIso();
+}
+
+export function markTransferCanceled(transfer: TransferItem, message: string): void {
+	if (!isTerminalOperationStatus(transfer.status)) {
+		completeCanceledTransfer(transfer, message);
+	}
+}
+
+/**
+ * The live state of one queue: reports, transfers, their abort controllers and retry contexts,
+ * and the bounded history kept once work is terminal. Operation runners report into it.
+ */
 export class OperationQueueRuntime {
 	readonly transfers: TransferItem[] = [];
 	readonly reports: OperationReport[] = [];
+	readonly downloadContexts = new Map<TransferId, DownloadTransferContext>();
+	readonly uploadContexts = new Map<TransferId, UploadRetryContext>();
+	readonly operationContexts = new Map<OperationId, OperationRetryContext>();
+	readonly downloadTargets = new DownloadTargetReservations();
+	readonly history: OperationQueueHistory;
+	readonly adapter: S3Adapter;
+	readonly partialRegistry?: DownloadPartialRegistry;
 
+	private readonly logger: Logger;
+	private readonly archive: OperationReportArchive;
 	private readonly limiter = new ConnectionOperationLimiter();
+	private readonly listeners = new Set<(change?: OperationQueueChange) => void>();
 	private readonly operationControllers = new Map<OperationId, AbortController>();
 	private readonly abortControllers = new Map<TransferId, AbortController>();
-	private readonly downloadContexts = new Map<TransferId, DownloadTransferContext>();
-	private readonly uploadContexts = new Map<TransferId, UploadRetryContext>();
-	private readonly operationContexts = new Map<OperationId, OperationRetryContext>();
-	private readonly listeners: OperationQueueRuntimeListeners;
-	private readonly lifecycle: OperationQueueRuntimeLifecycleState;
-	private readonly records: OperationQueueRuntimeRecords;
-	private readonly archive: OperationReportArchive;
-	private readonly history: OperationQueueHistory;
+	private readonly detailCounts = new Map<OperationId, { failed: number; skipped: number }>();
+	private readonly progress = new Map<OperationId, Map<TransferItem["kind"], TransferProgress>>();
+	private readonly tracked = new Map<TransferId, OperationId>();
 	private retentionError?: Error;
 
-	constructor(private readonly options: OperationQueueRuntimeOptions) {
+	constructor(options: OperationQueueRuntimeOptions) {
+		this.adapter = options.adapter;
+		this.logger = options.logger;
+		this.partialRegistry = options.partialRegistry;
 		this.archive = options.reportArchive ?? new OperationReportArchive();
 		this.history = new OperationQueueHistory(options.historyDirectory);
-		this.listeners = new OperationQueueRuntimeListeners(options.logger);
-		this.lifecycle = {
-			transfers: this.transfers,
-			downloadContexts: this.downloadContexts,
-			reports: this.reports,
-			operationControllers: this.operationControllers,
-			abortControllers: this.abortControllers,
-			partialRegistry: options.partialRegistry,
-			logger: options.logger,
-			emit: (change) => this.emit(change),
+	}
+
+	onChange(listener: (change?: OperationQueueChange) => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	}
+
+	emit(change: OperationQueueChange = "change"): void {
+		if (change !== "progress") this.retainHistory();
+		for (const listener of this.listeners) {
+			try {
+				listener(change);
+			} catch (error) {
+				warnBestEffort(this.logger, "Operation queue listener failed", error);
+			}
+		}
+	}
+
+	runLimited<T>(connectionId: ConnectionId, fn: () => Promise<T>): Promise<T> {
+		return this.limiter.run(connectionId, fn);
+	}
+
+	createReport(kind: OperationReport["kind"], summary: string): OperationReport {
+		if (this.retentionError) throw this.retentionError;
+		const report: OperationReport = {
+			id: createId<"OperationId">("op"),
+			kind,
+			status: "queued",
+			createdAt: nowIso(),
+			updatedAt: nowIso(),
+			summary,
+			itemCount: 0,
+			succeeded: 0,
+			failed: 0,
+			canceled: 0,
+			details: [],
 		};
-		this.records = new OperationQueueRuntimeRecords({
-			transfers: this.transfers,
-			reports: this.reports,
-			operationControllers: this.operationControllers,
-			operationContexts: this.operationContexts,
-			archive: this.archive,
-			beforeCreateReport: () => {
-				if (this.retentionError) throw this.retentionError;
-			},
-			rememberFailedDetail: (id, detail) => this.history.rememberFailedDetail(id, detail),
-			logger: options.logger,
-			emit: (change) => this.emit(change),
+		this.operationControllers.set(report.id, new AbortController());
+		this.reports.unshift(report);
+		this.emit();
+		return report;
+	}
+
+	operationSignal(report: OperationReport): AbortSignal {
+		return this.operationControllers.get(report.id)!.signal;
+	}
+
+	markReportRunning(report: OperationReport): void {
+		if (report.status !== "queued") return;
+		report.status = "running";
+		report.updatedAt = nowIso();
+		this.emit();
+	}
+
+	updateReportSummary(report: OperationReport, summary: string): void {
+		if (isTerminalOperationStatus(report.status)) return;
+		report.summary = summary;
+		report.updatedAt = nowIso();
+		this.emit("progress");
+	}
+
+	addReportDetail(report: OperationReport, detail: OperationDetail): void {
+		if (detail.status === "failed") this.history.rememberFailedDetail(report.id, detail);
+		// Append before changing the preview: an archive failure must never silently lose a result.
+		this.archive.append(report.id, detail);
+		let counts = this.detailCounts.get(report.id);
+		if (!counts) this.detailCounts.set(report.id, (counts = { failed: 0, skipped: 0 }));
+		if (detail.status === "failed") counts.failed += 1;
+		if (detail.status === "skipped") counts.skipped += 1;
+		report.details.push(detail);
+		report.itemCount += 1;
+		if (detail.status === "succeeded") report.succeeded += 1;
+		if (detail.status === "failed") report.failed += 1;
+		if (detail.status === "canceled") report.canceled += 1;
+		this.updateRetryable(report);
+		report.updatedAt = nowIso();
+		if (report.details.length > REPORT_DETAIL_PREVIEW_LIMIT) {
+			report.details.length = REPORT_DETAIL_PREVIEW_LIMIT;
+			report.detailsArchived = true;
+		}
+		this.emit();
+	}
+
+	/** Records a settled transfer as a result; anything not succeeded, skipped or canceled counts as failed. */
+	addTransferDetail(report: OperationReport, transfer: TransferItem): void {
+		this.addReportDetail(report, {
+			key: transfer.key,
+			status:
+				transfer.status === "succeeded" || transfer.status === "skipped" || transfer.status === "canceled"
+					? transfer.status
+					: "failed",
+			message: transfer.message,
+			error: transfer.error,
 		});
 	}
 
-	onChange(listener: OperationQueueChangeListener): () => void {
-		return this.listeners.onChange(listener);
+	finishReport(report: OperationReport, options: { canceled?: boolean } = {}): void {
+		const skipped = this.detailCounts.get(report.id)?.skipped ?? 0;
+		report.status =
+			report.failed > 0
+				? "failed"
+				: report.canceled > 0 || options.canceled
+					? "canceled"
+					: report.succeeded === 0 && skipped > 0
+						? "skipped"
+						: "succeeded";
+		const verb = options.canceled ? "canceled" : "finished";
+		report.summary = `${report.kind} ${verb}: ${report.succeeded} succeeded, ${report.failed} failed, ${report.canceled} canceled, ${skipped} skipped.`;
+		this.settleReport(report);
 	}
 
-	hostContext(): OperationQueueHostContext {
-		return createOperationQueueRuntimeHostContext({
-			adapter: this.options.adapter,
-			abortControllers: this.abortControllers,
-			downloadContexts: this.downloadContexts,
-			emit: (change) => this.emit(change),
-			limiter: this.limiter,
-			operationContexts: this.operationContexts,
-			partialRegistry: this.options.partialRegistry,
-			records: this.records,
-			reports: this.reports,
-			retryStarters: this.options.retryStarters,
-			transfers: this.transfers,
-			uploadContexts: this.uploadContexts,
-			trackTransfer: (id) => {
-				const transfer = this.transfers.find((item) => item.id === id);
-				if (transfer) this.records.trackTransfer(transfer);
-			},
-			settleTransfer: (id) => {
-				const transfer = this.transfers.find((item) => item.id === id);
-				if (transfer) this.records.updateTransferProgress(transfer);
-				this.retainHistory();
-			},
-			uploadRetryContext: (id, input) => {
-				let failedCount = 0;
-				const history = this.history;
-				return {
-					kind: "upload",
-					input,
-					attemptedItems: [],
-					rememberFailedItem: (item) => {
-						history.rememberUpload(id, item);
-						failedCount += 1;
-					},
-					failedItems: async function* () {
-						let count = 0;
-						if (failedCount === 0) return;
-						for await (const item of history.uploads(id)) {
-							count += 1;
-							yield item;
-						}
-						if (count !== failedCount) throw new Error("The upload retry history is incomplete.");
-					},
-				};
-			},
-			failedReportDetails: (id) => this.history.failedDetails(id),
-		});
+	failReport(report: OperationReport, error: unknown, options: { countFailure?: boolean } = {}): void {
+		const normalized = normalizeError(error, report.kind);
+		report.status = "failed";
+		if (options.countFailure ?? true) {
+			report.failed += 1;
+		}
+		report.summary = normalized.message;
+		warnBestEffort(this.logger, `Operation failed: ${report.kind}`, normalized);
+		this.settleReport(report);
+	}
+
+	createTransfer(
+		operationId: OperationId,
+		kind: TransferItem["kind"],
+		connectionId: ConnectionId,
+		bucket: string,
+		key: string,
+	): TransferItem {
+		const transfer: TransferItem = {
+			id: createId<"TransferId">("transfer"),
+			operationId,
+			kind,
+			status: "queued",
+			connectionId,
+			bucket,
+			key,
+			bytesDone: 0,
+			attempts: 0,
+			message: "Queued.",
+		};
+		this.transfers.unshift(transfer);
+		this.trackTransfer(transfer);
+		this.emit();
+		return transfer;
+	}
+
+	/** A transfer with a registered controller is running: it is cancelable and exempt from retention. */
+	setAbortController(id: TransferId, controller: AbortController): void {
+		this.abortControllers.set(id, controller);
+		const transfer = this.transfers.find((item) => item.id === id);
+		if (transfer) this.trackTransfer(transfer);
+	}
+
+	deleteAbortController(id: TransferId): void {
+		this.abortControllers.delete(id);
+		const transfer = this.transfers.find((item) => item.id === id);
+		if (transfer) this.updateTransferProgress(transfer);
+		this.retainHistory();
+	}
+
+	transferByteProgress(operationId: OperationId, kind: TransferItem["kind"]): ByteProgress {
+		const progress = this.progress.get(operationId)?.get(kind);
+		if (!progress) return { done: 0 };
+		for (const transfer of progress.active.keys()) this.updateTransferProgress(transfer);
+		return { done: progress.done, total: progress.unknown === 0 ? progress.total : undefined };
 	}
 
 	cancelTransfer(id: TransferId): void {
-		cancelRuntimeTransfer(this.lifecycle, id);
+		this.abortControllers.get(id)?.abort();
+		const item = this.transfers.find((transfer) => transfer.id === id);
+		if (item?.status === "queued") {
+			markTransferCanceled(
+				item,
+				item.kind === "upload" ? "Canceled before upload started." : "Canceled before download started.",
+			);
+			this.emit();
+		} else if (item?.status === "running") {
+			item.status = "canceling";
+			item.message = "Cancel requested.";
+			this.emit();
+		}
 	}
 
 	cancelOperation(id: OperationId): void {
-		cancelRuntimeOperation(this.lifecycle, id);
+		this.operationControllers.get(id)?.abort();
+		const report = this.reports.find((item) => item.id === id);
+		if (report && !isTerminalOperationStatus(report.status)) {
+			report.status = "canceling";
+			report.summary = "Cancel requested.";
+			report.updatedAt = nowIso();
+		}
+		for (const transfer of this.transfers.filter((item) => item.operationId === id)) {
+			this.cancelTransfer(transfer.id);
+		}
+		this.emit();
 	}
 
 	async shutdown(): Promise<void> {
-		await shutdownRuntimeOperations(this.lifecycle);
-		await this.cleanupArchivedDownloads();
+		for (const id of this.operationControllers.keys()) {
+			this.cancelOperation(id);
+		}
+		for (const controller of this.abortControllers.values()) {
+			controller.abort();
+		}
+		await this.cleanupIncompletePartFiles();
 	}
 
 	async cleanupIncompletePartFiles(): Promise<number> {
-		return (await cleanupRuntimeIncompletePartFiles(this.lifecycle)) + (await this.cleanupArchivedDownloads());
+		let removed = 0;
+		for (const transfer of this.transfers) {
+			removed += await this.cleanupPartFile(transfer, this.downloadContexts.get(transfer.id));
+		}
+		for await (const { transfer, context } of this.history.downloads()) {
+			removed += await this.cleanupPartFile(transfer, context);
+		}
+		return removed;
 	}
 
-	async *reportDetails(id: OperationId) {
+	async *reportDetails(id: OperationId): AsyncGenerator<OperationDetail> {
 		const report = this.reports.find((item) => item.id === id);
 		if (report && !report.detailsArchived) {
 			yield* report.details;
@@ -163,34 +331,74 @@ export class OperationQueueRuntime {
 		this.archive.prune(new Set([...ids, ...this.reports.map((report) => report.id)]));
 	}
 
-	private async cleanupArchivedDownloads(): Promise<number> {
-		let removed = 0;
-		for await (const { transfer, context } of this.history.downloads()) {
-			removed += await cleanupIncompleteDownloadPartFiles({
-				transfers: [transfer],
-				downloadContexts: new Map([[transfer.id, context]]),
-				partialRegistry: this.options.partialRegistry,
-				logger: this.options.logger,
-			});
+	private settleReport(report: OperationReport): void {
+		this.updateRetryable(report);
+		report.updatedAt = nowIso();
+		const index = this.reports.indexOf(report);
+		if (index > 0) {
+			this.reports.splice(index, 1);
+			this.reports.unshift(report);
 		}
-		return removed;
+		this.operationControllers.delete(report.id);
+		this.progress.delete(report.id);
+		this.emit("terminal");
 	}
 
-	async retryTransfer(id: TransferId): Promise<OperationReport> {
-		return retryTransferItem(createRetryHost(this.hostContext()), id);
+	private updateRetryable(report: OperationReport): void {
+		if (
+			report.status === "failed" &&
+			this.operationContexts.has(report.id) &&
+			(this.detailCounts.get(report.id)?.failed ?? 0) > 0
+		) {
+			report.retryable = true;
+		} else {
+			delete report.retryable;
+		}
 	}
 
-	async retryOperation(id: OperationId): Promise<OperationReport> {
-		return retryOperationReport(createRetryHost(this.hostContext()), id);
+	private trackTransfer(transfer: TransferItem): void {
+		if (this.tracked.get(transfer.id) === transfer.operationId) return;
+		this.tracked.set(transfer.id, transfer.operationId);
+		let kinds = this.progress.get(transfer.operationId);
+		if (!kinds) this.progress.set(transfer.operationId, (kinds = new Map()));
+		let progress = kinds.get(transfer.kind);
+		if (!progress) kinds.set(transfer.kind, (progress = { done: 0, total: 0, unknown: 0, active: new Map() }));
+		progress.unknown += 1;
+		progress.active.set(transfer, { done: 0 });
+		this.updateTransferProgress(transfer);
 	}
 
-	updateReportSummary(report: OperationReport, summary: string): void {
-		this.records.updateReportSummary(report, summary);
+	private updateTransferProgress(transfer: TransferItem): void {
+		const progress = this.progress.get(transfer.operationId)?.get(transfer.kind);
+		const previous = progress?.active.get(transfer);
+		if (!progress || !previous) return;
+		progress.done += transfer.bytesDone - previous.done;
+		progress.total += (transfer.bytesTotal ?? 0) - (previous.total ?? 0);
+		progress.unknown += Number(transfer.bytesTotal === undefined) - Number(previous.total === undefined);
+		progress.active.set(transfer, { done: transfer.bytesDone, total: transfer.bytesTotal });
+		if (isTerminalOperationStatus(transfer.status)) {
+			progress.active.delete(transfer);
+		}
 	}
 
-	private emit(change: OperationQueueChange = "change"): void {
-		if (change !== "progress") this.retainHistory();
-		this.listeners.emit(change);
+	private async cleanupPartFile(transfer: TransferItem, context: DownloadTransferContext | undefined): Promise<number> {
+		const ownedPart = context?.ownedPart;
+		if (
+			transfer.kind !== "download" ||
+			transfer.status === "succeeded" ||
+			transfer.status === "skipped" ||
+			!ownedPart
+		) {
+			return 0;
+		}
+		try {
+			return (await cleanupTransferPartFile(this.partialRegistry, ownedPart)) ? 1 : 0;
+		} catch (error) {
+			await this.logger
+				.warn("Failed to clean incomplete download part file", { path: ownedPart.path, error })
+				.catch(() => undefined);
+			return 0;
+		}
 	}
 
 	private retainHistory(): void {
@@ -221,13 +429,14 @@ export class OperationQueueRuntime {
 						"Could not retain download cleanup history. Free disk space and restart Bucky before starting more operations.",
 						{ cause: error },
 					);
-					warnBestEffort(this.options.logger, this.retentionError.message, error);
+					warnBestEffort(this.logger, this.retentionError.message, error);
 					for (const controller of this.operationControllers.values()) controller.abort();
 					for (const controller of this.abortControllers.values()) controller.abort();
 					return;
 				}
 			}
-			this.records.forgetTransfer(transfer);
+			this.updateTransferProgress(transfer);
+			this.tracked.delete(transfer.id);
 			this.downloadContexts.delete(transfer.id);
 			this.uploadContexts.delete(transfer.id);
 			this.transfers.splice(index, 1);
@@ -245,31 +454,8 @@ export class OperationQueueRuntime {
 				continue;
 			}
 			this.operationContexts.delete(report.id);
+			this.detailCounts.delete(report.id);
 			this.reports.splice(index, 1);
-		}
-	}
-}
-
-export type OperationQueueChange = "progress" | "change" | "terminal";
-export type OperationQueueChangeListener = (change?: OperationQueueChange) => void;
-
-export class OperationQueueRuntimeListeners {
-	private readonly listeners = new Set<OperationQueueChangeListener>();
-
-	constructor(private readonly logger: WarningLogger) {}
-
-	onChange(listener: OperationQueueChangeListener): () => void {
-		this.listeners.add(listener);
-		return () => this.listeners.delete(listener);
-	}
-
-	emit(change: OperationQueueChange = "change"): void {
-		for (const listener of this.listeners) {
-			try {
-				listener(change);
-			} catch (error) {
-				warnBestEffort(this.logger, "Operation queue listener failed", error);
-			}
 		}
 	}
 }

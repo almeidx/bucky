@@ -4,9 +4,14 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import { makeContext, makeHost, makePartialRegistry, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
+import {
+	makeContext,
+	makeRuntime,
+	makePartialRegistry,
+	makeTransfer,
+} from "./operationQueueDownloadRunnerTestHarness.js";
 
 describe("operationQueueDownloadRunner", () => {
 	it("downloads through a part file and completes the transfer", async () => {
@@ -22,11 +27,11 @@ describe("operationQueueDownloadRunner", () => {
 				throw new Error("unexpected command");
 			});
 			const partialRegistry = makePartialRegistry();
-			const host = makeHost({ send, partialRegistry });
+			const runtime = makeRuntime({ send, partialRegistry });
 			const transfer = makeTransfer("file.txt");
 			const onProgress = vi.fn();
 
-			await runDownloadTransfer(host, {
+			await runDownloadTransfer(runtime, {
 				transfer,
 				context: makeContext(root),
 				onProgress,
@@ -60,7 +65,7 @@ describe("operationQueueDownloadRunner", () => {
 				}),
 			);
 			expect(onProgress).toHaveBeenCalled();
-			expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		} finally {
 			await rm(root, { force: true, recursive: true });
 		}
@@ -79,7 +84,7 @@ describe("operationQueueDownloadRunner", () => {
 				return { Body: Readable.from(["hello"]) };
 			});
 			const transfer = makeTransfer("file.txt");
-			await runDownloadTransfer(makeHost({ send, partialRegistry: registry }), {
+			await runDownloadTransfer(makeRuntime({ send, partialRegistry: registry }), {
 				transfer,
 				context: makeContext(root),
 			});
@@ -109,10 +114,10 @@ describe("operationQueueDownloadRunner", () => {
 				}
 				throw new Error("body should not be requested");
 			});
-			const host = makeHost({ send });
+			const runtime = makeRuntime({ send });
 			const transfer = makeTransfer("file.txt");
 
-			await runDownloadTransfer(host, {
+			await runDownloadTransfer(runtime, {
 				transfer,
 				context: makeContext(root, { conflictPolicy: "skip" }),
 			});
@@ -126,8 +131,8 @@ describe("operationQueueDownloadRunner", () => {
 					bytesTotal: 5,
 				}),
 			);
-			expect(host.partialRegistry?.register).not.toHaveBeenCalled();
-			expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+			expect(runtime.partialRegistry?.register).not.toHaveBeenCalled();
+			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		} finally {
 			await rm(root, { force: true, recursive: true });
 		}
@@ -143,10 +148,10 @@ describe("operationQueueDownloadRunner", () => {
 				throw new Error("provider denied");
 			});
 			const partialRegistry = makePartialRegistry();
-			const host = makeHost({ send, partialRegistry });
+			const runtime = makeRuntime({ send, partialRegistry });
 			const transfer = makeTransfer("blocked.txt");
 
-			await runDownloadTransfer(host, {
+			await runDownloadTransfer(runtime, {
 				transfer,
 				context: makeContext(root),
 			});
@@ -169,9 +174,115 @@ describe("operationQueueDownloadRunner", () => {
 				}),
 			);
 			expect(partialRegistry.unregister).toHaveBeenCalledWith(vi.mocked(partialRegistry.register).mock.calls[0]![0]);
-			expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		} finally {
 			await rm(root, { force: true, recursive: true });
 		}
+	});
+});
+
+describe("download transfer state", () => {
+	const timestamp = "2026-07-02T10:00:00.000Z";
+	let root: string;
+
+	beforeEach(async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(timestamp));
+		root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-runner-state-")));
+	});
+
+	afterEach(async () => {
+		vi.useRealTimers();
+		await rm(root, { force: true, recursive: true });
+	});
+
+	function sendObject(onGet?: () => void) {
+		return async (command: unknown) => {
+			if (command instanceof HeadObjectCommand) return { ContentLength: 42 };
+			onGet?.();
+			return { Body: Readable.from([Buffer.alloc(42)]) };
+		};
+	}
+
+	it("starts transfers and records provider head and destination details", async () => {
+		const transfer = makeTransfer("file.txt");
+		let duringBodyRequest: object | undefined;
+		const send = sendObject(() => {
+			duringBodyRequest = { ...transfer };
+		});
+
+		await runDownloadTransfer(makeRuntime({ send }), { transfer, context: makeContext(root) });
+
+		expect(duringBodyRequest).toEqual(
+			expect.objectContaining({
+				status: "running",
+				startedAt: timestamp,
+				attempts: 1,
+				message: "Downloading.",
+				bytesTotal: 42,
+				destination: join(root, "file.txt"),
+			}),
+		);
+	});
+
+	it("marks skipped, canceled, and succeeded terminal states", async () => {
+		const skipped = makeTransfer("existing.txt");
+		const canceled = makeTransfer("existing.txt");
+		const succeeded = makeTransfer("file.txt");
+		await writeFile(join(root, "existing.txt"), "existing");
+
+		await runDownloadTransfer(makeRuntime({ send: sendObject() }), {
+			transfer: skipped,
+			context: makeContext(root, { conflictPolicy: "skip" }),
+		});
+		await runDownloadTransfer(makeRuntime({ send: sendObject() }), {
+			transfer: canceled,
+			context: makeContext(root, { conflictPolicy: "cancel" }),
+		});
+		await runDownloadTransfer(makeRuntime({ send: sendObject() }), {
+			transfer: succeeded,
+			context: makeContext(root),
+		});
+
+		expect(skipped).toEqual(
+			expect.objectContaining({
+				status: "skipped",
+				message: "Skipped existing local file.",
+				completedAt: timestamp,
+			}),
+		);
+		expect(canceled).toEqual(
+			expect.objectContaining({
+				status: "canceled",
+				message: "Canceled because the local file already exists.",
+				completedAt: timestamp,
+			}),
+		);
+		expect(succeeded).toEqual(
+			expect.objectContaining({
+				status: "succeeded",
+				message: "Download complete.",
+				completedAt: timestamp,
+			}),
+		);
+	});
+
+	it("normalizes provider errors into failed transfer state", async () => {
+		const transfer = makeTransfer("file.txt");
+		const send = async (command: unknown) => {
+			if (command instanceof HeadObjectCommand) return { ContentLength: 42 };
+			throw new Error("provider denied");
+		};
+
+		await runDownloadTransfer(makeRuntime({ send }), { transfer, context: makeContext(root) });
+
+		expect(transfer).toEqual(
+			expect.objectContaining({
+				status: "failed",
+				message: "provider denied",
+				completedAt: timestamp,
+			}),
+		);
+		expect(transfer.error).toEqual(expect.objectContaining({ message: "provider denied" }));
 	});
 });

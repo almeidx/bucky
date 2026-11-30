@@ -2,10 +2,11 @@
 import { vi } from "vitest";
 import type { OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { connectionId, drainReadable } from "./operationQueueTestUtils.js";
+import { OperationQueueRuntime } from "./operationQueueRuntime.js";
+import { connectionId, drainReadable, makeLogger } from "./operationQueueTestUtils.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
-import type { UploadTransferHost } from "./operationQueueUploadRunner.js";
-export { connectionId, drainReadable } from "./operationQueueTestUtils.js";
+
+type UploadAdapter = Pick<S3Adapter, "headObject" | "putObject">;
 
 export function makeRequest(conflictPolicy: "overwrite" | "skip" | "cancel") {
 	return {
@@ -36,17 +37,15 @@ export function makeTransfer(key: string): TransferItem {
 	};
 }
 
-export function makeHost(overrides: Partial<UploadTransferHost> = {}): UploadTransferHost {
-	return {
-		adapter: makeAdapter(),
-		setAbortController: vi.fn<UploadTransferHost["setAbortController"]>(),
-		deleteAbortController: vi.fn<UploadTransferHost["deleteAbortController"]>(),
-		emit: vi.fn<UploadTransferHost["emit"]>(),
-		...overrides,
-	};
+/** A real runtime whose transfer-controller registration can be observed. */
+export function makeRuntime(adapter: UploadAdapter = makeAdapter()): OperationQueueRuntime {
+	const runtime = new OperationQueueRuntime({ adapter: adapter as S3Adapter, logger: makeLogger() });
+	vi.spyOn(runtime, "setAbortController");
+	vi.spyOn(runtime, "deleteAbortController");
+	return runtime;
 }
 
-export function makeAdapter(overrides: Partial<UploadTransferHost["adapter"]> = {}): UploadTransferHost["adapter"] {
+export function makeAdapter(overrides: Partial<UploadAdapter> = {}): UploadAdapter {
 	return {
 		headObject: vi.fn<S3Adapter["headObject"]>(async () => {
 			throw Object.assign(new Error("not found"), { $metadata: { httpStatusCode: 404 } });

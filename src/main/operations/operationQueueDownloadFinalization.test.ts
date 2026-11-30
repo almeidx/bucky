@@ -6,7 +6,12 @@ import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { describe, expect, it, vi } from "vitest";
 import * as partialOwnership from "../storage/ownedPartialFile.js";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import { makeContext, makeHost, makePartialRegistry, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
+import {
+	makeContext,
+	makeRuntime,
+	makePartialRegistry,
+	makeTransfer,
+} from "./operationQueueDownloadRunnerTestHarness.js";
 
 describe("download finalization", () => {
 	it("honors cancellation during the final staging ownership check", async () => {
@@ -25,7 +30,7 @@ describe("download finalization", () => {
 			const finalPath = join(root, "file.txt");
 			await writeFile(finalPath, "existing local file");
 			const registry = makePartialRegistry();
-			const host = makeHost({
+			const runtime = makeRuntime({
 				send: async (command: unknown) => {
 					if (command instanceof HeadObjectCommand) return { ContentLength: 5 };
 					if (command instanceof GetObjectCommand) return { Body: Readable.from(["hello"]) };
@@ -34,9 +39,9 @@ describe("download finalization", () => {
 				partialRegistry: registry,
 			});
 			const transfer = makeTransfer("file.txt");
-			running = runDownloadTransfer(host, { transfer, context: makeContext(root) });
+			running = runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 			await ownershipChecked.promise;
-			vi.mocked(host.setAbortController).mock.calls[0]![1].abort();
+			vi.mocked(runtime.setAbortController).mock.calls[0]![1].abort();
 			finishOwnershipCheck.resolve();
 			await running;
 

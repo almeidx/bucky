@@ -9,16 +9,8 @@ import type { OperationId, OperationReport, TransferId } from "../../shared/type
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
-import {
-	connectionId,
-	failingReadable,
-	hangingReadable,
-	makeAdapter,
-	makeLogger,
-	makePartialRegistry,
-	waitForCondition,
-	waitForReport,
-} from "./operationQueueDownloadTestHarness.js";
+import { failingReadable, hangingReadable, makePartialRegistry } from "./operationQueueDownloadTestHarness.js";
+import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 type Deferred = PromiseWithResolvers<void>;
 

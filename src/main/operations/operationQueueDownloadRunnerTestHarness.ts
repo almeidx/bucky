@@ -1,14 +1,11 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { vi } from "vitest";
-import type { ConnectionId, DownloadRequest, OperationId, TransferId, TransferItem } from "../../shared/types.js";
+import type { DownloadRequest, OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import type {
-	DownloadPartialRegistry,
-	DownloadTransferContext,
-	DownloadTransferHost,
-} from "./operationQueueDownloadRunner.js";
-
-const connectionId = "conn" as ConnectionId;
+import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
+import type { DownloadTransferContext } from "./operationQueueHistory.js";
+import { OperationQueueRuntime } from "./operationQueueRuntime.js";
+import { connectionId, makeLogger } from "./operationQueueTestUtils.js";
 
 export function makeContext(
 	destinationRoot: string,
@@ -45,20 +42,22 @@ export function makeTransfer(key: string): TransferItem {
 	};
 }
 
-export function makeHost(input: {
+/** A real runtime whose transfer-controller registration can be observed. */
+export function makeRuntime(input: {
 	send: (command: unknown, options?: unknown) => Promise<unknown>;
 	partialRegistry?: DownloadPartialRegistry;
-}): DownloadTransferHost {
+}): OperationQueueRuntime {
 	const client = { send: input.send } as Awaited<ReturnType<S3Adapter["bundle"]>>["client"];
-	return {
+	const runtime = new OperationQueueRuntime({
 		adapter: {
 			bundle: vi.fn(async () => ({ client }) as Awaited<ReturnType<S3Adapter["bundle"]>>),
-		},
+		} as unknown as S3Adapter,
+		logger: makeLogger(),
 		partialRegistry: input.partialRegistry ?? makePartialRegistry(),
-		setAbortController: vi.fn<DownloadTransferHost["setAbortController"]>(),
-		deleteAbortController: vi.fn<DownloadTransferHost["deleteAbortController"]>(),
-		emit: vi.fn<DownloadTransferHost["emit"]>(),
-	};
+	});
+	vi.spyOn(runtime, "setAbortController");
+	vi.spyOn(runtime, "deleteAbortController");
+	return runtime;
 }
 
 export function makePartialRegistry(): DownloadPartialRegistry {

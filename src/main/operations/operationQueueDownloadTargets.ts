@@ -5,12 +5,12 @@ import type { DownloadRequest } from "../../shared/types.js";
 import { isMissingFileError, lstatIfExists } from "../storage/fsErrors.js";
 import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 
-export type DownloadTargetResolution =
+type DownloadTargetResolution =
 	| { status: "download"; path: string }
 	| { status: "skip"; message: string }
 	| { status: "cancel"; message: string };
 
-export type DownloadTargetReservation =
+type DownloadTargetReservation =
 	| { status: "download"; path: string; release: () => void }
 	| Exclude<DownloadTargetResolution, { status: "download" }>;
 
@@ -24,75 +24,59 @@ interface DownloadTargetInput {
 	directoryGuard?: DownloadDirectoryGuard;
 }
 
-// All queue hosts in this process share target ownership, including while no
-// final file exists yet. Never keep the resolution lock while waiting for an owner.
-const reservations = new Map<string, Promise<void>>();
-let pendingResolution = Promise.resolve();
+/**
+ * Local paths claimed by one queue's running downloads, including while no final file exists yet.
+ * Never keep the resolution lock while waiting for an owner.
+ */
+export class DownloadTargetReservations {
+	private readonly reservations = new Map<string, Promise<void>>();
+	private pendingResolution = Promise.resolve();
 
-export async function reserveDownloadTarget(
-	input: DownloadTargetInput & { signal: AbortSignal },
-): Promise<DownloadTargetReservation> {
-	while (true) {
-		input.signal.throwIfAborted();
-		const previousResolution = pendingResolution;
-		const resolutionDone = Promise.withResolvers<void>();
-		pendingResolution = resolutionDone.promise;
-		let owner: Promise<void> | undefined;
-		try {
-			await previousResolution;
+	async reserve(input: DownloadTargetInput & { signal: AbortSignal }): Promise<DownloadTargetReservation> {
+		while (true) {
 			input.signal.throwIfAborted();
-			const target = await resolveTarget(input, async (path) => reservations.has(await canonicalReservationPath(path)));
-			input.signal.throwIfAborted();
-			if (target.status !== "download") {
-				return target;
+			const previousResolution = this.pendingResolution;
+			const resolutionDone = Promise.withResolvers<void>();
+			this.pendingResolution = resolutionDone.promise;
+			let owner: Promise<void> | undefined;
+			try {
+				await previousResolution;
+				input.signal.throwIfAborted();
+				const target = await resolveTarget(input, async (path) =>
+					this.reservations.has(await canonicalReservationPath(path)),
+				);
+				input.signal.throwIfAborted();
+				if (target.status !== "download") {
+					return target;
+				}
+				const reservationPath = await canonicalReservationPath(target.path);
+				input.signal.throwIfAborted();
+				owner = this.reservations.get(reservationPath);
+				if (!owner) {
+					const released = Promise.withResolvers<void>();
+					this.reservations.set(reservationPath, released.promise);
+					let active = true;
+					return {
+						...target,
+						release: () => {
+							if (!active) return;
+							active = false;
+							this.reservations.delete(reservationPath);
+							released.resolve();
+						},
+					};
+				}
+			} finally {
+				resolutionDone.resolve();
 			}
-			const reservationPath = await canonicalReservationPath(target.path);
-			input.signal.throwIfAborted();
-			owner = reservations.get(reservationPath);
-			if (!owner) {
-				const released = Promise.withResolvers<void>();
-				reservations.set(reservationPath, released.promise);
-				let active = true;
-				return {
-					...target,
-					release: () => {
-						if (!active) return;
-						active = false;
-						reservations.delete(reservationPath);
-						released.resolve();
-					},
-				};
-			}
-		} finally {
-			resolutionDone.resolve();
+			await waitForOwner(owner, input.signal);
 		}
-		await waitForOwner(owner, input.signal);
 	}
-}
-
-export async function resolveDownloadTarget(
-	destinationRoot: string,
-	key: string,
-	stripPrefix: string,
-	policy: DownloadRequest["conflictPolicy"],
-	destinationKind: NonNullable<DownloadRequest["destinationKind"]>,
-	preferredPath?: string,
-	directoryGuard?: DownloadDirectoryGuard,
-): Promise<DownloadTargetResolution> {
-	return resolveTarget({
-		destinationRoot,
-		key,
-		stripPrefix,
-		policy,
-		destinationKind,
-		preferredPath,
-		directoryGuard,
-	});
 }
 
 async function resolveTarget(
 	{ destinationRoot, key, stripPrefix, policy, destinationKind, preferredPath, directoryGuard }: DownloadTargetInput,
-	isReserved: (path: string) => Promise<boolean> = async () => false,
+	isReserved: (path: string) => Promise<boolean>,
 ): Promise<DownloadTargetResolution> {
 	const parts = localRelativePathForKey(key, stripPrefix);
 	const guard =

@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, realpath, readdir, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reserveDownloadTarget, resolveDownloadTarget } from "./operationQueueDownloadTargets.js";
+import { DownloadTargetReservations } from "./operationQueueDownloadTargets.js";
+import { resolveDownloadTarget } from "./operationQueueDownloadTestHarness.js";
 
 describe("operationQueueDownloadTargets", () => {
 	it("projects object keys into local paths while stripping the requested prefix", async () => {
@@ -106,14 +107,17 @@ describe("operationQueueDownloadTargets", () => {
 });
 
 describe("download target reservations", () => {
+	type ReserveInput = Parameters<DownloadTargetReservations["reserve"]>[0];
 	let root: string;
 	let controller: AbortController;
 	let releases: Array<() => void>;
+	let reservations: DownloadTargetReservations;
 
 	beforeEach(async () => {
 		root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-reservation-")));
 		controller = new AbortController();
 		releases = [];
+		reservations = new DownloadTargetReservations();
 	});
 
 	afterEach(async () => {
@@ -122,11 +126,8 @@ describe("download target reservations", () => {
 		await rm(root, { recursive: true, force: true });
 	});
 
-	async function reserve(
-		policy: Parameters<typeof reserveDownloadTarget>[0]["policy"],
-		overrides: Partial<Parameters<typeof reserveDownloadTarget>[0]> = {},
-	) {
-		const result = await reserveDownloadTarget({
+	async function reserve(policy: ReserveInput["policy"], overrides: Partial<ReserveInput> = {}) {
+		const result = await reservations.reserve({
 			destinationRoot: root,
 			key: "file.txt",
 			stripPrefix: "",

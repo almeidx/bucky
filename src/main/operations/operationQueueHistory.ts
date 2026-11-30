@@ -1,12 +1,59 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
-import { createReadStream } from "node:fs";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { OperationId, OperationDetail, TransferItem } from "../../shared/types.js";
-import type { DownloadTransferContext } from "./operationQueueDownloadRunner.js";
+import type {
+	ConnectionId,
+	DownloadRequest,
+	MetadataRewriteInput,
+	OperationDetail,
+	OperationId,
+	RenamePlan,
+	RenamePlanItem,
+	TransferItem,
+	UploadRequest,
+} from "../../shared/types.js";
+import type { OwnedPartialFile } from "../storage/ownedPartialFile.js";
+import type { DownloadDirectory } from "./operationQueueDownloadDirectory.js";
+import type { DownloadResumeIdentity } from "./operationQueueDownloadPartFiles.js";
+import type { DeleteInput, TagEditInput } from "./operationQueueInputs.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
+
+export interface DownloadTransferContext {
+	request: DownloadRequest;
+	destinationRoot: string;
+	stripPrefix: string;
+	resumeIdentity?: DownloadResumeIdentity;
+	ownedPart?: OwnedPartialFile;
+	directory?: DownloadDirectory;
+}
+
+export interface UploadRetryContext {
+	request: UploadRequest;
+	item: UploadPlanItem;
+}
+
+export interface UploadOperationRetryContext {
+	kind: "upload";
+	input: UploadRequest;
+	rememberFailedItem: (item: UploadPlanItem) => void;
+	failedItems: () => AsyncIterable<UploadPlanItem>;
+}
+
+export interface RenameRetryContext {
+	kind: "rename";
+	connectionId: ConnectionId;
+	plan: RenamePlan;
+	attemptedItems: RenamePlanItem[];
+}
+
+export type OperationRetryContext =
+	| UploadOperationRetryContext
+	| RenameRetryContext
+	| { kind: "delete"; input: DeleteInput }
+	| { kind: "tag-edit"; input: TagEditInput }
+	| { kind: "metadata-rewrite"; input: MetadataRewriteInput };
 
 interface RetiredDownload {
 	transfer: TransferItem;
@@ -34,12 +81,27 @@ export class OperationQueueHistory {
 		return this.read<RetiredDownload>("downloads");
 	}
 
-	rememberUpload(id: OperationId, item: UploadPlanItem): void {
-		this.append(id, item);
-	}
-
-	uploads(id: OperationId): AsyncIterable<UploadPlanItem> {
-		return this.read<UploadPlanItem>(id, true);
+	/** Failed upload items go to disk, so a retry never depends on rows the queue has already dropped. */
+	uploadRetryContext(id: OperationId, input: UploadRequest): UploadOperationRetryContext {
+		let failedCount = 0;
+		const uploads = () => this.read<UploadPlanItem>(id, true);
+		return {
+			kind: "upload",
+			input,
+			rememberFailedItem: (item) => {
+				this.append(id, item);
+				failedCount += 1;
+			},
+			failedItems: async function* () {
+				let count = 0;
+				if (failedCount === 0) return;
+				for await (const item of uploads()) {
+					count += 1;
+					yield item;
+				}
+				if (count !== failedCount) throw new Error("The upload retry history is incomplete.");
+			},
+		};
 	}
 
 	rememberFailedDetail(id: OperationId, detail: OperationDetail): void {

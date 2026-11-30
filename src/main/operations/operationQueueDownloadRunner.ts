@@ -1,47 +1,38 @@
-import type { DownloadRequest, TransferId, TransferItem } from "../../shared/types.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
-import type { OwnedPartialFile } from "../storage/ownedPartialFile.js";
+import { mkdir, open, rename, type FileHandle } from "node:fs/promises";
+import { dirname } from "node:path";
+import { Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { S3Client } from "@aws-sdk/client-s3";
+import { nowIso } from "../../shared/modelDefaults.js";
+import type { DownloadRequest, TransferItem } from "../../shared/types.js";
+import { normalizeError } from "../errors/errors.js";
+import { ownsPartialFile, removeOwnedPartialFile, type OwnedPartialFile } from "../storage/ownedPartialFile.js";
 import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
+import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
 import {
 	cleanupTransferPartFile,
-	unregisterMissingTransferPartFile,
 	type DownloadPartialRegistry,
 	type DownloadResumeIdentity,
+	prepareDownloadPartFile,
+	unregisterMissingTransferPartFile,
 } from "./operationQueueDownloadPartFiles.js";
-import { buildDownloadHeadCommand, normalizeDownloadObjectHead } from "./operationQueueDownloadProviderRequests.js";
-import { reserveDownloadTarget } from "./operationQueueDownloadTargets.js";
-import { writeDownloadTransferFile } from "./operationQueueDownloadTransferFile.js";
 import {
-	completeSucceededDownloadTransfer,
-	failDownloadTransfer,
-	recordDownloadTransferDestination,
-	recordDownloadTransferHead,
-	startDownloadTransfer,
-} from "./operationQueueDownloadTransferState.js";
-import type { OperationQueueChange } from "./operationQueueRuntime.js";
-import { completeCanceledTransfer, completeSkippedTransfer } from "./operationQueueTransferState.js";
+	buildDownloadGetCommand,
+	buildDownloadHeadCommand,
+	type DownloadObjectHead,
+	normalizeDownloadObjectHead,
+} from "./operationQueueDownloadProviderRequests.js";
+import type { DownloadTransferContext } from "./operationQueueHistory.js";
+import {
+	completeCanceledTransfer,
+	completeSkippedTransfer,
+	type OperationQueueRuntime,
+} from "./operationQueueRuntime.js";
+import { bodyToReadable, progressTransform } from "./operationQueueTransferBodyStreams.js";
 
-export interface DownloadTransferContext {
-	request: DownloadRequest;
-	destinationRoot: string;
-	stripPrefix: string;
-	resumeIdentity?: DownloadResumeIdentity;
-	ownedPart?: OwnedPartialFile;
-	directory?: DownloadDirectory;
-}
-
-export type { DownloadPartialRegistry, DownloadResumeIdentity };
-
-export interface DownloadTransferHost {
-	adapter: Pick<S3Adapter, "bundle">;
-	partialRegistry?: DownloadPartialRegistry;
-	setAbortController: (id: TransferId, controller: AbortController) => void;
-	deleteAbortController: (id: TransferId) => void;
-	emit: (change?: OperationQueueChange) => void;
-}
-
+/** Runs one download attempt. `context` keeps the staging file and resume identity for a later retry. */
 export async function runDownloadTransfer(
-	host: DownloadTransferHost,
+	runtime: OperationQueueRuntime,
 	input: {
 		transfer: TransferItem;
 		context: DownloadTransferContext;
@@ -52,7 +43,7 @@ export async function runDownloadTransfer(
 	const { transfer, context, preferredDestination, onProgress } = input;
 	const { request, destinationRoot, stripPrefix } = context;
 	const controller = new AbortController();
-	host.setAbortController(transfer.id, controller);
+	runtime.setAbortController(transfer.id, controller);
 	let releaseTarget: (() => void) | undefined;
 	let acceptedPartFile = false;
 	const directoryGuard =
@@ -60,18 +51,21 @@ export async function runDownloadTransfer(
 			? undefined
 			: new DownloadDirectoryGuard((context.directory ??= new DownloadDirectory(destinationRoot)));
 	try {
-		startDownloadTransfer(transfer);
-		host.emit();
+		transfer.status = "running";
+		transfer.startedAt = nowIso();
+		transfer.attempts += 1;
+		transfer.message = "Downloading.";
+		runtime.emit();
 		await context.directory?.resolveRoot();
-		const { client } = await host.adapter.bundle(request.connectionId, request.bucket);
+		const { client } = await runtime.adapter.bundle(request.connectionId, request.bucket);
 		const headOutput = await client.send(buildDownloadHeadCommand(request, transfer.key), {
 			abortSignal: controller.signal,
 		});
 		const head = normalizeDownloadObjectHead(headOutput);
-		recordDownloadTransferHead(transfer, head.contentLength);
+		transfer.bytesTotal = head.contentLength;
 		onProgress?.();
 		controller.signal.throwIfAborted();
-		const target = await reserveDownloadTarget({
+		const target = await runtime.downloadTargets.reserve({
 			destinationRoot,
 			key: transfer.key,
 			stripPrefix,
@@ -86,21 +80,21 @@ export async function runDownloadTransfer(
 		if (target.status === "skip") {
 			if (context.ownedPart) await directoryGuard?.validate(context.ownedPart.path);
 			await directoryGuard?.revalidate();
-			await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+			await cleanupTransferPartFile(runtime.partialRegistry, context.ownedPart);
 			completeSkippedTransfer(transfer, target.message);
-			host.emit();
+			runtime.emit();
 			return;
 		}
 		if (target.status === "cancel") {
 			if (context.ownedPart) await directoryGuard?.validate(context.ownedPart.path);
 			await directoryGuard?.revalidate();
-			await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+			await cleanupTransferPartFile(runtime.partialRegistry, context.ownedPart);
 			completeCanceledTransfer(transfer, target.message);
-			host.emit();
+			runtime.emit();
 			return;
 		}
 		const finalPath = target.path;
-		recordDownloadTransferDestination(transfer, finalPath);
+		transfer.destination = finalPath;
 		await writeDownloadTransferFile({
 			client,
 			request,
@@ -114,16 +108,18 @@ export async function runDownloadTransfer(
 				acceptedPartFile = true;
 			},
 			head,
-			partialRegistry: host.partialRegistry,
+			partialRegistry: runtime.partialRegistry,
 			signal: controller.signal,
 			onResumeIdentityAccepted: (identity) => {
 				context.resumeIdentity = identity;
 			},
 			onProgress,
-			onWriteProgress: () => host.emit("progress"),
+			onWriteProgress: () => runtime.emit("progress"),
 		});
-		completeSucceededDownloadTransfer(transfer);
-		host.emit();
+		transfer.status = "succeeded";
+		transfer.message = "Download complete.";
+		transfer.completedAt = nowIso();
+		runtime.emit();
 	} catch (error) {
 		let canAccessPart = true;
 		if (directoryGuard) {
@@ -139,20 +135,147 @@ export async function runDownloadTransfer(
 		}
 		if (controller.signal.aborted) {
 			completeCanceledTransfer(transfer);
-			if (canAccessPart) await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+			if (canAccessPart) await cleanupTransferPartFile(runtime.partialRegistry, context.ownedPart);
 		} else {
-			failDownloadTransfer(transfer, error);
+			transfer.status = "failed";
+			transfer.error = normalizeError(error, "download object");
+			transfer.message = transfer.error.message;
+			transfer.completedAt = nowIso();
 			if (canAccessPart) {
 				if (acceptedPartFile && transfer.bytesDone === 0) {
-					await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+					await cleanupTransferPartFile(runtime.partialRegistry, context.ownedPart);
 				} else {
-					await unregisterMissingTransferPartFile(host.partialRegistry, context.ownedPart);
+					await unregisterMissingTransferPartFile(runtime.partialRegistry, context.ownedPart);
 				}
 			}
 		}
-		host.emit();
+		runtime.emit();
 	} finally {
 		releaseTarget?.();
-		host.deleteAbortController(transfer.id);
+		runtime.deleteAbortController(transfer.id);
+	}
+}
+
+async function writeDownloadTransferFile(input: {
+	client: Pick<S3Client, "send">;
+	request: DownloadRequest;
+	transfer: TransferItem;
+	finalPath: string;
+	directoryGuard?: DownloadDirectoryGuard;
+	previousResumeIdentity?: DownloadResumeIdentity;
+	ownedPart?: OwnedPartialFile;
+	onPartFileAccepted: (file: OwnedPartialFile) => void;
+	head: DownloadObjectHead;
+	partialRegistry?: DownloadPartialRegistry;
+	signal: AbortSignal;
+	onResumeIdentityAccepted: (identity: DownloadResumeIdentity) => void;
+	onProgress?: () => void;
+	onWriteProgress?: () => void;
+}): Promise<void> {
+	if (input.directoryGuard) {
+		if (input.ownedPart) await input.directoryGuard.validate(input.ownedPart.path);
+		await input.directoryGuard.validate(input.finalPath, true);
+		await input.directoryGuard.revalidate();
+	} else {
+		await mkdir(dirname(input.finalPath), { recursive: true });
+	}
+	const partFile = await prepareDownloadPartFile({
+		finalPath: input.finalPath,
+		ownedPart: input.ownedPart,
+		previousResumeIdentity: input.previousResumeIdentity,
+		currentResumeIdentity: input.head.resumeIdentity,
+		partialRegistry: input.partialRegistry,
+	});
+	input.onPartFileAccepted(partFile.ownedPart);
+	try {
+		input.onResumeIdentityAccepted(input.head.resumeIdentity);
+		input.transfer.bytesDone = partFile.bytesDone;
+		input.onProgress?.();
+		input.signal.throwIfAborted();
+		await input.directoryGuard?.validate(partFile.partPath);
+		await input.directoryGuard?.revalidate();
+		const response = await input.client.send(
+			buildDownloadGetCommand(input.request, input.transfer.key, partFile.bytesDone, input.head.etag),
+			{ abortSignal: input.signal },
+		);
+		const body = await bodyToReadable(response.Body);
+		try {
+			input.signal.throwIfAborted();
+			await input.directoryGuard?.revalidate();
+			await writeDownloadBodyToPart({
+				body,
+				handle: partFile.handle,
+				offset: partFile.bytesDone,
+				signal: input.signal,
+				onProgress: (bytes) => {
+					input.transfer.bytesDone += bytes;
+					input.onProgress?.();
+					input.onWriteProgress?.();
+				},
+			});
+		} finally {
+			// Validation can fail after GET but before pipeline takes ownership of the body.
+			body.destroy();
+		}
+		input.signal.throwIfAborted();
+		await input.directoryGuard?.revalidate();
+		await partFile.handle.sync();
+		await verifyDownload(partFile.handle, input.head.contentLength, input.head, async () => {
+			await input.directoryGuard?.revalidate();
+			await removeOwnedPartialFile(partFile.ownedPart);
+		});
+		input.signal.throwIfAborted();
+		if (!(await ownsPartialFile(partFile.ownedPart))) {
+			throw new Error("Download staging file was replaced or removed.");
+		}
+		input.signal.throwIfAborted();
+		await input.directoryGuard?.revalidate();
+		input.signal.throwIfAborted();
+		await rename(partFile.partPath, input.finalPath);
+		await fsyncDirectory(dirname(input.finalPath));
+		await input.partialRegistry?.unregister(partFile.ownedPart).catch(() => undefined);
+	} finally {
+		await partFile.handle.close();
+	}
+}
+
+async function writeDownloadBodyToPart(input: {
+	body: NodeJS.ReadableStream;
+	handle: FileHandle;
+	offset: number;
+	signal: AbortSignal;
+	onProgress: (bytes: number) => void;
+}): Promise<void> {
+	let position = input.offset;
+	// The pipeline may destroy its writable on failure. Keep descriptor lifetime
+	// with this attempt so destroying a stream never closes a reused descriptor.
+	const output = new Writable({
+		write(chunk: Buffer, _encoding, callback) {
+			const write = async () => {
+				let offset = 0;
+				while (offset < chunk.length) {
+					const { bytesWritten } = await input.handle.write(chunk, offset, chunk.length - offset, position);
+					if (bytesWritten === 0) throw new Error("Could not write download staging file.");
+					offset += bytesWritten;
+					position += bytesWritten;
+				}
+			};
+			void write().then(() => callback(), callback);
+		},
+	});
+	await pipeline(input.body, progressTransform(input.onProgress), output, {
+		signal: input.signal,
+	});
+}
+
+export async function fsyncDirectory(path: string): Promise<void> {
+	const handle = await open(path, "r").catch(() => undefined);
+	if (!handle) {
+		return;
+	}
+	try {
+		await handle.sync().catch(() => undefined);
+	} finally {
+		await handle.close().catch(() => undefined);
 	}
 }

@@ -4,14 +4,8 @@ import type { ConnectionId, RenamePlan, RenamePlanItem } from "../../shared/type
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
-import {
-	connectionId,
-	copiedSourceIdentity,
-	makeAdapter,
-	makeLogger,
-	minimalRenamePlan,
-	waitForReport,
-} from "./operationQueueRenameTestHarness.js";
+import { copiedSourceIdentity, makeRenameAdapter, minimalRenamePlan } from "./operationQueueRenameTestHarness.js";
+import { connectionId, makeLogger, waitForReport } from "./operationQueueTestUtils.js";
 
 const abortOptions = expect.objectContaining({ abortSignal: expect.any(AbortSignal) });
 
@@ -74,7 +68,7 @@ function prefixListing() {
 
 describe("operationQueue rename operation", () => {
 	it("normalizes rename plans before conflict checks or copy calls", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive: vi.fn(async function* () {
 				yield { key: " old-prefix/b.txt", size: 7 };
 			}),
@@ -136,7 +130,7 @@ describe("operationQueue rename operation", () => {
 	});
 
 	it("rejects malformed rename plans before reports or provider calls", async () => {
-		const adapter = makeAdapter();
+		const adapter = makeRenameAdapter();
 		const queue = new OperationQueue(adapter, makeLogger());
 		const validPlan = minimalRenamePlan();
 
@@ -196,7 +190,7 @@ describe("operationQueue rename operation", () => {
 			expectedKind,
 			expectedDetailMessage,
 		}) => {
-			const adapter = makeAdapter();
+			const adapter = makeRenameAdapter();
 			const queue = new OperationQueue(adapter, makeLogger());
 
 			const report = await queue.startRename(connectionId, {
@@ -248,7 +242,7 @@ describe("operationQueue rename operation", () => {
 			etag: '"fresh-etag"',
 			size: 10 * 1024 * 1024 * 1024,
 		};
-		const adapter = makeAdapter({ copyObject: vi.fn(async () => ({ sourceIdentity })) });
+		const adapter = makeRenameAdapter({ copyObject: vi.fn(async () => ({ sourceIdentity })) });
 		const queue = new OperationQueue(adapter, makeLogger());
 
 		const report = await queue.startRename(
@@ -279,7 +273,7 @@ describe("operationQueue rename operation", () => {
 	});
 
 	it("retains the original and reports a failed move when copy returns no source identity", async () => {
-		const adapter = makeAdapter({ copyObject: vi.fn(async () => ({})) });
+		const adapter = makeRenameAdapter({ copyObject: vi.fn(async () => ({})) });
 		const queue = new OperationQueue(adapter, makeLogger());
 
 		const report = await queue.startRename(connectionId, renamePlan());
@@ -311,7 +305,7 @@ describe("operationQueue rename operation", () => {
 			message: "This provider does not support safe conditional deletion; original was retained.",
 		},
 	])("reports the completed copy and retained source when $reason", async ({ category, message }) => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => ({
 				key,
 				status: "failed" as const,
@@ -345,7 +339,7 @@ describe("operationQueue rename operation", () => {
 	});
 
 	it("reports precondition rename failures without deleting the original", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			copyObject: vi.fn(async () => {
 				throw {
 					name: "PreconditionFailed",
@@ -384,7 +378,7 @@ describe("operationQueue rename operation", () => {
 	});
 
 	it("reports rename failures when destination copy succeeds but original delete fails", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => ({
 				key,
 				status: "failed" as const,
@@ -424,7 +418,7 @@ describe("operationQueue rename operation", () => {
 
 	it("retries rename items whose original delete threw after copy", async () => {
 		let firstDeleteFailure = true;
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => {
 				if (firstDeleteFailure) {
 					firstDeleteFailure = false;
@@ -500,7 +494,7 @@ describe("operationQueue rename conflict operation", () => {
 	])(
 		"applies the $remoteConflictPolicy policy when the remote destination exists",
 		async ({ remoteConflictPolicy, expectedReport, expectedDetail }) => {
-			const adapter = makeAdapter({ headObject: existingDestinationHead() });
+			const adapter = makeRenameAdapter({ headObject: existingDestinationHead() });
 			const queue = new OperationQueue(adapter, makeLogger());
 
 			const report = await queue.startRename(connectionId, renamePlan({ remoteConflictPolicy }));
@@ -514,7 +508,7 @@ describe("operationQueue rename conflict operation", () => {
 	);
 
 	it("overwrites rename destinations only after copy succeeds", async () => {
-		const adapter = makeAdapter({ headObject: existingDestinationHead() });
+		const adapter = makeRenameAdapter({ headObject: existingDestinationHead() });
 		const queue = new OperationQueue(adapter, makeLogger());
 
 		const report = await queue.startRename(connectionId, renamePlan({ remoteConflictPolicy: "overwrite" }));
@@ -532,7 +526,7 @@ describe("operationQueue rename conflict operation", () => {
 	});
 
 	it("fails closed with a per-object detail when a rename destination check is denied", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			headObject: vi.fn(async () => {
 				throw {
 					name: "AccessDenied",
@@ -631,7 +625,7 @@ describe("operationQueue rename retry operation", () => {
 			retryCopyCallHasSize,
 			expectedCopyCountsBySource,
 		}) => {
-			const adapter = makeAdapter({ copyObject: failFirstCopyFor(failingKey) });
+			const adapter = makeRenameAdapter({ copyObject: failFirstCopyFor(failingKey) });
 			const queue = new OperationQueue(adapter, makeLogger());
 
 			const report = await queue.startRename(connectionId, renamePlan({ items, requiresMultipartCopy }));
@@ -674,7 +668,7 @@ describe("operationQueue rename retry operation", () => {
 	);
 
 	it("falls back to the plan operation when retrying stale rename details", async () => {
-		const adapter = makeAdapter({ copyObject: failFirstCopyFor("old/stale.txt") });
+		const adapter = makeRenameAdapter({ copyObject: failFirstCopyFor("old/stale.txt") });
 		const queue = new OperationQueue(adapter, makeLogger());
 
 		const report = await queue.startRename(
@@ -718,7 +712,7 @@ describe("operationQueue rename retry operation", () => {
 	});
 
 	it("rejects failed rename retry details without target keys before starting provider writes", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			copyObject: vi.fn(async (input: { sourceKey: string }) => {
 				if (input.sourceKey === "old/a.txt") {
 					throw {
@@ -759,7 +753,7 @@ describe("operationQueue recursive prefix rename", () => {
 			yielded += 1;
 			yield { key: "old/b.txt", size: 200 };
 		});
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive,
 			headObject: existingDestinationHead(),
 		});
@@ -792,7 +786,7 @@ describe("operationQueue recursive prefix rename", () => {
 			yield { key: "old/a.txt", size: 100 };
 			yield { key: "outside/b.txt", size: 200 };
 		});
-		const adapter = makeAdapter({ listObjectsRecursive });
+		const adapter = makeRenameAdapter({ listObjectsRecursive });
 		const queue = new OperationQueue(adapter, makeLogger());
 
 		const report = await queue.startRename(connectionId, prefixRenamePlan({ remoteConflictPolicy: "cancel" }));
@@ -859,7 +853,7 @@ describe("operationQueue recursive prefix rename", () => {
 		"$operation replaces the source prefix on every recursive object",
 		async ({ operation, remoteConflictPolicy, warning, expectedDeleteCalls, expectedKind }) => {
 			const listObjectsRecursive = prefixListing();
-			const adapter = makeAdapter({ listObjectsRecursive });
+			const adapter = makeRenameAdapter({ listObjectsRecursive });
 			const queue = new OperationQueue(adapter, makeLogger());
 
 			const report = await queue.startRename(
@@ -904,7 +898,7 @@ describe("operationQueue recursive prefix rename", () => {
 
 	it("fails recursive rename reports when prefix listing fails without cancellation", async () => {
 		const warn = vi.fn(async () => undefined);
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive: vi.fn(
 				() =>
 					({
@@ -938,7 +932,7 @@ describe("operationQueue recursive prefix rename", () => {
 	});
 
 	it("does not delete recursive prefix originals whose copy failed", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive: vi.fn(async function* () {
 				yield { key: "old/a.txt", size: 100 };
 				yield { key: "old/b.txt", size: 200 };

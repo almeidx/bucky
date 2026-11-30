@@ -1,28 +1,19 @@
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import type { TransferId, TransferItem, UploadRequest } from "../../shared/types.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
+import { nowIso } from "../../shared/modelDefaults.js";
+import type { TransferItem, UploadRequest } from "../../shared/types.js";
+import { normalizeError } from "../errors/errors.js";
 import { resolveRemoteUploadTarget } from "./operationQueueRemoteTargets.js";
-import type { OperationQueueChange } from "./operationQueueRuntime.js";
-import { progressTransform } from "./operationQueueTransferBodyStreams.js";
-import { completeCanceledTransfer, completeSkippedTransfer } from "./operationQueueTransferState.js";
-import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import {
-	addUploadTransferProgress,
-	completeSucceededUploadTransfer,
-	failUploadTransfer,
-	startUploadTransfer,
-} from "./operationQueueUploadTransferState.js";
-
-export interface UploadTransferHost {
-	adapter: Pick<S3Adapter, "headObject" | "putObject">;
-	setAbortController: (id: TransferId, controller: AbortController) => void;
-	deleteAbortController: (id: TransferId) => void;
-	emit: (change?: OperationQueueChange) => void;
-}
+	completeCanceledTransfer,
+	completeSkippedTransfer,
+	type OperationQueueRuntime,
+} from "./operationQueueRuntime.js";
+import { progressTransform } from "./operationQueueTransferBodyStreams.js";
+import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 
 export async function runUploadTransfer(
-	host: UploadTransferHost,
+	runtime: OperationQueueRuntime,
 	input: {
 		transfer: TransferItem;
 		request: UploadRequest;
@@ -46,21 +37,26 @@ export async function runUploadTransfer(
 	if (signal.aborted) {
 		recordCancellation();
 	}
-	host.setAbortController(transfer.id, controller);
+	runtime.setAbortController(transfer.id, controller);
 	try {
 		signal.throwIfAborted();
-		startUploadTransfer(transfer, item.size);
-		host.emit();
-		const conflict = await resolveRemoteUploadTarget(host.adapter, request, item.key, signal);
+		transfer.status = "running";
+		transfer.startedAt = nowIso();
+		transfer.attempts += 1;
+		transfer.bytesDone = 0;
+		transfer.bytesTotal = item.size;
+		transfer.message = "Uploading.";
+		runtime.emit();
+		const conflict = await resolveRemoteUploadTarget(runtime.adapter, request, item.key, signal);
 		signal.throwIfAborted();
 		if (conflict.status === "skip") {
 			completeSkippedTransfer(transfer, conflict.message);
-			host.emit();
+			runtime.emit();
 			return;
 		}
 		if (conflict.status === "cancel") {
 			completeCanceledTransfer(transfer, conflict.message);
-			host.emit();
+			runtime.emit();
 			return;
 		}
 		// Cleanup aborts must not turn a source/provider failure into user cancellation.
@@ -68,9 +64,9 @@ export async function runUploadTransfer(
 		const uploadSignal = AbortSignal.any([signal, cleanupController.signal]);
 		const source = createReadStream(item.path);
 		const body = progressTransform((bytes) => {
-			addUploadTransferProgress(transfer, bytes);
+			transfer.bytesDone += bytes;
 			onProgress?.();
-			host.emit("progress");
+			runtime.emit("progress");
 		});
 		// A pipeline can observe a stream error before its close handlers let it reject.
 		source.on("error", recordFailure);
@@ -81,7 +77,7 @@ export async function runUploadTransfer(
 		});
 		const uploading = Promise.resolve()
 			.then(() =>
-				host.adapter.putObject({
+				runtime.adapter.putObject({
 					connectionId: request.connectionId,
 					bucket: request.bucket,
 					key: item.key,
@@ -108,18 +104,24 @@ export async function runUploadTransfer(
 			body.destroy();
 		}
 		signal.throwIfAborted();
-		completeSucceededUploadTransfer(transfer, item.size);
-		host.emit();
+		transfer.status = "succeeded";
+		transfer.bytesDone = item.size;
+		transfer.message = "Upload complete.";
+		transfer.completedAt = nowIso();
+		runtime.emit();
 	} catch (error) {
 		const outcome = recordFailure(error);
 		if (outcome.status === "canceled") {
 			completeCanceledTransfer(transfer);
 		} else {
-			failUploadTransfer(transfer, outcome.error);
+			transfer.status = "failed";
+			transfer.error = normalizeError(outcome.error, "upload object");
+			transfer.message = transfer.error.message;
+			transfer.completedAt = nowIso();
 		}
-		host.emit();
+		runtime.emit();
 	} finally {
 		signal.removeEventListener("abort", recordCancellation);
-		host.deleteAbortController(transfer.id);
+		runtime.deleteAbortController(transfer.id);
 	}
 }

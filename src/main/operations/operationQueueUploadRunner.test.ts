@@ -5,23 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import type { OperationId, OperationReport } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-import { waitForCondition } from "./operationQueueTestUtils.js";
-import {
-	createUploadOperationProgressState,
-	queueUpload,
-	updateUploadOperationProgress,
-	type UploadOperationProgressHost,
-} from "./operationQueueUploadOperation.js";
+import { connectionId, drainReadable, waitForCondition } from "./operationQueueTestUtils.js";
 import { runUploadTransfer } from "./operationQueueUploadRunner.js";
 import {
-	connectionId,
-	drainReadable,
 	makeAdapter,
-	makeHost,
 	makeItem,
 	makeRequest,
+	makeRuntime,
 	makeTransfer,
 } from "./operationQueueUploadRunnerTestHarness.js";
 
@@ -42,11 +33,11 @@ describe("operationQueueUploadRunner", () => {
 			const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
 				await drainReadable(input.body);
 			}) as S3Adapter["putObject"];
-			const host = makeHost({ adapter: makeAdapter({ putObject }) });
+			const runtime = makeRuntime(makeAdapter({ putObject }));
 			const transfer = makeTransfer("uploads/file.txt");
 			const onProgress = vi.fn<() => void>();
 
-			await runUploadTransfer(host, {
+			await runUploadTransfer(runtime, {
 				transfer,
 				request: makeRequest("overwrite"),
 				item: makeItem(path, "uploads/file.txt", size),
@@ -74,7 +65,7 @@ describe("operationQueueUploadRunner", () => {
 			);
 			expect(onProgress.mock.calls.length > 0).toBe(size > 0);
 			expect(vi.mocked(putObject).mock.calls[0]![0].body.destroyed).toBe(true);
-			expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		} finally {
 			await rm(root, { force: true, recursive: true });
 		}
@@ -82,8 +73,8 @@ describe("operationQueueUploadRunner", () => {
 
 	it("skips an existing remote object without reading the local file", async () => {
 		const putObject = vi.fn<S3Adapter["putObject"]>(async () => undefined) as S3Adapter["putObject"];
-		const host = makeHost({
-			adapter: makeAdapter({
+		const runtime = makeRuntime(
+			makeAdapter({
 				headObject: vi.fn<S3Adapter["headObject"]>(async () => ({
 					bucket: "bucket",
 					key: "uploads/existing.txt",
@@ -93,17 +84,17 @@ describe("operationQueueUploadRunner", () => {
 				})) as S3Adapter["headObject"],
 				putObject,
 			}),
-		});
+		);
 		const transfer = makeTransfer("uploads/existing.txt");
 
-		await runUploadTransfer(host, {
+		await runUploadTransfer(runtime, {
 			transfer,
 			request: makeRequest("skip"),
 			item: makeItem("/missing/local/file.txt", "uploads/existing.txt", 7),
 			operationSignal: new AbortController().signal,
 		});
 
-		expect(host.adapter.headObject).toHaveBeenCalledWith(
+		expect(runtime.adapter.headObject).toHaveBeenCalledWith(
 			connectionId,
 			"bucket",
 			"uploads/existing.txt",
@@ -119,7 +110,7 @@ describe("operationQueueUploadRunner", () => {
 				bytesTotal: 7,
 			}),
 		);
-		expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+		expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 	});
 
 	it("records provider upload failures on the transfer", async () => {
@@ -127,16 +118,16 @@ describe("operationQueueUploadRunner", () => {
 		const path = join(root, "blocked.txt");
 		try {
 			await writeFile(path, "blocked");
-			const host = makeHost({
-				adapter: makeAdapter({
+			const runtime = makeRuntime(
+				makeAdapter({
 					putObject: vi.fn<S3Adapter["putObject"]>(async () => {
 						throw new Error("provider denied");
 					}) as S3Adapter["putObject"],
 				}),
-			});
+			);
 			const transfer = makeTransfer("blocked.txt");
 
-			await runUploadTransfer(host, {
+			await runUploadTransfer(runtime, {
 				transfer,
 				request: makeRequest("overwrite"),
 				item: makeItem(path, "blocked.txt", 7),
@@ -150,38 +141,10 @@ describe("operationQueueUploadRunner", () => {
 				}),
 			);
 			expect(transfer.error).toEqual(expect.objectContaining({ message: "provider denied" }));
-			expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		} finally {
 			await rm(root, { force: true, recursive: true });
 		}
-	});
-
-	it.each([
-		{
-			name: "updates upload summaries from queued counts and byte progress",
-			bytes: { done: 3, total: 5 },
-			queued: 2,
-			succeeded: 1,
-			summary: "Upload running: 2 queued, 1 complete, 3 B / 5 B uploaded.",
-		},
-		{
-			name: "formats unknown byte totals",
-			bytes: { done: 4 },
-			queued: 1,
-			succeeded: 0,
-			summary: "Upload running: 1 queued, 0 complete, 4 B uploaded.",
-		},
-	])("$name", ({ bytes, queued, succeeded, summary }) => {
-		const report = makeUploadReport({ succeeded });
-		const progress = createUploadOperationProgressState();
-		const host = makeProgressHost(bytes);
-
-		for (let index = 0; index < queued; index += 1) {
-			queueUpload(progress);
-		}
-		updateUploadOperationProgress(host, report, progress);
-
-		expect(host.updateReportSummary).toHaveBeenCalledWith(report, summary);
 	});
 });
 
@@ -200,17 +163,17 @@ describe("upload stream lifecycle", () => {
 			const sourceError = Object.assign(new Error("local read failed"), { code: "EIO" });
 			const started = Promise.withResolvers<Parameters<S3Adapter["putObject"]>[0]>();
 			const provider = Promise.withResolvers<void>();
-			const host = makeHost({
-				adapter: makeAdapter({
+			const runtime = makeRuntime(
+				makeAdapter({
 					putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
 						started.resolve(input);
 						await provider.promise;
 					}),
 				}),
-			});
+			);
 			const transfer = makeTransfer("file.txt");
 			const operation = new AbortController();
-			const running = runUploadTransfer(host, {
+			const running = runUploadTransfer(runtime, {
 				transfer,
 				request: makeRequest("overwrite"),
 				item: makeItem("/controlled/file.txt", "file.txt", 10),
@@ -227,10 +190,10 @@ describe("upload stream lifecycle", () => {
 				}
 				source.destroy(sourceError);
 				await waitForCondition(() => input.abortSignal!.aborted, { timeoutMs: 500 });
-				expect(host.deleteAbortController).not.toHaveBeenCalled();
+				expect(runtime.deleteAbortController).not.toHaveBeenCalled();
 				expect(transfer.status).toBe("running");
 				if (cancel) {
-					const controller = vi.mocked(host.setAbortController).mock.calls[0]![1];
+					const controller = vi.mocked(runtime.setAbortController).mock.calls[0]![1];
 					(cancel === "operation" ? operation : controller).abort();
 				}
 				provider.reject(Object.assign(new Error("request aborted"), { name: "AbortError" }));
@@ -256,7 +219,7 @@ describe("upload stream lifecycle", () => {
 				for (const result of combinedSignals.mock.results) {
 					expect(getEventListeners(result.value, "abort")).toHaveLength(0);
 				}
-				expect(host.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
+				expect(runtime.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
 			} finally {
 				provider.reject(new Error("test cleanup"));
 				source.destroy();
@@ -275,8 +238,8 @@ describe("upload stream lifecycle", () => {
 		const cleanupStarted = Promise.withResolvers<void>();
 		const cleanup = Promise.withResolvers<void>();
 		const sourceError = new Error("initiating source failure");
-		const host = makeHost({
-			adapter: makeAdapter({
+		const runtime = makeRuntime(
+			makeAdapter({
 				putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
 					vi.spyOn(input.body, "_destroy").mockImplementation((error, callback) => {
 						cleanupStarted.resolve();
@@ -286,10 +249,10 @@ describe("upload stream lifecycle", () => {
 					await provider.promise;
 				}),
 			}),
-		});
+		);
 		const transfer = makeTransfer("file.txt");
 		const operation = new AbortController();
-		const running = runUploadTransfer(host, {
+		const running = runUploadTransfer(runtime, {
 			transfer,
 			request: makeRequest("overwrite"),
 			item: makeItem("/controlled/file.txt", "file.txt", 10),
@@ -316,7 +279,7 @@ describe("upload stream lifecycle", () => {
 			);
 			expect(source.destroyed).toBe(true);
 			expect(input.body.destroyed).toBe(true);
-			expect(host.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
 		} finally {
 			provider.resolve();
 			cleanup.resolve();
@@ -334,10 +297,10 @@ describe("upload stream lifecycle", () => {
 				$metadata: { httpStatusCode: 503, requestId: "upload-request" },
 			});
 		});
-		const host = makeHost({ adapter: makeAdapter({ putObject }) });
+		const runtime = makeRuntime(makeAdapter({ putObject }));
 		const transfer = makeTransfer("file.txt");
 		try {
-			await runUploadTransfer(host, {
+			await runUploadTransfer(runtime, {
 				transfer,
 				request: makeRequest("overwrite"),
 				item: makeItem("/controlled/file.txt", "file.txt", 10),
@@ -357,7 +320,7 @@ describe("upload stream lifecycle", () => {
 					}),
 				}),
 			);
-			expect(host.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
 		} finally {
 			source.destroy();
 			putObject.mock.calls[0]?.[0].body.destroy();
@@ -387,10 +350,10 @@ describe("upload stream lifecycle", () => {
 		const putObject = vi.fn<S3Adapter["putObject"]>(async () => {
 			throw providerError;
 		});
-		const host = makeHost({ adapter: makeAdapter({ putObject }) });
+		const runtime = makeRuntime(makeAdapter({ putObject }));
 		const transfer = makeTransfer("file.txt");
 		const operation = new AbortController();
-		const running = runUploadTransfer(host, {
+		const running = runUploadTransfer(runtime, {
 			transfer,
 			request: makeRequest("overwrite"),
 			item: makeItem("/controlled/file.txt", "file.txt", 10),
@@ -398,10 +361,10 @@ describe("upload stream lifecycle", () => {
 		});
 		try {
 			await cleanupStarted.promise;
-			expect(host.deleteAbortController).not.toHaveBeenCalled();
+			expect(runtime.deleteAbortController).not.toHaveBeenCalled();
 			expect(transfer.status).toBe("running");
 			if (cancel) {
-				const controller = vi.mocked(host.setAbortController).mock.calls[0]![1];
+				const controller = vi.mocked(runtime.setAbortController).mock.calls[0]![1];
 				(cancel === "operation" ? operation : controller).abort();
 			}
 			cleanup.resolve();
@@ -421,7 +384,7 @@ describe("upload stream lifecycle", () => {
 			);
 			expect(source.destroyed).toBe(true);
 			expect(putObject.mock.calls[0]![0].body.destroyed).toBe(true);
-			expect(host.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
 		} finally {
 			cleanup.resolve();
 			source.destroy();
@@ -441,24 +404,24 @@ describe("upload stream lifecycle", () => {
 			vi.mocked(createReadStream).mockReturnValueOnce(source as ReadStream);
 			const started = Promise.withResolvers<Parameters<S3Adapter["putObject"]>[0]>();
 			const provider = Promise.withResolvers<void>();
-			const host = makeHost({
-				adapter: makeAdapter({
+			const runtime = makeRuntime(
+				makeAdapter({
 					putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
 						started.resolve(input);
 						await provider.promise;
 					}),
 				}),
-			});
+			);
 			const transfer = makeTransfer("file.txt");
 			const operation = new AbortController();
-			const running = runUploadTransfer(host, {
+			const running = runUploadTransfer(runtime, {
 				transfer,
 				request: makeRequest("overwrite"),
 				item: makeItem("/controlled/file.txt", "file.txt", 10),
 				operationSignal: operation.signal,
 			});
 			const input = await started.promise;
-			const controller = vi.mocked(host.setAbortController).mock.calls[0]![1];
+			const controller = vi.mocked(runtime.setAbortController).mock.calls[0]![1];
 			try {
 				source.push(Buffer.from("abc"));
 				await waitForCondition(() => transfer.bytesDone === 3);
@@ -485,7 +448,7 @@ describe("upload stream lifecycle", () => {
 				expect(getEventListeners(operation.signal, "abort")).toHaveLength(0);
 				expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
 				expect(getEventListeners(input.abortSignal!, "abort")).toHaveLength(0);
-				expect(host.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
+				expect(runtime.deleteAbortController).toHaveBeenCalledExactlyOnceWith(transfer.id);
 			} finally {
 				provider.resolve();
 				source.destroy();
@@ -495,29 +458,3 @@ describe("upload stream lifecycle", () => {
 		},
 	);
 });
-
-function makeProgressHost(bytes: { done: number; total?: number }): UploadOperationProgressHost {
-	return {
-		transferByteProgress: vi.fn<UploadOperationProgressHost["transferByteProgress"]>(() => bytes),
-		updateReportSummary: vi.fn<UploadOperationProgressHost["updateReportSummary"]>((report, summary) => {
-			report.summary = summary;
-		}),
-	};
-}
-
-function makeUploadReport(overrides: Partial<OperationReport> = {}): OperationReport {
-	return {
-		id: "op_upload" as OperationId,
-		kind: "upload",
-		status: "running",
-		createdAt: "2026-07-02T00:00:00.000Z",
-		updatedAt: "2026-07-02T00:00:00.000Z",
-		summary: "Upload running.",
-		itemCount: 0,
-		succeeded: 0,
-		failed: 0,
-		canceled: 0,
-		details: [],
-		...overrides,
-	};
-}

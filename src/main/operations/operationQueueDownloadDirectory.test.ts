@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
-import { resolveDownloadTarget } from "./operationQueueDownloadTargets.js";
+import { resolveDownloadTarget } from "./operationQueueDownloadTestHarness.js";
 
 let root: string;
 

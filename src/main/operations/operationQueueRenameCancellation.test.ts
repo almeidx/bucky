@@ -4,14 +4,8 @@ import type { OperationReport } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
-import {
-	connectionId,
-	copiedSourceIdentity,
-	makeAdapter,
-	makeLogger,
-	waitForCondition,
-	waitForReport,
-} from "./operationQueueRenameTestHarness.js";
+import { copiedSourceIdentity, makeRenameAdapter } from "./operationQueueRenameTestHarness.js";
+import { connectionId, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 const singleItem = {
 	sourceKey: "old/a.txt",
@@ -46,7 +40,7 @@ describe("operationQueue rename cancellation", () => {
 	it("cancels rename while waiting for a destination conflict check", async () => {
 		const destinationCheckGate = Promise.withResolvers<void>();
 		let headSignal: AbortSignal | undefined;
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			headObject: vi.fn(async (_connectionId, _bucket, _key, _includeTags, options) => {
 				headSignal = options?.abortSignal;
 				await destinationCheckGate.promise;
@@ -92,7 +86,7 @@ describe("operationQueue rename cancellation", () => {
 	it("cancels rename after destination check before copy starts", async () => {
 		const destinationCheckGate = Promise.withResolvers<void>();
 		let headSignal: AbortSignal | undefined;
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			headObject: vi.fn(async (_connectionId, _bucket, _key, _includeTags, options) => {
 				headSignal = options?.abortSignal;
 				await destinationCheckGate.promise;
@@ -146,7 +140,7 @@ describe("operationQueue rename cancellation", () => {
 	])("$name", async ({ abortInCopy, message }) => {
 		const copyGate = Promise.withResolvers<void>();
 		let copySignal: AbortSignal | undefined;
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			copyObject: vi.fn(async (input: { abortSignal?: AbortSignal }) => {
 				copySignal = input.abortSignal;
 				await copyGate.promise;
@@ -184,7 +178,7 @@ describe("operationQueue rename cancellation", () => {
 	});
 
 	it("cancels rename from running notification before destination checks", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			headObject: vi.fn(async () => {
 				throw new Error("Destination check should not start after cancellation.");
 			}),
@@ -214,7 +208,7 @@ describe("operationQueue rename cancellation", () => {
 
 	it("stops recursive prefix rename enumeration after cancellation", async () => {
 		const continueListing = Promise.withResolvers<void>();
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive: vi.fn(async function* () {
 				yield { key: "old/a.txt", size: 100 };
 				await continueListing.promise;
@@ -264,7 +258,7 @@ describe("operationQueue rename cancellation", () => {
 	});
 
 	it("stops recursive prefix rename before listing the next prefix after cancellation", async () => {
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive: vi.fn(async function* (_connectionId, _bucket, prefix) {
 				if (prefix === "old/") {
 					yield { key: "old/a.txt", size: 100 };
@@ -306,7 +300,7 @@ describe("operationQueue rename cancellation", () => {
 	it("reports recursive rename listing abort errors as canceled after operation cancellation", async () => {
 		const continueListing = Promise.withResolvers<void>();
 		const warn = vi.fn(async () => undefined);
-		const adapter = makeAdapter({
+		const adapter = makeRenameAdapter({
 			listObjectsRecursive: vi.fn(
 				() =>
 					({

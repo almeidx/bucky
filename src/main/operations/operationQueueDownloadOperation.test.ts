@@ -9,14 +9,8 @@ import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
-import {
-	connectionId,
-	hangingReadable,
-	makeAdapter,
-	makeLogger,
-	waitForCondition,
-	waitForReport,
-} from "./operationQueueDownloadTestHarness.js";
+import { hangingReadable } from "./operationQueueDownloadTestHarness.js";
+import { connectionId, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 const MD5_HELLO = '"5d41402abc4b2a76b9719d911017c592"';
 
@@ -568,6 +562,83 @@ describe("operationQueue download operation", () => {
 		} finally {
 			primaryGateReleased = true;
 			primaryGate.resolve();
+		}
+	});
+});
+
+describe("operationQueue download progress summaries", () => {
+	it("updates non-prefix download summaries from queued counts and byte progress", async () => {
+		const root = await makeRoot();
+		const held = Promise.withResolvers<void>();
+		const send = vi.fn(async (command: { constructor: { name: string }; input: { Key: string } }) => {
+			const first = command.input.Key === "first.txt";
+			if (command.constructor.name === "HeadObjectCommand") return { ContentLength: first ? 3 : 2 };
+			if (!first) await held.promise;
+			return { Body: Readable.from([first ? "abc" : "de"]) };
+		});
+		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger());
+		const expected = "Download running: 2 queued, 1 complete, 3 B / 5 B downloaded.";
+
+		const report = await queue.startDownload({
+			connectionId,
+			bucket: "bucket",
+			keys: ["first.txt", "second.txt"],
+			prefixes: [],
+			destination: root,
+			conflictPolicy: "overwrite",
+		});
+		try {
+			await waitForCondition(() => queue.reports[0]?.summary === expected || queue.reports[0]?.status !== "running");
+			expect(queue.reports[0]?.summary).toBe(expected);
+		} finally {
+			held.resolve();
+			await waitForReport(queue, report.id);
+		}
+	});
+
+	it("tracks prefix discoveries and listing summaries", async () => {
+		const root = await makeRoot();
+		const listed = Promise.withResolvers<void>();
+		const held = Promise.withResolvers<void>();
+		const send = vi.fn(async () => {
+			await held.promise;
+			throw new Error("Canceled blocked download");
+		});
+		const adapter = makeAdapter({
+			...bundling(send),
+			listObjectsRecursive: vi.fn(async function* () {
+				await listed.promise;
+				yield { key: "logs/app.log" };
+			}),
+		});
+		const queue = new OperationQueue(adapter, makeLogger());
+		const summaries: string[] = [];
+		queue.onChange(() => {
+			const summary = queue.reports[0]?.summary;
+			if (summary && summary !== summaries.at(-1)) summaries.push(summary);
+		});
+
+		const report = await queue.startDownload({
+			connectionId,
+			bucket: "bucket",
+			keys: [],
+			prefixes: ["logs/"],
+			destination: root,
+			conflictPolicy: "overwrite",
+		});
+		try {
+			await waitForCondition(() => vi.mocked(adapter.listObjectsRecursive).mock.calls.length === 1);
+			listed.resolve();
+			await waitForCondition(() => send.mock.calls.length === 1);
+
+			expect(summaries.slice(-2)).toEqual([
+				"Download running: listing logs/ (0 discovered from prefixes). Prefix totals are still being discovered.",
+				"Download running: 1 queued, 1 discovered from prefixes, 0 complete, 0 B downloaded. Prefix totals are still being discovered.",
+			]);
+		} finally {
+			queue.cancelOperation(report.id);
+			held.resolve();
+			await waitForReport(queue, report.id);
 		}
 	});
 });

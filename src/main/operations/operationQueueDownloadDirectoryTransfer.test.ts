@@ -17,7 +17,12 @@ import { Readable } from "node:stream";
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
-import { makeContext, makeHost, makePartialRegistry, makeTransfer } from "./operationQueueDownloadRunnerTestHarness.js";
+import {
+	makeContext,
+	makeRuntime,
+	makePartialRegistry,
+	makeTransfer,
+} from "./operationQueueDownloadRunnerTestHarness.js";
 
 let fixture: string;
 let root: string;
@@ -97,15 +102,15 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Object body must not be requested through a replaced ancestor.");
 		});
-		const host = makeHost({ send });
+		const runtime = makeRuntime({ send });
 		const transfer = makeTransfer("folder/new/child/file.txt");
 
-		await runDownloadTransfer(host, { transfer, context: makeContext(root) });
+		await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 
 		expect(transfer.status).toBe("failed");
 		expect(transfer.message).toMatch(/directory.*unsafe|directory.*changed/i);
 		expect(send).toHaveBeenCalledExactlyOnceWith(expect.any(HeadObjectCommand), expect.anything());
-		expect(host.partialRegistry?.register).not.toHaveBeenCalled();
+		expect(runtime.partialRegistry?.register).not.toHaveBeenCalled();
 		expect(await outsideSnapshot()).toEqual(originalOutside);
 		expect(await readdir(movedParent)).toEqual([]);
 	});
@@ -133,10 +138,10 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Unexpected provider command.");
 		});
-		const host = makeHost({ send, partialRegistry: staging.registry });
+		const runtime = makeRuntime({ send, partialRegistry: staging.registry });
 		const transfer = makeTransfer("folder/file.txt");
 
-		await runDownloadTransfer(host, { transfer, context: makeContext(root) });
+		await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 
 		expect(transfer.status).toBe("failed");
 		expect(transfer.message).toMatch(/directory.*unsafe|directory.*changed/i);
@@ -146,7 +151,7 @@ describe("directory download traversal during transfers", () => {
 		expect(originalOutside).toBeDefined();
 		expect(await outsideSnapshot()).toEqual(originalOutside);
 		expect(staging.registry.unregister).not.toHaveBeenCalled();
-		expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+		expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 	});
 
 	it.each(["complete", "cancel"] as const)(
@@ -180,13 +185,13 @@ describe("directory download traversal during transfers", () => {
 				}
 				throw new Error("Unexpected provider command.");
 			});
-			const host = makeHost({ send, partialRegistry: staging.registry });
-			vi.mocked(host.setAbortController).mockImplementation((_id, value) => {
+			const runtime = makeRuntime({ send, partialRegistry: staging.registry });
+			vi.mocked(runtime.setAbortController).mockImplementation((_id, value) => {
 				controller = value;
 			});
 			const transfer = makeTransfer("folder/file.txt");
 
-			await runDownloadTransfer(host, { transfer, context: makeContext(root) });
+			await runDownloadTransfer(runtime, { transfer, context: makeContext(root) });
 
 			expect(transfer.status).toBe(ending === "cancel" ? "canceled" : "failed");
 			expect(transfer.message).toMatch(ending === "complete" ? /directory.*unsafe|directory.*changed/i : /canceled/i);
@@ -194,7 +199,7 @@ describe("directory download traversal during transfers", () => {
 			expect(await outsideSnapshot()).toEqual(originalOutside);
 			expect(await readFile(join(movedParent, basename(staging.partPath())), "utf8")).toBe("hello");
 			expect(staging.registry.unregister).not.toHaveBeenCalled();
-			expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+			expect(runtime.deleteAbortController).toHaveBeenCalledWith(transfer.id);
 		},
 	);
 
@@ -217,14 +222,14 @@ describe("directory download traversal during transfers", () => {
 			}
 			throw new Error("Unexpected provider command.");
 		});
-		const host = makeHost({ send });
+		const runtime = makeRuntime({ send });
 		const originalOutside = await outsideSnapshot();
 
-		await runDownloadTransfer(host, { transfer, context });
+		await runDownloadTransfer(runtime, { transfer, context });
 		expect(transfer.status).toBe("failed");
 		await rm(selectedLink);
 		await symlink(outside, selectedLink, "dir");
-		await runDownloadTransfer(host, { transfer, context });
+		await runDownloadTransfer(runtime, { transfer, context });
 
 		expect(transfer.status).toBe("succeeded");
 		expect(transfer.attempts).toBe(2);

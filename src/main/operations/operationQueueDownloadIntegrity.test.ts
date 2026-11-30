@@ -9,13 +9,8 @@ import type { S3Adapter } from "../s3/s3Adapter.js";
 import { partialFileIdentity, removeOwnedPartialFile } from "../storage/ownedPartialFile.js";
 import { OperationQueue } from "./operationQueue.js";
 import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
-import {
-	connectionId,
-	makeAdapter,
-	makeLogger,
-	makePartialRegistry,
-	waitForReport,
-} from "./operationQueueDownloadTestHarness.js";
+import { makePartialRegistry } from "./operationQueueDownloadTestHarness.js";
+import { connectionId, makeAdapter, makeLogger, waitForReport } from "./operationQueueTestUtils.js";
 
 const MD5_HELLO = '"5d41402abc4b2a76b9719d911017c592"';
 const ETAG_ZEROS = '"00000000000000000000000000000000"';

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectionConcurrency } from "../../shared/modelDefaults.js";
-import type { ConnectionId, OperationReport } from "../../shared/types.js";
+import type { ConnectionId, OperationReport, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
 import { drainReadable, makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
@@ -155,6 +155,39 @@ describe("operationQueue upload operation", () => {
 				}),
 			]),
 		);
+	});
+
+	it("updates upload summaries from queued counts and byte progress", async () => {
+		const firstPath = join(root, "first.txt");
+		const secondPath = join(root, "second.txt");
+		await writeFile(firstPath, "abc");
+		await writeFile(secondPath, "de");
+		const held = gate();
+		const adapter = makeAdapter({
+			headObject: vi.fn<S3Adapter["headObject"]>(async (_connectionId, _bucket, key) => {
+				if (key === "uploads/second.txt") await held.promise;
+				throw { name: "NoSuchKey", message: "missing", $metadata: { httpStatusCode: 404 } };
+			}),
+			putObject: drainingPutObject(),
+		});
+		const queue = new OperationQueue(adapter, makeLogger());
+		const expected = "Upload running: 2 queued, 1 complete, 3 B / 5 B uploaded.";
+
+		const report = await queue.startUpload({
+			connectionId,
+			bucket: "bucket",
+			prefix: "uploads/",
+			paths: [firstPath, secondPath],
+			conflictPolicy: "skip",
+		});
+		await waitForCondition(() => {
+			const current = reportFor(queue, report.id);
+			return current?.summary === expected || current?.status !== "running";
+		});
+
+		expect(reportFor(queue, report.id)?.summary).toBe(expected);
+		held.resolve();
+		await waitForReport(queue, report.id);
 	});
 
 	it("ignores non-file entries inside uploaded directories", async () => {
@@ -820,6 +853,106 @@ describe("operationQueue upload retry", () => {
 				message: "Upload complete.",
 			}),
 		);
+	});
+
+	it("resets failed transfer state for a queued retry report", async () => {
+		const filePath = join(root, "retry.txt");
+		await writeFile(filePath, "retry");
+		const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
+			await drainReadable(input.body);
+			if (putObject.mock.calls.length === 1) {
+				throw new Error("provider denied");
+			}
+		});
+		const queue = new OperationQueue(makeAdapter({ putObject }), makeLogger());
+		const failedReport = await queue.startUpload({
+			connectionId,
+			bucket: "bucket",
+			prefix: "uploads/",
+			paths: [filePath],
+			conflictPolicy: "overwrite",
+		});
+		await waitForReport(queue, failedReport.id);
+		const transfer = queue.transfers[0]!;
+		expect(transfer).toEqual(
+			expect.objectContaining({
+				operationId: failedReport.id,
+				status: "failed",
+				message: "provider denied",
+				error: expect.objectContaining({ message: "provider denied" }),
+				startedAt: expect.any(String),
+				completedAt: expect.any(String),
+				bytesDone: 5,
+				bytesTotal: 5,
+			}),
+		);
+		let queuedForRetry: TransferItem | undefined;
+		queue.onChange(() => {
+			if (transfer.status === "queued") queuedForRetry ??= structuredClone(transfer);
+		});
+
+		const retryReport = await queue.retryTransfer(transfer.id);
+		await waitForReport(queue, retryReport.id);
+
+		expect(queuedForRetry).toEqual(
+			expect.objectContaining({
+				operationId: retryReport.id,
+				status: "queued",
+				message: "Retry queued.",
+				error: undefined,
+				startedAt: undefined,
+				completedAt: undefined,
+				bytesDone: 0,
+				bytesTotal: undefined,
+			}),
+		);
+	});
+
+	it("retries each failed detail with the first failed item recorded for its key", async () => {
+		const firstPath = join(root, "first", "same.txt");
+		const secondPath = join(root, "second", "same.txt");
+		await mkdir(join(root, "first"));
+		await mkdir(join(root, "second"));
+		await writeFile(firstPath, "first");
+		await writeFile(secondPath, "second");
+		let failing = true;
+		const releaseSecond = gate();
+		const uploaded: string[] = [];
+		const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
+			const call = putObject.mock.calls.length;
+			const chunks: Buffer[] = [];
+			for await (const chunk of input.body) chunks.push(chunk as Buffer);
+			if (failing) {
+				if (call === 2) await releaseSecond.promise;
+				throw new Error("temporary upload failure");
+			}
+			uploaded.push(Buffer.concat(chunks).toString());
+		});
+		const queue = new OperationQueue(makeAdapter({ putObject }), makeLogger());
+
+		const failedReport = await queue.startUpload({
+			connectionId,
+			bucket: "bucket",
+			prefix: "uploads/",
+			paths: [firstPath, secondPath],
+			conflictPolicy: "overwrite",
+		});
+		await waitForCondition(() => reportFor(queue, failedReport.id)?.failed === 1);
+		releaseSecond.resolve();
+		await waitForReport(queue, failedReport.id);
+		const failed = reportFor(queue, failedReport.id)!;
+		expect(failed.details.map((detail) => [detail.key, detail.status])).toEqual([
+			["uploads/same.txt", "failed"],
+			["uploads/same.txt", "failed"],
+		]);
+		failed.details.push({ key: "uploads/missing.txt", status: "failed", message: "Missing retry item" });
+
+		failing = false;
+		const retryReport = await queue.retryOperation(failedReport.id);
+		await waitForReport(queue, retryReport.id);
+
+		expect(uploaded).toEqual(["first", "first"]);
+		expect(reportFor(queue, retryReport.id)).toEqual(expect.objectContaining({ status: "succeeded", succeeded: 2 }));
 	});
 
 	it("retries only failed upload report items", async () => {
