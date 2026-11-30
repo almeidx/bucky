@@ -1,10 +1,4 @@
-import {
-	CONFIG_SCHEMA_VERSION,
-	DEFAULT_CONNECTION_CONCURRENCY,
-	DEFAULT_ROW_SOFT_CEILING,
-	STATE_SCHEMA_VERSION,
-} from "./constants.js";
-import type { AppConfig, AppState, BrowseTabState } from "./types.js";
+import type { BrowseTabState } from "./types.js";
 
 export function nowIso(): string {
 	return new Date().toISOString();
@@ -19,31 +13,6 @@ export function createId<T extends string>(prefix: string): string & { readonly 
 	return `${prefix}_${id}` as string & { readonly __brand: T };
 }
 
-export function defaultConfig(): AppConfig {
-	return {
-		schemaVersion: CONFIG_SCHEMA_VERSION,
-		rowSoftCeiling: DEFAULT_ROW_SOFT_CEILING,
-		alwaysAskDownloadDirectory: false,
-		verboseLogging: false,
-		connections: [],
-	};
-}
-
-export function defaultState(): AppState {
-	const tab = createDefaultTab();
-	return {
-		schemaVersion: STATE_SCHEMA_VERSION,
-		activeTabId: tab.id,
-		tabs: [tab],
-		layout: {
-			inspectorOpen: true,
-			transferDrawerOpen: true,
-			diagnosticsOpen: false,
-		},
-		recentReports: [],
-	};
-}
-
 export function createDefaultTab(): BrowseTabState {
 	return {
 		id: createId<"TabId">("tab"),
@@ -55,8 +24,4 @@ export function createDefaultTab(): BrowseTabState {
 		historyBack: [],
 		historyForward: [],
 	};
-}
-
-export function connectionConcurrency(): number {
-	return DEFAULT_CONNECTION_CONCURRENCY;
 }

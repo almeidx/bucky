@@ -1,6 +1,5 @@
-import type { CreateObjectKind } from "../shared/types.js";
+import type { ConnectionId, CreateObjectKind } from "../shared/types.js";
 
-/** Asserts `value` is a string and returns it verbatim. */
 export function normalizeStringValue(value: unknown, label: string): string {
 	if (typeof value !== "string") {
 		throw new Error(`${label} must be a string.`);
@@ -8,7 +7,6 @@ export function normalizeStringValue(value: unknown, label: string): string {
 	return value;
 }
 
-/** Asserts `value` is a string with non-whitespace content and returns it trimmed. */
 export function normalizeRequiredString(value: unknown, label: string): string {
 	const trimmed = normalizeStringValue(value, label).trim();
 	if (!trimmed) {
@@ -17,7 +15,6 @@ export function normalizeRequiredString(value: unknown, label: string): string {
 	return trimmed;
 }
 
-/** Asserts `value` is a non-empty string, keeping any surrounding whitespace. */
 export function normalizeNonEmptyString(value: unknown, label: string): string {
 	const string = normalizeStringValue(value, label);
 	if (!string) {
@@ -26,7 +23,6 @@ export function normalizeNonEmptyString(value: unknown, label: string): string {
 	return string;
 }
 
-/** Trims `value`, mapping non-strings and blank strings to `undefined`. */
 export function normalizeOptionalTrimmedString(value: unknown): string | undefined {
 	if (typeof value !== "string") {
 		return undefined;
@@ -35,7 +31,6 @@ export function normalizeOptionalTrimmedString(value: unknown): string | undefin
 	return trimmed || undefined;
 }
 
-/** Parses a date string to ISO 8601, mapping non-strings, blanks and unparsable dates to `undefined`. */
 export function normalizeOptionalTimestamp(value: unknown): string | undefined {
 	const trimmed = normalizeOptionalTrimmedString(value);
 	if (!trimmed) {
@@ -71,4 +66,17 @@ export function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
 		throw new Error("Create object kind must be folder or text-file.");
 	}
 	return value;
+}
+
+// The S3 identity fields carry the same rule and label wherever they enter: IPC, the queue and the adapter.
+export function normalizeConnectionId(value: unknown): ConnectionId {
+	return normalizeRequiredString(value, "Connection id") as ConnectionId;
+}
+
+export function normalizeBucketName(value: unknown): string {
+	return normalizeRequiredString(value, "Bucket");
+}
+
+export function normalizeObjectKey(value: unknown): string {
+	return normalizeNonEmptyString(value, "Object key");
 }

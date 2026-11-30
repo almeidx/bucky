@@ -198,6 +198,7 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 				appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", defaultReadyTimeoutMs),
 			),
 		);
+		// Independent of the app's own constants on purpose: this is what the packaged renderer must report.
 		if (marker.title !== "Bucky") {
 			throw new Error(`AppImage renderer reported unexpected title: ${String(marker.title)}`);
 		}

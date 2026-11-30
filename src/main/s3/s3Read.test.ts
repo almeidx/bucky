@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_PRESIGN_SECONDS } from "./constants.js";
-import { contentDispositionForFilename, formatBytes, formatDuration } from "./modelFormatting.js";
-import { clampPresignExpiry } from "./modelPresign.js";
-import type { PresignRequest } from "./types.js";
+import { DEFAULT_PRESIGN_SECONDS } from "../../shared/constants.js";
+import type { PresignRequest } from "../../shared/types.js";
+import { clampPresignExpiry, contentDispositionForFilename } from "./s3Read.js";
 
-describe("shared model presign helpers", () => {
+describe("presign policy", () => {
 	it("builds safe content-disposition overrides for presigned filenames", () => {
 		const disposition = contentDispositionForFilename('résumé"\nreport.txt');
 		const reserved = contentDispositionForFilename("report!*'().txt");
@@ -30,17 +29,28 @@ describe("shared model presign helpers", () => {
 		expect(contentDispositionForFilename(123)).toBeUndefined();
 	});
 
-	it("formats byte counts and presign clamp durations for user-facing warnings", () => {
-		expect(formatBytes()).toBe("-");
-		expect(formatBytes(999)).toBe("999 B");
-		expect(formatBytes(1024)).toBe("1.00 KiB");
-		expect(formatBytes(10 * 1024)).toBe("10.0 KiB");
-		expect(formatBytes(5 * 1024 * 1024 * 1024 * 1024)).toBe("5.00 TiB");
+	it("formats presign clamp durations for user-facing warnings", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
+		try {
+			const clampWarning = (remainingSeconds: number) =>
+				clampPresignExpiry(
+					{
+						connectionId: "conn" as PresignRequest["connectionId"],
+						bucket: "bucket",
+						key: "key",
+						expiresInSeconds: 604_800,
+					},
+					new Date(Date.now() + remainingSeconds * 1000).toISOString(),
+				).warnings.at(-1);
 
-		expect(formatDuration(59)).toBe("59s");
-		expect(formatDuration(90)).toBe("2m");
-		expect(formatDuration(7200)).toBe("2h");
-		expect(formatDuration(172_800)).toBe("2d");
+			expect(clampWarning(59)).toBe("Expiry was clamped to 59s.");
+			expect(clampWarning(90)).toBe("Expiry was clamped to 2m.");
+			expect(clampWarning(7200)).toBe("Expiry was clamped to 2h.");
+			expect(clampWarning(172_800)).toBe("Expiry was clamped to 2d.");
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("clamps presign expiry to session lifetime", () => {

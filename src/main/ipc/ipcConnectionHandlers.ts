@@ -10,12 +10,12 @@ import type {
 	SecretPayload,
 	UpdateConnectionInput,
 } from "../../shared/types.js";
-import { discoverImportCandidates, loadImportMaterial } from "../importers/importers.js";
-import { normalizeRequiredString } from "../normalization.js";
+import { discoverImportCandidates, loadImportMaterial, requiresHttpCredentialWarning } from "../importers/importers.js";
+import { normalizeConnectionId, normalizeRequiredString } from "../normalization.js";
 import { redactText } from "../security/redaction.js";
 import { normalizeSecretPayload } from "../security/secretPayloadNormalization.js";
 import { broadcastSnapshot, type IpcContext, type IpcHandlers } from "./ipcContext.js";
-import { normalizeConnectionId, normalizeOptionalUntrimmedString, normalizeRequiredId } from "./ipcInputPrimitives.js";
+import { normalizeOptionalUntrimmedString, normalizeRequiredId } from "./ipcInputPrimitives.js";
 
 export function connectionHandlers(context: IpcContext) {
 	const { configStore, secretStore, s3 } = context;
@@ -172,10 +172,6 @@ function assertAcceptedTlsWarningForUpdate(input: UpdateConnectionInput, existin
 	if (skipTlsVerify && hasSecret && acceptedTlsWarning !== true) {
 		throw new Error(TLS_WARNING_ERROR);
 	}
-}
-
-function requiresHttpCredentialWarning(endpoint: unknown, hasSecret: boolean): boolean {
-	return typeof endpoint === "string" && endpoint.trim().toLowerCase().startsWith("http://") && hasSecret;
 }
 
 function hasSecretMaterial(secret: SecretPayload | undefined): boolean {

@@ -4,11 +4,14 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import type { DownloadIntegrityMetadata } from "../../shared/modelIntegrity.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { partialFileIdentity, removeOwnedPartialFile } from "../storage/ownedPartialFile.js";
 import { OperationQueue } from "./operationQueue.js";
-import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
+import {
+	type DownloadIntegrityMetadata,
+	integrityDecision,
+	verifyDownload,
+} from "./operationQueueDownloadIntegrity.js";
 import { makePartialRegistry } from "./operationQueueDownloadTestHarness.js";
 import { connectionId, makeAdapter, makeLogger, waitForReport } from "./operationQueueTestUtils.js";
 
@@ -451,6 +454,15 @@ const verificationCases: VerificationCase[] = [
 ];
 
 describe("download verification results", () => {
+	it("selects supported full-object integrity modes", () => {
+		expect(integrityDecision({})).toEqual({ type: "length-only" });
+		expect(integrityDecision({ checksum: { sha256: "abc" } })).toEqual({ type: "length-only" });
+		expect(integrityDecision({ checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhg==" } })).toEqual({
+			type: "checksum",
+			checksums: [{ algorithm: "crc32", expected: "NhCmhg==" }],
+		});
+	});
+
 	it("verifies the retained file and preserves a replacement path during checksum rejection", async () => {
 		const root = await mkdtemp(join(tmpdir(), "bucky-verification-ownership-"));
 		const stagingPath = join(root, "owned-staging-file");

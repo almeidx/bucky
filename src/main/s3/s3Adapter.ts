@@ -20,7 +20,7 @@ import type {
 } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
 import type { Logger } from "../logging/logger.js";
-import { normalizeRequiredString } from "../normalization.js";
+import { normalizeBucketName, normalizeConnectionId, normalizeRequiredString } from "../normalization.js";
 import type { SecretStore } from "../security/secretStore.js";
 import { deleteBucket, headBucket, listBuckets, rememberBucketRegion, testConnection } from "./s3Buckets.js";
 import { type CopiedSourceIdentity, type CopyObjectResult, copyObject, deleteCopiedSource } from "./s3Copy.js";
@@ -28,7 +28,6 @@ import {
 	type AdapterCopyInput,
 	type AdapterPutObjectInput,
 	normalizeAdapterBucketIdentity,
-	normalizeAdapterConnectionId,
 	normalizeAdapterCopyInput,
 	normalizeAdapterCreateObjectInput,
 	normalizeAdapterDeleteInput,
@@ -74,7 +73,7 @@ export class S3Adapter {
 	}
 
 	async listBuckets(connectionId: ConnectionId): Promise<BucketSummary[]> {
-		return listBuckets(this.runtime, normalizeAdapterConnectionId(connectionId));
+		return listBuckets(this.runtime, normalizeConnectionId(connectionId));
 	}
 
 	async headBucket(connectionId: ConnectionId, bucket: string): Promise<void> {
@@ -211,13 +210,13 @@ export class S3Adapter {
 	}
 
 	invalidateClientCache(connectionId?: ConnectionId): void {
-		this.runtime.invalidate(connectionId === undefined ? undefined : normalizeAdapterConnectionId(connectionId));
+		this.runtime.invalidate(connectionId === undefined ? undefined : normalizeConnectionId(connectionId));
 	}
 
 	async bundle(connectionId: ConnectionId, bucket?: string): Promise<S3ClientBundle> {
 		return this.runtime.bundle(
-			normalizeAdapterConnectionId(connectionId),
-			bucket === undefined ? undefined : normalizeRequiredString(bucket, "Bucket"),
+			normalizeConnectionId(connectionId),
+			bucket === undefined ? undefined : normalizeBucketName(bucket),
 		);
 	}
 }

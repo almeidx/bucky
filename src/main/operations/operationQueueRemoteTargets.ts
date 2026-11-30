@@ -2,7 +2,7 @@ import type { ConnectionId, UploadRequest } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
-export type RemoteUploadTargetResolution =
+type RemoteUploadTargetResolution =
 	| { status: "upload" }
 	| { status: "skip"; message: string }
 	| { status: "cancel"; message: string };

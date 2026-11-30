@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { rename } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
-import { CONFIG_SCHEMA_VERSION } from "../../shared/constants.js";
+import { CONFIG_SCHEMA_VERSION, DEFAULT_ROW_SOFT_CEILING } from "../../shared/constants.js";
 import { isRecord } from "../../shared/guards.js";
-import { defaultConfig, nowIso } from "../../shared/modelDefaults.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import { maskAccessKey } from "../../shared/modelPathHelpers.js";
 import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../../shared/providerTemplates.js";
 import type {
@@ -25,6 +25,16 @@ import { normalizeSafeStorageCiphertext } from "../security/safeStorageCiphertex
 import { normalizeStoredPlaintextSecret } from "../security/secretPayloadNormalization.js";
 import { isMissingFileError } from "../storage/fsErrors.js";
 import { isSupportedSchemaVersion, PrivateFile } from "../storage/privateFile.js";
+
+export function defaultConfig(): AppConfig {
+	return {
+		schemaVersion: CONFIG_SCHEMA_VERSION,
+		rowSoftCeiling: DEFAULT_ROW_SOFT_CEILING,
+		alwaysAskDownloadDirectory: false,
+		verboseLogging: false,
+		connections: [],
+	};
+}
 
 export class ConfigStore {
 	// A connection record is replaced, never mutated, so its identity is its in-memory revision.

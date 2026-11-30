@@ -10,9 +10,15 @@ import type {
 	PreviewRequest,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { normalizeCreateObjectKind, normalizeRequiredString, normalizeStringValue } from "../normalization.js";
+import {
+	normalizeBucketName,
+	normalizeConnectionId,
+	normalizeCreateObjectKind,
+	normalizeRequiredString,
+	normalizeStringValue,
+} from "../normalization.js";
 import { broadcastSnapshot, type IpcContext, type IpcHandlers } from "./ipcContext.js";
-import { normalizeConnectionId, normalizeRequiredId } from "./ipcInputPrimitives.js";
+import { normalizeRequiredId } from "./ipcInputPrimitives.js";
 
 export function browserHandlers(context: IpcContext) {
 	const { s3 } = context;
@@ -118,10 +124,6 @@ class CancellableRequests {
 		this.controllers.get(requestId)?.abort();
 		this.controllers.delete(requestId);
 	}
-}
-
-function normalizeBucketName(value: unknown): string {
-	return normalizeRequiredString(value, "Bucket");
 }
 
 function normalizeRequiredRequestId(value: unknown): string {

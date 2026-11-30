@@ -85,7 +85,8 @@ vi.doMock("node:fs/promises", async (importOriginal) => {
 	};
 });
 
-vi.doMock("../importers/importers.js", () => ({
+vi.doMock("../importers/importers.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../importers/importers.js")>()),
 	discoverImportCandidates: importersMock.discoverImportCandidates,
 	loadImportMaterial: importersMock.loadImportMaterial,
 }));

@@ -1,7 +1,8 @@
 import { DeleteBucketCommand, HeadBucketCommand, ListBucketsCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import type { BucketSummary, ConnectionId, ConnectionMetadata, ValidationResult } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { type AdapterBucketIdentity, normalizeAdapterConnectionId } from "./s3Inputs.js";
+import { normalizeConnectionId } from "../normalization.js";
+import type { AdapterBucketIdentity } from "./s3Inputs.js";
 import { dateToIsoString, providerString } from "./s3ProviderValues.js";
 import type { S3Runtime } from "./s3Runtime.js";
 
@@ -117,7 +118,7 @@ export async function testConnection(runtime: S3Runtime, connectionId: unknown):
 	let normalizedConnectionId: ConnectionId | undefined;
 	let connection: ConnectionMetadata | undefined;
 	try {
-		normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
+		normalizedConnectionId = normalizeConnectionId(connectionId);
 		// Capture before bundle creation: loading credentials can also fail or replace the record.
 		connection = runtime.connection(normalizedConnectionId);
 		const bundle = await runtime.bundle(normalizedConnectionId);

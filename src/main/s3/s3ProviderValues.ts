@@ -10,7 +10,7 @@ export interface NormalizedProviderTag {
 }
 
 export function providerStringRecord(value: unknown): Record<string, string> {
-	if (!value || typeof value !== "object" || Array.isArray(value)) {
+	if (!isRecord(value)) {
 		return {};
 	}
 	const entries: [string, string][] = [];

@@ -1,4 +1,4 @@
-import type { ProviderTemplateId } from "./types.js";
+import type { ProviderTemplateId } from "../shared/types.js";
 
 const PROVIDER_NAME_ALIASES: Record<string, ProviderTemplateId> = {
 	amazon: "aws-s3",

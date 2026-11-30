@@ -1,6 +1,6 @@
 import { STATE_SCHEMA_VERSION } from "../../shared/constants.js";
 import { isRecord } from "../../shared/guards.js";
-import { defaultState } from "../../shared/modelDefaults.js";
+import { createDefaultTab } from "../../shared/modelDefaults.js";
 import { appStateAfterTabClose } from "../../shared/modelTabState.js";
 import type {
 	AppState,
@@ -15,6 +15,21 @@ import type { AppPaths } from "../app/paths.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
 import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";
 import { isSupportedSchemaVersion, PrivateFile } from "./privateFile.js";
+
+export function defaultState(): AppState {
+	const tab = createDefaultTab();
+	return {
+		schemaVersion: STATE_SCHEMA_VERSION,
+		activeTabId: tab.id,
+		tabs: [tab],
+		layout: {
+			inspectorOpen: true,
+			transferDrawerOpen: true,
+			diagnosticsOpen: false,
+		},
+		recentReports: [],
+	};
+}
 
 export class StateStore {
 	// Replaced, never mutated, so a failed save can tell whether a later change superseded it.
@@ -157,7 +172,7 @@ function normalizeTab(input: Partial<BrowseTabState>): BrowseTabState {
 	};
 }
 
-const SORT_COLUMNS: readonly SortColumn[] = ["name", "type", "size", "lastModified", "storageClass"];
+export const SORT_COLUMNS: readonly SortColumn[] = ["name", "type", "size", "lastModified", "storageClass"];
 
 function normalizeTabSort(input: unknown): BrowseTabState["sort"] {
 	if (!isRecord(input)) {

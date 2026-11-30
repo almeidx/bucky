@@ -178,7 +178,7 @@ async function runRenameItem(
 					copy.canceledAfterCopy = true;
 					return;
 				}
-				if (!result?.sourceIdentity) {
+				if (!result.sourceIdentity) {
 					throw new Error("The copy did not identify its source revision; original was retained.");
 				}
 				copy.deleteOutcome = await runtime.adapter.deleteCopiedSource(

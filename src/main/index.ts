@@ -29,6 +29,9 @@ import { PartialFileRegistry } from "./storage/partialRegistry.js";
 import { StateStore } from "./storage/stateStore.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
+const rendererEntry = join(__dirname, "../renderer/index.html");
+// Window loading and the navigation policy must agree on this URL.
+const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
 const e2eBackgroundMode =
 	process.env.NODE_ENV === "test" && process.env.BUCKY_E2E_MOCK === "1" && process.env.BUCKY_E2E_BACKGROUND === "1";
 if (process.platform === "darwin" && e2eBackgroundMode) {
@@ -134,8 +137,6 @@ async function boot(): Promise<void> {
 
 async function createAndShowMainWindow(): Promise<void> {
 	applicationMenu?.reset();
-	const rendererEntry = join(__dirname, "../renderer/index.html");
-	const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
 	mainWindow = new BrowserWindow(
 		createMainWindowOptions(join(__dirname, "../preload/index.cjs"), {
 			background: e2eBackgroundMode,
@@ -168,7 +169,7 @@ app.on("activate", () => {
 		return;
 	}
 	void (guardedBoot.hasCompleted() ? createAndShowMainWindow() : guardedBoot.run()).catch((error) => {
-		dialog.showErrorBox("Bucky failed to open a window", error instanceof Error ? error.message : String(error));
+		dialog.showErrorBox("Bucky failed to open a window", describeBootError(error));
 		app.quit();
 	});
 });
@@ -177,8 +178,7 @@ app.on("web-contents-created", (_event, contents) => {
 	installWindowSecurity({
 		webContents: contents,
 		shell,
-		// This must match the main-window policy because construction emits this event.
-		appUrl: process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(join(__dirname, "../renderer/index.html")).href,
+		appUrl: rendererUrl,
 	});
 });
 

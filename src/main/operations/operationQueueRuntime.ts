@@ -1,11 +1,12 @@
 import { REPORT_DETAIL_PREVIEW_LIMIT, TERMINAL_REPORT_LIMIT, TERMINAL_TRANSFER_LIMIT } from "../../shared/constants.js";
+import { isTerminalOperationStatus } from "../../shared/guards.js";
 import { createId, nowIso } from "../../shared/modelDefaults.js";
+import { formatBytes } from "../../shared/modelFormatting.js";
 import type {
 	ConnectionId,
 	OperationDetail,
 	OperationId,
 	OperationReport,
-	OperationStatus,
 	TransferId,
 	TransferItem,
 } from "../../shared/types.js";
@@ -30,6 +31,12 @@ interface ByteProgress {
 	total?: number;
 }
 
+export function formatByteProgress(progress: ByteProgress): string {
+	return progress.total === undefined
+		? formatBytes(progress.done)
+		: formatBytes(progress.done) + " / " + formatBytes(progress.total);
+}
+
 interface TransferProgress {
 	done: number;
 	total: number;
@@ -43,10 +50,6 @@ interface OperationQueueRuntimeOptions {
 	partialRegistry?: DownloadPartialRegistry;
 	reportArchive?: OperationReportArchive;
 	historyDirectory?: string;
-}
-
-export function isTerminalOperationStatus(status: OperationStatus): boolean {
-	return status === "succeeded" || status === "failed" || status === "canceled" || status === "skipped";
 }
 
 export function completeSkippedTransfer(transfer: TransferItem, message: string): void {

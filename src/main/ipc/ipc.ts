@@ -1,5 +1,5 @@
 import { ipcMain } from "electron";
-import { isRecord } from "../../shared/guards.js";
+import { isRecord, isTerminalOperationStatus } from "../../shared/guards.js";
 import type {
 	AppState,
 	BrowseLocation,
@@ -9,7 +9,12 @@ import type {
 	TabId,
 	TransferId,
 } from "../../shared/types.js";
-import { normalizeRequiredBoolean, normalizeRequiredString, normalizeStringValue } from "../normalization.js";
+import {
+	normalizeConnectionId,
+	normalizeRequiredBoolean,
+	normalizeRequiredString,
+	normalizeStringValue,
+} from "../normalization.js";
 import {
 	chooseDirectory,
 	chooseSavePath,
@@ -19,7 +24,7 @@ import {
 	revealPath,
 } from "../platform/platform.js";
 import { exportOperationReport } from "../reports/operationReportArchive.js";
-import { isTerminalOperationStatus } from "../reports/reportPersistenceNormalization.js";
+import { SORT_COLUMNS } from "../storage/stateStore.js";
 import { browserHandlers } from "./ipcBrowserHandlers.js";
 import { connectionHandlers } from "./ipcConnectionHandlers.js";
 import {
@@ -30,12 +35,7 @@ import {
 	type IpcHandlers,
 	type IpcSenderEvent,
 } from "./ipcContext.js";
-import {
-	assertNonEmptyString,
-	normalizeConnectionId,
-	normalizeOptionalUntrimmedString,
-	normalizeRequiredId,
-} from "./ipcInputPrimitives.js";
+import { assertNonEmptyString, normalizeOptionalUntrimmedString, normalizeRequiredId } from "./ipcInputPrimitives.js";
 
 /** Registers every invoke channel of `shared/ipc.ts`; a channel without a handler does not compile. */
 export function registerIpc(context: IpcContext): void {
@@ -285,23 +285,18 @@ function normalizeStateSort(value: unknown): BrowseTabState["sort"] {
 	if (!isRecord(value)) {
 		throw new Error("Sort state must be an object.");
 	}
-	if (!isSortColumn(value.column)) {
+	const column = SORT_COLUMNS.find((candidate) => candidate === value.column);
+	if (!column) {
 		throw new Error("Sort column is not supported.");
 	}
 	if (value.direction !== "asc" && value.direction !== "desc") {
 		throw new Error("Sort direction is not supported.");
 	}
 	return {
-		column: value.column,
+		column,
 		direction: value.direction,
 		complete: normalizeRequiredBoolean(value.complete, "Sort complete state"),
 	};
-}
-
-function isSortColumn(value: unknown): value is NonNullable<BrowseTabState["sort"]>["column"] {
-	return (
-		value === "name" || value === "type" || value === "size" || value === "lastModified" || value === "storageClass"
-	);
 }
 
 function normalizeOptionalNavigationHistory(value: unknown): BrowseLocation[] | undefined {

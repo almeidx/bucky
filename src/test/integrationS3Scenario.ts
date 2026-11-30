@@ -1,3 +1,5 @@
+import { DeleteBucketCommand, DeleteObjectsCommand, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+
 export interface S3IntegrationScenario {
 	prefix: string;
 	key: string;
@@ -117,4 +119,152 @@ export function createS3IntegrationScenario(): S3IntegrationScenario {
 		cleanupKeys,
 		crossBucketCleanupKeys,
 	};
+}
+
+export async function seedS3IntegrationObjects(
+	seedClient: S3Client,
+	bucket: string,
+	scenario: S3IntegrationScenario,
+	multipartCopyThresholdBytes?: number,
+): Promise<void> {
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.key,
+			Body: JSON.stringify({ ok: true }),
+			ContentType: "application/json",
+		}),
+	);
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.resumeDownloadKey,
+			Body: scenario.resumeDownloadBody,
+			ContentType: "text/plain",
+		}),
+	);
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.renameSourceKey,
+			Body: "rename me",
+			ContentType: "text/plain",
+		}),
+	);
+	if (multipartCopyThresholdBytes !== undefined) {
+		await seedClient.send(
+			new PutObjectCommand({
+				Bucket: bucket,
+				Key: scenario.multipartRenameSourceKey,
+				Body: Buffer.alloc(multipartCopyThresholdBytes + 1, "m"),
+				ContentType: "text/plain",
+			}),
+		);
+	}
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.crossBucketSourceKey,
+			Body: "move across buckets",
+			ContentType: "text/plain",
+		}),
+	);
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.copySourceKey,
+			Body: "copy me",
+			ContentType: "text/plain",
+		}),
+	);
+	for (const objectKey of scenario.copyPrefixKeys) {
+		await seedClient.send(
+			new PutObjectCommand({
+				Bucket: bucket,
+				Key: objectKey,
+				Body: "copy prefix item",
+				ContentType: "text/plain",
+			}),
+		);
+	}
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.crossBucketCopySourceKey,
+			Body: "copy across buckets",
+			ContentType: "text/plain",
+		}),
+	);
+	await seedClient.send(
+		new PutObjectCommand({
+			Bucket: bucket,
+			Key: scenario.deleteKey,
+			Body: "delete me",
+			ContentType: "text/plain",
+		}),
+	);
+	for (const objectKey of scenario.deletePrefixKeys) {
+		await seedClient.send(
+			new PutObjectCommand({
+				Bucket: bucket,
+				Key: objectKey,
+				Body: "delete prefix item",
+				ContentType: "text/plain",
+			}),
+		);
+	}
+	for (const batch of chunk(scenario.pagedKeys, 50)) {
+		await Promise.all(
+			batch.map((objectKey) =>
+				seedClient.send(
+					new PutObjectCommand({
+						Bucket: bucket,
+						Key: objectKey,
+						Body: "paged item",
+						ContentType: "text/plain",
+					}),
+				),
+			),
+		);
+	}
+}
+
+export async function cleanupS3IntegrationScenario(
+	seedClient: S3Client,
+	bucket: string,
+	scenario: S3IntegrationScenario,
+	crossBucketCreated: boolean,
+): Promise<void> {
+	for (const batch of chunk(scenario.cleanupKeys, 1000)) {
+		await seedClient
+			.send(
+				new DeleteObjectsCommand({
+					Bucket: bucket,
+					Delete: { Objects: batch.map((objectKey) => ({ Key: objectKey })) },
+				}),
+			)
+			.catch(() => undefined);
+	}
+	if (!crossBucketCreated) {
+		return;
+	}
+	for (const batch of chunk(scenario.crossBucketCleanupKeys, 1000)) {
+		await seedClient
+			.send(
+				new DeleteObjectsCommand({
+					Bucket: scenario.crossBucket,
+					Delete: { Objects: batch.map((objectKey) => ({ Key: objectKey })) },
+				}),
+			)
+			.catch(() => undefined);
+	}
+	await seedClient.send(new DeleteBucketCommand({ Bucket: scenario.crossBucket })).catch(() => undefined);
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+	const batches: T[][] = [];
+	for (let index = 0; index < items.length; index += size) {
+		batches.push(items.slice(index, index + size));
+	}
+	return batches;
 }

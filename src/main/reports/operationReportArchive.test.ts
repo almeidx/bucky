@@ -80,7 +80,7 @@ describe("operation report archive", () => {
 		}
 		const details = archive.details(id);
 		expect((await details.next()).value).toMatchObject({ key: "object-0" });
-		archive.remove(id);
+		archive.prune(new Set());
 		let received = 1;
 		for await (const _detail of details) received += 1;
 		expect(received).toBe(100);
@@ -94,8 +94,8 @@ describe("operation report archive", () => {
 		const [file] = await readdir(directory);
 		await writeFile(join(directory, file!), "{broken\n");
 		await expect(archive.details(id).next()).rejects.toThrow(SyntaxError);
-		archive.remove(id);
-		archive.remove(id);
+		archive.prune(new Set());
+		archive.prune(new Set());
 		expect(await readdir(directory)).toEqual([]);
 	});
 });

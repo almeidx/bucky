@@ -8,6 +8,9 @@ import type { AdapterDeleteInput, AdapterPutObjectInput, S3OperationOptions } fr
 import { providerString } from "./s3ProviderValues.js";
 import type { S3Runtime } from "./s3Runtime.js";
 
+// DeleteObjects accepts at most 1000 keys per request.
+export const DELETE_OBJECTS_BATCH_SIZE = 1000;
+
 export async function putObject(runtime: S3Runtime, input: AdapterPutObjectInput): Promise<void> {
 	const { client } = await runtime.bundle(input.connectionId, input.bucket);
 	await runtime.runSdk(input.connectionId, () =>
@@ -76,8 +79,8 @@ export async function deleteObjects(
 ): Promise<DeleteObjectOutcome[]> {
 	const { client } = await runtime.bundle(input.connectionId, input.bucket);
 	const outcomes: DeleteObjectOutcome[] = [];
-	for (let index = 0; index < input.keys.length; index += 1000) {
-		const batch = input.keys.slice(index, index + 1000);
+	for (let index = 0; index < input.keys.length; index += DELETE_OBJECTS_BATCH_SIZE) {
+		const batch = input.keys.slice(index, index + DELETE_OBJECTS_BATCH_SIZE);
 		const response = await runtime.runSdk(input.connectionId, () =>
 			client.send(
 				new DeleteObjectsCommand({

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { OperationId, OperationReport, TransferId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
@@ -284,7 +284,10 @@ describe("operationQueue download cancellation", () => {
 			return { ContentLength: 5 };
 		});
 		const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger());
-		const keys = Array.from({ length: connectionConcurrency() + 1 }, (_item, index) => `${keyPrefix}-${index}.txt`);
+		const keys = Array.from(
+			{ length: DEFAULT_CONNECTION_CONCURRENCY + 1 },
+			(_item, index) => `${keyPrefix}-${index}.txt`,
+		);
 		const report = await startDownload(queue, root, { keys });
 
 		await waitForCondition(() => queue.transfers.some((item) => item.status === "queued"));

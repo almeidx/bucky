@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
@@ -111,12 +111,12 @@ describe("OperationQueue upload discovery", () => {
 			conflictPolicy: "skip",
 		});
 		try {
-			await waitForCondition(() => queue.transfers.length >= connectionConcurrency() * 2);
+			await waitForCondition(() => queue.transfers.length >= DEFAULT_CONNECTION_CONCURRENCY * 2);
 			await new Promise<void>((resolve) => setImmediate(resolve));
-			expect(fsMock.lstat).toHaveBeenCalledTimes(connectionConcurrency() * 2 + 1);
-			expect(discovered).toBe(connectionConcurrency() * 2);
-			expect(queue.transfers).toHaveLength(connectionConcurrency() * 2);
-			expect(adapter.headObject).toHaveBeenCalledTimes(connectionConcurrency());
+			expect(fsMock.lstat).toHaveBeenCalledTimes(DEFAULT_CONNECTION_CONCURRENCY * 2 + 1);
+			expect(discovered).toBe(DEFAULT_CONNECTION_CONCURRENCY * 2);
+			expect(queue.transfers).toHaveLength(DEFAULT_CONNECTION_CONCURRENCY * 2);
+			expect(adapter.headObject).toHaveBeenCalledTimes(DEFAULT_CONNECTION_CONCURRENCY);
 		} finally {
 			queue.cancelOperation(report.id);
 			held.resolve();
@@ -162,7 +162,7 @@ describe("OperationQueue upload discovery", () => {
 		await waitForReport(queue, report.id);
 
 		expect(discovered).toBe(count);
-		expect(maxOutstanding).toBeLessThanOrEqual(connectionConcurrency() * 2);
+		expect(maxOutstanding).toBeLessThanOrEqual(DEFAULT_CONNECTION_CONCURRENCY * 2);
 		expect(adapter.headObject).toHaveBeenCalledTimes(count);
 		expect(adapter.putObject).not.toHaveBeenCalled();
 		expect(queue.reports.find((item) => item.id === report.id)).toEqual(

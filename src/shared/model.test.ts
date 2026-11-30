@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createObjectKey, createObjectNameError } from "./modelCreateObject.js";
 import { createId } from "./modelDefaults.js";
-import { integrityDecision, isBucketVersioningVisible } from "./modelIntegrity.js";
+import { formatBytes } from "./modelFormatting.js";
+import { isBucketVersioningVisible } from "./modelIntegrity.js";
 import { downloadSelectionRoot, localRelativePathForKey, sanitizeLocalPathSegment } from "./modelLocalPaths.js";
 import { parentPrefixFor } from "./modelPathHelpers.js";
 import { deleteConfirmationPlan, estimateLoadAll } from "./modelPlans.js";
@@ -69,13 +70,12 @@ describe("shared model invariants", () => {
 		expect(parentPrefixFor("configs//nested/")).toBe("configs//");
 	});
 
-	it("selects supported full-object integrity modes", () => {
-		expect(integrityDecision({})).toEqual({ type: "length-only" });
-		expect(integrityDecision({ checksum: { sha256: "abc" } })).toEqual({ type: "length-only" });
-		expect(integrityDecision({ checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhg==" } })).toEqual({
-			type: "checksum",
-			checksums: [{ algorithm: "crc32", expected: "NhCmhg==" }],
-		});
+	it("formats byte counts", () => {
+		expect(formatBytes()).toBe("-");
+		expect(formatBytes(999)).toBe("999 B");
+		expect(formatBytes(1024)).toBe("1.00 KiB");
+		expect(formatBytes(10 * 1024)).toBe("10.0 KiB");
+		expect(formatBytes(5 * 1024 * 1024 * 1024 * 1024)).toBe("5.00 TiB");
 	});
 
 	it("treats enabled and suspended bucket versioning as visible", () => {

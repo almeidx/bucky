@@ -1,10 +1,10 @@
-import { formatByteProgress, formatCount } from "../../shared/modelFormatting.js";
+import { formatCount } from "../../shared/modelFormatting.js";
 import { downloadSelectionRoot } from "../../shared/modelLocalPaths.js";
 import type { DownloadRequest, OperationReport, TransferItem } from "../../shared/types.js";
 import { DownloadDirectory } from "./operationQueueDownloadDirectory.js";
 import { runDownloadTransfer } from "./operationQueueDownloadRunner.js";
 import type { DownloadTransferContext } from "./operationQueueHistory.js";
-import { markTransferCanceled, type OperationQueueRuntime } from "./operationQueueRuntime.js";
+import { formatByteProgress, markTransferCanceled, type OperationQueueRuntime } from "./operationQueueRuntime.js";
 import { OperationQueueTransferWork } from "./operationQueueTransferWork.js";
 
 export async function runDownloadOperation(

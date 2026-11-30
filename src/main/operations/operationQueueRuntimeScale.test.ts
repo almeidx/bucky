@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OperationDetail, UploadRequest } from "../../shared/types.js";
 import { OperationReportArchive } from "../reports/operationReportArchive.js";
-import { normalizeOperationReport } from "../reports/reportPersistenceNormalization.js";
+import { normalizeOperationReport } from "../reports/reportPersistence.js";
 import { partialFileIdentity } from "../storage/ownedPartialFile.js";
 import { OperationQueue } from "./operationQueue.js";
 import { OperationQueueRuntime } from "./operationQueueRuntime.js";

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { isTerminalOperationStatus } from "../../shared/guards.js";
 import type {
 	OperationId,
 	OperationReport,
@@ -7,12 +8,7 @@ import type {
 	TransferItem,
 	TransferStatus,
 } from "../../shared/types.js";
-import {
-	isTerminalOperationStatus,
-	markTransferCanceled,
-	OperationQueueRuntime,
-	type OperationQueueChange,
-} from "./operationQueueRuntime.js";
+import { markTransferCanceled, OperationQueueRuntime, type OperationQueueChange } from "./operationQueueRuntime.js";
 import { connectionId, makeAdapter, makeLogger } from "./operationQueueTestUtils.js";
 
 function makeRuntime() {

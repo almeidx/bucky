@@ -16,9 +16,10 @@ import type {
 	PreviewRequest,
 } from "../../shared/types.js";
 import {
+	normalizeBucketName,
+	normalizeConnectionId,
 	normalizeCreateObjectKind,
-	normalizeNonEmptyString,
-	normalizeRequiredString,
+	normalizeObjectKey,
 	normalizeStringValue,
 } from "../normalization.js";
 
@@ -67,17 +68,13 @@ export interface AdapterDeleteInput {
 	keys: string[];
 }
 
-export function normalizeAdapterConnectionId(value: unknown): ConnectionId {
-	return normalizeRequiredString(value, "Connection id") as ConnectionId;
-}
-
 export function normalizeAdapterBucketIdentity(input: {
 	connectionId?: unknown;
 	bucket?: unknown;
 }): AdapterBucketIdentity {
 	return {
-		connectionId: normalizeAdapterConnectionId(input.connectionId),
-		bucket: normalizeRequiredString(input.bucket, "Bucket"),
+		connectionId: normalizeConnectionId(input.connectionId),
+		bucket: normalizeBucketName(input.bucket),
 	};
 }
 
@@ -88,7 +85,7 @@ export function normalizeAdapterObjectIdentity(input: {
 }): AdapterObjectIdentity {
 	return {
 		...normalizeAdapterBucketIdentity(input),
-		key: normalizeNonEmptyString(input.key, "Object key"),
+		key: normalizeObjectKey(input.key),
 	};
 }
 
@@ -232,7 +229,7 @@ export function normalizeAdapterDeleteInput(input: AdapterDeleteInput): AdapterD
 	}
 	return {
 		...identity,
-		keys: input.keys.map((key) => normalizeNonEmptyString(key, "Object key")),
+		keys: input.keys.map(normalizeObjectKey),
 	};
 }
 

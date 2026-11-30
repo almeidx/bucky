@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_VERSION } from "../../shared/constants.js";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
 import { ConfigStore } from "../config/configStore.js";
 import { createConnectionInput, useTempConfigDir } from "../config/configStoreTestHarness.js";
@@ -543,14 +543,14 @@ describe("S3Adapter connection", () => {
 				started += 1;
 				active += 1;
 				maxActive = Math.max(maxActive, active);
-				if (started === connectionConcurrency()) {
+				if (started === DEFAULT_CONNECTION_CONCURRENCY) {
 					saturated.resolve();
 				}
 				await gate.promise;
 				active -= 1;
 				return { Contents: [], IsTruncated: false };
 			});
-			const calls = Array.from({ length: connectionConcurrency() + 1 }, (_item, index) =>
+			const calls = Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY + 1 }, (_item, index) =>
 				adapter.listPrefix({
 					connectionId: "conn" as ConnectionId,
 					bucket: "bucket",
@@ -560,15 +560,15 @@ describe("S3Adapter connection", () => {
 
 			try {
 				await saturated.promise;
-				expect(started).toBe(connectionConcurrency());
-				expect(maxActive).toBe(connectionConcurrency());
+				expect(started).toBe(DEFAULT_CONNECTION_CONCURRENCY);
+				expect(maxActive).toBe(DEFAULT_CONNECTION_CONCURRENCY);
 			} finally {
 				gate.resolve();
 				await Promise.allSettled(calls);
 			}
 
-			expect(started).toBe(connectionConcurrency() + 1);
-			expect(maxActive).toBe(connectionConcurrency());
+			expect(started).toBe(DEFAULT_CONNECTION_CONCURRENCY + 1);
+			expect(maxActive).toBe(DEFAULT_CONNECTION_CONCURRENCY);
 		});
 
 		it("keeps direct SDK pools isolated per connection", async () => {
@@ -582,7 +582,7 @@ describe("S3Adapter connection", () => {
 			awsMock.send.mockImplementation(async (command: { input?: { Prefix?: string } }) => {
 				if (command.input?.Prefix?.startsWith("primary-")) {
 					activePrimary += 1;
-					if (activePrimary === connectionConcurrency()) {
+					if (activePrimary === DEFAULT_CONNECTION_CONCURRENCY) {
 						primarySaturated.resolve();
 					}
 					await primaryGate.promise;
@@ -595,7 +595,7 @@ describe("S3Adapter connection", () => {
 				}
 				return { Contents: [], IsTruncated: false };
 			});
-			const primaryCalls = Array.from({ length: connectionConcurrency() }, (_item, index) =>
+			const primaryCalls = Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY }, (_item, index) =>
 				adapter.listPrefix({
 					connectionId: "conn" as ConnectionId,
 					bucket: "bucket",

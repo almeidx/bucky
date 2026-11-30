@@ -1,6 +1,6 @@
 import type { S3Client } from "@aws-sdk/client-s3";
-import { isCloudflareR2Endpoint } from "../../shared/providerInference.js";
 import type { ConnectionMetadata } from "../../shared/types.js";
+import { isCloudflareR2Endpoint } from "../providerInference.js";
 
 export interface ProviderCapabilities {
 	conditionalMultipartCopy: boolean;

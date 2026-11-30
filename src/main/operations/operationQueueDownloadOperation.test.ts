@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
@@ -82,17 +82,17 @@ describe("operationQueue download operation", () => {
 			conflictPolicy: "overwrite",
 		});
 		try {
-			await waitForCondition(() => send.mock.calls.length === connectionConcurrency());
+			await waitForCondition(() => send.mock.calls.length === DEFAULT_CONNECTION_CONCURRENCY);
 			await nextTick();
-			expect(discovered).toBeLessThanOrEqual(connectionConcurrency() * 2);
-			expect(queue.transfers).toHaveLength(connectionConcurrency() * 2);
+			expect(discovered).toBeLessThanOrEqual(DEFAULT_CONNECTION_CONCURRENCY * 2);
+			expect(queue.transfers).toHaveLength(DEFAULT_CONNECTION_CONCURRENCY * 2);
 		} finally {
 			queue.cancelOperation(report.id);
 			held.resolve();
 			await waitForReport(queue, report.id);
 		}
 		expect(listingClosed).toBe(true);
-		expect(discovered).toBe(connectionConcurrency() * 2);
+		expect(discovered).toBe(DEFAULT_CONNECTION_CONCURRENCY * 2);
 		expect(queue.reports.find((item) => item.id === report.id)?.canceled).toBe(discovered);
 	});
 
@@ -530,7 +530,10 @@ describe("operationQueue download operation", () => {
 			})) as unknown as S3Adapter["bundle"],
 		});
 		const queue = new OperationQueue(adapter, makeLogger());
-		const primaryKeys = Array.from({ length: connectionConcurrency() }, (_item, index) => `primary-${index}.txt`);
+		const primaryKeys = Array.from(
+			{ length: DEFAULT_CONNECTION_CONCURRENCY },
+			(_item, index) => `primary-${index}.txt`,
+		);
 		try {
 			const primaryReport = await queue.startDownload({
 				connectionId: primaryConnectionId,
@@ -540,7 +543,7 @@ describe("operationQueue download operation", () => {
 				destination: root,
 				conflictPolicy: "overwrite",
 			});
-			await waitForCondition(() => activePrimaryGets === connectionConcurrency());
+			await waitForCondition(() => activePrimaryGets === DEFAULT_CONNECTION_CONCURRENCY);
 
 			const secondaryReport = await queue.startDownload({
 				connectionId: secondaryConnectionId,

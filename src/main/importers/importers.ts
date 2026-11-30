@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { maskAccessKey } from "../../shared/modelPathHelpers.js";
-import { inferProviderTemplateId } from "../../shared/providerInference.js";
 import type { ImportCandidate, SecretPayload } from "../../shared/types.js";
+import { inferProviderTemplateId } from "../providerInference.js";
 
 export interface ImportDiscovery {
 	awsReadable: boolean;
@@ -11,7 +11,7 @@ export interface ImportDiscovery {
 	candidates: ImportCandidate[];
 }
 
-export interface ImportMaterial {
+interface ImportMaterial {
 	candidate: ImportCandidate;
 	secret?: SecretPayload;
 }
@@ -90,7 +90,7 @@ function awsCandidates(configSections: ParsedSection[], credentialSections: Pars
 				: undefined,
 			maskedAccessKeyId: accessKeyId ? maskAccessKey(accessKeyId) : undefined,
 			hasSecret,
-			requiresHttpWarning: requiresHttpWarning(endpoint, hasSecret),
+			requiresHttpWarning: requiresHttpCredentialWarning(endpoint, hasSecret),
 		};
 	});
 }
@@ -128,7 +128,7 @@ function rcloneCandidates(sections: ParsedSection[]): ImportCandidate[] {
 			addressing: values.force_path_style === "true" ? "path" : undefined,
 			maskedAccessKeyId: values.access_key_id ? maskAccessKey(values.access_key_id) : undefined,
 			hasSecret: Boolean(values.secret_access_key),
-			requiresHttpWarning: requiresHttpWarning(values.endpoint, Boolean(values.secret_access_key)),
+			requiresHttpWarning: requiresHttpCredentialWarning(values.endpoint, Boolean(values.secret_access_key)),
 		}));
 }
 
@@ -144,7 +144,8 @@ async function rcloneSecret(home: string, candidate: ImportCandidate): Promise<S
 	);
 }
 
-function requiresHttpWarning(endpoint: string | undefined, hasSecret: boolean): boolean {
+/** Credentials sent to a plain-HTTP endpoint travel unencrypted, so saving such a connection needs explicit consent. */
+export function requiresHttpCredentialWarning(endpoint: string | undefined, hasSecret: boolean): boolean {
 	return Boolean(endpoint?.trim().toLowerCase().startsWith("http://") && hasSecret);
 }
 

@@ -14,7 +14,10 @@ import type {
 	UploadRequest,
 } from "../../shared/types.js";
 import {
+	normalizeBucketName,
+	normalizeConnectionId,
 	normalizeNonEmptyString,
+	normalizeObjectKey,
 	normalizeOptionalTrimmedString,
 	normalizeRequiredBoolean,
 	normalizeRequiredString,
@@ -26,8 +29,8 @@ export function normalizeDownloadInput(input: unknown): DownloadRequest {
 		throw new Error("Download input must be an object.");
 	}
 	const request: DownloadRequest = {
-		connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
-		bucket: normalizeRequiredString(input.bucket, "Bucket"),
+		connectionId: normalizeConnectionId(input.connectionId),
+		bucket: normalizeBucketName(input.bucket),
 		keys: normalizeObjectKeyArray(input.keys, "Download keys"),
 		prefixes: normalizePrefixArray(input.prefixes, "Download prefixes"),
 		conflictPolicy: normalizeConflictPolicy(input.conflictPolicy),
@@ -55,8 +58,8 @@ export function normalizeUploadInput(input: unknown): UploadRequest {
 		throw new Error("Upload input must be an object.");
 	}
 	const request: UploadRequest = {
-		connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
-		bucket: normalizeRequiredString(input.bucket, "Bucket"),
+		connectionId: normalizeConnectionId(input.connectionId),
+		bucket: normalizeBucketName(input.bucket),
 		prefix: normalizeUploadPrefix(input.prefix),
 		paths: normalizeUploadPathArray(input.paths),
 		conflictPolicy: normalizeRemoteConflictPolicy(input.conflictPolicy),
@@ -148,9 +151,9 @@ export function normalizeTagEditInput(input: unknown): TagEditInput {
 		throw new Error("Tag edit input must be an object.");
 	}
 	return {
-		connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
-		bucket: normalizeRequiredString(input.bucket, "Bucket"),
-		key: normalizeNonEmptyString(input.key, "Object key"),
+		connectionId: normalizeConnectionId(input.connectionId),
+		bucket: normalizeBucketName(input.bucket),
+		key: normalizeObjectKey(input.key),
 		tags: normalizeStringRecord(input.tags, "Tags", { rejectEmptyKeys: false }),
 	};
 }
@@ -160,8 +163,8 @@ export function normalizeDeleteInput(input: unknown): DeleteInput {
 		throw new Error("Delete input must be an object.");
 	}
 	const request: DeleteInput = {
-		connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
-		bucket: normalizeRequiredString(input.bucket, "Bucket"),
+		connectionId: normalizeConnectionId(input.connectionId),
+		bucket: normalizeBucketName(input.bucket),
 		keys: normalizeObjectKeyArray(input.keys, "Delete keys"),
 		prefixes: normalizePrefixArray(input.prefixes, "Delete prefixes"),
 	};
@@ -176,9 +179,9 @@ export function normalizeMetadataRewriteInput(input: unknown): MetadataRewriteIn
 		throw new Error("Metadata rewrite input must be an object.");
 	}
 	return {
-		connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
-		bucket: normalizeRequiredString(input.bucket, "Bucket"),
-		key: normalizeNonEmptyString(input.key, "Object key"),
+		connectionId: normalizeConnectionId(input.connectionId),
+		bucket: normalizeBucketName(input.bucket),
+		key: normalizeObjectKey(input.key),
 		storageClass: normalizeOptionalTrimmedString(input.storageClass),
 		contentType: normalizeOptionalTrimmedString(input.contentType),
 		contentDisposition: normalizeOptionalTrimmedString(input.contentDisposition),
@@ -238,7 +241,7 @@ function normalizeRenamePlanItems(value: unknown): RenamePlanItem[] {
 			throw new Error("Rename items must contain only objects.");
 		}
 		const normalized: RenamePlanItem = {
-			sourceKey: normalizeNonEmptyString(item.sourceKey, "Object key"),
+			sourceKey: normalizeObjectKey(item.sourceKey),
 			destinationKey: normalizeNonEmptyString(item.destinationKey, "Destination object key"),
 			deleteOriginalAfterCopy: normalizeDeleteOriginalAfterCopy(item.deleteOriginalAfterCopy),
 		};

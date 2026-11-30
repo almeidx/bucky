@@ -12,7 +12,7 @@ import type {
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import type { Logger } from "../logging/logger.js";
-import { normalizeRequiredString } from "../normalization.js";
+import { normalizeConnectionId } from "../normalization.js";
 import type { OperationReportArchive } from "../reports/operationReportArchive.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { runDeleteOperation } from "./operationQueueDelete.js";
@@ -83,7 +83,7 @@ export class OperationQueue {
 	}
 
 	async startRename(connectionId: unknown, plan: unknown): Promise<OperationReport> {
-		const normalizedConnectionId = normalizeRequiredString(connectionId, "Connection id") as ConnectionId;
+		const normalizedConnectionId = normalizeConnectionId(connectionId);
 		const normalizedPlan = normalizeRenamePlan(plan);
 		const copy = normalizedPlan.operation === "copy";
 		return this.start(copy ? "copy" : "rename", copy ? "Copy queued." : "Move queued.", (report) => {

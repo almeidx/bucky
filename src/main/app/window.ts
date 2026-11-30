@@ -1,4 +1,5 @@
 import type { BrowserWindowConstructorOptions } from "electron";
+import { APP_NAME } from "../../shared/constants.js";
 
 export function createMainWindowOptions(
 	preloadPath: string,
@@ -12,7 +13,7 @@ export function createMainWindowOptions(
 		// Makes the sizes above describe the renderer area, so Electron adds the
 		// native frame and menu bar itself whenever it applies the minimum.
 		useContentSize: true,
-		title: "Bucky",
+		title: APP_NAME,
 		backgroundColor: "#f4f7fb",
 		...(background ? { show: false } : {}),
 		webPreferences: {

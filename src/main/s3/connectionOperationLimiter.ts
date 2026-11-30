@@ -1,5 +1,5 @@
 import pLimit, { type LimitFunction } from "p-limit";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 
 export class ConnectionOperationLimiter {
@@ -14,7 +14,7 @@ export class ConnectionOperationLimiter {
 		if (existing) {
 			return existing;
 		}
-		const limit = pLimit(connectionConcurrency());
+		const limit = pLimit(DEFAULT_CONNECTION_CONCURRENCY);
 		this.limits.set(connectionId, limit);
 		return limit;
 	}

@@ -552,10 +552,8 @@ describe("operationQueue delete batch details", () => {
 		}
 	});
 
-	it("falls back to successful details when providers omit outcome details", async () => {
-		const adapter = makeAdapter({
-			deleteObjects: vi.fn(async () => undefined) as unknown as S3Adapter["deleteObjects"],
-		});
+	it("reports the adapter's successful outcomes as details", async () => {
+		const adapter = makeAdapter();
 		const queue = new OperationQueue(adapter, makeLogger());
 
 		const report = await startDelete(queue, { keys: ["a.txt", "b.txt"] });

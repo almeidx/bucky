@@ -1,8 +1,8 @@
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 
 // Keep one running window and one queued window per producer. The connection
 // limiter still shares the actual running slots across all operations.
-export const MAX_PENDING_TRANSFER_WORK = connectionConcurrency() * 2;
+const MAX_PENDING_TRANSFER_WORK = DEFAULT_CONNECTION_CONCURRENCY * 2;
 
 export class OperationQueueTransferWork {
 	private readonly pending = new Set<Promise<void>>();

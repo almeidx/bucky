@@ -1,3 +1,4 @@
+import { isRecord } from "../../shared/guards.js";
 import type { StoredSafeStorageSecret } from "../../shared/types.js";
 
 const SAFE_STORAGE_CIPHERTEXT_VERSION = 1;
@@ -10,7 +11,7 @@ export function encodeSafeStorageCiphertext(ciphertext: Buffer): StoredSafeStora
 }
 
 export function normalizeSafeStorageCiphertext(value: unknown): StoredSafeStorageSecret | undefined {
-	if (!value || typeof value !== "object" || Array.isArray(value)) {
+	if (!isRecord(value)) {
 		return undefined;
 	}
 	const candidate = value as Partial<StoredSafeStorageSecret>;

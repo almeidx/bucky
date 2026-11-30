@@ -1,10 +1,9 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { contentDispositionForFilename } from "../../shared/modelFormatting.js";
+import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
 import { isBucketVersioningVisible } from "../../shared/modelIntegrity.js";
 import { objectDetailsToInspector } from "../../shared/modelObjectRows.js";
 import { startsWithS3UriScheme } from "../../shared/modelPathHelpers.js";
-import { clampPresignExpiry } from "../../shared/modelPresign.js";
 import type { DirectJumpResult, HeadObjectDetails, PresignRequest, PresignResult } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
@@ -40,6 +39,7 @@ export async function headObject(
 					},
 				),
 			),
+			// Versioning and tagging are optional extras: providers without those APIs still get an inspector.
 			bucketVersioning(runtime, identity, options).catch(() => undefined),
 		]);
 		const tags = includeTags ? await getTags(runtime, identity, options).catch(() => undefined) : undefined;
@@ -148,4 +148,88 @@ export async function presign(runtime: S3Runtime, request: PresignRequest): Prom
 		expiresInSeconds,
 		warnings,
 	};
+}
+
+export function clampPresignExpiry(
+	request: PresignRequest,
+	sessionExpiresAt?: string,
+	hasSessionToken = Boolean(sessionExpiresAt),
+): { expiresInSeconds: number; warnings: string[] } {
+	const warnings: string[] = [];
+	let max = MAX_SIGV4_PRESIGN_SECONDS;
+	const requested = normalizePresignExpirySeconds(request.expiresInSeconds);
+	if (hasSessionToken) {
+		warnings.push("This connection uses temporary credentials; the URL expires when the session token expires.");
+	}
+	const sessionExpiry = sessionExpiresAt ? Date.parse(sessionExpiresAt) : undefined;
+	if (sessionExpiry !== undefined && Number.isFinite(sessionExpiry)) {
+		const remainingRaw = Math.floor((sessionExpiry - Date.now()) / 1000);
+		if (remainingRaw <= 0) {
+			warnings.push("Session expiration is already past; refresh credentials before sharing this URL.");
+		}
+		const remaining = Math.max(1, remainingRaw);
+		max = Math.min(max, remaining);
+	} else if (hasSessionToken && sessionExpiresAt) {
+		warnings.push("Session expiration could not be parsed; expiry was not session-clamped.");
+	}
+	const expiresInSeconds = Math.max(1, Math.min(requested, max));
+	if (expiresInSeconds !== requested) {
+		warnings.push(`Expiry was clamped to ${formatDuration(expiresInSeconds)}.`);
+	}
+	return { expiresInSeconds, warnings };
+}
+
+function normalizePresignExpirySeconds(value: unknown): number {
+	const parsed = Number(value);
+	return Number.isFinite(parsed) ? Math.floor(parsed) : DEFAULT_PRESIGN_SECONDS;
+}
+
+export function contentDispositionForFilename(filename?: unknown): string | undefined {
+	if (typeof filename !== "string") {
+		return undefined;
+	}
+	const trimmed = filename.trim();
+	const normalized = trimmed ? sanitizeContentDispositionFilename(trimmed) : undefined;
+	if (!normalized) {
+		return undefined;
+	}
+	const fallback = normalized
+		.replace(/[^\x20-\x7e]/gu, "_")
+		.replaceAll("\\", "\\\\")
+		.replaceAll('"', '\\"');
+	return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeRfc5987Value(normalized)}`;
+}
+
+function formatDuration(seconds: number): string {
+	if (seconds < 60) {
+		return `${seconds}s`;
+	}
+	if (seconds < 3600) {
+		return `${Math.round(seconds / 60)}m`;
+	}
+	if (seconds < 86_400) {
+		return `${Math.round(seconds / 3600)}h`;
+	}
+	return `${Math.round(seconds / 86_400)}d`;
+}
+
+function encodeRfc5987Value(value: string): string {
+	return encodeURIComponent(value).replace(
+		/[!'()*]/gu,
+		(character) => `%${character.codePointAt(0)?.toString(16).toUpperCase().padStart(2, "0")}`,
+	);
+}
+
+function sanitizeContentDispositionFilename(value: string): string {
+	let sanitized = "";
+	for (const character of value) {
+		const codePoint = character.codePointAt(0);
+		sanitized +=
+			character === "/" ||
+			character === "\\" ||
+			(codePoint !== undefined && (codePoint <= 31 || codePoint === 127 || (codePoint >= 128 && codePoint <= 159)))
+				? "_"
+				: character;
+	}
+	return sanitized;
 }

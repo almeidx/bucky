@@ -1,6 +1,7 @@
 import { formatCount } from "../../shared/modelFormatting.js";
-import type { DeleteObjectOutcome, OperationDetail, OperationReport } from "../../shared/types.js";
+import type { OperationDetail, OperationReport } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
+import { DELETE_OBJECTS_BATCH_SIZE } from "../s3/s3Objects.js";
 import type { DeleteInput } from "./operationQueueInputs.js";
 import type { OperationQueueRuntime } from "./operationQueueRuntime.js";
 
@@ -26,7 +27,7 @@ export async function runDeleteOperation(
 			if (pendingKeys.length === 0 || signal.aborted) {
 				return;
 			}
-			const batch = pendingKeys.splice(0, 1000);
+			const batch = pendingKeys.splice(0, DELETE_OBJECTS_BATCH_SIZE);
 			updateProgress("deleting");
 			for (const detail of await deleteBatchDetails(runtime, input, batch, signal)) {
 				runtime.addReportDetail(report, detail);
@@ -50,7 +51,7 @@ export async function runDeleteOperation(
 				}
 				pendingKeys.push(object.key);
 				discovered += 1;
-				if (pendingKeys.length >= 1000) {
+				if (pendingKeys.length >= DELETE_OBJECTS_BATCH_SIZE) {
 					await flushPending();
 				}
 				updateProgress();
@@ -76,10 +77,9 @@ async function deleteBatchDetails(
 	signal: AbortSignal,
 ): Promise<OperationDetail[]> {
 	try {
-		const outcomes: DeleteObjectOutcome[] =
-			(await runtime.runLimited(input.connectionId, async () =>
-				runtime.adapter.deleteObjects(input.connectionId, input.bucket, batch, { abortSignal: signal }),
-			)) ?? batch.map((key) => ({ key, status: "succeeded", message: "Delete request completed." }));
+		const outcomes = await runtime.runLimited(input.connectionId, async () =>
+			runtime.adapter.deleteObjects(input.connectionId, input.bucket, batch, { abortSignal: signal }),
+		);
 		return outcomes.map((outcome) => ({
 			key: outcome.key,
 			status: outcome.status,

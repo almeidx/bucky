@@ -2,10 +2,9 @@ import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
-import { normalizeRequiredString } from "../normalization.js";
+import { normalizeConnectionId, normalizeRequiredString } from "../normalization.js";
 import {
 	normalizeAdapterBucketIdentity,
-	normalizeAdapterConnectionId,
 	normalizeAdapterCopyInput,
 	normalizeAdapterCreateObjectInput,
 	normalizeAdapterDeleteInput,
@@ -21,7 +20,7 @@ import {
 
 describe("s3Inputs identity and request inputs", () => {
 	it("normalizes identity inputs while preserving literal object keys", () => {
-		expect(normalizeAdapterConnectionId(" conn ")).toBe("conn");
+		expect(normalizeConnectionId(" conn ")).toBe("conn");
 		expect(
 			normalizeAdapterBucketIdentity({
 				connectionId: " conn ",
@@ -45,7 +44,7 @@ describe("s3Inputs identity and request inputs", () => {
 	});
 
 	it("rejects malformed identity inputs", () => {
-		expect(() => normalizeAdapterConnectionId(" ")).toThrow("Connection id must not be empty.");
+		expect(() => normalizeConnectionId(" ")).toThrow("Connection id must not be empty.");
 		expect(() => normalizeAdapterBucketIdentity({ connectionId: "conn", bucket: ["bucket"] })).toThrow(
 			"Bucket must be a string.",
 		);

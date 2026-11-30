@@ -1,10 +1,10 @@
 import type { Readable } from "node:stream";
 import { vi } from "vitest";
+import { isTerminalOperationStatus } from "../../shared/guards.js";
 import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { OperationQueue } from "./operationQueue.js";
-import { isTerminalOperationStatus } from "./operationQueueRuntime.js";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 5000;
 
@@ -73,8 +73,10 @@ export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
 				$metadata: { httpStatusCode: 404 },
 			};
 		}),
-		deleteObjects: vi.fn(async () => undefined),
-		copyObject: vi.fn(async () => undefined),
+		deleteObjects: vi.fn(async (_connectionId, _bucket, keys: string[]) =>
+			keys.map((key) => ({ key, status: "succeeded", message: "Delete request completed." })),
+		),
+		copyObject: vi.fn(async () => ({})),
 		putObject: vi.fn(async () => undefined),
 		putTags: vi.fn(async () => undefined),
 		rewriteMetadata: vi.fn(async () => undefined),

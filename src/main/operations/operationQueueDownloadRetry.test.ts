@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { TransferId } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
@@ -368,7 +368,7 @@ describe("operationQueue download retry", () => {
 			return { Body: Readable.from(["hello"]) };
 		});
 		const queue = makeQueue(send);
-		const blockingKeys = Array.from({ length: connectionConcurrency() }, (_item, index) => `block-${index}.txt`);
+		const blockingKeys = Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY }, (_item, index) => `block-${index}.txt`);
 		try {
 			const failedReport = await queue.startDownload({
 				connectionId,
@@ -394,7 +394,7 @@ describe("operationQueue download retry", () => {
 				destination: root,
 				conflictPolicy: "overwrite",
 			});
-			await waitForCondition(() => activeBlockingGets === connectionConcurrency());
+			await waitForCondition(() => activeBlockingGets === DEFAULT_CONNECTION_CONCURRENCY);
 
 			const retryReport = await queue.retryTransfer(failedTransfer.id);
 			expect(failedTransfer).toEqual(

@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId, OperationReport } from "../../shared/types.js";
 import { OperationQueue } from "./operationQueue.js";
 import { makeAdapter, makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
@@ -267,11 +267,11 @@ describe("operationQueue simple write cancellation", () => {
 		});
 		const queue = new OperationQueue(adapter, makeLogger());
 		const activeReports = await Promise.all(
-			Array.from({ length: connectionConcurrency() }, (_item, index) =>
+			Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY }, (_item, index) =>
 				queue.startTagEdit(tagEditInput(`active-${index}.json`)),
 			),
 		);
-		await waitForCondition(() => activeKeys.size === connectionConcurrency());
+		await waitForCondition(() => activeKeys.size === DEFAULT_CONNECTION_CONCURRENCY);
 
 		const queuedReport = await queue.startTagEdit(tagEditInput("queued.json"));
 		queue.cancelOperation(queuedReport.id);

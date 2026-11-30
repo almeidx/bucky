@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/modelDefaults.js";
+import { DEFAULT_CONNECTION_CONCURRENCY } from "../../shared/constants.js";
 import type { ConnectionId, OperationReport, TransferItem } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
@@ -85,7 +85,9 @@ async function saturateConnection(): Promise<{
 	paths: string[];
 	release: () => void;
 }> {
-	const paths = Array.from({ length: connectionConcurrency() }, (_item, index) => join(root, `blocker-${index}.txt`));
+	const paths = Array.from({ length: DEFAULT_CONNECTION_CONCURRENCY }, (_item, index) =>
+		join(root, `blocker-${index}.txt`),
+	);
 	await Promise.all(paths.map((path, index) => writeFile(path, `blocker-${index}`)));
 	const blocked = gate();
 	const running = new Set<string>();
@@ -95,7 +97,7 @@ async function saturateConnection(): Promise<{
 			await blocked.promise;
 			await drainReadable(input.body);
 		},
-		isSaturated: () => running.size === connectionConcurrency(),
+		isSaturated: () => running.size === DEFAULT_CONNECTION_CONCURRENCY,
 		paths,
 		release: blocked.resolve,
 	};
@@ -632,7 +634,7 @@ describe("operationQueue upload cancellation", () => {
 		expect(reportFor(queue, report.id)).toEqual(
 			expect.objectContaining({
 				status: "canceled",
-				succeeded: connectionConcurrency(),
+				succeeded: DEFAULT_CONNECTION_CONCURRENCY,
 				canceled: 1,
 			}),
 		);

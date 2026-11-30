@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { REPORT_DETAIL_PREVIEW_LIMIT } from "../../shared/constants.js";
 import type { OperationDetail, OperationId, OperationReport } from "../../shared/types.js";
 import { isMissingFileError } from "../storage/fsErrors.js";
-import { normalizeOperationDetails, normalizeOperationReport } from "./reportPersistenceNormalization.js";
+import { normalizeOperationDetails, normalizeOperationReport } from "./reportPersistence.js";
 
 /** Complete details stay on disk; the runtime and renderer keep a bounded preview. */
 export class OperationReportArchive {
@@ -68,15 +68,6 @@ export class OperationReportArchive {
 			if (pending) throw new Error("The operation report archive is incomplete.");
 		} finally {
 			input.destroy();
-		}
-	}
-
-	remove(id: OperationId): void {
-		if (!this.directory) return;
-		try {
-			unlinkSync(this.path(id));
-		} catch (error) {
-			if (!isMissingFileError(error)) throw error;
 		}
 	}
 

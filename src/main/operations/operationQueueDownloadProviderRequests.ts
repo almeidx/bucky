@@ -1,8 +1,7 @@
 import { GetObjectCommand, HeadObjectCommand, type HeadObjectCommandOutput } from "@aws-sdk/client-s3";
 import type { DownloadRequest } from "../../shared/types.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
-import { providerNonNegativeNumber } from "../s3/s3ProviderValues.js";
-import { definedDownloadChecksum } from "./operationQueueDownloadIntegrity.js";
+import { definedChecksum, providerNonNegativeNumber } from "../s3/s3ProviderValues.js";
 import type { DownloadResumeIdentity } from "./operationQueueDownloadPartFiles.js";
 
 export interface DownloadObjectHead {
@@ -45,7 +44,7 @@ export function normalizeDownloadObjectHead(head: DownloadObjectHeadOutput): Dow
 		...(contentLength === undefined ? {} : { contentLength }),
 	};
 	return {
-		checksum: definedDownloadChecksum({
+		checksum: definedChecksum({
 			crc32: head.ChecksumCRC32,
 			crc32c: head.ChecksumCRC32C,
 			crc64nvme: head.ChecksumCRC64NVME,

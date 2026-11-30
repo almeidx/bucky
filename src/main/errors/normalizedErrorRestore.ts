@@ -1,5 +1,5 @@
-import { isErrorCategory } from "../../shared/guards.js";
-import type { NormalizedError } from "../../shared/types.js";
+import { isRecord } from "../../shared/guards.js";
+import type { ErrorCategory, NormalizedError } from "../../shared/types.js";
 import { normalizeHttpStatus, normalizeNonNegativeInteger } from "../normalization.js";
 import { redactOptionalText } from "../security/redaction.js";
 
@@ -9,7 +9,7 @@ import { redactOptionalText } from "../security/redaction.js";
  * strings is missing.
  */
 export function normalizeRestoredError(input: unknown): NormalizedError | undefined {
-	if (!input || typeof input !== "object" || Array.isArray(input)) {
+	if (!isRecord(input)) {
 		return undefined;
 	}
 	const error = input as Partial<NormalizedError>;
@@ -30,4 +30,23 @@ export function normalizeRestoredError(input: unknown): NormalizedError | undefi
 		retryCount: normalizeNonNegativeInteger(error.retryCount),
 		correctRegion: redactOptionalText(error.correctRegion),
 	};
+}
+
+function isErrorCategory(value: unknown): value is ErrorCategory {
+	return (
+		value === "access-denied" ||
+		value === "not-found" ||
+		value === "signature" ||
+		value === "credentials-unavailable" ||
+		value === "session-expired" ||
+		value === "region-mismatch" ||
+		value === "throttling" ||
+		value === "clock-skew" ||
+		value === "network" ||
+		value === "tls" ||
+		value === "invalid-object-state" ||
+		value === "precondition-failed" ||
+		value === "partial-batch" ||
+		value === "unknown"
+	);
 }

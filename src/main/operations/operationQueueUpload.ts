@@ -1,7 +1,7 @@
-import { formatByteProgress, formatCount } from "../../shared/modelFormatting.js";
+import { formatCount } from "../../shared/modelFormatting.js";
 import type { OperationReport, TransferItem } from "../../shared/types.js";
 import type { UploadOperationRetryContext, UploadRetryContext } from "./operationQueueHistory.js";
-import { markTransferCanceled, type OperationQueueRuntime } from "./operationQueueRuntime.js";
+import { formatByteProgress, markTransferCanceled, type OperationQueueRuntime } from "./operationQueueRuntime.js";
 import { OperationQueueTransferWork } from "./operationQueueTransferWork.js";
 import { discoverUploadItems, type UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import { runUploadTransfer } from "./operationQueueUploadRunner.js";

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IpcPush } from "../../shared/ipc.js";
-import { defaultState } from "../../shared/modelDefaults.js";
 import type {
 	AppState,
 	ConnectionId,
@@ -10,7 +9,7 @@ import type {
 	TransferItem,
 } from "../../shared/types.js";
 import type { OperationQueue } from "../operations/operationQueue.js";
-import type { StateStore } from "../storage/stateStore.js";
+import { defaultState, type StateStore } from "../storage/stateStore.js";
 import { installQueueBroadcast } from "./mainQueueBroadcast.js";
 
 type ChangeListener = Parameters<OperationQueue["onChange"]>[0];
