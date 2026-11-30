@@ -1,6 +1,6 @@
 import { tableFeatures, type Column } from "@tanstack/react-table";
 import type { ObjectRow } from "../../../../shared/types.js";
-import { OBJECT_TABLE_SORT_LABELS, type ObjectTableSortColumn } from "../listing/object-table/objectTableTypes.js";
+import type { ObjectTableSortColumn } from "../listing/object-table/objectTableTypes.js";
 
 type ObjectTableColumnCellRole = "cell" | "rowheader";
 
@@ -8,7 +8,6 @@ interface ObjectTableColumnMeta {
 	ariaColIndex: number;
 	cellRole: ObjectTableColumnCellRole;
 	colClassName: string;
-	label: string;
 	sortColumn: ObjectTableSortColumn;
 }
 
@@ -32,7 +31,6 @@ export function createObjectTableColumnMeta(column: ObjectTableSortColumn, index
 		ariaColIndex: index + 1,
 		cellRole: column === "name" ? "rowheader" : "cell",
 		colClassName: OBJECT_TABLE_COLUMN_CLASS_NAMES[column],
-		label: OBJECT_TABLE_SORT_LABELS[column],
 		sortColumn: column,
 	};
 }

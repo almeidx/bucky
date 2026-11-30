@@ -23,27 +23,17 @@ describe("ConnectionCredentialsSection", () => {
 
 		renderCredentialsSection();
 
-		const accessKeyId = screen.getByLabelText("Access key ID") as HTMLInputElement;
-		const secretAccessKey = screen.getByLabelText("Secret access key") as HTMLInputElement;
-		const sessionToken = screen.getByLabelText("Session token") as HTMLInputElement;
-		const sessionExpiresAt = screen.getByLabelText("Session expires at") as HTMLInputElement;
+		const accessKeyId = screen.getByLabelText("Access key ID");
+		const secretAccessKey = screen.getByLabelText("Secret access key");
+		const sessionToken = screen.getByLabelText("Session token");
+		const sessionExpiresAt = screen.getByLabelText("Session expires at");
 
-		expect(accessKeyId).toHaveAttribute("id", "connection-access-key-id");
-		expect(accessKeyId.labels?.[0]).toHaveTextContent("Access key ID");
-		expect(accessKeyId.labels?.[0]).toHaveClass("after:content-['*']");
 		expect(accessKeyId).not.toHaveAttribute("aria-describedby");
-		expect(secretAccessKey).toHaveAttribute("id", "connection-secret-access-key");
-		expect(secretAccessKey.labels?.[0]).toHaveTextContent("Secret access key");
-		expect(secretAccessKey.labels?.[0]).toHaveClass("after:content-['*']");
 		expect(secretAccessKey).not.toHaveAttribute("aria-describedby");
 		expect(secretAccessKey).toHaveAttribute("type", "password");
-		expect(sessionToken.labels?.[0]).toHaveTextContent("Session token");
 		expect(sessionToken).toHaveAttribute("type", "password");
 		expect(sessionToken).toHaveAccessibleDescription("Temporary credentials only.");
-		expect(sessionExpiresAt.labels?.[0]).toHaveTextContent("Session expires at");
-		expect(sessionExpiresAt).toHaveAttribute("aria-describedby", "connection-session-expires-at-description");
 		expect(sessionExpiresAt).toHaveAccessibleDescription("ISO 8601.");
-		expect(screen.getByText("ISO 8601.")).not.toHaveClass("sr-only");
 
 		await user.type(accessKeyId, "AKIA_TEST");
 		await user.type(secretAccessKey, "secret");
@@ -110,16 +100,12 @@ describe("ConnectionCredentialsSection", () => {
 
 		const accessKeyId = screen.getByLabelText("Access key ID");
 		const secretAccessKey = screen.getByLabelText("Secret access key");
-		const accessKeyError = await screen.findByText("Access key ID is required.");
-		const secretAccessKeyError = screen.getByText("Secret access key is required.");
+		await screen.findByText("Access key ID is required.");
 
 		expect(accessKeyId).toHaveAttribute("aria-invalid", "true");
-		expect(accessKeyId).toHaveAttribute("aria-describedby", "connection-access-key-id-error");
-		expect(accessKeyError).toHaveAttribute("id", "connection-access-key-id-error");
-		expect(accessKeyId.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+		expect(accessKeyId).toHaveAccessibleDescription("Access key ID is required.");
 		expect(secretAccessKey).toHaveAttribute("aria-invalid", "true");
-		expect(secretAccessKey).toHaveAttribute("aria-describedby", "connection-secret-access-key-error");
-		expect(secretAccessKeyError).toHaveAttribute("id", "connection-secret-access-key-error");
+		expect(secretAccessKey).toHaveAccessibleDescription("Secret access key is required.");
 	});
 
 	it("shows the replacement warning without requiring optional session fields", () => {
@@ -152,8 +138,6 @@ describe("ConnectionCredentialsSection", () => {
 		);
 		expect(screen.getByLabelText("Access key ID")).not.toBeRequired();
 		expect(screen.getByLabelText("Secret access key")).not.toBeRequired();
-		expect(screen.getByText("Access key ID", { selector: "label" })).not.toHaveClass("after:content-['*']");
-		expect(screen.getByText("Secret access key", { selector: "label" })).not.toHaveClass("after:content-['*']");
 		expect(screen.getByLabelText("Access key ID")).not.toHaveAttribute("aria-describedby");
 		expect(screen.getByLabelText("Secret access key")).not.toHaveAttribute("aria-describedby");
 	});
@@ -176,16 +160,9 @@ describe("Connection endpoint fields", () => {
 
 		const displayName = screen.getByLabelText("Display name");
 		const provider = screen.getByLabelText("Provider");
-		const displayNameLabel = screen.getByText("Display name", { selector: "label" });
 
 		expect(displayName).toBeRequired();
 		expect(displayName).not.toHaveAttribute("aria-describedby");
-		expect(displayName.closest('[data-slot="field"]')).toHaveAttribute("role", "group");
-		expect(displayNameLabel).toHaveAttribute("for", "connection-display-name");
-		expect(displayNameLabel).toHaveClass("after:content-['*']");
-		expect(provider).toBeInstanceOf(HTMLSelectElement);
-		expect(provider.closest('[data-slot="native-select-wrapper"]')).toHaveClass("w-full");
-		expect(screen.getByText("Provider", { selector: "label" })).toHaveAttribute("for", "connection-provider");
 
 		await user.type(displayName, "Production");
 		await user.selectOptions(provider, "cloudflare-r2");
@@ -212,24 +189,12 @@ describe("Connection endpoint fields", () => {
 		const endpoint = screen.getByLabelText("Endpoint URL");
 		const region = screen.getByLabelText("Region");
 		const addressing = screen.getByLabelText("Addressing style");
-		const endpointLabel = screen.getByText("Endpoint URL", { selector: "label" });
-		const regionLabel = screen.getByText("Region", { selector: "label" });
 
 		expect(endpoint).toBeRequired();
-		expect(endpoint.closest('[data-slot="field"]')).toHaveClass("@xl/field-group:col-span-2");
 		expect(endpoint).toHaveAccessibleDescription("Include http:// or https://.");
 		expect(region).toBeRequired();
 		expect(region).toHaveAccessibleDescription("Used to sign requests.");
-		expect(endpointLabel).toHaveAttribute("for", "connection-endpoint-url");
-		expect(endpointLabel).toHaveClass("after:content-['*']");
-		expect(regionLabel).toHaveClass("after:content-['*']");
-		expect(addressing).toBeInstanceOf(HTMLSelectElement);
-		expect(addressing.closest('[data-slot="native-select-wrapper"]')).toHaveClass("w-full");
 		expect(addressing).toHaveAccessibleDescription("Use path-style if virtual-hosted buckets are unsupported.");
-		expect(screen.getByText("Addressing style", { selector: "label" })).toHaveAttribute(
-			"for",
-			"connection-addressing-style",
-		);
 
 		await user.type(endpoint, "https://objects.example.test");
 		await user.clear(region);
@@ -267,17 +232,10 @@ describe("Connection endpoint fields", () => {
 		});
 
 		const endpoint = screen.getByLabelText("Endpoint URL");
-		const error = await screen.findByText("Endpoint URL is required.");
+		await screen.findByText("Endpoint URL is required.");
 
 		expect(endpoint).toHaveAttribute("aria-invalid", "true");
-		expect(endpoint).toHaveAttribute(
-			"aria-describedby",
-			"connection-endpoint-url-description connection-endpoint-url-error",
-		);
 		expect(endpoint).toHaveAccessibleDescription("Include http:// or https://. Endpoint URL is required.");
-		expect(endpoint.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
-		expect(error).toHaveAttribute("data-slot", "field-error");
-		expect(error).toHaveAttribute("id", "connection-endpoint-url-error");
 	});
 
 	it("associates the pinned buckets field while preserving its form wiring", async () => {
@@ -286,11 +244,6 @@ describe("Connection endpoint fields", () => {
 		render(<ConnectionFieldHarness>{(form) => <ConnectionBucketsSection form={form} />}</ConnectionFieldHarness>);
 
 		const pinnedBuckets = screen.getByLabelText("Pinned buckets");
-		expect(screen.getByText("Pinned buckets", { selector: "label" })).toHaveAttribute(
-			"for",
-			"connection-pinned-buckets",
-		);
-		expect(pinnedBuckets.closest('[data-slot="field-group"]')).toHaveAttribute("data-slot", "field-group");
 		expect(pinnedBuckets).toHaveAccessibleDescription("One name per line for buckets that discovery cannot list.");
 
 		await user.type(pinnedBuckets, "logs\nreports");

@@ -39,7 +39,7 @@ function SortHeader({
 }): ReactElement {
 	const columnMeta = objectTableColumnMeta(header.column);
 	const descriptionId = useId();
-	const model = buildObjectTableSortHeaderModel(columnMeta.sortColumn, columnMeta.ariaColIndex, sort, columnMeta.label);
+	const model = buildObjectTableSortHeaderModel(columnMeta.sortColumn, columnMeta.ariaColIndex, sort);
 	const SortIcon = model.icon;
 	return (
 		<TableHead className={columnMeta.colClassName} role="presentation">

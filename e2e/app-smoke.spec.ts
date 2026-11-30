@@ -1,5 +1,5 @@
 import { expect, type Locator } from "@playwright/test";
-import { e2eBucket, e2eManifestKey } from "../src/preload/e2eMockFixtures.js";
+import { e2eBucket, e2eManifestKey, e2ePresignResult } from "../src/preload/e2eMockFixtures.js";
 import { exerciseOverlayScenario } from "./appSmokeOverlayScenario.js";
 import { exerciseShellScenario } from "./appSmokeShellScenario.js";
 import { test } from "./launch.js";
@@ -70,9 +70,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
 	await presignDialog.getByLabel("Download filename").fill(e2eManifestKey);
 	await presignDialog.getByLabel("Generate presigned URL").click();
 	await expect(presignDialog.getByText("15 minutes (900 seconds)")).toBeVisible();
-	await expect(presignDialog.getByRole("textbox", { name: "Presigned URL" })).toHaveValue(
-		`https://signed.example.test/${e2eManifestKey}`,
-	);
+	await expect(presignDialog.getByRole("textbox", { name: "Presigned URL" })).toHaveValue(e2ePresignResult.url);
 	await expect(presignDialog.getByLabel("Regenerate presigned URL")).toBeFocused();
 	await page.keyboard.press("Escape");
 	await expect(presignDialog).toHaveCount(0);

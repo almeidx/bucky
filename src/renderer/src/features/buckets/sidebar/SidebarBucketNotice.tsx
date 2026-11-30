@@ -5,15 +5,15 @@ import { refreshBuckets } from "../../../app/bucketList.js";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert.js";
 import { Button } from "../../../components/ui/button.js";
 import { Spinner } from "../../../components/ui/spinner.js";
+import type { BucketListNotice } from "../../../state/bucketListStore.js";
 import { closeOverlayNavigation } from "../../../state/overlayNavigationStore.js";
 import { openConnectionEditor } from "../../connections/form/connectionEditor.js";
 import { openManualBucketDialog } from "../manual/manualBucket.js";
 import { focusBucketActionsTrigger } from "./sidebarBucketFocus.js";
-import type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
 
 interface SidebarBucketNoticeProps {
 	activeConnection?: ConnectionMetadata;
-	notice?: SidebarBucketNoticeModel;
+	notice?: BucketListNotice;
 }
 
 export function SidebarBucketNotice({ activeConnection, notice }: SidebarBucketNoticeProps): ReactElement | null {
@@ -42,7 +42,7 @@ export function SidebarBucketNotice({ activeConnection, notice }: SidebarBucketN
 				<span className="block">{notice.message}</span>
 				{notice.recovery && <span className="block">{notice.recovery}</span>}
 			</AlertDescription>
-			{notice.showRetry && activeConnection && (
+			{activeConnection && (
 				<div className="col-span-full mt-1 flex flex-wrap gap-1">
 					<Button
 						onClick={() => {

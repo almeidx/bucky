@@ -14,6 +14,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 
 type Connections = RendererSnapshot["config"]["connections"];
@@ -103,10 +104,6 @@ describe("connection removal flow", () => {
 	});
 
 	it("surfaces connection removal failures without closing the confirmation", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				removeConnection: vi.fn(async () => {
@@ -115,7 +112,7 @@ describe("connection removal flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await confirmRemoveActiveConnection(user);
 
@@ -125,9 +122,9 @@ describe("connection removal flow", () => {
 			expect(alert).toHaveTextContent("Connection removal failed: Secret deletion failed.");
 			expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 
@@ -159,16 +156,12 @@ describe("connection removal flow", () => {
 	});
 
 	it("clears stale rows when last-connection cleanup persistence fails", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
 		await screen.findByText("manifest.json");
 		vi.mocked(api.updateTab).mockClear();
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await confirmRemoveActiveConnection(user);
 
@@ -184,9 +177,9 @@ describe("connection removal flow", () => {
 			expect(screen.queryByRole("alertdialog", { name: "Remove Connection" })).toBeNull();
 			expect(screen.queryByRole("button", { name: "Retry refresh" })).not.toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

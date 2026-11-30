@@ -37,6 +37,8 @@ import {
 	tabShellObjectPageState,
 } from "../tabs/tabLifecycle.js";
 
+// `bucketSelectionRetryStatus` recognises a failed selection by this prefix.
+const BUCKET_SELECTION_FAILED_STATUS_PREFIX = "Bucket selection failed:";
 const BUCKET_SELECTION_CHANGED_STATUS = "Bucket selection changed. Select the bucket again to open it.";
 // Where a bucket menu opens when its event carries no pointer position.
 const POSITIONLESS_BUCKET_CONTEXT_MENU_INSET = 24;
@@ -119,7 +121,7 @@ export async function chooseBucket(bucket: string, options?: BucketSelectionOpti
 			setObjectPage((current) => ({
 				...current,
 				loading: false,
-				status: `Bucket selection failed: ${userActionErrorMessage(error)} Select the bucket again to retry.`,
+				status: `${BUCKET_SELECTION_FAILED_STATUS_PREFIX} ${userActionErrorMessage(error)} Select the bucket again to retry.`,
 			}));
 		}
 		clearOpeningBucket();
@@ -241,7 +243,7 @@ function isTabAtBucketRoot(
 }
 
 export function bucketSelectionRetryStatus(status: string): string | undefined {
-	return status.startsWith("Bucket selection failed:") || status === BUCKET_SELECTION_CHANGED_STATUS
+	return status.startsWith(BUCKET_SELECTION_FAILED_STATUS_PREFIX) || status === BUCKET_SELECTION_CHANGED_STATUS
 		? status
 		: undefined;
 }

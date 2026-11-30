@@ -124,9 +124,6 @@ export function useResponsiveAppSidebar(): ResponsiveAppSidebarLayout {
 }
 
 function matchesSidebarOverlay(): boolean {
-	if (typeof window === "undefined") {
-		return false;
-	}
 	if (typeof window.matchMedia === "function") {
 		return window.matchMedia(APP_SIDEBAR_OVERLAY_QUERY).matches;
 	}

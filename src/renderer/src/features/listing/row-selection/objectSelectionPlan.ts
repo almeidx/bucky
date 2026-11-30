@@ -149,13 +149,7 @@ function keyboardFocusRow(inputs: KeyboardFocusInputs): ObjectRow | undefined {
 type ObjectSelectionKeyboardPlan =
 	| { kind: "noop"; preventDefault: false; stopPropagation: false }
 	| { kind: "clear-selection"; preventDefault: true; stopPropagation: true }
-	| {
-			kind: "open-context-menu";
-			index: number;
-			preventDefault: true;
-			row: ObjectRow;
-			stopPropagation: false;
-	  }
+	| { kind: "open-context-menu"; preventDefault: true; row: ObjectRow; stopPropagation: false }
 	| {
 			focusedRow: ObjectRow;
 			kind: "select-rows";
@@ -185,10 +179,6 @@ interface ObjectSelectionKeyboardPlanOptions {
 
 function noopKeyboardPlan(): ObjectSelectionKeyboardPlan {
 	return { kind: "noop", preventDefault: false, stopPropagation: false };
-}
-
-export function isObjectSelectionKeyboardKey(key: string, shiftKey: boolean): boolean {
-	return key === "Escape" || key === "Enter" || isKeyboardContextMenuKey(key, shiftKey) || isKeyboardNavigationKey(key);
 }
 
 function isKeyboardContextMenuKey(key: string, shiftKey: boolean): boolean {
@@ -226,18 +216,9 @@ function objectSelectionContextMenuKeyboardPlan({
 	if (!activeTab || visibleRows.length === 0) {
 		return noopKeyboardPlan();
 	}
-	const index =
-		keyboardRowIndex({
-			focusedRowId,
-			rows,
-			selectionAnchorRowId,
-			tab: activeTab,
-			visibleRows,
-		}) ?? 0;
+	const index = keyboardRowIndex({ focusedRowId, rows, selectionAnchorRowId, tab: activeTab, visibleRows }) ?? 0;
 	const row = visibleRows[index];
-	return row
-		? { kind: "open-context-menu", index, preventDefault: true, row, stopPropagation: false }
-		: noopKeyboardPlan();
+	return row ? { kind: "open-context-menu", preventDefault: true, row, stopPropagation: false } : noopKeyboardPlan();
 }
 
 function objectSelectionRowOpenKeyboardPlan({
@@ -270,7 +251,7 @@ function objectSelectionNavigationKeyboardPlan({
 	shiftKey,
 	visibleRows,
 }: ObjectSelectionKeyboardPlanOptions): ObjectSelectionKeyboardPlan {
-	if (!activeTab || visibleRows.length === 0 || !isKeyboardNavigationKey(key)) {
+	if (!activeTab || visibleRows.length === 0) {
 		return noopKeyboardPlan();
 	}
 	const resolvedNavigationRowId = objectSelectionNavigationRowId({

@@ -1,21 +1,21 @@
 import { Activity, ChevronDown, PanelRight, TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
-import { diagnosticsOpenerRef } from "../../app/focusTargets.js";
-import { ThemeModeIcon } from "../../components/ThemeModeIcon.js";
-import { Button } from "../../components/ui/button.js";
+import { diagnosticsOpenerRef } from "../../../app/focusTargets.js";
+import { ThemeModeIcon } from "../../../components/ThemeModeIcon.js";
+import { Button } from "../../../components/ui/button.js";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuGroup,
 	DropdownMenuLabel,
 	DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu.js";
-import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group.js";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip.js";
-import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
-import { runCommand } from "../commands/commands.js";
-import { TRANSFER_DRAWER_REGION_ID } from "../transfers/drawer/TransferDrawer.js";
-import { ThemeModeMenuItems } from "./ThemeModeMenuItems.js";
+} from "../../../components/ui/dropdown-menu.js";
+import { ToggleGroup, ToggleGroupItem } from "../../../components/ui/toggle-group.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../../components/ui/tooltip.js";
+import { themeModeLabel, useThemeMode } from "../../../state/themeModeStore.js";
+import { runCommand } from "../../commands/commands.js";
+import { TRANSFER_DRAWER_REGION_ID } from "../../transfers/drawer/TransferDrawer.js";
+import { ThemeModeMenuItems } from "../ThemeModeMenuItems.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 interface WorkspaceToolbarViewControlsProps {

@@ -12,7 +12,7 @@ import {
 	invalidateBucketListRequest,
 	isCurrentBucketListRequest,
 } from "./request-guards/requestGuards.js";
-import { normalizedProviderError } from "./state/appErrorState.js";
+import { normalizedProviderError, providerErrorMessage } from "./state/appErrorState.js";
 
 interface BucketListLoadOptions {
 	preserveOnError?: boolean;
@@ -138,8 +138,7 @@ function bucketDiscoveryFailedNotice(error: unknown, refreshing?: boolean): Buck
 	const recovery = normalizedProviderError(error)?.hint;
 	return {
 		kind: "error",
-		message:
-			normalizedProviderError(error)?.message ?? (error instanceof Error ? error.message : "Bucket discovery failed."),
+		message: providerErrorMessage(error, "Bucket discovery failed."),
 		...(recovery ? { recovery } : {}),
 		title: refreshing ? "Bucket refresh failed" : "Bucket discovery failed",
 	};

@@ -4,7 +4,13 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import { installAppTestHooks, nextTick, renderWithMockApi, selectManifest } from "../../test/appTestHarness.js";
+import {
+	installAppTestHooks,
+	nextTick,
+	trackUnhandledRejections,
+	renderWithMockApi,
+	selectManifest,
+} from "../../test/appTestHarness.js";
 
 type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
 
@@ -81,16 +87,12 @@ describe("object preview cancel action flow", () => {
 	});
 
 	it("surfaces preview cancellation delivery failures without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api, previewResult, requestId, user } = await renderInProgressPreview({
 			cancelPreviewRequest: vi.fn<BuckyApi["cancelPreviewRequest"]>(async () => {
 				throw new Error("Preview cancel unavailable.");
 			}),
 		});
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(await screen.findByRole("button", { name: "Cancel preview" }));
 
@@ -104,13 +106,13 @@ describe("object preview cancel action flow", () => {
 				}),
 			).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 
 			previewResult.resolve(textPreview("late preview"));
 
 			await waitFor(() => expect(screen.queryByText("late preview")).not.toBeInTheDocument());
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

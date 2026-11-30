@@ -13,6 +13,7 @@ import {
 	makeActiveTabSwitchSnapshot,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 	selectManifest,
 } from "../../../test/appTestHarness.js";
@@ -96,10 +97,6 @@ describe("object selection delete flow", () => {
 	});
 
 	it("surfaces delete start failures without closing the confirmation", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const retry = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startDelete"]>>>();
 		let attempt = 0;
 		const { api } = await renderWithMockApi({
@@ -111,7 +108,7 @@ describe("object selection delete flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await selectManifest(user);
 
@@ -135,9 +132,9 @@ describe("object selection delete flow", () => {
 			await retry.promise;
 			await waitFor(() => expect(dialog).not.toBeInTheDocument());
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

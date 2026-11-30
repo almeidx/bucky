@@ -12,6 +12,7 @@ import {
 	makeManifestDetails,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 	selectManifest,
 	connectionId,
@@ -160,10 +161,6 @@ describe("metadata dialog guard flow", () => {
 	});
 
 	it("surfaces metadata rewrite start failures without closing the dialog", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const metadataStart = Promise.withResolvers<StartMetadataRewriteResult>();
 		const { api } = await renderWithMockApi({
 			api: {
@@ -171,7 +168,7 @@ describe("metadata dialog guard flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await selectManifest(user);
 
@@ -204,9 +201,9 @@ describe("metadata dialog guard flow", () => {
 				expect(control.closest('[data-slot="field"]')).not.toHaveAttribute("data-disabled");
 			}
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 
@@ -228,10 +225,6 @@ describe("metadata dialog guard flow", () => {
 	});
 
 	it("does not surface metadata rewrite start failures after active tab changes during start", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const metadataStart = Promise.withResolvers<StartMetadataRewriteResult>();
 		const { api, switchActiveTab, user } = await renderMetadataSwitchHarness({
 			appState: makeState(),
@@ -239,7 +232,7 @@ describe("metadata dialog guard flow", () => {
 				startMetadataRewrite: vi.fn(() => metadataStart.promise),
 			},
 		});
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await selectManifest(user);
 
@@ -259,9 +252,9 @@ describe("metadata dialog guard flow", () => {
 			expect(screen.queryByText("Metadata rewrite start failed: Metadata queue unavailable.")).toBeNull();
 			expectMetadataDialogClosed();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 });

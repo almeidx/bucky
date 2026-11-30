@@ -3,10 +3,10 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import type { ObjectRow } from "../../../../shared/types.js";
-import { TooltipProvider } from "../../components/ui/tooltip.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
-import { setLoadAllRequest } from "../../state/requestLifecycleStore.js";
+import type { ObjectRow } from "../../../../../shared/types.js";
+import { TooltipProvider } from "../../../components/ui/tooltip.js";
+import type { ObjectPageState } from "../../../state/objectPageStore.js";
+import { setLoadAllRequest } from "../../../state/requestLifecycleStore.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 
 function renderLoadStatus(filterText: string, page: Partial<ObjectPageState>): void {

@@ -1,10 +1,10 @@
 import { ArrowUp, ChevronLeft, ChevronRight, FilePlus2, FolderPlus, RefreshCw, Upload, X } from "lucide-react";
 import type { ReactElement } from "react";
-import { ButtonGroup } from "../../components/ui/button-group.js";
-import { Button } from "../../components/ui/button.js";
-import { Spinner } from "../../components/ui/spinner.js";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip.js";
-import { runCommand } from "../commands/commands.js";
+import { ButtonGroup } from "../../../components/ui/button-group.js";
+import { Button } from "../../../components/ui/button.js";
+import { Spinner } from "../../../components/ui/spinner.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../../components/ui/tooltip.js";
+import { runCommand } from "../../commands/commands.js";
 import { refreshOrCancelRefresh } from "./workspaceToolbarActions.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 

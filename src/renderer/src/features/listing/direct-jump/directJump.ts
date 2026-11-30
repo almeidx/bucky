@@ -12,7 +12,11 @@ import { loadBucketsWithVisibleBucket, updateVisibleBucketStatus } from "../../.
 import { buckyApi } from "../../../app/buckyApi.js";
 import { normalizeManualBucketName } from "../../../app/manualBucketInput.js";
 import { beginDirectJumpRequest, isCurrentDirectJumpRequest } from "../../../app/request-guards/requestGuards.js";
-import { normalizedProviderError, userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import {
+	normalizedProviderError,
+	providerErrorMessage,
+	userActionErrorMessage,
+} from "../../../app/state/appErrorState.js";
 import { setOpeningBucket } from "../../../state/appUiStore.js";
 import { historyForDestination } from "../../../state/browseTabNavigationHelpers.js";
 import {
@@ -233,9 +237,7 @@ interface DirectJumpResultPlan {
 }
 
 function selectedDirectJumpRow(result: Pick<DirectJumpResult, "rows" | "selectedKey">): ObjectRow | undefined {
-	return result.selectedKey && result.rows
-		? result.rows.rows.find((row) => row.key === result.selectedKey && row.type !== "prefix")
-		: undefined;
+	return result.selectedKey && result.rows ? result.rows.rows.find((row) => row.key === result.selectedKey) : undefined;
 }
 
 function directJumpTargetSource(
@@ -304,6 +306,6 @@ function directJumpFailurePlan(currentBucket: string, path: string, error: unkno
 		failedBucket: regionAdoptionBucket || currentBucket,
 		normalizedError,
 		regionAdoptionBucket,
-		status: normalizedError?.message ?? (error instanceof Error ? error.message : "Path jump failed."),
+		status: providerErrorMessage(error, "Path jump failed."),
 	};
 }

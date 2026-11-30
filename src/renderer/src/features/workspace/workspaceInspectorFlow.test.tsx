@@ -11,6 +11,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
 
 describe("workspace inspector flow", () => {
@@ -44,10 +45,6 @@ describe("workspace inspector flow", () => {
 	});
 
 	it("surfaces inspector toggle failures without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				setLayout: vi.fn(async () => {
@@ -56,7 +53,7 @@ describe("workspace inspector flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			const toggleButton = await screen.findByRole("button", { name: "Hide inspector" });
 			const inspectorPane = document.querySelector("aside.inspector");
@@ -75,9 +72,9 @@ describe("workspace inspector flow", () => {
 			expect(inspectorPane).not.toHaveAttribute("aria-hidden");
 			expect(toggleButton).toHaveAttribute("aria-pressed", "true");
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

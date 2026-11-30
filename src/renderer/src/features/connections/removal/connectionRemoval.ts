@@ -67,10 +67,8 @@ function connectionRemovalFollowUp({
 	removedConnectionId,
 	source,
 }: ConnectionRemovalFollowUpInput): ConnectionRemovalFollowUp {
-	const shouldReplaceActiveConnection = source
-		? source.connectionId === removedConnectionId && isActiveDialogSource(activeTab, source)
-		: activeTab?.connectionId === removedConnectionId;
-	if (!shouldReplaceActiveConnection) {
+	// Without a source there was no active tab when removal was requested, so nothing was browsing the connection.
+	if (source?.connectionId !== removedConnectionId || !isActiveDialogSource(activeTab, source)) {
 		return { kind: "leave-current" };
 	}
 	const fallbackConnection = connections[0];

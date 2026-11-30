@@ -11,16 +11,13 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
 
 describe("diagnostics layout flow", () => {
 	installAppTestHooks();
 
 	it("surfaces diagnostics open failures without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				setLayout: vi.fn(async () => {
@@ -29,7 +26,7 @@ describe("diagnostics layout flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(await screen.findByLabelText("Open diagnostics"));
 
@@ -40,9 +37,9 @@ describe("diagnostics layout flow", () => {
 			expect(screen.queryByRole("dialog", { name: "Diagnostics" })).not.toBeInTheDocument();
 			expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 
@@ -68,10 +65,6 @@ describe("diagnostics layout flow", () => {
 	});
 
 	it("surfaces diagnostics close failures without closing the panel", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			appState: makeState({}, { diagnosticsOpen: true }),
 			api: {
@@ -81,7 +74,7 @@ describe("diagnostics layout flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
 			expect(panel).toHaveAttribute("data-slot", "sheet-content");
@@ -97,9 +90,9 @@ describe("diagnostics layout flow", () => {
 			expect(within(panel).getByRole("button", { name: "Close" })).toHaveFocus();
 			expect(screen.getByRole("dialog", { name: "Diagnostics" })).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

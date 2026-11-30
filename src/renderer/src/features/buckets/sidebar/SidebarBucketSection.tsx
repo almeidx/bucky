@@ -9,7 +9,6 @@ import { SidebarBucketEmptyState } from "./SidebarBucketEmptyState.js";
 import { focusBucketListFallback } from "./sidebarBucketFocus.js";
 import { SidebarBucketList } from "./SidebarBucketList.js";
 import { SidebarBucketNotice } from "./SidebarBucketNotice.js";
-import { buildSidebarBucketNoticeModel, type SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
 import { buildSidebarBucketRowModel, type SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import { SidebarBucketSectionHeader } from "./SidebarBucketSectionHeader.js";
 
@@ -92,7 +91,7 @@ export function SidebarBucketSection({
 interface SidebarBucketSectionModel {
 	announceCount: boolean;
 	countLabel?: string;
-	notice?: SidebarBucketNoticeModel;
+	notice?: BucketListNotice;
 	refreshing: boolean;
 	rows: SidebarBucketRowModel[];
 	showEmpty: boolean;
@@ -114,14 +113,13 @@ function buildSidebarBucketSectionModel({
 	openingBucket,
 }: SidebarBucketSectionModelOptions): SidebarBucketSectionModel {
 	const initialLoading = bucketListNotice?.kind === "loading" && !bucketListNotice.refreshing;
-	const notice = buildSidebarBucketNoticeModel(bucketListNotice, canRetryNotice);
 	return {
 		announceCount: bucketListNotice === undefined,
 		countLabel: initialLoading ? undefined : formatCount(buckets.length),
 		notice:
-			notice?.refreshing && buckets.length > 0
-				? { ...notice, message: "Refreshing buckets; current results remain available." }
-				: notice,
+			bucketListNotice?.refreshing && buckets.length > 0
+				? { ...bucketListNotice, message: "Refreshing buckets; current results remain available." }
+				: bucketListNotice,
 		refreshing: bucketListNotice?.kind === "loading" && bucketListNotice.refreshing === true,
 		rows: buckets.map((bucket) => buildSidebarBucketRowModel(bucket, activeBucket, openingBucket)),
 		showEmpty: canRetryNotice && bucketListNotice === undefined && buckets.length === 0,

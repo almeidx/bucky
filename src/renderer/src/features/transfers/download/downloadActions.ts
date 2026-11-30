@@ -397,7 +397,7 @@ function downloadConfirmationDestinationIntent(
 	}
 	if (dialog.destinationKind === "file") {
 		return {
-			defaultPath: suggestedDownloadFilePath(defaultDownloadDirectory ?? "", dialog.keys[0] ?? "download", "directory"),
+			defaultPath: suggestedDownloadFilePath(defaultDownloadDirectory ?? "", dialog.keys[0], "directory"),
 			kind: "choose-file",
 		};
 	}
@@ -449,7 +449,7 @@ function downloadDirectoryPickerDefault(
 function downloadFilePickerDefault(dialog: DownloadDialogState, defaultDownloadDirectory?: string): string {
 	return suggestedDownloadFilePath(
 		dialog.destinationKind === "file" ? dialog.destination : dialog.destination || defaultDownloadDirectory || "",
-		dialog.keys[0] ?? "download",
+		dialog.keys[0],
 		dialog.destinationKind,
 	);
 }

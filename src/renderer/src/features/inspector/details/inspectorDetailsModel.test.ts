@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
-import { buildInspectorDetailsModel } from "./inspectorDetailsModel.js";
+import { buildInspectorDetailsModel, type InspectorDetailsSection } from "./inspectorDetailsModel.js";
 
 describe("inspectorDetailsModel", () => {
 	it("builds ordered fields for complete object details", () => {
@@ -23,7 +23,7 @@ describe("inspectorDetailsModel", () => {
 		expect(model.title).toBe("manifest.json");
 		expect(model.kindLabel).toBe("JSON file");
 		expect(model.versioningWarning).toBe("This bucket is versioned.");
-		expect(model.fields).toEqual([
+		expect(fieldsOf(model)).toEqual([
 			{ label: "Bucket", value: "example-backups" },
 			{ label: "Size", value: "3.40 KiB" },
 			{ label: "Last modified", value: "2026-06-21 12:34:56" },
@@ -68,7 +68,7 @@ describe("inspectorDetailsModel", () => {
 			}),
 		);
 
-		expect(model.fields).toEqual([
+		expect(fieldsOf(model)).toEqual([
 			{ label: "Bucket", value: "example-backups" },
 			{ label: "Key", value: "manifest.json" },
 			{ label: "S3 URI", value: "s3://example-backups/manifest.json" },
@@ -104,20 +104,20 @@ describe("inspectorDetailsModel", () => {
 
 		expect(model.title).toBe("\\u0020\\u001b[31m\\nreport.txt\\u0020");
 		expect(fieldValue(model, "Key")).toBe("\\u0020\\u001b[31m\\nreport.txt\\u0020");
-		expect(model.fields.map((field) => field.label)).not.toContain("Escaped key");
+		expect(fieldsOf(model).map((field) => field.label)).not.toContain("Escaped key");
 	});
 
 	it("keeps data fields copyable and excludes the multipart ETag note", () => {
 		const multipart = buildInspectorDetailsModel(headDetails({ etag: '"3fb17d47-1"' }));
-		const note = multipart.fields.find((field) => field.label === "ETag note");
+		const note = fieldsOf(multipart).find((field) => field.label === "ETag note");
 		expect(note?.copyable).toBe(false);
-		for (const field of multipart.fields.filter((candidate) => candidate !== note)) {
+		for (const field of fieldsOf(multipart).filter((candidate) => candidate !== note)) {
 			expect(field.copyable ?? true).toBe(true);
 		}
 
 		const singlePart = buildInspectorDetailsModel(headDetails({ etag: '"d41d8cd98f00b204e9800998ecf8427e"' }));
-		expect(singlePart.fields.find((field) => field.label === "ETag note")).toBeUndefined();
-		expect(singlePart.fields.find((field) => field.label === "ETag")?.copyable ?? true).toBe(true);
+		expect(fieldsOf(singlePart).find((field) => field.label === "ETag note")).toBeUndefined();
+		expect(fieldsOf(singlePart).find((field) => field.label === "ETag")?.copyable ?? true).toBe(true);
 	});
 });
 
@@ -134,6 +134,10 @@ function headDetails(patch: Partial<HeadObjectDetails> = {}): HeadObjectDetails 
 	};
 }
 
-function fieldValue(model: ReturnType<typeof buildInspectorDetailsModel>, label: string): string {
-	return model.fields.find((field) => field.label === label)?.value ?? "";
+function fieldsOf(model: { sections: InspectorDetailsSection[] }): InspectorDetailsSection["fields"] {
+	return model.sections.flatMap((section) => section.fields);
+}
+
+function fieldValue(model: { sections: InspectorDetailsSection[] }, label: string): string {
+	return fieldsOf(model).find((field) => field.label === label)?.value ?? "";
 }

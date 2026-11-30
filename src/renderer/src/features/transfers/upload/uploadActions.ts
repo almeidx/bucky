@@ -100,21 +100,18 @@ export async function confirmUpload(): Promise<void> {
 }
 
 export function handleUploadDragOver(event: DragEvent<HTMLElement>): void {
-	const plan = uploadDragOverPlan({
-		hasUploadTarget: Boolean(dialogSourceFromTab(getRendererActiveTab())),
-		types: event.dataTransfer.types,
-	});
-	if (plan.kind !== "show-drag-feedback") {
+	if (!dialogSourceFromTab(getRendererActiveTab()) || !hasUploadDragPayload(event.dataTransfer.types)) {
 		setDraggingUpload(false);
 		return;
 	}
 	event.preventDefault();
-	event.dataTransfer.dropEffect = plan.dropEffect;
+	event.dataTransfer.dropEffect = "copy";
 	setDraggingUpload(true);
 }
 
 export function handleUploadDragLeave(event: DragEvent<HTMLElement>): void {
-	if (uploadDragLeavePlan(event.currentTarget, event.relatedTarget).kind === "clear-drag-feedback") {
+	const { currentTarget, relatedTarget } = event;
+	if (!(relatedTarget instanceof Node && currentTarget.contains(relatedTarget))) {
 		setDraggingUpload(false);
 	}
 }
@@ -122,22 +119,18 @@ export function handleUploadDragLeave(event: DragEvent<HTMLElement>): void {
 export function handleUploadDrop(event: DragEvent<HTMLElement>): void {
 	setDraggingUpload(false);
 	const source = dialogSourceFromTab(getRendererActiveTab());
-	const plan = uploadDropPlan({
-		dataTransfer: event.dataTransfer,
-		hasUploadTarget: Boolean(source),
-	});
-	if (plan.kind !== "inspect-dropped-paths" || !source) {
+	if (!source || !hasUploadDragPayload(event.dataTransfer.types)) {
 		return;
 	}
 	event.preventDefault();
-	void inspectDroppedUpload(plan.payload, source);
+	void inspectDroppedUpload(Array.from(event.dataTransfer.files), Array.from(event.dataTransfer.items), source);
 }
 
-async function inspectDroppedUpload(payload: UploadDropPayload, source: DialogSource): Promise<void> {
+async function inspectDroppedUpload(files: File[], items: DataTransferItem[], source: DialogSource): Promise<void> {
 	const request = beginUploadReview(source);
 	let entries: LocalUploadEntry[];
 	try {
-		entries = await buckyApi().droppedFilePaths(payload.files, payload.items);
+		entries = await buckyApi().droppedFilePaths(files, items);
 	} catch (error) {
 		if (!isSupersededOrStale(request)) {
 			setObjectPage((current) => droppedUploadInspectionFailedObjectPage(current, error));
@@ -253,72 +246,6 @@ function optimisticUploadObjectPage(current: ObjectPageState, uploadDialog: Uplo
 	};
 }
 
-interface UploadDropPayload {
-	files: File[];
-	items: DataTransferItem[];
-}
-
-interface UploadDropDataTransfer {
-	files: ArrayLike<File> | Iterable<File>;
-	items?: ArrayLike<DataTransferItem> | Iterable<DataTransferItem> | null;
-}
-
-type UploadDragOverPlan =
-	| { kind: "noop"; preventDefault: false }
-	| { dropEffect: "copy"; kind: "show-drag-feedback"; preventDefault: true };
-
-type UploadDragLeavePlan = { kind: "clear-drag-feedback" } | { kind: "noop" };
-
-type UploadDropPlan =
-	| { kind: "noop"; preventDefault: false }
-	| { kind: "inspect-dropped-paths"; payload: UploadDropPayload; preventDefault: true };
-
 function hasUploadDragPayload(types: readonly string[]): boolean {
 	return types.includes("Files");
-}
-
-function uploadDragOverPlan({
-	hasUploadTarget,
-	types,
-}: {
-	hasUploadTarget: boolean;
-	types: readonly string[];
-}): UploadDragOverPlan {
-	return hasUploadTarget && hasUploadDragPayload(types)
-		? { dropEffect: "copy", kind: "show-drag-feedback", preventDefault: true }
-		: { kind: "noop", preventDefault: false };
-}
-
-function isUploadDragLeaveInside(currentTarget: EventTarget | null, relatedTarget: EventTarget | null): boolean {
-	return currentTarget instanceof Node && relatedTarget instanceof Node && currentTarget.contains(relatedTarget);
-}
-
-function uploadDragLeavePlan(
-	currentTarget: EventTarget | null,
-	relatedTarget: EventTarget | null,
-): UploadDragLeavePlan {
-	return isUploadDragLeaveInside(currentTarget, relatedTarget) ? { kind: "noop" } : { kind: "clear-drag-feedback" };
-}
-
-function droppedUploadPayload(dataTransfer: UploadDropDataTransfer): UploadDropPayload {
-	return {
-		files: Array.from(dataTransfer.files),
-		items: dataTransfer.items ? Array.from(dataTransfer.items) : [],
-	};
-}
-
-function uploadDropPlan({
-	dataTransfer,
-	hasUploadTarget,
-}: {
-	dataTransfer: UploadDropDataTransfer & { types: readonly string[] };
-	hasUploadTarget: boolean;
-}): UploadDropPlan {
-	return hasUploadTarget && hasUploadDragPayload(dataTransfer.types)
-		? {
-				kind: "inspect-dropped-paths",
-				payload: droppedUploadPayload(dataTransfer),
-				preventDefault: true,
-			}
-		: { kind: "noop", preventDefault: false };
 }

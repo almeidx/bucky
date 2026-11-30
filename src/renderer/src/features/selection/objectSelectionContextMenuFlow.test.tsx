@@ -13,6 +13,7 @@ import {
 	makeActiveTabSwitchSnapshot,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 	tabId,
 } from "../../test/appTestHarness.js";
@@ -268,15 +269,11 @@ describe("object selection context-menu flow", () => {
 	});
 
 	it("surfaces context-menu selection persistence failures without opening the menu", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi();
 		await screen.findByText("configs");
 		vi.mocked(api.updateTab).mockClear();
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
 
@@ -291,9 +288,9 @@ describe("object selection context-menu flow", () => {
 			expect(screen.getAllByText("Selection update failed: State store unavailable.").length).toBeGreaterThan(0);
 			expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 });

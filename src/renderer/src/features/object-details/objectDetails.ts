@@ -3,7 +3,7 @@ import type { ConnectionId, HeadObjectDetails, NormalizedError } from "../../../
 import { updateVisibleBucketStatus } from "../../app/bucketList.js";
 import { buckyApi } from "../../app/buckyApi.js";
 import { beginObjectDetailsRequest, isCurrentObjectDetailsRequest } from "../../app/request-guards/requestGuards.js";
-import { normalizedProviderError } from "../../app/state/appErrorState.js";
+import { normalizedProviderError, providerErrorMessage } from "../../app/state/appErrorState.js";
 import { type DialogSource, dialogSourceFromTab, isActiveDialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogState.js";
 import { setDialog } from "../../state/dialogStore.js";
@@ -49,7 +49,7 @@ export async function loadObjectDetailsForLocation(
 			return undefined;
 		}
 		const normalized = normalizedProviderError(error);
-		const message = normalized?.message ?? (error instanceof Error ? error.message : "Object details failed.");
+		const message = providerErrorMessage(error, "Object details failed.");
 		if (normalized && objectDetailsErrorMarksBucketError(normalized)) {
 			updateVisibleBucketStatus(bucket, "error", normalized);
 		}

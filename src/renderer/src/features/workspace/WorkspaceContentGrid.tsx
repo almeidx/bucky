@@ -111,9 +111,6 @@ function useWorkspaceInspectorOrientation(): {
 }
 
 function matchesHorizontalInspector(): boolean {
-	if (typeof window === "undefined") {
-		return true;
-	}
 	if (typeof window.matchMedia === "function") {
 		return window.matchMedia(WORKSPACE_HORIZONTAL_INSPECTOR_INITIAL_QUERY).matches;
 	}

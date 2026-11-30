@@ -14,6 +14,7 @@ import {
 	nextTick,
 	renderWithMockApi,
 	tabId,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
@@ -258,16 +259,12 @@ describe("workspace tab close flow", () => {
 	});
 
 	it("surfaces a failed close without an unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
 
 		expect(await screen.findByText("manifest.json")).toBeInTheDocument();
 		vi.mocked(api.closeTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.keyboard("{Control>}w{/Control}");
 
@@ -277,9 +274,9 @@ describe("workspace tab close flow", () => {
 			);
 			expect(screen.getByText("manifest.json")).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

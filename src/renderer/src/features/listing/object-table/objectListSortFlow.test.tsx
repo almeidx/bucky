@@ -4,7 +4,12 @@ import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
+import {
+	installAppTestHooks,
+	nextTick,
+	trackUnhandledRejections,
+	renderWithMockApi,
+} from "../../../test/appTestHarness.js";
 
 describe("object list sort flow", () => {
 	installAppTestHooks();
@@ -46,17 +51,13 @@ describe("object list sort flow", () => {
 	});
 
 	it("surfaces sort persistence failures without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
 
 		await screen.findByText("manifest.json");
 		vi.mocked(api.updateTab).mockClear();
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));
 
@@ -71,9 +72,9 @@ describe("object list sort flow", () => {
 			});
 			expect(sizeHeader).not.toHaveAttribute("aria-sort");
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

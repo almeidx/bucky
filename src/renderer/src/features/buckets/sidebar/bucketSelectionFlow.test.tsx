@@ -14,6 +14,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import { APP_SIDEBAR_OVERLAY_QUERY } from "../../workspace/AppShell.js";
 
@@ -181,10 +182,6 @@ describe("bucket selection flow", () => {
 	});
 
 	it("surfaces bucket selection persistence failures without loading the new bucket", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
 		const listBuckets = vi.fn(async () => selectableBuckets("example-backups", "reports"));
 		const listPrefix = bucketJsonListPrefix();
@@ -204,7 +201,7 @@ describe("bucket selection flow", () => {
 		vi.mocked(api.updateTab).mockClear();
 		listPrefix.mockClear();
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(screen.getByLabelText("Open bucket reports"));
 
@@ -224,9 +221,9 @@ describe("bucket selection flow", () => {
 			expect(screen.queryByText("reports.json")).not.toBeInTheDocument();
 			expect(listPrefix).not.toHaveBeenCalled();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

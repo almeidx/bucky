@@ -1,7 +1,7 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
 import { buckyApi } from "../../app/buckyApi.js";
-import { normalizedProviderError, userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { providerErrorMessage, userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../state/appSession.js";
 import { type DialogSource, isSameDialogSource } from "../../state/dialogSources.js";
 import {
@@ -117,9 +117,7 @@ export async function confirmPresign(): Promise<void> {
 		if (abandonIfSourceInactive(submitted) || !ownsDialog(getDialogState())) {
 			return;
 		}
-		const failure =
-			normalizedProviderError(error)?.message ??
-			(error instanceof Error ? error.message : "Presigned URL generation failed.");
+		const failure = providerErrorMessage(error, "Presigned URL generation failed.");
 		setDialog((current) => (ownsDialog(current) ? { ...current, error: failure, result: undefined } : current));
 		setObjectPage((current) => ({ ...current, status: failure }));
 	}

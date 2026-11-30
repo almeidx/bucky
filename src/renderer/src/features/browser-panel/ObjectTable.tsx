@@ -131,7 +131,6 @@ function useObjectTableModel({ rows }: ObjectTableModelOptions): ObjectTableMode
 const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectTableFeatures, ObjectRow>[] = OBJECT_TABLE_SORT_COLUMNS.map(
 	(column, index) => ({
 		id: column,
-		accessorFn: (row) => objectTableColumnAccessorValue(row, column),
 		cell: ({ row }) => objectTableColumnDisplayValue(row.original, column),
 		header: OBJECT_TABLE_SORT_LABELS[column],
 		meta: {
@@ -151,14 +150,4 @@ function objectTableColumnDisplayValue(row: ObjectRow, column: ObjectTableSortCo
 		return formatBytes(row.size);
 	}
 	return formatTimestamp(row.lastModified);
-}
-
-function objectTableColumnAccessorValue(row: ObjectRow, column: ObjectTableSortColumn): number | string | undefined {
-	if (column === "name") {
-		return row.displayName;
-	}
-	if (column === "type") {
-		return formatRowTypeForDisplay(row);
-	}
-	return row[column];
 }

@@ -12,6 +12,7 @@ import {
 	makeActiveTabSwitchSnapshot,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 
@@ -445,15 +446,11 @@ describe("direct jump flow", () => {
 		});
 
 		it("surfaces direct path persistence failures without applying resolved rows", async () => {
-			const unhandled: unknown[] = [];
-			const onUnhandled = (reason: unknown): void => {
-				unhandled.push(reason);
-			};
 			const directJump = vi.fn(async () => logsResult());
 			const { api, pathInput, user } = await renderDirectJumpPathInput({ api: { directJump } });
 			vi.mocked(api.updateTab).mockClear();
 			vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-			process.on("unhandledRejection", onUnhandled);
+			const rejections = trackUnhandledRejections();
 			try {
 				await user.type(pathInput, "logs/{Enter}");
 
@@ -469,9 +466,9 @@ describe("direct jump flow", () => {
 				expect(screen.getByText("manifest.json")).toBeInTheDocument();
 				expect(screen.queryByText("run.log")).not.toBeInTheDocument();
 				await nextTick();
-				expect(unhandled).toEqual([]);
+				expect(rejections.unhandled).toEqual([]);
 			} finally {
-				process.off("unhandledRejection", onUnhandled);
+				rejections.stop();
 			}
 		});
 	});

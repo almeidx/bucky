@@ -169,14 +169,12 @@ describe("keyboard context-menu keys", () => {
 			objectSelectionKeyboardPlan(keyboardPlanOptions({ key: "ContextMenu", focusedRowId: "object:manifest.json" })),
 		).toMatchObject({
 			kind: "open-context-menu",
-			index: 1,
 			preventDefault: true,
 			row: keyboardPlanRows[1],
 			stopPropagation: false,
 		});
 		expect(objectSelectionKeyboardPlan(keyboardPlanOptions({ key: "F10", shiftKey: true }))).toMatchObject({
 			kind: "open-context-menu",
-			index: 0,
 			row: keyboardPlanRows[0],
 		});
 	});

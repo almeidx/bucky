@@ -10,6 +10,11 @@ export function normalizedProviderError(error: unknown): NormalizedError | undef
 		: undefined;
 }
 
+/** The provider's message for a failed request, else the thrown error's, else `fallback`. */
+export function providerErrorMessage(error: unknown, fallback: string): string {
+	return normalizedProviderError(error)?.message ?? (error instanceof Error ? error.message : fallback);
+}
+
 export function userActionErrorMessage(error: unknown): string {
 	const normalizedError = normalizedProviderError(error);
 	if (normalizedError?.message.trim()) {

@@ -159,7 +159,7 @@ describe("confirming a connection removal", () => {
 		{
 			label: "the removed connection is not the active one",
 			activeTab: tab({ connectionId: fallbackConnectionId }),
-			dialog: { ...removalDialog(), source: undefined },
+			dialog: { ...removalDialog(), source: source({ connectionId: fallbackConnectionId }) },
 		},
 	])("leaves the current context when $label", async ({ activeTab, dialog }) => {
 		const next = rendererSnapshot([connection(fallbackConnectionId)], tab({ prefix: "" }));

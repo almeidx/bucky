@@ -13,6 +13,7 @@ import {
 	makeSnapshot,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 
@@ -352,10 +353,6 @@ describe("bucket region adoption flow", () => {
 	});
 
 	it("keeps region adoption prompt open when persistence fails", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const user = userEvent.setup();
 		const listPrefix = vi.fn().mockRejectedValueOnce(makeRegionMismatchError());
 		const { api } = await renderWithMockApi({
@@ -366,7 +363,7 @@ describe("bucket region adoption flow", () => {
 				}),
 			},
 		});
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
 
@@ -384,9 +381,9 @@ describe("bucket region adoption flow", () => {
 			expect(screen.getByRole("button", { name: "Try Again" })).toBeEnabled();
 			expect(listPrefix).toHaveBeenCalledTimes(1);
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

@@ -12,6 +12,7 @@ import {
 	installAppTestHooks,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 
@@ -158,10 +159,6 @@ describe("transfer drawer visibility flow", () => {
 	});
 
 	it("surfaces transfer drawer toggle failures without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				setLayout: vi.fn(async () => {
@@ -170,7 +167,7 @@ describe("transfer drawer visibility flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			expect(await screen.findByRole("region", { name: transfersRegionName })).toBeVisible();
 			await expectTogglePressed(true);
@@ -186,9 +183,9 @@ describe("transfer drawer visibility flow", () => {
 			expect(await screen.findByRole("region", { name: transfersRegionName })).toBeVisible();
 			await expectTogglePressed(true);
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 });

@@ -10,6 +10,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
 
 describe("diagnostics verbose logging flow", () => {
@@ -49,10 +50,6 @@ describe("diagnostics verbose logging flow", () => {
 	});
 
 	it("surfaces verbose logging toggle failures inside the sheet without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				setVerboseLogging: vi.fn(async () => {
@@ -61,7 +58,7 @@ describe("diagnostics verbose logging flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(await screen.findByLabelText("Open diagnostics"));
 			expect(await screen.findByText("File logging includes warnings only.")).toBeInTheDocument();
@@ -78,9 +75,9 @@ describe("diagnostics verbose logging flow", () => {
 			expect(screen.getByRole("switch", { name: "Verbose logging" })).not.toBeChecked();
 			expect(screen.getByText("File logging includes warnings only.")).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

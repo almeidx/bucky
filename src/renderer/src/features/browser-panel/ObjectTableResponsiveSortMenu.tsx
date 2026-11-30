@@ -76,7 +76,6 @@ export function ObjectTableResponsiveSortMenu({
 interface ObjectTableResponsiveSortAction {
 	ariaLabel: string;
 	column: ObjectTableSortColumn;
-	direction: ObjectTableSortState["direction"];
 	directionLabel: string;
 	icon: LucideIcon;
 	label: string;
@@ -101,7 +100,6 @@ function buildObjectTableResponsiveSortModel(sort: ObjectTableSortState | undefi
 			return {
 				ariaLabel: `Sort by ${label}, ${nextDirectionLabel.toLowerCase()}`,
 				column,
-				direction: nextSort.direction,
 				directionLabel: nextDirectionLabel,
 				icon: directionIcon(nextSort.direction),
 				label,

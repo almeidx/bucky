@@ -1,8 +1,9 @@
 import type { HeadObjectDetails } from "../../../../shared/types.js";
-import { copyInspectorRawKey, copyInspectorS3Uri, copySelection } from "../../app/clipboard.js";
+import { copySelection, copyText } from "../../app/clipboard.js";
 import { dialogSourceFromTab } from "../../state/dialogSources.js";
 import { getInspectorDetails } from "../../state/objectDetailsStore.js";
 import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
+import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { getObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import { calculateFolderSize } from "../object-actions/folder-size/folderSize.js";
 import { openMetadataDialog, openPresignDialog, openTagsDialog } from "../object-details/objectDetails.js";
@@ -22,9 +23,21 @@ export function calculateSelectedFolderSize(): void {
 	}
 }
 
+export function copyBucketName(): void {
+	const source = dialogSourceFromTab(getRendererActiveTab());
+	if (source) {
+		void copyText("Copy bucket name", source.bucket, source);
+	}
+}
+
+export function copyInspectorField(label: string, value: string): void {
+	void copyText(`Copy ${label}`, value, dialogSourceFromTab(getRendererActiveTab()));
+}
+
 export function copyShownObjectKey(): void {
-	if (shownInspectorDetails()) {
-		void copyInspectorRawKey();
+	const details = shownInspectorDetails();
+	if (details) {
+		void copyText("Copy raw key", details.key, dialogSourceFromTab(getRendererActiveTab()));
 	}
 }
 
@@ -42,8 +55,9 @@ export function copyShownObjectPublicUrl(): void {
 }
 
 export function copyShownObjectS3Uri(): void {
-	if (shownInspectorDetails()) {
-		void copyInspectorS3Uri();
+	const details = shownInspectorDetails();
+	if (details) {
+		void copyText("Copy S3 URI", details.s3Uri, dialogSourceFromTab(getRendererActiveTab()));
 	}
 }
 

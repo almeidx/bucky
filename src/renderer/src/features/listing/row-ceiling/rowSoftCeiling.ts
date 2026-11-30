@@ -90,16 +90,9 @@ export function rowCeilingDialogFormValues(dialog: RowCeilingDialogState): RowCe
 	return { nextCeiling: dialog.nextCeiling };
 }
 
-export function rowCeilingDialogWithFormValues(
-	dialog: RowCeilingDialogState,
-	values: RowCeilingDialogFormValues,
-): RowCeilingDialogState {
-	return { ...dialog, nextCeiling: values.nextCeiling };
-}
-
 export function isValidRowCeilingDialogFormValues(
 	dialog: RowCeilingDialogState,
 	values: RowCeilingDialogFormValues,
 ): boolean {
-	return isValidRowSoftCeiling(rowCeilingDialogWithFormValues(dialog, values));
+	return isValidRowSoftCeiling({ ...dialog, nextCeiling: values.nextCeiling });
 }

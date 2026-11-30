@@ -69,13 +69,7 @@ export function BrowserStatusBar({ page, selectedRowCount, statusLocation }: Bro
 									<TooltipContent>{item.label}</TooltipContent>
 								</Tooltip>
 							) : (
-								<ItemDescription
-									aria-atomic={item.key === "status" ? "true" : undefined}
-									aria-live={item.key === "status" ? "polite" : undefined}
-									className="min-w-0 truncate"
-								>
-									{item.label}
-								</ItemDescription>
+								<ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
 							)}
 						</Fragment>
 					))}

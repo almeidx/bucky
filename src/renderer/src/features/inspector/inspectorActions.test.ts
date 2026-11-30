@@ -8,6 +8,8 @@ import { type ObjectDetailsRequestState, setObjectDetailsRequest } from "../../s
 import { connectionId } from "../../test/appTestFixtures.js";
 import {
 	calculateSelectedFolderSize,
+	copyBucketName,
+	copyInspectorField,
 	copyShownObjectKey,
 	copyShownObjectS3Uri,
 	openShownObjectMetadataDialog,
@@ -123,6 +125,23 @@ describe("inspector actions", () => {
 		copyShownObjectKey();
 
 		expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
+	});
+
+	it("copies a field value and names the field in the confirmation", async () => {
+		seedSelection(objectDetails);
+
+		copyInspectorField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+
+		expect(navigator.clipboard.writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"');
+		await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("ETag copied"));
+	});
+
+	it("copies the active tab's bucket name", () => {
+		seedSelection();
+
+		copyBucketName();
+
+		expect(navigator.clipboard.writeText).toHaveBeenCalledWith(objectDetails.bucket);
 	});
 
 	it("calculates the size of the selected folders", () => {

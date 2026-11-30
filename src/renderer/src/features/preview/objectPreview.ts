@@ -1,7 +1,7 @@
 import { buckyApi } from "../../app/buckyApi.js";
 import { nextRequestId } from "../../app/request-guards/requestGuards.js";
 import { isObjectKeyDeletedByRequest } from "../../app/state/appCollectionState.js";
-import { normalizedProviderError, userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { providerErrorMessage, userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { onAppSessionReset } from "../../state/appSession.js";
 import { dialogSourceFromTab, isActiveDialogSource } from "../../state/dialogSources.js";
 import { isObjectPreviewOpen, setPreview, setPreviewTarget } from "../../state/objectDetailsStore.js";
@@ -64,8 +64,7 @@ export async function previewObject(key: string): Promise<void> {
 				kind: "error",
 				title: fetch.key,
 				bytesFetched: 0,
-				message:
-					normalizedProviderError(error)?.message ?? (error instanceof Error ? error.message : "Preview failed."),
+				message: providerErrorMessage(error, "Preview failed."),
 			});
 		}
 	} finally {

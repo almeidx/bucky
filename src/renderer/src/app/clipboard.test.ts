@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BrowseTabState, ConnectionMetadata, HeadObjectDetails, ObjectRow } from "../../../shared/types.js";
+import type { BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../shared/types.js";
 import {
 	browserConnection,
 	browserObjectPage,
@@ -9,18 +9,10 @@ import {
 	browserViewObjectRows,
 } from "../features/listing/panel/browserViewModelTestHelpers.js";
 import type { DialogSource } from "../state/dialogSources.js";
-import { setInspector } from "../state/objectDetailsStore.js";
 import { getObjectPage, type ObjectPageState, setObjectPage } from "../state/objectPageStore.js";
 import { setRendererSnapshot } from "../state/rendererSnapshotStore.js";
 import { makeConnectionSnapshot } from "../test/connectionSnapshotTestFixtures.js";
-import {
-	copyBucketName,
-	copyInspectorField,
-	copyInspectorRawKey,
-	copyInspectorS3Uri,
-	copySelection,
-	copyText,
-} from "./clipboard.js";
+import { copySelection, copyText } from "./clipboard.js";
 
 const STALE_STATUS = "Copy context changed. Repeat the copy action to continue.";
 
@@ -177,52 +169,6 @@ describe("copySelection", () => {
 		await copySelection("uri");
 
 		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
-	});
-});
-
-describe("inspector and bucket copies", () => {
-	it("copies inspector identity fields from the object-details store", async () => {
-		const details: HeadObjectDetails = {
-			bucket: "example-backups",
-			escapedKey: "docs/report.txt",
-			key: "docs/report.txt",
-			metadata: {},
-			s3Uri: "s3://example-backups/docs/report.txt",
-		};
-		showTab();
-		setInspector(details);
-
-		await copyInspectorRawKey();
-		await copyInspectorS3Uri();
-
-		expect(navigator.clipboard.writeText).toHaveBeenNthCalledWith(1, "docs/report.txt");
-		expect(navigator.clipboard.writeText).toHaveBeenNthCalledWith(2, "s3://example-backups/docs/report.txt");
-	});
-
-	it("copies nothing from an empty inspector", async () => {
-		showTab();
-
-		await copyInspectorRawKey();
-		await copyInspectorS3Uri();
-
-		expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
-	});
-
-	it("copies inspector field values with their display label", async () => {
-		showTab();
-
-		await copyInspectorField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
-
-		expect(navigator.clipboard.writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"');
-		expect(toast.success).toHaveBeenCalledWith("ETag copied");
-	});
-
-	it("copies the active tab's bucket name", async () => {
-		showTab();
-
-		await copyBucketName();
-
-		expect(navigator.clipboard.writeText).toHaveBeenCalledWith("example-backups");
 	});
 });
 

@@ -27,7 +27,6 @@ import { openRow } from "../navigation/browserNavigation.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import { getVisibleObjectRows } from "../panel/useBrowserViewModel.js";
 import {
-	isObjectSelectionKeyboardKey,
 	keyboardRowIndex,
 	objectSelectionKeyboardPlan,
 	pointerSelectionPlan,
@@ -190,7 +189,7 @@ export async function handleTableKeyDown(event: {
 	preventDefault: () => void;
 	stopPropagation: () => void;
 }): Promise<void> {
-	if (!isObjectSelectionKeyboardKey(event.key, event.shiftKey) || isPreviewOverlayOpen()) {
+	if (isPreviewOverlayOpen()) {
 		return;
 	}
 	const plan = objectSelectionKeyboardPlan({

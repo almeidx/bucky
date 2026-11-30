@@ -5,9 +5,9 @@ import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { commandApplies, commandBlock, commandLabel } from "../../../../../shared/commands.js";
-import { copyBucketName, copySelection } from "../../../app/clipboard.js";
+import { copySelection } from "../../../app/clipboard.js";
 import { commandFacts, useCommandContext } from "../../../app/commandContext.js";
-import { calculateSelectedFolderSize } from "../inspectorActions.js";
+import { calculateSelectedFolderSize, copyBucketName } from "../inspectorActions.js";
 
 export function SelectionInspectorCopyActions({ bucket }: { bucket?: string }): ReactElement {
 	const uriReasonId = useId();
@@ -35,7 +35,7 @@ export function SelectionInspectorCopyActions({ bucket }: { bucket?: string }): 
 								className="flex-1 aria-disabled:opacity-50"
 								disabled={!bucket}
 								focusableWhenDisabled
-								onClick={() => void copyBucketName()}
+								onClick={copyBucketName}
 								size="icon"
 								type="button"
 								variant="outline"

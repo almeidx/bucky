@@ -3,7 +3,7 @@ import { Separator } from "../../components/ui/separator.js";
 import { SidebarTrigger } from "../../components/ui/sidebar.js";
 import { useRendererActiveTab, useRendererTabs } from "../../state/rendererSnapshotStore.js";
 import { WorkspaceTabStrip } from "../tabs/WorkspaceTabStrip.js";
-import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
+import { WorkspaceToolbar } from "./toolbar/WorkspaceToolbar.js";
 
 export function WorkspaceTopBarSection(): ReactElement {
 	const tab = useRendererActiveTab();

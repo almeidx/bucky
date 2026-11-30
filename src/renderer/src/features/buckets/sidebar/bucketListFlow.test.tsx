@@ -13,6 +13,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import { chooseSidebarBucketAction } from "./sidebarBucketActionsTestHelpers.js";
 
@@ -375,10 +376,6 @@ describe("bucket list flow", () => {
 	});
 
 	it("keeps visible buckets when explicit bucket refresh fails", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const listBuckets = vi
 			.fn()
 			.mockResolvedValueOnce([
@@ -395,7 +392,7 @@ describe("bucket list flow", () => {
 
 		expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
 		expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await chooseSidebarBucketAction(user, "Refresh buckets");
 
@@ -411,9 +408,9 @@ describe("bucket list flow", () => {
 			await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 			expect(api.listBuckets).toHaveBeenCalledTimes(3);
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

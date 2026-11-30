@@ -54,8 +54,8 @@ vi.mock("./Workspace.js", async (importOriginal) => {
 		},
 	};
 });
-vi.mock("./WorkspaceToolbar.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("./WorkspaceToolbar.js")>();
+vi.mock("./toolbar/WorkspaceToolbar.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./toolbar/WorkspaceToolbar.js")>();
 	return {
 		WorkspaceToolbar: () => {
 			counts.toolbar += 1;

@@ -10,11 +10,11 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
-import { copyBucketName } from "../../../app/clipboard.js";
 import { rememberReturnFocus } from "../../../app/returnFocus.js";
 import { requestDelete } from "../../object-actions/delete/objectDelete.js";
 import { openRenameDialog } from "../../object-actions/rename/objectRename.js";
 import {
+	copyBucketName,
 	openShownObjectMetadataDialog,
 	openShownObjectPresignDialog,
 	openShownObjectTagsDialog,
@@ -60,7 +60,7 @@ export function InspectorDetailsSecondaryActions(): ReactElement {
 						<Link />
 						Create presigned URL
 					</DropdownMenuItem>
-					<DropdownMenuItem onClick={() => void copyBucketName()}>
+					<DropdownMenuItem onClick={copyBucketName}>
 						<Folder />
 						Copy bucket name
 					</DropdownMenuItem>

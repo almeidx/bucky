@@ -22,7 +22,6 @@ describe("SidebarBucketNotice", () => {
 					kind: "loading",
 					message: "Loading buckets.",
 					refreshing: false,
-					showRetry: false,
 				}}
 			/>,
 		);
@@ -42,7 +41,6 @@ describe("SidebarBucketNotice", () => {
 					kind: "loading",
 					message: "Refreshing buckets; current results remain available.",
 					refreshing: true,
-					showRetry: false,
 				}}
 			/>,
 		);
@@ -71,7 +69,6 @@ describe("SidebarBucketNotice", () => {
 						message: "Bucket discovery denied.",
 						recovery: "Add a bucket manually when ListBuckets is unavailable.",
 						refreshing: false,
-						showRetry: true,
 						title: "Bucket discovery failed",
 					}}
 				/>

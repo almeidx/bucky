@@ -12,6 +12,7 @@ import {
 	makeManifestDetails,
 	makeState,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 	selectManifest,
 	connectionId,
@@ -106,22 +107,18 @@ function expectTagsDialogClosed(): void {
 	expect(screen.queryByRole("dialog", { name: tagsDialogName })).toBeNull();
 }
 
-const unhandled: unknown[] = [];
-
-function collectUnhandled(reason: unknown): void {
-	unhandled.push(reason);
-}
+let unhandled: unknown[];
+let stopTrackingRejections: () => void;
 
 describe("tag dialog guard flow", () => {
 	installAppTestHooks();
 
 	beforeEach(() => {
-		unhandled.length = 0;
-		process.on("unhandledRejection", collectUnhandled);
+		({ unhandled, stop: stopTrackingRejections } = trackUnhandledRejections());
 	});
 
 	afterEach(() => {
-		process.off("unhandledRejection", collectUnhandled);
+		stopTrackingRejections();
 	});
 
 	it("keeps tag edits closed when the detail refresh fails", async () => {

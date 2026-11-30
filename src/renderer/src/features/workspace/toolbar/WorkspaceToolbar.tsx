@@ -1,13 +1,13 @@
 import { ListFilter, X } from "lucide-react";
 import { type ReactElement, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { filterInputRef } from "../../app/focusTargets.js";
-import { Field, FieldGroup, FieldLabel } from "../../components/ui/field.js";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../../components/ui/input-group.js";
-import { cn } from "../../lib/utils.js";
-import { setFilterDraft, useFilterDraftValue } from "../../state/filterDraftStore.js";
-import { useObjectPageState } from "../../state/objectPageStore.js";
-import { PathBar } from "../listing/direct-jump/PathBar.js";
-import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "./responsiveBreakpoints.js";
+import { filterInputRef } from "../../../app/focusTargets.js";
+import { Field, FieldGroup, FieldLabel } from "../../../components/ui/field.js";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../../../components/ui/input-group.js";
+import { cn } from "../../../lib/utils.js";
+import { setFilterDraft, useFilterDraftValue } from "../../../state/filterDraftStore.js";
+import { useObjectPageState } from "../../../state/objectPageStore.js";
+import { PathBar } from "../../listing/direct-jump/PathBar.js";
+import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "../responsiveBreakpoints.js";
 import { useDebouncedFilterText } from "./workspaceToolbarActions.js";
 import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
@@ -184,9 +184,6 @@ function useWorkspaceToolbarLayout(): { compact: boolean; toolbarRef: (element: 
 }
 
 function matchesCompactToolbar(): boolean {
-	if (typeof window === "undefined") {
-		return false;
-	}
 	if (typeof window.matchMedia === "function") {
 		return !window.matchMedia(WORKSPACE_TOOLBAR_INITIAL_WIDE_QUERY).matches;
 	}

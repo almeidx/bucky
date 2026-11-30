@@ -10,7 +10,6 @@ import {
 import { formatObjectKindLabel } from "../../../formatters/objectRowFormatters.js";
 
 interface InspectorDetailsModel {
-	fields: InspectorDetailsField[];
 	kindLabel: string;
 	sections: InspectorDetailsSection[];
 	subtitle: string;
@@ -34,7 +33,6 @@ export function buildInspectorDetailsModel(details: HeadObjectDetails): Inspecto
 	const sections = detailsSections(details);
 
 	return {
-		fields: sections.flatMap((section) => section.fields),
 		kindLabel: formatObjectKindLabel(details.key, details.contentType),
 		sections,
 		subtitle: objectParentLabel(details.bucket, details.escapedKey),

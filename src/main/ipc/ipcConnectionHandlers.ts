@@ -81,10 +81,10 @@ export function connectionHandlers(context: IpcContext) {
 			}
 			const template = getProviderTemplate(provider);
 			const connection = await createConnectionWithSecret(context, {
-				// Profile files can leave the name or the region blank; a connection needs both.
-				displayName: material.candidate.displayName.trim() || "Untitled connection",
+				displayName: material.candidate.displayName,
 				provider,
 				endpoint: endpoint || template.endpointHint,
+				// A profile can carry `region =` with no value; a connection needs one.
 				region: (material.candidate.region ?? template.regionHint) || "us-east-1",
 				addressing: material.candidate.addressing ?? template.addressingHint,
 				skipTlsVerify: false,

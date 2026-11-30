@@ -339,15 +339,13 @@ describe("selection context menu", () => {
 });
 
 describe("handleTableKeyDown", () => {
-	it.each(["a", "Tab", "ArrowLeft", "F10"])("ignores %s without measuring the table or acting", async (key) => {
+	it.each(["a", "Tab", "ArrowLeft", "F10"])("ignores %s", async (key) => {
 		const { api } = setup({ tab: { selectedKeys: ["reports/a.txt"], selectedRowIds: [objectRow("a").id] } });
 		setFocusedRowId(objectRow("a").id);
-		const measureRows = vi.spyOn(mountTable({ clientHeight: 340, rowHeight: 40, sortHeight: 50 }), "querySelectorAll");
 		const event = keyEvent({ key });
 
 		await handleTableKeyDown(event);
 
-		expect(measureRows).not.toHaveBeenCalled();
 		expect(event.preventDefault).not.toHaveBeenCalled();
 		expect(event.stopPropagation).not.toHaveBeenCalled();
 		expect(getFocusedRowId()).toBe(objectRow("a").id);
@@ -427,24 +425,6 @@ describe("handleTableKeyDown", () => {
 		expect(getFocusedRowId()).toBe(prefixRow().id);
 		expect(getSelectionAnchorRowId()).toBe(prefixRow().id);
 		expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ selectedRowIds: [prefixRow().id] }));
-	});
-
-	it("measures row capacity only for page movement", async () => {
-		const { api } = setup();
-		const measureRows = vi.spyOn(mountTable({ clientHeight: 340, rowHeight: 40, sortHeight: 50 }), "querySelectorAll");
-
-		for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Escape"]) {
-			await handleTableKeyDown(keyEvent({ key }));
-		}
-		expect(measureRows).not.toHaveBeenCalled();
-
-		await handleTableKeyDown(keyEvent({ key: "PageDown" }));
-		await handleTableKeyDown(keyEvent({ key: "PageUp" }));
-		expect(measureRows).toHaveBeenCalledTimes(2);
-
-		await handleTableKeyDown(keyEvent({ key: "Enter" }));
-		expect(api.preview).toHaveBeenCalledOnce();
-		expect(measureRows).toHaveBeenCalledTimes(2);
 	});
 
 	it("derives page movement from the visible data-row capacity", async () => {

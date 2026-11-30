@@ -84,8 +84,8 @@ export function isAppTransientSurfaceOpen({
 	return bucketContextMenuOpen || contextMenuOpen || diagnosticsOpen || dialogOpen || paletteOpen || previewOverlayOpen;
 }
 
-function hasOpenAppTransientSurfaceElement(root: ParentNode | null): boolean {
-	return Boolean(root?.querySelector(OPEN_TRANSIENT_SURFACE_SELECTOR));
+function hasOpenAppTransientSurfaceElement(root: ParentNode): boolean {
+	return Boolean(root.querySelector(OPEN_TRANSIENT_SURFACE_SELECTOR));
 }
 
 function useAppTransientSurfaceState(): AppTransientSurfaceState {
@@ -115,7 +115,7 @@ function isAnyAppTransientSurfaceOpen(): boolean {
 			dialogOpen: isDialogOpen(),
 			paletteOpen: isCommandPaletteOpen(),
 			previewOverlayOpen: isObjectPreviewOpen() || isPreviewRequestOpen(),
-		}) || hasOpenAppTransientSurfaceElement(typeof document === "undefined" ? null : document)
+		}) || hasOpenAppTransientSurfaceElement(document)
 	);
 }
 
@@ -273,18 +273,16 @@ function isTableKeyboardFocus(activeElement: Element | null, tableElement: HTMLE
 
 function useWindowShortcuts(context: CommandContext, transientSurfaceOpen: boolean): void {
 	const { visibleRows } = useBrowserViewModel();
-	const root = typeof document === "undefined" ? null : document;
-
 	// Kept as found: the palette key goes through the hotkey manager rather than
 	// the listener below.
 	useControlOrMetaHotkeys(
 		parseChord(COMMANDS["command-palette"].key?.chord ?? "").key,
 		() => {
-			if (!transientSurfaceOpen && !hasOpenAppTransientSurfaceElement(root)) {
+			if (!transientSurfaceOpen && !hasOpenAppTransientSurfaceElement(document)) {
 				void runCommand("command-palette");
 			}
 		},
-		{ enabled: !transientSurfaceOpen, stopPropagation: false, target: root },
+		{ enabled: !transientSurfaceOpen, stopPropagation: false, target: document },
 	);
 
 	// No dependency list by design: the listener is replaced after every render
@@ -321,7 +319,7 @@ export function nativeMenuFacts(
 	context: CommandContext,
 	transientSurfaceOpen: boolean,
 	activeElement: Element | null,
-	root: ParentNode | null,
+	root: ParentNode,
 ): CommandFacts {
 	return commandFacts(context, {
 		objectContextFocused: isObjectContextKeyboardFocus(activeElement) && !isEditableTarget(activeElement),
@@ -338,9 +336,8 @@ function useNativeMenuFacts(context: CommandContext, transientSurfaceOpen: boole
 	});
 
 	const syncFacts = useCallback((): void => {
-		const root = typeof document === "undefined" ? null : document;
 		const { context, transientSurfaceOpen } = latestRef.current;
-		const facts = nativeMenuFacts(context, transientSurfaceOpen, root?.activeElement ?? null, root);
+		const facts = nativeMenuFacts(context, transientSurfaceOpen, document.activeElement, document);
 		const factsKey = JSON.stringify(facts);
 		if (lastFactsKeyRef.current !== factsKey) {
 			lastFactsKeyRef.current = factsKey;
@@ -351,9 +348,6 @@ function useNativeMenuFacts(context: CommandContext, transientSurfaceOpen: boole
 	useEffect(syncFacts);
 
 	useEffect(() => {
-		if (typeof document === "undefined") {
-			return;
-		}
 		let mounted = true;
 		const syncAfterFocusChange = (): void => {
 			queueMicrotask(() => {

@@ -19,7 +19,11 @@ import {
 	setPrefetchContinuation,
 } from "../../../app/request-guards/requestGuards.js";
 import { mergeRows, selectedRowsForTab, uniqueStrings } from "../../../app/state/appCollectionState.js";
-import { normalizedProviderError, userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import {
+	normalizedProviderError,
+	providerErrorMessage,
+	userActionErrorMessage,
+} from "../../../app/state/appErrorState.js";
 import { setOpeningBucket } from "../../../state/appUiStore.js";
 import {
 	type DialogSource,
@@ -312,12 +316,9 @@ function prefetchedNextPageObjectPage(
 }
 
 function prefixPrefetchFailureState(error: unknown): PrefixListFailureState {
-	const normalized = normalizedProviderError(error);
 	return {
-		normalized,
-		status:
-			"Couldn't load more objects: " +
-			(normalized?.message ?? (error instanceof Error ? error.message : "The request failed.")),
+		normalized: normalizedProviderError(error),
+		status: `Couldn't load more objects: ${providerErrorMessage(error, "The request failed.")}`,
 	};
 }
 
@@ -388,9 +389,8 @@ export function prefixStateUpdateFailedObjectPage(
 }
 
 function prefixRefreshFailureState(error: unknown): PrefixListFailureState {
-	const normalized = normalizedProviderError(error);
 	return {
-		normalized,
-		status: normalized?.message ?? (error instanceof Error ? error.message : "Refresh failed."),
+		normalized: normalizedProviderError(error),
+		status: providerErrorMessage(error, "Refresh failed."),
 	};
 }

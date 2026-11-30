@@ -13,7 +13,7 @@ import {
 	setLoadAllPageRequest,
 } from "../../../app/request-guards/requestGuards.js";
 import { mergeRows } from "../../../app/state/appCollectionState.js";
-import { normalizedProviderError } from "../../../app/state/appErrorState.js";
+import { normalizedProviderError, providerErrorMessage } from "../../../app/state/appErrorState.js";
 import { updateViewState } from "../../../app/viewState.js";
 import { type DialogSource, dialogSourceFromTab, isActiveDialogSource } from "../../../state/dialogSources.js";
 import type { DialogState } from "../../../state/dialogState.js";
@@ -142,12 +142,11 @@ async function loadRemainingRows(source: DialogSource): Promise<boolean> {
 		) {
 			return false;
 		}
-		const normalized = normalizedProviderError(error);
-		updateVisibleBucketStatus(source.bucket, "error", normalized);
+		updateVisibleBucketStatus(source.bucket, "error", normalizedProviderError(error));
 		setObjectPage(
 			failedLoadAllObjectPage({
 				...progress,
-				status: normalized?.message ?? (error instanceof Error ? error.message : progress.status || undefined),
+				status: providerErrorMessage(error, progress.status || "Load all failed."),
 			}),
 		);
 		return false;
@@ -214,13 +213,13 @@ function failedLoadAllObjectPage({
 	isTruncated,
 	rows,
 	status,
-}: LoadAllPageSnapshot & { status?: string }): ObjectPageState {
+}: LoadAllPageSnapshot & { status: string }): ObjectPageState {
 	return {
 		rows,
 		continuationToken,
 		isTruncated,
 		loading: false,
-		status: status ?? "Load all failed.",
+		status,
 		fullyLoaded: !isTruncated,
 	};
 }

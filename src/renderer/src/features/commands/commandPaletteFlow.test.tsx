@@ -2,7 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
 import {
@@ -13,12 +13,6 @@ import {
 	renderWithMockApi,
 	runPaletteCommand,
 } from "../../test/appTestHarness.js";
-import {
-	commandPaletteResults,
-	expectCommandPaletteClosed,
-	openCommandPaletteWithControlK,
-	openCommandPaletteWithMetaK,
-} from "./commandPaletteFlowTestHelpers.js";
 
 describe("command palette flow", () => {
 	installAppTestHooks();
@@ -209,3 +203,27 @@ describe("command palette flow", () => {
 		expect(await screen.findByRole("button", { name: "Theme: Light" })).toBeInTheDocument();
 	});
 });
+
+async function openCommandPaletteWithControlK(user: UserEvent): Promise<HTMLElement> {
+	await user.keyboard("{Control>}k{/Control}");
+	return focusedCommandPaletteInput();
+}
+
+async function openCommandPaletteWithMetaK(user: UserEvent): Promise<HTMLElement> {
+	await user.keyboard("{Meta>}k{/Meta}");
+	return focusedCommandPaletteInput();
+}
+
+function commandPaletteResults(): ReturnType<typeof within> {
+	return within(screen.getByRole("listbox", { name: "Command results" }));
+}
+
+async function expectCommandPaletteClosed(): Promise<void> {
+	await waitFor(() => expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument());
+}
+
+async function focusedCommandPaletteInput(): Promise<HTMLElement> {
+	const input = await screen.findByRole("combobox", { name: "Command palette" });
+	await waitFor(() => expect(input).toHaveFocus());
+	return input;
+}

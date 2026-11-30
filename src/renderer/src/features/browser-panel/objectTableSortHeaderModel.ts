@@ -13,15 +13,14 @@ interface ObjectTableSortHeaderModel {
 	columnIndex: number;
 	description: string;
 	icon: LucideIcon;
-	label: string;
 }
 
 export function buildObjectTableSortHeaderModel(
 	column: ObjectTableSortColumn,
 	columnIndex: number,
 	sort: ObjectTableSortState | undefined,
-	label = OBJECT_TABLE_SORT_LABELS[column],
 ): ObjectTableSortHeaderModel {
+	const label = OBJECT_TABLE_SORT_LABELS[column];
 	const active = sort?.column === column;
 	const nextDirection = active && sort.direction === "asc" ? "descending" : "ascending";
 	return {
@@ -34,6 +33,5 @@ export function buildObjectTableSortHeaderModel(
 			? `Currently sorted ${sort.direction === "asc" ? "ascending" : "descending"}.`
 			: "Not currently sorted.",
 		icon: !active ? ChevronsUpDown : sort.direction === "desc" ? ArrowDown : ArrowUp,
-		label,
 	};
 }

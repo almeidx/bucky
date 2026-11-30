@@ -6,7 +6,6 @@ import {
 	dialogSourceFromTab,
 	isActiveCopyContextSource,
 } from "../state/dialogSources.js";
-import { getInspectorDetails } from "../state/objectDetailsStore.js";
 import { setObjectPage } from "../state/objectPageStore.js";
 import { getActiveObjectSelection } from "../state/objectSelectionStoreSelectors.js";
 import { getRendererActiveTab, getRendererSnapshot } from "../state/rendererSnapshotStore.js";
@@ -59,31 +58,6 @@ export async function copySelection(kind: CopySelectionKind, rows?: ObjectRow[],
 		return;
 	}
 	await copyText(label, text, copiedSource);
-}
-
-export async function copyBucketName(): Promise<void> {
-	const source = dialogSourceFromTab(getRendererActiveTab());
-	if (source) {
-		await copyText("Copy bucket name", source.bucket, source);
-	}
-}
-
-export async function copyInspectorField(label: string, value: string): Promise<void> {
-	await copyText(`Copy ${label}`, value, dialogSourceFromTab(getRendererActiveTab()));
-}
-
-export async function copyInspectorRawKey(): Promise<void> {
-	const key = getInspectorDetails()?.key;
-	if (key) {
-		await copyText("Copy raw key", key, dialogSourceFromTab(getRendererActiveTab()));
-	}
-}
-
-export async function copyInspectorS3Uri(): Promise<void> {
-	const s3Uri = getInspectorDetails()?.s3Uri;
-	if (s3Uri) {
-		await copyText("Copy S3 URI", s3Uri, dialogSourceFromTab(getRendererActiveTab()));
-	}
 }
 
 function copySelectionLabel(kind: CopySelectionKind, count: number): string {

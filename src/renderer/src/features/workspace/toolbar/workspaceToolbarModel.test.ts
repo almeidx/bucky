@@ -1,10 +1,10 @@
 /* @vitest-environment happy-dom */
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { BrowseTabState, TabId } from "../../../../shared/types.js";
-import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
-import { type PageListRequestState, setPageListRequest } from "../../state/requestLifecycleStore.js";
-import { connectionId, makeSnapshot, makeState } from "../../test/appTestFixtures.js";
+import type { BrowseTabState, TabId } from "../../../../../shared/types.js";
+import { setRendererSnapshot } from "../../../state/rendererSnapshotStore.js";
+import { type PageListRequestState, setPageListRequest } from "../../../state/requestLifecycleStore.js";
+import { connectionId, makeSnapshot, makeState } from "../../../test/appTestFixtures.js";
 import { useWorkspaceToolbarModel, type WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 const tab: BrowseTabState = {

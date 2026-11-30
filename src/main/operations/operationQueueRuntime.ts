@@ -193,7 +193,10 @@ export class OperationQueueRuntime {
 		this.emit();
 	}
 
-	/** Records a settled transfer as a result; anything not succeeded, skipped or canceled counts as failed. */
+	/**
+	 * Records a settled transfer as a result. The transfer runners always leave a transfer
+	 * succeeded, skipped, canceled or failed; the mapping only narrows `TransferStatus` to that.
+	 */
 	addTransferDetail(report: OperationReport, transfer: TransferItem): void {
 		this.addReportDetail(report, {
 			key: transfer.key,

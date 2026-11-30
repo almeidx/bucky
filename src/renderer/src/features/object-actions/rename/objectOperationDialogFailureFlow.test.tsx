@@ -9,6 +9,7 @@ import {
 	connectionId,
 	installAppTestHooks,
 	nextTick,
+	trackUnhandledRejections,
 	renderWithMockApi,
 	selectManifest,
 } from "../../../test/appTestHarness.js";
@@ -17,10 +18,6 @@ describe("object operation dialog failure flow", () => {
 	installAppTestHooks();
 
 	it("surfaces rename start failures without closing the dialog", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				startRename: vi.fn(async () => {
@@ -29,7 +26,7 @@ describe("object operation dialog failure flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await selectManifest(user);
 
@@ -59,9 +56,9 @@ describe("object operation dialog failure flow", () => {
 			);
 			expect(within(dialog).getByLabelText("Move")).toBeEnabled();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 });

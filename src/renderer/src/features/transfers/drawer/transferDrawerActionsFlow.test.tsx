@@ -13,7 +13,13 @@ import type {
 	TransferId,
 	TransferItem,
 } from "../../../../../shared/types.js";
-import { connectionId, installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
+import {
+	connectionId,
+	installAppTestHooks,
+	nextTick,
+	trackUnhandledRejections,
+	renderWithMockApi,
+} from "../../../test/appTestHarness.js";
 import {
 	operationReport,
 	renderLiveOperationReports,
@@ -208,16 +214,12 @@ describe("transfer drawer actions flow", () => {
 	it.each(transferFailureCases)(
 		"surfaces failed transfer $action actions without overwriting browser status",
 		async ({ method, id, label, status, transfer, failingApi }) => {
-			const unhandled: unknown[] = [];
-			const onUnhandled = (reason: unknown): void => {
-				unhandled.push(reason);
-			};
 			const { api } = await renderWithMockApi({
 				transfers: [transfer()],
 				api: failingApi(),
 			});
 			const user = userEvent.setup();
-			process.on("unhandledRejection", onUnhandled);
+			const rejections = trackUnhandledRejections();
 			try {
 				const action = await screen.findByLabelText(label);
 				const browserStatus = screen.getByLabelText("Browser status").textContent;
@@ -227,9 +229,9 @@ describe("transfer drawer actions flow", () => {
 				expect(await screen.findByText(status)).toBeInTheDocument();
 				expect(screen.getByLabelText("Browser status")).toHaveTextContent(browserStatus ?? "");
 				await nextTick();
-				expect(unhandled).toEqual([]);
+				expect(rejections.unhandled).toEqual([]);
 			} finally {
-				process.off("unhandledRejection", onUnhandled);
+				rejections.stop();
 			}
 		},
 	);
@@ -269,10 +271,6 @@ describe("transfer drawer actions flow", () => {
 	);
 
 	it("surfaces failed operation cancellation actions in the browser status", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const report = operationReport({
 			id: "op_cancel_failed",
 			kind: "delete",
@@ -288,7 +286,7 @@ describe("transfer drawer actions flow", () => {
 			}),
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			const reportView = within(await screen.findByRole("article", { name: "Delete report 1 of 1, Running" }));
 			const cancel = await reportView.findByLabelText("Cancel delete report 1 of 1");
@@ -299,9 +297,9 @@ describe("transfer drawer actions flow", () => {
 			expect(screen.getAllByText("Cancel operation failed: Cancel request rejected.")).toHaveLength(2);
 			expect(document.activeElement).toBe(cancel);
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

@@ -19,12 +19,7 @@ export function ObjectTableSemanticHeader({ headerGroups, sort }: ObjectTableSem
 				<TableRow aria-rowindex={1} className="h-0 border-0" key={headerGroup.id}>
 					{headerGroup.headers.map((header) => {
 						const columnMeta = objectTableColumnMeta(header.column);
-						const model = buildObjectTableSortHeaderModel(
-							columnMeta.sortColumn,
-							columnMeta.ariaColIndex,
-							sort,
-							columnMeta.label,
-						);
+						const model = buildObjectTableSortHeaderModel(columnMeta.sortColumn, columnMeta.ariaColIndex, sort);
 						return (
 							<TableHead
 								aria-colindex={model.columnIndex}

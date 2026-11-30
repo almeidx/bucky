@@ -13,6 +13,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import { chooseSidebarBucketAction } from "../../buckets/sidebar/sidebarBucketActionsTestHelpers.js";
 import { APP_SIDEBAR_OVERLAY_QUERY } from "../../workspace/AppShell.js";
@@ -96,10 +97,6 @@ describe("connection selection flow", () => {
 	installAppTestHooks();
 
 	it("surfaces connection switch persistence failures without replacing the current listing", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const listBuckets = routedListBuckets();
 		const { api } = await renderWithMockApi({
 			config: { connections: twoConnectionConfig() },
@@ -111,7 +108,7 @@ describe("connection selection flow", () => {
 		listBuckets.mockClear();
 		const persistence = Promise.withResolvers<AppState>();
 		vi.mocked(api.updateTab).mockImplementationOnce(() => persistence.promise);
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			const archiveConnection = screen.getByRole("button", {
 				name: "Select connection Archive Account",
@@ -139,9 +136,9 @@ describe("connection selection flow", () => {
 			expect(listBuckets).not.toHaveBeenCalled();
 			expect(archiveConnection).toHaveFocus();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

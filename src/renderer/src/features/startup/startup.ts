@@ -83,12 +83,13 @@ export async function loadInitialSnapshot(): Promise<void> {
 		setTransfers(next.transfers);
 		setReports((current) => (current.length > 0 ? current : next.state.recentReports));
 		const active = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
-		if (active?.connectionId && active.bucket) {
-			void loadBucketsWithVisibleBucket(active.connectionId, active.bucket, {
+		const source = dialogSourceFromTab(active);
+		if (active && source) {
+			void loadBucketsWithVisibleBucket(source.connectionId, source.bucket, {
 				showErrorNotice: true,
 				source: connectionDialogSourceFromTab(active),
 			});
-			void loadStartupPrefix(active, next);
+			void loadStartupPrefix(active, source, next);
 		} else if (active?.connectionId) {
 			void loadBuckets(active.connectionId, { source: connectionDialogSourceFromTab(active) });
 		}
@@ -101,11 +102,7 @@ export async function loadInitialSnapshot(): Promise<void> {
 	}
 }
 
-async function loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): Promise<void> {
-	const source = dialogSourceFromTab(active);
-	if (!source) {
-		return;
-	}
+async function loadStartupPrefix(active: BrowseTabState, source: DialogSource, next: RendererSnapshot): Promise<void> {
 	const cancelState = beginPageListRequest("refresh", { allowRefreshSupersession: true });
 	setObjectPage((current) => ({ ...current, loading: true, status: LOADING_PREFIX_STATUS }));
 	try {

@@ -16,6 +16,7 @@ import {
 	nextTick,
 	renderWithMockApi,
 	selectManifest,
+	trackUnhandledRejections,
 } from "../../test/appTestHarness.js";
 
 describe("workspace new tab flow", () => {
@@ -104,16 +105,12 @@ describe("workspace new tab flow", () => {
 	});
 
 	it("surfaces failed new tab creation without unhandled rejection", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi();
 		const user = userEvent.setup();
 
 		expect(await screen.findByText("manifest.json")).toBeInTheDocument();
 		vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await user.click(screen.getByLabelText("New tab"));
 
@@ -132,9 +129,9 @@ describe("workspace new tab flow", () => {
 			expect(screen.getByText("manifest.json")).toBeInTheDocument();
 			expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 

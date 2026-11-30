@@ -18,6 +18,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import {
 	fillNewConnectionForm,
@@ -744,17 +745,13 @@ async function renderStoredConnection(patch: Partial<StoredConnection>): Promise
 }
 
 async function withoutUnhandledRejections(run: () => Promise<void>): Promise<void> {
-	const unhandled: unknown[] = [];
-	const onUnhandled = (reason: unknown): void => {
-		unhandled.push(reason);
-	};
-	process.on("unhandledRejection", onUnhandled);
+	const rejections = trackUnhandledRejections();
 	try {
 		await run();
 		await nextTick();
-		expect(unhandled).toEqual([]);
+		expect(rejections.unhandled).toEqual([]);
 	} finally {
-		process.off("unhandledRejection", onUnhandled);
+		rejections.stop();
 	}
 }
 

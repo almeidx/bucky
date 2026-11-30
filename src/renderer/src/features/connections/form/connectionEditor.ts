@@ -27,7 +27,6 @@ type ConnectionSaveRequest =
 	| { kind: "update"; input: UpdateConnectionInput };
 
 interface ConnectionTestFailureState {
-	message: string;
 	status: string;
 	validation: ValidationResult;
 }
@@ -141,7 +140,6 @@ function connectionTestFailureState(error: unknown, checkedAt: string): Connecti
 	const normalizedError = normalizedProviderError(error);
 	const message = normalizedError?.message.trim() || userActionErrorMessage(error);
 	return {
-		message,
 		status: `Connection test failed: ${message}`,
 		validation: {
 			ok: false,
@@ -219,9 +217,8 @@ function parsePinnedBuckets(value: string): string[] {
 		.filter(Boolean);
 }
 
-function stringOrUndefined(value: string | undefined): string | undefined {
-	const trimmed = value?.trim() ?? "";
-	return trimmed ? trimmed : undefined;
+function stringOrUndefined(value: string): string | undefined {
+	return value.trim() || undefined;
 }
 
 function showConnectionTestResult(

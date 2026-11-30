@@ -12,6 +12,7 @@ import {
 	makeState,
 	nextTick,
 	renderWithMockApi,
+	trackUnhandledRejections,
 } from "../../../test/appTestHarness.js";
 import {
 	fillNewConnectionForm,
@@ -472,10 +473,6 @@ describe("connection form flow", () => {
 	});
 
 	it("surfaces new connection save failures without closing the form", async () => {
-		const unhandled: unknown[] = [];
-		const onUnhandled = (reason: unknown): void => {
-			unhandled.push(reason);
-		};
 		const { api } = await renderWithMockApi({
 			api: {
 				createConnection: vi.fn(async () => {
@@ -484,7 +481,7 @@ describe("connection form flow", () => {
 			},
 		});
 		const user = userEvent.setup();
-		process.on("unhandledRejection", onUnhandled);
+		const rejections = trackUnhandledRejections();
 		try {
 			await openNewConnectionForm(user);
 			await fillNewConnectionForm(user, {
@@ -505,9 +502,9 @@ describe("connection form flow", () => {
 			expect(screen.getByLabelText("Display name")).toHaveValue("Locked account");
 			expect(screen.queryByLabelText("Select connection Locked account")).not.toBeInTheDocument();
 			await nextTick();
-			expect(unhandled).toEqual([]);
+			expect(rejections.unhandled).toEqual([]);
 		} finally {
-			process.off("unhandledRejection", onUnhandled);
+			rejections.stop();
 		}
 	});
 
