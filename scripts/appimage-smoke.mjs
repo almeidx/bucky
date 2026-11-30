@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { electronTestEnvironment, electronUserDataSwitch, X11_OZONE_SWITCH } from "./electron-test-launch.mjs";
 import { resolvePackagedPaths } from "./verify-appimage.mjs";
 
 const defaultReadyTimeoutMs = 60_000;
@@ -143,7 +144,7 @@ export function waitForExit(child, timeoutMs) {
 }
 
 export function appImageSmokeCommand(appImagePath, hasXvfbRun, platform = process.platform, extraArgs = []) {
-	const appArgs = platform === "linux" ? ["--ozone-platform=x11", "--no-sandbox", ...extraArgs] : extraArgs;
+	const appArgs = platform === "linux" ? [X11_OZONE_SWITCH, "--no-sandbox", ...extraArgs] : extraArgs;
 	if (platform === "linux" && hasXvfbRun) {
 		return { args: ["-a", appImagePath, ...appArgs], command: "xvfb-run" };
 	}
@@ -151,19 +152,10 @@ export function appImageSmokeCommand(appImagePath, hasXvfbRun, platform = proces
 }
 
 export function appImageSmokeEnvironment(tempDir, readyFile, baseEnv = process.env) {
-	const env = Object.fromEntries(Object.entries(baseEnv).filter((entry) => typeof entry[1] === "string"));
 	return {
-		...env,
-		BUCKY_E2E_MOCK: "1",
+		...electronTestEnvironment(tempDir, baseEnv),
 		BUCKY_E2E_QUIT_AFTER_READY: "1",
 		BUCKY_E2E_READY_FILE: readyFile,
-		ELECTRON_DISABLE_SECURITY_WARNINGS: "true",
-		ELECTRON_OZONE_PLATFORM_HINT: "x11",
-		GDK_BACKEND: "x11",
-		NODE_ENV: "test",
-		XDG_CONFIG_HOME: join(tempDir, "config"),
-		XDG_RUNTIME_DIR: join(tempDir, "runtime"),
-		XDG_STATE_HOME: join(tempDir, "state"),
 	};
 }
 
@@ -191,7 +183,7 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 	let cleanupError;
 	try {
 		const { command, args } = appImageSmokeCommand(appImagePath, commandExists("xvfb-run"), platform, [
-			`--user-data-dir=${join(tempDir, "electron-user-data")}`,
+			electronUserDataSwitch(tempDir),
 		]);
 		child = spawnProcess(command, args, {
 			env: appImageSmokeEnvironment(tempDir, readyFile),

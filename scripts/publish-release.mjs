@@ -9,6 +9,12 @@ import { normalizeReleaseVersion } from "./release-version.mjs";
 
 const execFileAsync = promisify(execFile);
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {{ cwd: string }} options
+ * @returns {Promise<string>}
+ */
 async function runCommand(command, args, options) {
 	const { stdout } = await execFileAsync(command, args, {
 		...options,

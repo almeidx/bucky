@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const smokeScriptPath = fileURLToPath(new URL("../../../scripts/appimage-smoke.mjs", import.meta.url));
+const smokeScriptPath = fileURLToPath(new URL("./appimage-smoke.mjs", import.meta.url));
 const successMessage = "Verified AppImage launches renderer and exits:";
 const writeReadyMarker = 'printf "%s\\n" \'{"title":"Bucky"}\' > "$BUCKY_E2E_READY_FILE"';
 

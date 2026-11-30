@@ -1,45 +1,36 @@
-import { expect, test, type Page } from "@playwright/test";
-import { verifyResponsiveShellLayout } from "./appSmokeShellScenario.js";
-import { launchBuckyE2eApp } from "./electronApp.js";
+import { expect, type Page } from "@playwright/test";
+import { e2eBucket, e2eManifestKey, e2eSecondBucket } from "../src/preload/e2eMockFixtures.js";
+import { test } from "./launch.js";
+import { verifyResponsiveShellLayout } from "./responsiveShellLayout.js";
 
-test.setTimeout(60_000);
+test("keeps the workspace usable across the supported Electron window widths", async ({ launchBucky }) => {
+	const { app, page } = await launchBucky();
+	const pageErrors: string[] = [];
+	page.on("pageerror", (error) => pageErrors.push(error.message));
+	await expect(page).toHaveTitle("Bucky");
+	await expect(page.getByText(e2eManifestKey).first()).toBeVisible();
+	const browserWindow = await app.browserWindow(page);
+	const minimumContentSize = await browserWindow.evaluate((window) => {
+		const [minimumWidth, minimumHeight] = window.getMinimumSize();
+		window.setSize(minimumWidth, minimumHeight);
+		return window.getContentSize();
+	});
+	expect(minimumContentSize[0]).toBeGreaterThanOrEqual(960);
+	expect(minimumContentSize[1]).toBeGreaterThanOrEqual(640);
+	await page.setViewportSize({ width: 1580, height: 1045 });
 
-test("keeps the workspace usable across the supported Electron window widths", async () => {
-	const { app, close } = await launchBuckyE2eApp();
+	await verifyBrowserWidthAcrossLayoutTransitions(page);
+	await verifyResponsiveBucketActions(page);
+	await verifySidebarBreakpointFocusHandoff(page);
+	await verifyResponsiveShellLayout(page);
+	await verifyReducedMotionPreference(page);
 
-	try {
-		const page = await app.firstWindow();
-		const pageErrors: string[] = [];
-		page.on("pageerror", (error) => pageErrors.push(error.message));
-		await expect(page).toHaveTitle("Bucky");
-		await expect(page.getByText("manifest.json").first()).toBeVisible();
-		const browserWindow = await app.browserWindow(page);
-		const minimumContentSize = await browserWindow.evaluate((window) => {
-			const [minimumWidth, minimumHeight] = window.getMinimumSize();
-			window.setSize(minimumWidth, minimumHeight);
-			return window.getContentSize();
-		});
-		expect(minimumContentSize[0]).toBeGreaterThanOrEqual(960);
-		expect(minimumContentSize[1]).toBeGreaterThanOrEqual(640);
-		await page.setViewportSize({ width: 1580, height: 1045 });
-
-		await verifyBrowserWidthAcrossLayoutTransitions(page);
-		await verifyResponsiveBucketActions(page);
-		await verifySidebarBreakpointFocusHandoff(page);
-		await verifyResponsiveShellLayout(page);
-		await verifyReducedMotionPreference(page);
-
-		await page.getByLabel("New tab").click();
-		const objectList = page.getByRole("grid", { name: "Object list" });
-		await expect(
-			page.locator(".browser-panel").getByText("Choose a connection.", { exact: true }).first(),
-		).toBeVisible();
-		await expect(objectList.getByText("manifest.json")).toHaveCount(0);
-		await expect(page.getByRole("heading", { name: "manifest.json" })).toHaveCount(0);
-		expect(pageErrors).toEqual([]);
-	} finally {
-		await close();
-	}
+	await page.getByLabel("New tab").click();
+	const objectList = page.getByRole("grid", { name: "Object list" });
+	await expect(page.locator(".browser-panel").getByText("Choose a connection.", { exact: true }).first()).toBeVisible();
+	await expect(objectList.getByText(e2eManifestKey)).toHaveCount(0);
+	await expect(page.getByRole("heading", { name: e2eManifestKey })).toHaveCount(0);
+	expect(pageErrors).toEqual([]);
 });
 
 async function verifyReducedMotionPreference(page: Page): Promise<void> {
@@ -79,11 +70,11 @@ async function verifyReducedMotionPreference(page: Page): Promise<void> {
 async function verifyResponsiveBucketActions(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1101, height: 720 });
 	const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
-	const dockedBucket = page.locator('[data-bucket-name="marketplace-assets"]');
+	const dockedBucket = page.locator(`[data-bucket-name="${e2eSecondBucket}"]`);
 	await dockedBucket.focus();
 	await page.keyboard.press("Shift+F10");
 	const dockedMenu = page.getByRole("menu", {
-		name: "Bucket actions for marketplace-assets",
+		name: `Bucket actions for ${e2eSecondBucket}`,
 	});
 	await expect(dockedMenu).toBeFocused();
 	await expect(dockedBucket).toHaveAttribute("aria-expanded", "true");
@@ -107,12 +98,12 @@ async function verifyResponsiveBucketActions(page: Page): Promise<void> {
 	await sidebarTrigger.click();
 	const navigation = page.getByRole("dialog", { name: "Navigation" });
 	const overlayBucket = navigation.getByRole("button", {
-		name: "Open bucket marketplace-assets",
+		name: `Open bucket ${e2eSecondBucket}`,
 	});
 	await overlayBucket.focus();
 	await page.keyboard.press("ContextMenu");
 	const overlayMenu = page.getByRole("menu", {
-		name: "Bucket actions for marketplace-assets",
+		name: `Bucket actions for ${e2eSecondBucket}`,
 	});
 	await expect(overlayMenu).toBeFocused();
 	await page.keyboard.press("ArrowDown");
@@ -123,11 +114,11 @@ async function verifyResponsiveBucketActions(page: Page): Promise<void> {
 
 	await sidebarTrigger.click();
 	const activeOverlayBucket = navigation.getByRole("button", {
-		name: "Open bucket marketplace-assets",
+		name: `Open bucket ${e2eSecondBucket}`,
 	});
 	await activeOverlayBucket.focus();
 	await page.keyboard.press("Shift+F10");
-	await expect(page.getByRole("menu", { name: "Bucket actions for marketplace-assets" })).toBeVisible();
+	await expect(page.getByRole("menu", { name: `Bucket actions for ${e2eSecondBucket}` })).toBeVisible();
 	await page.setViewportSize({ width: 1580, height: 1045 });
 	await expect(page.getByRole("menu", { name: /^Bucket actions for / })).toHaveCount(0);
 	await expect(navigation).toHaveCount(0);
@@ -191,7 +182,7 @@ async function verifyBrowserWidthAcrossLayoutTransitions(page: Page): Promise<vo
 async function verifySidebarBreakpointFocusHandoff(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1580, height: 1045 });
 	const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
-	const dockedBucket = page.getByRole("button", { name: "Open bucket example-backups" });
+	const dockedBucket = page.getByRole("button", { name: `Open bucket ${e2eBucket}` });
 	await dockedBucket.focus();
 
 	await page.setViewportSize({ width: 960, height: 640 });
@@ -200,7 +191,7 @@ async function verifySidebarBreakpointFocusHandoff(page: Page): Promise<void> {
 
 	await sidebarTrigger.click();
 	const navigation = page.getByRole("dialog", { name: "Navigation" });
-	const overlayBucket = navigation.getByRole("button", { name: "Open bucket example-backups" });
+	const overlayBucket = navigation.getByRole("button", { name: `Open bucket ${e2eBucket}` });
 	await overlayBucket.focus();
 	await page.setViewportSize({ width: 1580, height: 1045 });
 

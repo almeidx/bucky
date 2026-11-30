@@ -1,14 +1,13 @@
-import { expect, test } from "@playwright/test";
-import { launchBuckyE2eApp } from "./electronApp.js";
+import { expect } from "@playwright/test";
+import { e2eBucket, e2eManifestKey } from "../src/preload/e2eMockFixtures.js";
+import { test } from "./launch.js";
 
-test("copies selected S3 URIs through the renderer clipboard permission", async () => {
-	const { app, close } = await launchBuckyE2eApp();
-	let previousClipboard: string | undefined;
+test("copies selected S3 URIs through the renderer clipboard permission", async ({ launchBucky }) => {
+	const { app, page } = await launchBucky();
+	const previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
 
 	try {
-		const page = await app.firstWindow();
-		previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
-		const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
+		const manifestObjectRow = page.locator(".object-table").getByText(e2eManifestKey).first();
 		await expect(manifestObjectRow).toBeVisible();
 
 		await manifestObjectRow.click({ button: "right" });
@@ -17,14 +16,8 @@ test("copies selected S3 URIs through the renderer clipboard permission", async 
 		await expect(page.getByText("1 selected S3 URI copied")).toBeVisible();
 		await expect
 			.poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
-			.toBe("s3://example-backups/manifest.json");
+			.toBe(`s3://${e2eBucket}/${e2eManifestKey}`);
 	} finally {
-		try {
-			if (previousClipboard !== undefined) {
-				await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previousClipboard);
-			}
-		} finally {
-			await close();
-		}
+		await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previousClipboard);
 	}
 });

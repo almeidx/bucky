@@ -1,22 +1,16 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { launchBuckyE2eApp } from "./electronApp.js";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { e2eLongBucketName } from "../src/preload/e2eMockFixtures.js";
+import { test } from "./launch.js";
 
-test("keeps long bucket names clear of compact health and action controls", async () => {
-	const longBucket = "a".repeat(63);
-	const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_LONG_BUCKET_NAME: "1" });
+test("keeps long bucket names clear of compact health and action controls", async ({ launchBucky }) => {
+	const { page } = await launchBucky({ BUCKY_E2E_LONG_BUCKET_NAME: "1" });
+	await page.setViewportSize({ width: 1101, height: 720 });
+	await expect(page).toHaveTitle("Bucky");
+	await expectBucketRowLayout(page, page.locator("[data-workspace-sidebar-surface='docked']"), e2eLongBucketName);
 
-	try {
-		const page = await app.firstWindow();
-		await page.setViewportSize({ width: 1101, height: 720 });
-		await expect(page).toHaveTitle("Bucky");
-		await expectBucketRowLayout(page, page.locator("[data-workspace-sidebar-surface='docked']"), longBucket);
-
-		await page.setViewportSize({ width: 960, height: 720 });
-		await page.locator("[data-slot='sidebar-trigger']").click();
-		await expectBucketRowLayout(page, page.getByRole("dialog", { name: "Navigation" }), longBucket);
-	} finally {
-		await close();
-	}
+	await page.setViewportSize({ width: 960, height: 720 });
+	await page.locator("[data-slot='sidebar-trigger']").click();
+	await expectBucketRowLayout(page, page.getByRole("dialog", { name: "Navigation" }), e2eLongBucketName);
 });
 
 async function expectBucketRowLayout(page: Page, scope: Locator, bucket: string): Promise<void> {

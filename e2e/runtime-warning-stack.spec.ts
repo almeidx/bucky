@@ -1,51 +1,45 @@
-import { expect, test, type Locator } from "@playwright/test";
-import { launchBuckyE2eApp } from "./electronApp.js";
+import { expect, type Locator } from "@playwright/test";
+import { test } from "./launch.js";
 
-test("keeps simultaneous runtime and connection warnings accessible and bounded", async () => {
-	const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_WARNING_STACK: "1" });
+test("keeps simultaneous runtime and connection warnings accessible and bounded", async ({ launchBucky }) => {
+	const { page } = await launchBucky({ BUCKY_E2E_WARNING_STACK: "1" });
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(page).toHaveTitle("Bucky");
 
-	try {
-		const page = await app.firstWindow();
-		await page.setViewportSize({ width: 1280, height: 900 });
-		await expect(page).toHaveTitle("Bucky");
+	const warningRegion = page.getByRole("region", { name: "Workspace warnings" });
+	await expect(warningRegion).toBeVisible();
+	await expect(warningRegion.getByRole("alert")).toHaveCount(3);
+	await expect(warningRegion.getByRole("alert", { name: "Runtime warning" })).toContainText(
+		"desktop integration provider is unavailable",
+	);
+	await expect(warningRegion.getByRole("alert", { name: "TLS verification disabled" })).toContainText(
+		"TLS verification is disabled for this connection.",
+	);
+	await expect(warningRegion.getByRole("alert", { name: "Unencrypted credential transport" })).toContainText(
+		"This endpoint sends credentials over unencrypted HTTP.",
+	);
+	await expectWarningStackBounds(warningRegion);
 
-		const warningRegion = page.getByRole("region", { name: "Workspace warnings" });
-		await expect(warningRegion).toBeVisible();
-		await expect(warningRegion.getByRole("alert")).toHaveCount(3);
-		await expect(warningRegion.getByRole("alert", { name: "Runtime warning" })).toContainText(
-			"desktop integration provider is unavailable",
-		);
-		await expect(warningRegion.getByRole("alert", { name: "TLS verification disabled" })).toContainText(
-			"TLS verification is disabled for this connection.",
-		);
-		await expect(warningRegion.getByRole("alert", { name: "Unencrypted credential transport" })).toContainText(
-			"This endpoint sends credentials over unencrypted HTTP.",
-		);
-		await expectWarningStackBounds(warningRegion);
+	const tlsDismiss = warningRegion.getByRole("button", {
+		name: "Dismiss warning: TLS verification is disabled for this connection.",
+	});
+	await tlsDismiss.focus();
+	await page.keyboard.press("Enter");
 
-		const tlsDismiss = warningRegion.getByRole("button", {
-			name: "Dismiss warning: TLS verification is disabled for this connection.",
-		});
-		await tlsDismiss.focus();
-		await page.keyboard.press("Enter");
+	await expect(warningRegion.getByRole("alert")).toHaveCount(2);
+	await expect(
+		warningRegion.getByRole("button", {
+			name: "Dismiss warning: This endpoint sends credentials over unencrypted HTTP.",
+		}),
+	).toBeFocused();
 
-		await expect(warningRegion.getByRole("alert")).toHaveCount(2);
-		await expect(
-			warningRegion.getByRole("button", {
-				name: "Dismiss warning: This endpoint sends credentials over unencrypted HTTP.",
-			}),
-		).toBeFocused();
+	await page.setViewportSize({ width: 960, height: 640 });
+	await expectWarningStackBounds(warningRegion);
 
-		await page.setViewportSize({ width: 960, height: 640 });
-		await expectWarningStackBounds(warningRegion);
-
-		await page.reload();
-		const restoredWarningRegion = page.getByRole("region", { name: "Workspace warnings" });
-		await expect(restoredWarningRegion.getByRole("alert")).toHaveCount(3);
-		await expectWarningStackBounds(restoredWarningRegion);
-	} finally {
-		await close();
-	}
+	await page.reload();
+	const restoredWarningRegion = page.getByRole("region", { name: "Workspace warnings" });
+	await expect(restoredWarningRegion.getByRole("alert")).toHaveCount(3);
+	await expectWarningStackBounds(restoredWarningRegion);
 });
 
 async function expectWarningStackBounds(warningRegion: Locator): Promise<void> {

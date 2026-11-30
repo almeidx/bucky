@@ -3,14 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { describe, expect, it, vi } from "vitest";
-
-type ReleaseVersionScript = {
-	checkReleaseVersion: (root?: string, expectedVersion?: string) => Promise<string>;
-	main: (argv: string[]) => Promise<void>;
-	normalizeReleaseVersion: (input: unknown) => string;
-	prepareReleaseVersion: (root: string, inputVersion: string) => Promise<string>;
-	readReleaseMetadata: (root?: string) => Promise<unknown>;
-};
+import * as script from "./release-version.mjs";
 
 async function createReleaseFixture(version = "0.1.0") {
 	const root = await mkdtemp(join(tmpdir(), "bucky-release-version-"));
@@ -30,14 +23,11 @@ async function createReleaseFixture(version = "0.1.0") {
 
 describe("release version script", () => {
 	it("normalizes supported release version inputs", async () => {
-		const script = await loadScript();
-
 		expect(script.normalizeReleaseVersion(" v1.2.3-beta.1 ")).toBe("1.2.3-beta.1");
 		expect(() => script.normalizeReleaseVersion(123)).toThrow(/must be a string/u);
 	});
 
 	it("updates package metadata and shared app constants", async () => {
-		const script = await loadScript();
 		const root = await createReleaseFixture();
 		try {
 			await expect(script.prepareReleaseVersion(root, "v1.2.3")).resolves.toBe("1.2.3");
@@ -56,7 +46,6 @@ describe("release version script", () => {
 	});
 
 	it("rejects invalid versions and mismatched metadata", async () => {
-		const script = await loadScript();
 		const root = await createReleaseFixture();
 		try {
 			await expect(script.prepareReleaseVersion(root, "1.02.3")).rejects.toThrow(/must use SemVer/u);
@@ -70,7 +59,6 @@ describe("release version script", () => {
 	});
 
 	it("rejects malformed release metadata", async () => {
-		const script = await loadScript();
 		const root = await createReleaseFixture();
 		try {
 			await writeFile(join(root, "package.json"), JSON.stringify({ version: 42 }) + "\n");
@@ -85,7 +73,6 @@ describe("release version script", () => {
 	});
 
 	it("rejects no-op release preparation states", async () => {
-		const script = await loadScript();
 		const root = await createReleaseFixture();
 		try {
 			await expect(script.prepareReleaseVersion(root, "0.1.0")).rejects.toThrow(/already 0\.1\.0/u);
@@ -106,7 +93,6 @@ describe("release version script", () => {
 	});
 
 	it("dispatches release commands through the CLI entrypoint", async () => {
-		const script = await loadScript();
 		const root = await createReleaseFixture();
 		const previousCwd = process.cwd();
 		const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -130,7 +116,3 @@ describe("release version script", () => {
 		}
 	});
 });
-
-async function loadScript(): Promise<ReleaseVersionScript> {
-	return (await import(new URL("../../../scripts/release-version.mjs", import.meta.url).href)) as ReleaseVersionScript;
-}

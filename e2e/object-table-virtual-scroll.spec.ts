@@ -1,150 +1,134 @@
-import { expect, test, type Locator } from "@playwright/test";
-import { launchBuckyE2eApp } from "./electronApp.js";
+import { expect, type Locator } from "@playwright/test";
+import { e2eLargeListRowCount } from "../src/preload/e2eMockFixtures.js";
+import { test } from "./launch.js";
 
-test.setTimeout(60_000);
-
-const LARGE_LIST_ROW_COUNT = 2_000;
 const MAX_RENDERED_ROWS = 120;
 
-test("virtualized object table scrolls a large mock listing without React flushSync warnings", async () => {
-	const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_LARGE_LIST: "1" });
+test("virtualized object table scrolls a large mock listing without React flushSync warnings", async ({
+	launchBucky,
+}) => {
+	const { page } = await launchBucky({ BUCKY_E2E_LARGE_LIST: "1" });
+	const consoleMessages: string[] = [];
+	page.on("console", (message) => {
+		if (message.type() === "warning" || message.type() === "error") {
+			consoleMessages.push(message.text());
+		}
+	});
 
-	try {
-		const page = await app.firstWindow();
-		const consoleMessages: string[] = [];
-		page.on("console", (message) => {
-			if (message.type() === "warning" || message.type() === "error") {
-				consoleMessages.push(message.text());
-			}
-		});
+	await page.setViewportSize({ width: 1580, height: 1045 });
+	await expect(page).toHaveTitle("Bucky");
+	const objectTable = page.locator(".object-table");
+	const objectGrid = page.getByRole("grid", { name: "Object list" });
+	await expect(objectTable).toBeVisible();
+	await expect(objectGrid).toHaveAttribute("aria-rowcount", String(e2eLargeListRowCount + 1));
+	await expect(objectGrid.getByText("object-0001.json")).toBeVisible();
+	await expect(page.getByText("2,000 items")).toBeVisible();
 
-		await page.setViewportSize({ width: 1580, height: 1045 });
-		await expect(page).toHaveTitle("Bucky");
-		const objectTable = page.locator(".object-table");
-		const objectGrid = page.getByRole("grid", { name: "Object list" });
-		await expect(objectTable).toBeVisible();
-		await expect(objectGrid).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
-		await expect(objectGrid.getByText("object-0001.json")).toBeVisible();
-		await expect(page.getByText("2,000 items")).toBeVisible();
+	let metrics = await objectTableMetrics(objectTable);
+	expect(metrics.renderedRows).toBeGreaterThan(8);
+	expect(metrics.renderedRows).toBeLessThan(MAX_RENDERED_ROWS);
+	expect(metrics.firstIndex).toBe(0);
+	expect(metrics.lastIndex).toBeLessThan(MAX_RENDERED_ROWS);
+	expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight * 10);
 
-		let metrics = await objectTableMetrics(objectTable);
-		expect(metrics.renderedRows).toBeGreaterThan(8);
-		expect(metrics.renderedRows).toBeLessThan(MAX_RENDERED_ROWS);
-		expect(metrics.firstIndex).toBe(0);
-		expect(metrics.lastIndex).toBeLessThan(MAX_RENDERED_ROWS);
-		expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight * 10);
+	await objectTable.evaluate((element) => {
+		element.scrollTop = Math.floor(element.scrollHeight / 2);
+		element.dispatchEvent(new Event("scroll", { bubbles: true }));
+	});
 
-		await objectTable.evaluate((element) => {
-			element.scrollTop = Math.floor(element.scrollHeight / 2);
-			element.dispatchEvent(new Event("scroll", { bubbles: true }));
-		});
+	await expect.poll(async () => (await objectTableMetrics(objectTable)).firstIndex).toBeGreaterThan(500);
+	metrics = await objectTableMetrics(objectTable);
+	expect(metrics.renderedRows).toBeGreaterThan(8);
+	expect(metrics.renderedRows).toBeLessThan(MAX_RENDERED_ROWS);
+	expect(metrics.lastIndex).toBeLessThan(e2eLargeListRowCount);
+	expect(metrics.paddingRows).toBeGreaterThanOrEqual(1);
+	expect(metrics.scrollTop).toBeGreaterThan(0);
 
-		await expect.poll(async () => (await objectTableMetrics(objectTable)).firstIndex).toBeGreaterThan(500);
-		metrics = await objectTableMetrics(objectTable);
-		expect(metrics.renderedRows).toBeGreaterThan(8);
-		expect(metrics.renderedRows).toBeLessThan(MAX_RENDERED_ROWS);
-		expect(metrics.lastIndex).toBeLessThan(LARGE_LIST_ROW_COUNT);
-		expect(metrics.paddingRows).toBeGreaterThanOrEqual(1);
-		expect(metrics.scrollTop).toBeGreaterThan(0);
-
-		expect(consoleMessages.filter(isFlushSyncWarning)).toEqual([]);
-	} finally {
-		await close();
-	}
+	expect(consoleMessages.filter(isFlushSyncWarning)).toEqual([]);
 });
 
-test("virtualized keyboard navigation keeps one grid focus and mounts every long-jump target", async () => {
-	const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_LARGE_LIST: "1" });
+test("virtualized keyboard navigation keeps one grid focus and mounts every long-jump target", async ({
+	launchBucky,
+}) => {
+	const { page } = await launchBucky({ BUCKY_E2E_LARGE_LIST: "1" });
+	const objectGrid = page.getByRole("grid", { name: "Object list" });
+	const objectTable = page.locator('[data-slot="object-table-scroll"]');
+	await page.setViewportSize({ width: 960, height: 640 });
+	await expect(objectGrid).toHaveAttribute("aria-rowcount", String(e2eLargeListRowCount + 1));
 
-	try {
-		const page = await app.firstWindow();
-		const objectGrid = page.getByRole("grid", { name: "Object list" });
-		const objectTable = page.locator('[data-slot="object-table-scroll"]');
-		await page.setViewportSize({ width: 960, height: 640 });
-		await expect(objectGrid).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
+	await objectGrid.evaluate((grid) => grid.focus({ preventScroll: true }));
+	await expectFocusedGridWithMountedDescendant(objectGrid);
+	await expect(objectGrid.locator("tbody [tabindex]")).toHaveCount(0);
 
-		await objectGrid.evaluate((grid) => grid.focus({ preventScroll: true }));
-		await expectFocusedGridWithMountedDescendant(objectGrid);
-		await expect(objectGrid.locator("tbody [tabindex]")).toHaveCount(0);
+	await page.keyboard.press("ArrowDown");
+	await expectActiveRow(objectGrid, "object-0002.json");
 
-		await page.keyboard.press("ArrowDown");
-		await expectActiveRow(objectGrid, "object-0002.json");
+	await page.keyboard.press("End");
+	await expectActiveRow(objectGrid, "object-2000.json");
 
-		await page.keyboard.press("End");
-		await expectActiveRow(objectGrid, "object-2000.json");
+	await page.keyboard.press("Home");
+	await expectActiveRow(objectGrid, "object-0001.json");
 
-		await page.keyboard.press("Home");
-		await expectActiveRow(objectGrid, "object-0001.json");
+	const activeBeforeResize = await objectGrid.getAttribute("aria-activedescendant");
+	await page.setViewportSize({ width: 1580, height: 1045 });
+	await page.keyboard.press("PageDown");
+	const activeAfterPageDown = await expectFocusedGridWithMountedDescendant(objectGrid);
+	expect(activeAfterPageDown).not.toBe(activeBeforeResize);
 
-		const activeBeforeResize = await objectGrid.getAttribute("aria-activedescendant");
-		await page.setViewportSize({ width: 1580, height: 1045 });
-		await page.keyboard.press("PageDown");
-		const activeAfterPageDown = await expectFocusedGridWithMountedDescendant(objectGrid);
-		expect(activeAfterPageDown).not.toBe(activeBeforeResize);
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("ArrowRight");
+	const wideActiveCell = await expectFocusedGridWithMountedDescendant(objectGrid);
+	expect(wideActiveCell).toMatch(/-cell-4$/u);
 
-		await page.keyboard.press("ArrowRight");
-		await page.keyboard.press("ArrowRight");
-		await page.keyboard.press("ArrowRight");
-		const wideActiveCell = await expectFocusedGridWithMountedDescendant(objectGrid);
-		expect(wideActiveCell).toMatch(/-cell-4$/u);
+	await page.setViewportSize({ width: 460, height: 640 });
+	const constrainedActiveCell = await expectFocusedGridWithMountedDescendant(objectGrid);
+	expect(constrainedActiveCell).toBe(wideActiveCell.replace(/-cell-4$/u, "-cell-1"));
+	await page.keyboard.press("PageUp");
+	await expectFocusedGridWithMountedDescendant(objectGrid);
+	await page.keyboard.press("Home");
+	await expectActiveRow(objectGrid, "object-0001.json");
 
-		await page.setViewportSize({ width: 460, height: 640 });
-		const constrainedActiveCell = await expectFocusedGridWithMountedDescendant(objectGrid);
-		expect(constrainedActiveCell).toBe(wideActiveCell.replace(/-cell-4$/u, "-cell-1"));
-		await page.keyboard.press("PageUp");
-		await expectFocusedGridWithMountedDescendant(objectGrid);
-		await page.keyboard.press("Home");
-		await expectActiveRow(objectGrid, "object-0001.json");
-
-		const manualScrollTop = await objectTable.evaluate((element) => {
-			element.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 120 }));
-			element.scrollTop += 120;
-			element.dispatchEvent(new Event("scroll", { bubbles: true }));
-			return element.scrollTop;
-		});
-		await page.waitForTimeout(100);
-		expect(await objectTable.evaluate((element) => element.scrollTop)).toBe(manualScrollTop);
-		await expect(objectGrid).not.toHaveAttribute("aria-activedescendant");
-		await page.keyboard.press("Home");
-		await expectActiveRow(objectGrid, "object-0001.json");
-	} finally {
-		await close();
-	}
+	const manualScrollTop = await objectTable.evaluate((element) => {
+		element.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 120 }));
+		element.scrollTop += 120;
+		element.dispatchEvent(new Event("scroll", { bubbles: true }));
+		return element.scrollTop;
+	});
+	await page.waitForTimeout(100);
+	expect(await objectTable.evaluate((element) => element.scrollTop)).toBe(manualScrollTop);
+	await expect(objectGrid).not.toHaveAttribute("aria-activedescendant");
+	await page.keyboard.press("Home");
+	await expectActiveRow(objectGrid, "object-0001.json");
 });
 
-test("continuation paging preserves a constrained large-list viewport and focus", async () => {
-	const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_LARGE_LIST: "paged" });
+test("continuation paging preserves a constrained large-list viewport and focus", async ({ launchBucky }) => {
+	const { page } = await launchBucky({ BUCKY_E2E_LARGE_LIST: "paged" });
+	await page.setViewportSize({ width: 960, height: 640 });
+	const objectTable = page.locator('[data-slot="object-table-scroll"]');
+	const objectGrid = page.getByRole("grid", { name: "Object list" });
 
-	try {
-		const page = await app.firstWindow();
-		await page.setViewportSize({ width: 960, height: 640 });
-		const objectTable = page.locator('[data-slot="object-table-scroll"]');
-		const objectGrid = page.getByRole("grid", { name: "Object list" });
+	await objectGrid.getByText("object-0001.json").click();
+	await expect(objectGrid).toBeFocused();
 
-		await objectGrid.getByText("object-0001.json").click();
-		await expect(objectGrid).toBeFocused();
+	const anchorScrollTop = await objectTable.evaluate((element) => {
+		element.scrollTop = element.scrollHeight - element.clientHeight - 100;
+		element.dispatchEvent(new Event("scroll", { bubbles: true }));
+		return element.scrollTop;
+	});
 
-		const anchorScrollTop = await objectTable.evaluate((element) => {
-			element.scrollTop = element.scrollHeight - element.clientHeight - 100;
-			element.dispatchEvent(new Event("scroll", { bubbles: true }));
-			return element.scrollTop;
-		});
+	const continuation = page.locator("[data-object-table-continuation]");
+	await expect(continuation).toContainText("Loading more objects");
+	await expect(objectGrid).toHaveAttribute("aria-busy", "true");
+	await expect(objectGrid).toHaveAttribute("aria-rowcount", String(e2eLargeListRowCount + 1));
+	await expect(continuation).toHaveCount(0);
 
-		const continuation = page.locator("[data-object-table-continuation]");
-		await expect(continuation).toContainText("Loading more objects");
-		await expect(objectGrid).toHaveAttribute("aria-busy", "true");
-		await expect(objectGrid).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
-		await expect(continuation).toHaveCount(0);
-
-		expect(await objectTable.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(anchorScrollTop - 2);
-		await expect(objectGrid).toBeFocused();
-		const activeDescendant = await objectGrid.getAttribute("aria-activedescendant");
-		expect(
-			await page.evaluate((elementId) => !elementId || Boolean(document.getElementById(elementId)), activeDescendant),
-		).toBe(true);
-	} finally {
-		await close();
-	}
+	expect(await objectTable.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(anchorScrollTop - 2);
+	await expect(objectGrid).toBeFocused();
+	const activeDescendant = await objectGrid.getAttribute("aria-activedescendant");
+	expect(
+		await page.evaluate((elementId) => !elementId || Boolean(document.getElementById(elementId)), activeDescendant),
+	).toBe(true);
 });
 
 async function objectTableMetrics(objectTable: Locator): Promise<{

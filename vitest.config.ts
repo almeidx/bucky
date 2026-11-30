@@ -46,7 +46,12 @@ export default defineConfig({
 			{
 				test: {
 					name: "node",
-					include: ["src/main/**/*.test.ts", "src/preload/**/*.test.ts", "src/shared/**/*.test.ts"],
+					include: [
+						"src/main/**/*.test.ts",
+						"src/preload/**/*.test.ts",
+						"src/shared/**/*.test.ts",
+						"scripts/**/*.test.ts",
+					],
 					pool: "forks",
 				},
 			},

@@ -6,18 +6,9 @@ import { basename, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import * as script from "./publish-release.mjs";
 
 type RunCommand = (command: string, args: string[], options: { cwd: string }) => Promise<string>;
-
-type ReleasePublishScript = {
-	publishRelease: (options: {
-		root: string;
-		tag: string;
-		commit: string;
-		prerelease: boolean;
-		run: RunCommand;
-	}) => Promise<"published" | "already-published">;
-};
 
 type MockRelease = {
 	id: number;
@@ -147,7 +138,6 @@ async function createFixture(releaseTag = tag) {
 				throw new Error(`Unexpected release command: ${args.join(" ")}`);
 		}
 	};
-	const script = await loadScript();
 	return {
 		root,
 		origin,
@@ -439,7 +429,3 @@ describe("release publication script", () => {
 		expect(fixture.mutations()).toEqual([]);
 	});
 });
-
-async function loadScript(): Promise<ReleasePublishScript> {
-	return (await import(new URL("../../../scripts/publish-release.mjs", import.meta.url).href)) as ReleasePublishScript;
-}

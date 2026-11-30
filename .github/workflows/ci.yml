@@ -33,6 +33,7 @@ jobs:
               - "pnpm-workspace.yaml"
               - "scripts/verify-appimage.mjs"
               - "scripts/appimage-smoke.mjs"
+              - "scripts/electron-test-launch.mjs"
               - "build/**"
               - ".github/workflows/ci.yml"
 
@@ -64,7 +65,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: pnpm run test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   runtime:
     name: Integration and e2e

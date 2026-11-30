@@ -2,13 +2,31 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-	loadRendererViteConfig,
-	loadVerifier,
-	type PackagedPaths,
-	type PackageMetadata,
-	writePackage,
-} from "./appImageVerifierScriptTestHarness.js";
+import { packagedRendererCspPlugin } from "../vite.config.js";
+import * as verifier from "./verify-appimage.mjs";
+
+type PackageMetadata = {
+	name?: unknown;
+	version?: unknown;
+	build?: {
+		artifactName?: unknown;
+		linux?: {
+			target?: unknown;
+		};
+		productName?: unknown;
+	};
+};
+
+type PackagedPaths = {
+	appImagePath: string;
+	asarPath: string;
+	licensePath: string;
+};
+
+async function writePackage(dir: string, packageJson: Record<string, unknown>) {
+	await mkdir(dir, { recursive: true });
+	await writeFile(join(dir, "package.json"), `${JSON.stringify(packageJson)}\n`);
+}
 
 const packageRoot = "/tmp/bucky-package";
 const processArtifactArch = process.arch === "x64" ? "x86_64" : process.arch;
@@ -71,7 +89,6 @@ async function withTempDir<T>(prefix: string, run: (dir: string) => Promise<T>):
 
 describe("AppImage verifier packaged asar contents", () => {
 	it("requires runtime modules that the packaged main process loads", async () => {
-		const verifier = await loadVerifier();
 		const failures: string[] = [];
 
 		expect(verifier.requiredAsarEntries).toContain("/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js");
@@ -94,7 +111,6 @@ describe("AppImage verifier packaged asar contents", () => {
 	});
 
 	it("validates AppImage runtime metadata command output", async () => {
-		const verifier = await loadVerifier();
 		const failures: string[] = [];
 
 		verifier.requireAppImageRuntimeMetadata("Version: effcebc\n", "188392\n", "AppImage", failures);
@@ -249,8 +265,6 @@ describe("AppImage verifier artifact paths", () => {
 	];
 
 	it.each(resolveCases)("$scenario", async ({ expected, metadata, npmConfigArch, options }) => {
-		const verifier = await loadVerifier();
-
 		expect(
 			withNpmConfigArch(npmConfigArch, () => verifier.resolvePackagedPaths(packageRoot, metadata, options)),
 		).toEqual(expected);
@@ -268,13 +282,10 @@ describe("AppImage verifier artifact paths", () => {
 			scenario: "no package name or product name",
 		},
 	])("rejects package metadata with $scenario", async ({ message, metadata }) => {
-		const verifier = await loadVerifier();
-
 		expect(() => verifier.resolvePackagedPaths(packageRoot, metadata)).toThrow(message);
 	});
 
 	it("rejects stale AppImage artifacts before upload", async () => {
-		const verifier = await loadVerifier();
 		const expected = join(packageRoot, "release", "Bucky-5.0.0-x86_64.AppImage");
 		const failures: string[] = [];
 
@@ -298,7 +309,6 @@ describe("AppImage verifier artifact paths", () => {
 
 describe("AppImage verifier renderer CSP", () => {
 	it("accepts the packaged renderer CSP used by the app shell", async () => {
-		const verifier = await loadVerifier();
 		const failures: string[] = [];
 
 		verifier.requireRendererSecurityPolicy(
@@ -311,7 +321,6 @@ describe("AppImage verifier renderer CSP", () => {
 	});
 
 	it("reports missing and unsafe packaged renderer CSP directives", async () => {
-		const verifier = await loadVerifier();
 		const failures: string[] = [];
 
 		verifier.requireRendererSecurityPolicy(
@@ -344,7 +353,6 @@ describe("AppImage verifier renderer CSP", () => {
 	it.each([{ devEndpoint: "ws://127.0.0.1:5173" }, { devEndpoint: "wss://[::1]" }])(
 		"rejects a packaged renderer CSP that allows $devEndpoint",
 		async ({ devEndpoint }) => {
-			const verifier = await loadVerifier();
 			const failures: string[] = [];
 
 			verifier.requireRendererSecurityPolicy(
@@ -362,8 +370,7 @@ describe("AppImage verifier renderer CSP", () => {
 	);
 
 	it("strips the dev-server CSP connection from production renderer builds", async () => {
-		const viteConfig = await loadRendererViteConfig();
-		const plugin = viteConfig.packagedRendererCspPlugin();
+		const plugin = packagedRendererCspPlugin();
 		const transform = plugin.transformIndexHtml;
 
 		expect(plugin.apply).toBe("build");
@@ -441,7 +448,6 @@ describe("AppImage verifier packaged dependency graph", () => {
 	];
 
 	it.each(dependencyGraphCases)("$scenario", async ({ expectedFailures, extraDirectories, extraFiles, packages }) => {
-		const verifier = await loadVerifier();
 		const failures: string[] = [];
 
 		await withTempDir("bucky-appimage-verifier-", async (appDir) => {
@@ -462,7 +468,6 @@ describe("AppImage verifier packaged dependency graph", () => {
 	});
 
 	it("stops relative packaged dependency resolution at the filesystem root guard", async () => {
-		const verifier = await loadVerifier();
 		const failures: string[] = [];
 
 		await withTempDir("bucky-appimage-verifier-relative-", async (appDir) => {
@@ -494,8 +499,6 @@ describe("AppImage verifier packaged dependency graph", () => {
 
 describe("AppImage packaging artifact cleanup", () => {
 	it("treats a missing release directory as already clean", async () => {
-		const verifier = await loadVerifier();
-
 		await withTempDir("bucky-appimage-clean-empty-", async (root) => {
 			await expect(verifier.listAppImageArtifacts(root)).resolves.toEqual([]);
 			await expect(verifier.cleanAppImageArtifacts(root)).resolves.toEqual([]);
@@ -503,8 +506,6 @@ describe("AppImage packaging artifact cleanup", () => {
 	});
 
 	it("surfaces unexpected release directory read failures", async () => {
-		const verifier = await loadVerifier();
-
 		await withTempDir("bucky-appimage-clean-invalid-", async (root) => {
 			await writeFile(join(root, "release"), "not a directory\n");
 
@@ -515,8 +516,6 @@ describe("AppImage packaging artifact cleanup", () => {
 	});
 
 	it("cleans only top-level AppImage artifacts before packaging", async () => {
-		const verifier = await loadVerifier();
-
 		await withTempDir("bucky-appimage-clean-", async (root) => {
 			const releaseDir = join(root, "release");
 			const staleArtifact = join(releaseDir, "Bucky-0.1.0.AppImage");
