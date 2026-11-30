@@ -20,59 +20,77 @@ import type {
 } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
 import type { Logger } from "../logging/logger.js";
+import { normalizeRequiredString } from "../normalization.js";
 import type { SecretStore } from "../security/secretStore.js";
-import { rememberBucketRegionOperation, testConnectionOperation } from "./s3AdapterConnectionState.js";
-import { deleteObjectsFacade, listObjectsRecursiveFacade, putObjectFacade } from "./s3AdapterFacadeData.js";
-import { deleteBucketFacade, headBucketFacade, listBucketsFacade, listPrefixFacade } from "./s3AdapterFacadeListing.js";
+import { deleteBucket, headBucket, listBuckets, rememberBucketRegion, testConnection } from "./s3Buckets.js";
+import { type CopiedSourceIdentity, type CopyObjectResult, copyObject, deleteCopiedSource } from "./s3Copy.js";
 import {
-	bucketVersioningFacade,
-	getTagsFacade,
-	putTagsFacade,
-	rewriteMetadataFacade,
-} from "./s3AdapterFacadeMetadata.js";
-import { directJumpFacade, headObjectFacade, presignFacade, previewFacade } from "./s3AdapterFacadeObjectRead.js";
-import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
-import type { AdapterCopyInput, AdapterPutObjectInput } from "./s3AdapterMutationInputs.js";
-import { normalizeAdapterRecursiveListInput } from "./s3AdapterRequestInputs.js";
-import { type S3AdapterFacadeBoundary, S3AdapterRuntime, type S3AdapterRuntimeOptions } from "./s3AdapterRuntime.js";
-import type { S3ClientBundle } from "./s3ClientFactory.js";
-import type { CopiedSourceIdentity, CopyObjectResult } from "./s3CopyOperationTypes.js";
-import { createObjectOperation } from "./s3CreateObjectOperations.js";
-import { copyObjectOperation } from "./s3ObjectCopyOperations.js";
-import type { RecursiveObjectSummary } from "./s3ObjectDataOperationTypes.js";
-import { deleteCopiedSourceOperation } from "./s3ObjectDeleteOperations.js";
+	type AdapterCopyInput,
+	type AdapterPutObjectInput,
+	normalizeAdapterBucketIdentity,
+	normalizeAdapterConnectionId,
+	normalizeAdapterCopyInput,
+	normalizeAdapterCreateObjectInput,
+	normalizeAdapterDeleteInput,
+	normalizeAdapterDirectJumpInput,
+	normalizeAdapterListPrefixInput,
+	normalizeAdapterMetadataRewriteInput,
+	normalizeAdapterObjectIdentity,
+	normalizeAdapterPresignRequest,
+	normalizeAdapterPreviewRequest,
+	normalizeAdapterPutObjectInput,
+	normalizeAdapterRecursiveListInput,
+	normalizeAdapterTags,
+	normalizeMultipartCopyThresholdBytes,
+	type S3OperationOptions,
+} from "./s3Inputs.js";
+import { calculateFolderSize, listObjectsRecursive, listPrefix, type RecursiveObjectSummary } from "./s3Listing.js";
+import { bucketVersioning, getTags, putTags, rewriteMetadata } from "./s3Metadata.js";
+import { createObject, deleteObjects, putObject } from "./s3Objects.js";
+import { preview } from "./s3Preview.js";
+import { directJump, headObject, presign } from "./s3Read.js";
+import { type S3ClientBundle, S3Runtime } from "./s3Runtime.js";
 
-export interface S3AdapterOptions extends S3AdapterRuntimeOptions {}
+export interface S3AdapterOptions {
+	multipartCopyThresholdBytes?: number;
+}
 
+/**
+ * The main process's S3 surface. Each method validates and normalizes its
+ * arguments, then runs one operation against the shared runtime; operations
+ * therefore only ever see normalized input, including when they call each other.
+ */
 export class S3Adapter {
-	private readonly runtime: S3AdapterRuntime;
+	private readonly runtime: S3Runtime;
+	private readonly multipartCopyThresholdBytes: number;
 
 	constructor(configStore: ConfigStore, secretStore: SecretStore, logger: Logger, options: S3AdapterOptions = {}) {
-		this.runtime = new S3AdapterRuntime(configStore, secretStore, logger, options);
+		this.runtime = new S3Runtime(configStore, secretStore, logger);
+		this.multipartCopyThresholdBytes = normalizeMultipartCopyThresholdBytes(options.multipartCopyThresholdBytes);
 	}
 
 	async testConnection(connectionId: ConnectionId): Promise<ValidationResult> {
-		return testConnectionFacade(this.runtime, this, connectionId);
+		return testConnection(this.runtime, connectionId);
 	}
 
 	async listBuckets(connectionId: ConnectionId): Promise<BucketSummary[]> {
-		return listBucketsFacade(this.runtime, this, connectionId);
+		return listBuckets(this.runtime, normalizeAdapterConnectionId(connectionId));
 	}
 
 	async headBucket(connectionId: ConnectionId, bucket: string): Promise<void> {
-		return headBucketFacade(this.runtime, this, connectionId, bucket);
+		return headBucket(this.runtime, normalizeAdapterBucketIdentity({ connectionId, bucket }));
 	}
 
 	async deleteBucket(connectionId: ConnectionId, bucket: string): Promise<void> {
-		return deleteBucketFacade(this.runtime, this, connectionId, bucket);
+		return deleteBucket(this.runtime, normalizeAdapterBucketIdentity({ connectionId, bucket }));
 	}
 
 	async listPrefix(input: ListPrefixInput, options: S3OperationOptions = {}): Promise<ListPrefixResult> {
-		return listPrefixFacade(this.runtime, this, input, options);
+		return listPrefix(this.runtime, normalizeAdapterListPrefixInput(input), options);
 	}
 
 	async calculateFolderSize(input: FolderSizeInput, options: S3OperationOptions = {}): Promise<FolderSizeResult> {
-		return calculateFolderSizeOperation(this, input, options);
+		return calculateFolderSize(this.runtime, normalizeAdapterRecursiveListInput(input), options);
 	}
 
 	async headObject(
@@ -82,19 +100,24 @@ export class S3Adapter {
 		includeTags = false,
 		options: S3OperationOptions = {},
 	): Promise<HeadObjectDetails> {
-		return headObjectFacade(this.runtime, this, connectionId, bucket, key, includeTags, options);
+		return headObject(
+			this.runtime,
+			normalizeAdapterObjectIdentity({ connectionId, bucket, key }),
+			includeTags,
+			options,
+		);
 	}
 
 	async directJump(connectionId: ConnectionId, bucket: string, input: string): Promise<DirectJumpResult> {
-		return directJumpFacade(this.runtime, this, connectionId, bucket, input);
+		return directJump(this.runtime, normalizeAdapterDirectJumpInput({ connectionId, bucket, input }));
 	}
 
 	async preview(request: PreviewRequest, options: S3OperationOptions = {}): Promise<PreviewResult> {
-		return previewFacade(this.runtime, this, request, options);
+		return preview(this.runtime, normalizeAdapterPreviewRequest(request), options);
 	}
 
 	async presign(request: PresignRequest): Promise<PresignResult> {
-		return presignFacade(this.runtime, this, request);
+		return presign(this.runtime, normalizeAdapterPresignRequest(request));
 	}
 
 	async deleteObjects(
@@ -103,7 +126,7 @@ export class S3Adapter {
 		keys: string[],
 		options: S3OperationOptions = {},
 	): Promise<DeleteObjectOutcome[]> {
-		return deleteObjectsFacade(this.runtime, this, connectionId, bucket, keys, options);
+		return deleteObjects(this.runtime, normalizeAdapterDeleteInput({ connectionId, bucket, keys }), options);
 	}
 
 	async deleteCopiedSource(
@@ -113,11 +136,9 @@ export class S3Adapter {
 		sourceIdentity: CopiedSourceIdentity,
 		options: S3OperationOptions = {},
 	): Promise<DeleteObjectOutcome> {
-		return deleteCopiedSourceOperation(
-			this.runtime.hosts.objectDataHost(this),
-			connectionId,
-			bucket,
-			key,
+		return deleteCopiedSource(
+			this.runtime,
+			normalizeAdapterObjectIdentity({ connectionId, bucket, key }),
 			sourceIdentity,
 			options,
 		);
@@ -129,19 +150,23 @@ export class S3Adapter {
 		prefix: string,
 		options: S3OperationOptions = {},
 	): AsyncGenerator<RecursiveObjectSummary> {
-		yield* listObjectsRecursiveFacade(this.runtime, this, connectionId, bucket, prefix, options);
+		yield* listObjectsRecursive(
+			this.runtime,
+			normalizeAdapterRecursiveListInput({ connectionId, bucket, prefix }),
+			options,
+		);
 	}
 
 	async copyObject(input: AdapterCopyInput): Promise<CopyObjectResult> {
-		return copyObjectFacade(this.runtime, this, input);
+		return copyObject(this.runtime, normalizeAdapterCopyInput(input), this.multipartCopyThresholdBytes);
 	}
 
 	async createObject(input: CreateObjectRequest): Promise<ObjectRow> {
-		return createObjectFacade(this.runtime, this, input);
+		return createObject(this.runtime, normalizeAdapterCreateObjectInput(input));
 	}
 
 	async putObject(input: AdapterPutObjectInput): Promise<void> {
-		return putObjectFacade(this.runtime, this, input);
+		return putObject(this.runtime, normalizeAdapterPutObjectInput(input));
 	}
 
 	async getTags(
@@ -150,7 +175,7 @@ export class S3Adapter {
 		key: string,
 		options: S3OperationOptions = {},
 	): Promise<Record<string, string>> {
-		return getTagsFacade(this.runtime, this, connectionId, bucket, key, options);
+		return getTags(this.runtime, normalizeAdapterObjectIdentity({ connectionId, bucket, key }), options);
 	}
 
 	async putTags(
@@ -160,11 +185,12 @@ export class S3Adapter {
 		tags: Record<string, string>,
 		options: S3OperationOptions = {},
 	): Promise<void> {
-		return putTagsFacade(this.runtime, this, connectionId, bucket, key, tags, options);
+		const validTags = normalizeAdapterTags(tags);
+		return putTags(this.runtime, normalizeAdapterObjectIdentity({ connectionId, bucket, key }), validTags, options);
 	}
 
 	async rewriteMetadata(input: MetadataRewriteInput & S3OperationOptions): Promise<void> {
-		return rewriteMetadataFacade(this.runtime, this, input);
+		return rewriteMetadata(this.runtime, normalizeAdapterMetadataRewriteInput(input));
 	}
 
 	async bucketVersioning(
@@ -172,7 +198,7 @@ export class S3Adapter {
 		bucket: string,
 		options: S3OperationOptions = {},
 	): Promise<string | undefined> {
-		return bucketVersioningFacade(this.runtime, this, connectionId, bucket, options);
+		return bucketVersioning(this.runtime, normalizeAdapterBucketIdentity({ connectionId, bucket }), options);
 	}
 
 	async rememberBucketRegion(
@@ -180,89 +206,18 @@ export class S3Adapter {
 		bucket: unknown,
 		region: unknown,
 	): Promise<ConnectionMetadata> {
-		const connection = await rememberBucketRegionFacade(this.runtime, this, connectionId, bucket, region);
-		this.runtime.invalidate(connectionId);
-		return connection;
+		const identity = normalizeAdapterBucketIdentity({ connectionId, bucket });
+		return rememberBucketRegion(this.runtime, identity, normalizeRequiredString(region, "Region"));
 	}
 
 	invalidateClientCache(connectionId?: ConnectionId): void {
-		this.runtime.invalidate(connectionId);
+		this.runtime.invalidate(connectionId === undefined ? undefined : normalizeAdapterConnectionId(connectionId));
 	}
 
 	async bundle(connectionId: ConnectionId, bucket?: string): Promise<S3ClientBundle> {
-		return this.runtime.bundle(connectionId, bucket);
+		return this.runtime.bundle(
+			normalizeAdapterConnectionId(connectionId),
+			bucket === undefined ? undefined : normalizeRequiredString(bucket, "Bucket"),
+		);
 	}
-}
-
-export interface FolderSizeHost {
-	listObjectsRecursive: (
-		connectionId: ConnectionId,
-		bucket: string,
-		prefix: string,
-		options?: S3OperationOptions,
-	) => AsyncGenerator<RecursiveObjectSummary>;
-}
-
-export async function calculateFolderSizeOperation(
-	host: FolderSizeHost,
-	input: FolderSizeInput,
-	options: S3OperationOptions = {},
-): Promise<FolderSizeResult> {
-	const normalized = normalizeAdapterRecursiveListInput(input);
-	let objectCount = 0;
-	let totalBytes = 0;
-
-	for await (const object of host.listObjectsRecursive(
-		normalized.connectionId as ConnectionId,
-		normalized.bucket,
-		normalized.prefix,
-		options,
-	)) {
-		if (options.abortSignal?.aborted) {
-			break;
-		}
-		objectCount += 1;
-		totalBytes += object.size ?? 0;
-	}
-
-	return {
-		bucket: normalized.bucket,
-		prefix: normalized.prefix,
-		objectCount,
-		totalBytes,
-	};
-}
-
-function testConnectionFacade(
-	runtime: S3AdapterRuntime,
-	facade: S3AdapterFacadeBoundary,
-	connectionId: ConnectionId,
-): Promise<ValidationResult> {
-	return testConnectionOperation(runtime.hosts.connectionStateHost(facade), connectionId);
-}
-
-function rememberBucketRegionFacade(
-	runtime: S3AdapterRuntime,
-	facade: S3AdapterFacadeBoundary,
-	connectionId: ConnectionId,
-	bucket: unknown,
-	region: unknown,
-): Promise<ConnectionMetadata> {
-	return rememberBucketRegionOperation(runtime.hosts.connectionStateHost(facade), connectionId, bucket, region);
-}
-
-function copyObjectFacade(
-	runtime: S3AdapterRuntime,
-	facade: S3AdapterFacadeBoundary,
-	input: AdapterCopyInput,
-): Promise<CopyObjectResult> {
-	return copyObjectOperation(runtime.hosts.objectCopyHost(facade), input);
-}
-
-function createObjectFacade(
-	runtime: S3AdapterRuntime,
-	facade: S3AdapterFacadeBoundary,
-	input: CreateObjectRequest,
-): Promise<ObjectRow> {
-	return createObjectOperation(runtime.hosts.objectDataHost(facade), input);
 }

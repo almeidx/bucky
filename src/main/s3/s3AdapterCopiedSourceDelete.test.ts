@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
 import { awsMock, createAdapter, resetS3AdapterTestHarnessMocks } from "./s3AdapterTestHarness.js";
-import type { CopiedSourceIdentity } from "./s3CopyOperationTypes.js";
+import type { CopiedSourceIdentity } from "./s3Copy.js";
 
 const connectionId = "conn" as ConnectionId;
 const sourceIdentity: CopiedSourceIdentity = { etag: '"copied-etag"', size: 42 };

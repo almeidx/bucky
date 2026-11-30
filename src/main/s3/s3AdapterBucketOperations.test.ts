@@ -74,6 +74,139 @@ describe("S3Adapter bucket operations", () => {
 		});
 	});
 
+	describe("bucket discovery", () => {
+		const discoveryConnection = { provider: "custom" as const, endpoint: "https://s3.example.test" };
+
+		function respondByCommand(responses: Record<string, () => unknown>): void {
+			awsMock.send.mockImplementation(async (command: { constructor: { name: string } }) => {
+				const respond = responses[command.constructor.name];
+				if (!respond) {
+					throw new Error("unexpected command");
+				}
+				return respond();
+			});
+		}
+
+		function sentCommandNames(): string[] {
+			return awsMock.send.mock.calls.map((call) => call[0]?.constructor.name);
+		}
+
+		function providerError(name: string, message: string, status: number): Error {
+			return Object.assign(new Error(message), {
+				name,
+				$metadata: {
+					httpStatusCode: status,
+					requestId: "request-1",
+					attempts: 1,
+				},
+			});
+		}
+
+		it("lists discovered buckets and validates missing pinned buckets", async () => {
+			const adapter = await createAdapter({}, { ...discoveryConnection, pinnedBuckets: ["visible", "manual"] });
+			respondByCommand({
+				ListBucketsCommand: () => ({
+					Buckets: [{ Name: "visible", CreationDate: new Date("2026-07-01T00:00:00.000Z") }, { Name: "" }],
+				}),
+				HeadBucketCommand: () => ({}),
+			});
+
+			await expect(adapter.listBuckets("conn" as ConnectionId)).resolves.toEqual([
+				{
+					name: "visible",
+					status: "unverified",
+					creationDate: "2026-07-01T00:00:00.000Z",
+					manuallyPinned: false,
+				},
+				{
+					name: "manual",
+					status: "verified",
+					manuallyPinned: true,
+				},
+			]);
+			expect(sentCommandNames()).toEqual(["ListBucketsCommand", "HeadBucketCommand"]);
+		});
+
+		it("falls back to pinned buckets when bucket discovery is access-denied", async () => {
+			const adapter = await createAdapter({}, { ...discoveryConnection, pinnedBuckets: ["manual"] });
+			respondByCommand({
+				ListBucketsCommand: () => {
+					throw providerError("AccessDenied", "ListBuckets denied", 403);
+				},
+				HeadBucketCommand: () => ({}),
+			});
+
+			await expect(adapter.listBuckets("conn" as ConnectionId)).resolves.toEqual([
+				{
+					name: "manual",
+					status: "verified",
+					manuallyPinned: true,
+				},
+			]);
+			expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
+				expect.objectContaining({
+					connectionId: "conn",
+					operation: "list-buckets",
+					message: "Bucket discovery failed; showing manually pinned buckets.",
+					httpStatus: 403,
+				}),
+			);
+		});
+
+		it("does not fall back to pinned buckets for signature failures", async () => {
+			const adapter = await createAdapter({}, { ...discoveryConnection, pinnedBuckets: ["manual"] });
+			respondByCommand({
+				ListBucketsCommand: () => {
+					throw providerError("SignatureDoesNotMatch", "Bad signature", 403);
+				},
+			});
+
+			await expect(adapter.listBuckets("conn" as ConnectionId)).rejects.toMatchObject({
+				name: "SignatureDoesNotMatch",
+			});
+			expect(adapter.loggerMock.addDiagnostic).not.toHaveBeenCalled();
+		});
+
+		it("validates pinned buckets through minimal listing when HeadBucket is denied", async () => {
+			const adapter = await createAdapter({}, { ...discoveryConnection, pinnedBuckets: ["manual"] });
+			respondByCommand({
+				ListBucketsCommand: () => ({ Buckets: [] }),
+				HeadBucketCommand: () => {
+					throw providerError("AccessDenied", "HeadBucket denied", 403);
+				},
+				ListObjectsV2Command: () => ({}),
+			});
+
+			await expect(adapter.listBuckets("conn" as ConnectionId)).resolves.toEqual([
+				{ name: "manual", status: "verified", manuallyPinned: true },
+			]);
+			expect(sentCommandNames()).toEqual(["ListBucketsCommand", "HeadBucketCommand", "ListObjectsV2Command"]);
+			expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
+				Bucket: "manual",
+				Prefix: "",
+				Delimiter: "/",
+				MaxKeys: 1,
+			});
+		});
+
+		it("marks unreachable pinned buckets unverified", async () => {
+			const adapter = await createAdapter({}, { ...discoveryConnection, pinnedBuckets: ["manual"] });
+			respondByCommand({
+				ListBucketsCommand: () => ({ Buckets: [] }),
+				HeadBucketCommand: () => {
+					throw providerError("AccessDenied", "Denied", 403);
+				},
+				ListObjectsV2Command: () => {
+					throw providerError("AccessDenied", "Denied", 403);
+				},
+			});
+
+			await expect(adapter.listBuckets("conn" as ConnectionId)).resolves.toEqual([
+				{ name: "manual", status: "unverified", manuallyPinned: true },
+			]);
+		});
+	});
+
 	describe("headBucket", () => {
 		it("normalizes identity and uses remembered bucket regions", async () => {
 			const adapter = await createAdapter({}, regionAwareConnection);

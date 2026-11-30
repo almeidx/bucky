@@ -5,6 +5,8 @@ import type { MetadataRewriteInput } from "./types.js";
 export const METADATA_REWRITE_IMPLEMENTATION_NOTICE =
 	"Changing system or user metadata has no in-place API; Bucky rewrites the object server-side with CopyObject and MetadataDirective=REPLACE. This may change the ETag and creates a new version on versioned buckets.";
 
+export const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
+
 export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
 	const warnings = [METADATA_REWRITE_IMPLEMENTATION_NOTICE];
 	const userMetadata = input.userMetadata;
@@ -23,7 +25,7 @@ export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
 		!input.cacheControl &&
 		metadataEntries.length === 0
 	) {
-		warnings.push("No metadata changes were provided.");
+		warnings.push(NO_METADATA_CHANGES_WARNING);
 	}
 	if (metadataEntries.some(([key]) => normalizeUserMetadataKey(key) === "")) {
 		warnings.push("User metadata keys cannot be empty.");
@@ -36,6 +38,12 @@ export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
 		warnings.push(restoreWarning);
 	}
 	return warnings;
+}
+
+// The notice and the no-op hint are advisory; every other warning from
+// validateMetadataRewrite means the rewrite must not be sent.
+export function isBlockingMetadataRewriteWarning(warning: string): boolean {
+	return warning !== METADATA_REWRITE_IMPLEMENTATION_NOTICE && warning !== NO_METADATA_CHANGES_WARNING;
 }
 
 export function normalizeUserMetadataKey(key: string): string {

@@ -134,6 +134,46 @@ describe("S3Adapter direct jump", () => {
 		},
 	);
 
+	it.each([
+		{
+			label: "an upper-case scheme and percent-escapes in the key",
+			input: "S3://archive/folder/ report%2Dfinal.txt ",
+			bucket: "archive",
+			key: "folder/ report%2Dfinal.txt ",
+			prefix: "folder/",
+		},
+		{
+			label: "a padded, percent-encoded s3 URI bucket segment",
+			input: "s3:// reports%2Darchive /folder/report.txt",
+			bucket: "reports-archive",
+			key: "folder/report.txt",
+			prefix: "folder/",
+		},
+		{
+			label: "a malformed escape in the s3 URI bucket segment",
+			input: "s3://bad%ZZ/folder/report.txt",
+			bucket: "bad%ZZ",
+			key: "folder/report.txt",
+			prefix: "folder/",
+		},
+		{
+			label: "a nested key in the current bucket",
+			input: "folder/sub/report.txt",
+			bucket: "bucket",
+			key: "folder/sub/report.txt",
+			prefix: "folder/sub/",
+		},
+	])("probes the parsed object and lists its parent prefix for $label", async ({ input, bucket, key, prefix }) => {
+		const adapter = await createAdapter();
+		mockExactObjectHit(key);
+
+		const result = await adapter.directJump("conn" as ConnectionId, "bucket", input);
+
+		expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(expect.objectContaining({ Bucket: bucket, Key: key }));
+		expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(expect.objectContaining({ Bucket: bucket, Prefix: prefix }));
+		expect(result).toEqual(expect.objectContaining({ bucket, prefix, selectedKey: key, treatedAs: "object" }));
+	});
+
 	it("falls back from missing exact object to prefix listing", async () => {
 		const adapter = await createAdapter();
 		awsMock.send

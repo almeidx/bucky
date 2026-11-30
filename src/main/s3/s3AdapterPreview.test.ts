@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREVIEW_BYTE_LIMIT, DEFAULT_PREVIEW_TIMEOUT_MS } from "../../shared/constants.js";
 import type { ConnectionId, PreviewRequest } from "../../shared/types.js";
 import { pngHeader } from "./s3AdapterPreviewImageFixtures.js";
-import { hangingPreviewReadable, mockPreviewObject } from "./s3AdapterPreviewTestHarness.js";
 import { awsMock, createAdapter, previewCodecMock, resetS3AdapterTestHarnessMocks } from "./s3AdapterTestHarness.js";
 
 const previewRequest = (key: string): PreviewRequest => ({
@@ -11,6 +10,28 @@ const previewRequest = (key: string): PreviewRequest => ({
 	bucket: "bucket",
 	key,
 });
+
+function mockPreviewObject(contentType: string | undefined, body: Buffer): void {
+	awsMock.send
+		.mockResolvedValueOnce({
+			ContentLength: body.byteLength,
+			ContentType: contentType,
+			Metadata: {},
+		})
+		.mockResolvedValueOnce({})
+		.mockResolvedValueOnce({
+			Body: Readable.from([body]),
+			ContentType: contentType,
+		});
+}
+
+function hangingPreviewReadable(): Readable {
+	return new Readable({
+		read() {
+			// Keep the stream open until the preview timeout destroys it.
+		},
+	});
+}
 
 describe("S3Adapter preview", () => {
 	beforeEach(() => {
