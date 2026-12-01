@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.20] - 2026-12-01
+
+- fix: build the rpm in v4 format
+- chore: update skills
+- chore: delete .claude
+- test: prune tests that guard no behavior
+- build: ship rpm and pacman packages instead of an AppImage
+- fix: S3 keep-alive, rename skip count, blank import region, load-all failure text, bucket-less jump failures
+- refactor: final audit — remove unreachable branches and last duplicated links
+- test: keep high-value tests only and remove test-only seams
+- docs: describe the IPC contract, command catalogue and feature layout in AGENTS.md
+- refactor(renderer): make the feature graph one-directional
+- refactor(renderer): group code by feature instead of by layer
+- refactor: carry structured data instead of matching message text across layers
+- refactor: check round — fold remaining fragments, single-source statuses, put the toolbar on the command catalogue
+- refactor(renderer): declare commands and dialogs once
+- refactor(renderer): remove the controller tree and transitional adapters
+- refactor(renderer): components import the actions they invoke
+- refactor(renderer): make selection, object, chrome, connection and startup actions module functions
+- refactor(main): single-source identity normalizers and move main-only code out of shared
+- refactor(renderer): import sibling feature actions directly
+- refactor(renderer): make leaf feature actions module functions
+- refactor(operations): hand runners the queue runtime instead of per-family hosts
+- refactor(tooling): colocate script tests and declare the e2e launch and mock once
+- refactor(ipc): declare the IPC contract once in shared/ipc.ts
+- refactor(main): declare persistence primitives once and fold store satellites
+- refactor(s3): pass one runtime to operations instead of per-operation hosts
+- refactor(renderer): give module state one app session
+- fix: declare the main window minimum as a content size
+
 ## [0.1.0-alpha.19] - 2026-11-29
 
 - chore(renovate): run on fridays and tidy config
