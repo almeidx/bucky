@@ -37,13 +37,14 @@ handles from GPUI tasks.
 | `cargo fmt --all --check`                     | Formatting (`rustfmt.toml`)                          | —                                 |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints                                      | —                                 |
 | `cargo test --workspace`                      | Unit tests; the S3 integration test skips itself     | —                                 |
-| `scripts/silo-podman.sh test`                 | Starts Silo (a MinIO fork) in Podman and runs the S3 integration test against it | `podman`  |
-| `scripts/silo-podman.sh test-tls`             | The same over HTTPS with a private CA                | `podman`, `openssl`               |
+| `scripts/garage-podman.sh test`               | Starts [Garage](https://garagehq.deuxfleurs.fr) in Podman and runs the S3 integration test against it | `podman`, `openssl`, `curl` |
+| `scripts/garage-podman.sh test-tls`           | The same over HTTPS with a private CA (Caddy terminates TLS) | `podman`, `openssl`, `curl` |
 | `scripts/package.sh`                          | Release build, then rpm and Arch packages in `release/` | [`nfpm`](https://nfpm.goreleaser.com) |
 | `scripts/verify-package.sh`                   | Checks the packages' contents and packaged binary    | `bsdtar`                          |
 
-CI runs all of them. `scripts/silo-podman.sh up` keeps a Silo server running for manual testing
-(`down` removes it).
+CI runs all of them. `scripts/garage-podman.sh up` keeps a Garage server running for manual testing
+until Ctrl-C (`down` removes one left behind). It prints the endpoint and keys; in Bucky, pick
+**Other S3-compatible** and use region `garage`.
 
 The integration test (`crates/bucky-core/tests/integration.rs`) talks to any S3-compatible
 endpoint you point it at:

@@ -1,6 +1,6 @@
 //! Runs against a real S3-compatible endpoint. Skipped unless
 //! `BUCKY_TEST_S3_ENDPOINT`, `_ACCESS_KEY`, `_SECRET_KEY` and `_BUCKET` are
-//! set; `scripts/silo-podman.sh test` starts a local server and sets them.
+//! set; `scripts/garage-podman.sh test` starts a local server and sets them.
 
 use std::path::Path;
 use std::sync::Arc;

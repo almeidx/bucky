@@ -37,7 +37,7 @@ The merge gate is `cargo fmt --all --check`, `cargo clippy --workspace --all-tar
 and `cargo test --workspace`. Know what it does **not** cover:
 
 - The S3 integration test skips itself without the `BUCKY_TEST_S3_*` variables. Run
-  `scripts/silo-podman.sh test` (and `test-tls`) for real S3 coverage.
+  `scripts/garage-podman.sh test` (and `test-tls`) for real S3 coverage.
 - Packaging is separate: `scripts/package.sh` (needs `nfpm`) then `scripts/verify-package.sh`.
 - Nothing drives the UI automatically. Check UI changes by running the app; on KDE, use a
   nested KWin session so tests do not touch the desktop you are working in.
@@ -66,6 +66,6 @@ and `cargo test --workspace`. Know what it does **not** cover:
 | --------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
 | `BUCKY_TEST_S3_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET`  | `crates/bucky-core/tests/integration.rs` | integration-test target; all four required |
 | `BUCKY_TEST_S3_REGION` / `_CUSTOM_CA_BUNDLE`                          | same                             | optional integration knobs                      |
-| `BUCKY_SILO_TLS`, `_PORT`, `_CONSOLE_PORT`, `_CONTAINER`, `_IMAGE`, `_MC_IMAGE`, `_CERT_DIR`, `_KEEP`, `_READY_ATTEMPTS` | `scripts/silo-podman.sh` | Podman Silo harness tuning |
+| `BUCKY_GARAGE_TLS`, `_PORT`, `_POD`, `_IMAGE`, `_PROXY_IMAGE`, `_KEEP`, `_READY_ATTEMPTS` | `scripts/garage-podman.sh` | Podman Garage harness tuning |
 | `PACKAGE_VERSION`                                                     | `packaging/nfpm.yaml`            | package version; `scripts/package.sh` sets it   |
 | `TAG`, `RELEASE_COMMIT`, `PRERELEASE`                                 | `scripts/publish-release.sh`     | release being published                         |

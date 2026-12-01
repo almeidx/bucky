@@ -63,13 +63,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y $BUILD_DEPS podman openssl
+        run: sudo apt-get update && sudo apt-get install -y $BUILD_DEPS podman openssl curl
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Silo integration tests
-        run: scripts/silo-podman.sh test
-      - name: Silo TLS integration tests
-        run: scripts/silo-podman.sh test-tls
+      - name: Garage integration tests
+        run: scripts/garage-podman.sh test
+      - name: Garage TLS integration tests
+        run: scripts/garage-podman.sh test-tls
 
   package:
     name: Linux packaging
