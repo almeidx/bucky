@@ -1,4 +1,0 @@
-/* Keep the browser table layer before the statusbar layer to preserve selector order. */
-@import "./browser-panel.css";
-@import "./browser-table.css";
-@import "./browser-statusbar.css";

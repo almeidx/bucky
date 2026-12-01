@@ -1,11 +1,3 @@
-node_modules
-.pnpm-store
-dist
-release
-coverage
-playwright-report
-test-results
-*.log
-*.tsbuildinfo
-.DS_Store
 /target
+/release
+release_notes.txt

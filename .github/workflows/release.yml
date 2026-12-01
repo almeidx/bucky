@@ -36,7 +36,7 @@ jobs:
       - name: Get version
         id: release
         run: |
-          VERSION="$(node scripts/release-version.mjs print)"
+          VERSION="$(scripts/release-version.sh print)"
           TAG="v$VERSION"
           PRERELEASE="false"
 
@@ -54,7 +54,8 @@ jobs:
   publish:
     name: Publish
     needs: version
-    runs-on: ubuntu-latest
+    # The oldest supported glibc; see scripts/verify-package.sh.
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -63,39 +64,33 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install Linux packaging dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb openssl rpm libarchive-tools
+          sudo apt-get install -y pkg-config cmake clang libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
+            libwayland-dev libvulkan-dev libfontconfig-dev libarchive-tools desktop-file-utils
 
-      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - run: scripts/install-nfpm.sh
 
       - name: Static checks
-        run: pnpm run check:static
-
-      - name: Build Electron bundles
-        run: pnpm run build:main && pnpm run build:renderer
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Build packages
-        run: pnpm run package:linux:prepared
+        run: scripts/package.sh
 
-      - name: Verify package contents
-        run: pnpm run verify:package
-
-      - name: Smoke test packaged app launch
-        run: pnpm run test:package
+      - name: Verify packages
+        run: scripts/verify-package.sh
 
       - name: Generate checksums
         run: |
           cd release
-          sha256sum *.rpm *.pkg.tar.xz > SHA256SUMS
+          sha256sum *.rpm *.pkg.tar.zst > SHA256SUMS
 
       - name: Extract changelog for this version
         run: |
@@ -129,4 +124,4 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           RELEASE_COMMIT: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
-        run: node scripts/publish-release.mjs
+        run: scripts/publish-release.sh

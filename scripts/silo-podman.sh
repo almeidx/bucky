@@ -19,7 +19,6 @@ access_key="${BUCKY_TEST_S3_ACCESS_KEY:-minioadmin}"
 secret_key="${BUCKY_TEST_S3_SECRET_KEY:-minioadmin}"
 bucket="${BUCKY_TEST_S3_BUCKET:-bucky-test}"
 readiness_attempts="${BUCKY_SILO_READY_ATTEMPTS:-60}"
-multipart_copy_threshold="${BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES:-1}"
 scheme="http"
 if [[ "${tls_enabled}" == "1" ]]; then
   scheme="https"
@@ -33,10 +32,6 @@ foreground_log_pid=""
 
 if ! [[ "${readiness_attempts}" =~ ^[1-9][0-9]*$ ]]; then
   echo "BUCKY_SILO_READY_ATTEMPTS must be a positive integer." >&2
-  exit 2
-fi
-if ! [[ "${multipart_copy_threshold}" =~ ^[1-9][0-9]*$ ]]; then
-  echo "BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES must be a positive integer." >&2
   exit 2
 fi
 
@@ -175,7 +170,6 @@ export BUCKY_TEST_S3_ACCESS_KEY=${access_key}
 export BUCKY_TEST_S3_SECRET_KEY=${secret_key}
 export BUCKY_TEST_S3_REGION=us-east-1
 export BUCKY_TEST_S3_BUCKET=${bucket}
-export BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES=${multipart_copy_threshold}
 EOF
   if [[ "${tls_enabled}" == "1" ]]; then
     cat <<EOF
@@ -236,7 +230,6 @@ run_tests() {
     "BUCKY_TEST_S3_SECRET_KEY=${secret_key}"
     "BUCKY_TEST_S3_REGION=us-east-1"
     "BUCKY_TEST_S3_BUCKET=${bucket}"
-    "BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES=${multipart_copy_threshold}"
   )
   if [[ "${tls_enabled}" == "1" ]]; then
     env_args+=(

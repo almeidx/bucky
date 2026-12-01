@@ -4,29 +4,40 @@
 
 ## A bucket is missing
 
-Some credentials allow access to a specific bucket without permission to list every
-bucket in the account. Add the bucket by name in Bucky.
+Some keys may use a bucket without being allowed to list every bucket in the account. Open the
+connection's menu (right-click its name) and choose **Add bucket by name**.
 
-## Credentials can't be saved securely
+## "The keys couldn't be saved in the system keyring"
 
-Check that your desktop's keyring or wallet is available and unlocked, then try again.
-Bucky asks for consent before saving credentials in plaintext when secure storage is
-unavailable. See [Local data and credentials](local-data.md).
+Bucky stores keys through the Secret Service API. Check that your keyring (KWallet or GNOME
+Keyring) is running and unlocked; on KDE, KWallet must have its Secret Service support enabled.
+Otherwise, tick **Save the keys in a file** in the dialog. See [Local data](local-data.md).
 
-## A move copied the destination but left the original
+## "The file dialog couldn't open"
 
-Bucky retains the original if it cannot safely delete the source that was copied. The operation
-report explains whether the source changed, its identity was unavailable, or conditional deletion
-is unsupported. Automatic move cleanup currently requires an unversioned source on AWS S3;
-versioned sources and other providers are retained. Copy operations remain available.
+Upload and **Download to…** use your desktop's file dialog through xdg-desktop-portal. Install
+`xdg-desktop-portal` and the portal for your desktop (`xdg-desktop-portal-kde` on KDE). Dragging
+files onto the window works without it.
 
-Multipart copies use the fresh source size and source conditions. Providers without verified
-multipart conditions use a streamed copy instead. AWS cleanup compares the copied content's ETag;
-it cannot distinguish metadata-only changes that keep the same ETag. If a network failure makes
-the deletion result uncertain, the report says that deletion could not be confirmed.
+## A bucket in another AWS region fails at first
+
+Bucky follows AWS's redirect to the bucket's region the first time and remembers it, so later
+requests go straight there.
+
+## A rename or move left the original behind
+
+S3 has no rename: Bucky copies, then deletes the original. A folder's originals are deleted only
+after every object copied; if any copy fails, nothing is deleted and the transfer lists the
+objects that failed. Renaming onto a name that already exists is refused.
+
+## The window stays blank or Bucky does not start
+
+Bucky draws with the GPU, through Vulkan or, when no Vulkan driver is found, OpenGL ES. Make sure
+a Vulkan driver is installed (`mesa-vulkan-drivers` on Fedora; `vulkan-radeon`, `vulkan-intel` or
+the NVIDIA driver on Arch), and run `bucky` from a terminal to see the error.
 
 ## Report a problem
 
-[Open an issue](https://github.com/almeidx/bucky/issues) with your Bucky version, storage
-provider, and steps to reproduce the problem. Remove credentials and private object
-names from any screenshots or logs you share.
+[Open an issue](https://github.com/almeidx/bucky/issues) with your Bucky version
+(`bucky --version`), storage provider, and steps to reproduce the problem. Remove credentials and
+private object names from any screenshots or logs you share.
