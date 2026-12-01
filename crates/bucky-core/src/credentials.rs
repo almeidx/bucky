@@ -20,9 +20,7 @@ pub struct Credentials {
 
 impl fmt::Debug for Credentials {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Credentials")
-            .field("access_key_id", &self.masked_access_key())
-            .finish_non_exhaustive()
+        f.debug_struct("Credentials").field("access_key_id", &self.masked_access_key()).finish_non_exhaustive()
     }
 }
 
@@ -61,11 +59,7 @@ impl Credentials {
             session_token: Option<String>,
         }
         let secret: Secret = serde_json::from_slice(secret).ok()?;
-        Some(Self {
-            access_key_id,
-            secret_access_key: secret.secret_access_key,
-            session_token: secret.session_token,
-        })
+        Some(Self { access_key_id, secret_access_key: secret.secret_access_key, session_token: secret.session_token })
     }
 }
 

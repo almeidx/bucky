@@ -21,8 +21,7 @@ struct Target {
 
 fn target() -> Option<Target> {
     let var = |name: &str| std::env::var(format!("BUCKY_TEST_S3_{name}")).ok().filter(|v| !v.is_empty());
-    let (endpoint, access, secret, bucket) =
-        (var("ENDPOINT")?, var("ACCESS_KEY")?, var("SECRET_KEY")?, var("BUCKET")?);
+    let (endpoint, access, secret, bucket) = (var("ENDPOINT")?, var("ACCESS_KEY")?, var("SECRET_KEY")?, var("BUCKET")?);
     let mut connection = Connection::new("test", Provider::Custom);
     connection.endpoint = endpoint;
     connection.region = var("REGION").unwrap_or_else(|| "us-east-1".into());
@@ -51,6 +50,19 @@ async fn wait(transfers: &Transfers, id: u64) -> bucky_core::transfers::JobSnaps
 fn write_file(path: &Path, len: usize) {
     let data: Vec<u8> = (0..len).map(|i| (i * 31 % 251) as u8).collect();
     std::fs::write(path, data).unwrap();
+}
+
+/// Every path below `dir`.
+fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        }
+        out.push(path);
+    }
+    out
 }
 
 #[test]
@@ -139,6 +151,15 @@ async fn run(t: Target) {
     assert_eq!(big.len(), 40 * 1024 * 1024 + 123);
     assert_eq!(big[1000], (1000 * 31 % 251) as u8);
 
+    // A cancelled download ends as cancelled and leaves nothing behind, not even partial files.
+    let dest = tempfile::tempdir().unwrap();
+    let items = vec![RemoteItem { key: format!("{root}moved/"), size: 0 }];
+    let id = transfers.download(session.clone(), scope(&t), bucket.clone(), items, dest.path().into());
+    transfers.cancel(id);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Cancelled);
+    let leftovers: Vec<_> = walk(dest.path()).into_iter().filter(|p| p.is_file()).collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+
     // Presigned links are full URLs.
     let url = session.presign(&bucket, &format!("{root}renamed+ü.txt"), Duration::from_secs(60)).await.unwrap();
     assert!(url.starts_with("http"));
@@ -148,7 +169,8 @@ async fn run(t: Target) {
     assert!(page.entries.iter().any(|e| &*e.name == "moved/nested/big.bin"));
 
     // Delete everything under the test prefix.
-    let id = transfers.delete(session.clone(), scope(&t), bucket.clone(), vec![RemoteItem { key: root.clone(), size: 0 }]);
+    let id =
+        transfers.delete(session.clone(), scope(&t), bucket.clone(), vec![RemoteItem { key: root.clone(), size: 0 }]);
     let snap = wait(&transfers, id).await;
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
     assert!(!session.exists(&bucket, &root).await.unwrap());

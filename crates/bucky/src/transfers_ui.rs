@@ -7,14 +7,14 @@ use std::time::{Duration, Instant};
 
 use bucky_core::format;
 use bucky_core::transfers::{JobId, JobKind, JobSnapshot, JobStatus, Transfers};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::progress::Progress;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, StyledExt, Icon, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, EventEmitter, Global, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
+    App, AppContext, Context, Entity, EventEmitter, Global, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
 };
 
 const TICK: Duration = Duration::from_millis(100);
@@ -138,10 +138,7 @@ impl TransfersModel {
     }
 
     pub fn failed_count(&self) -> usize {
-        self.rows
-            .iter()
-            .filter(|r| matches!(r.snapshot.status, JobStatus::Failed(_) | JobStatus::Partial))
-            .count()
+        self.rows.iter().filter(|r| matches!(r.snapshot.status, JobStatus::Failed(_) | JobStatus::Partial)).count()
     }
 
     /// Combined progress of running jobs, 0–1, when it can be measured.
@@ -192,11 +189,7 @@ pub fn job_detail(row: &JobRow) -> String {
                 secs => format!("{what} in {}", format::duration(secs)),
             }
         }
-        JobStatus::Partial => format!(
-            "{} failed, {} done",
-            format::count(s.items_failed),
-            format::count(s.items_done)
-        ),
+        JobStatus::Partial => format!("{} failed, {} done", format::count(s.items_failed), format::count(s.items_done)),
         JobStatus::Failed(message) => message.clone(),
         JobStatus::Cancelled => "Cancelled".to_owned(),
     }
@@ -235,7 +228,7 @@ impl TransfersPanel {
             _ => (theme.muted_foreground, None),
         };
         let running = !s.status.is_finished();
-        let failures = (self.expanded == Some(id)).then(|| s.failures.clone()).unwrap_or_default();
+        let failures = if self.expanded == Some(id) { s.failures.clone() } else { Default::default() };
         let can_expand = !s.failures.is_empty();
         v_flex()
             .id(("job", id))
@@ -249,9 +242,7 @@ impl TransfersPanel {
                     .gap_2()
                     .child(Icon::new(kind_icon(s.kind)).small().text_color(theme.muted_foreground))
                     .child(div().flex_1().min_w_0().truncate().text_sm().child(s.title.clone()))
-                    .when_some(status_icon, |this, (icon, color)| {
-                        this.child(Icon::new(icon).small().text_color(color))
-                    })
+                    .when_some(status_icon, |this, (icon, color)| this.child(Icon::new(icon).small().text_color(color)))
                     .when(can_expand, |this| {
                         let open = self.expanded == Some(id);
                         this.child(
@@ -266,14 +257,11 @@ impl TransfersPanel {
                         )
                     })
                     .child(if running {
-                        Button::new(("cancel", id))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Close)
-                            .tooltip("Cancel")
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                        Button::new(("cancel", id)).ghost().xsmall().icon(IconName::Close).tooltip("Cancel").on_click(
+                            cx.listener(move |this, _, _, cx| {
                                 this.model.update(cx, |m, cx| m.cancel(id, cx));
-                            }))
+                            }),
+                        )
                     } else {
                         Button::new(("dismiss", id))
                             .ghost()
@@ -321,15 +309,11 @@ impl Render for TransfersPanel {
                     .border_color(theme.border)
                     .child(div().flex_1().text_sm().font_semibold().child("Transfers"))
                     .when(has_finished, |this| {
-                        this.child(
-                            Button::new("clear-finished")
-                                .ghost()
-                                .xsmall()
-                                .label("Clear finished")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.update(cx, |m, cx| m.clear_finished(cx));
-                                })),
-                        )
+                        this.child(Button::new("clear-finished").ghost().xsmall().label("Clear finished").on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.model.update(cx, |m, cx| m.clear_finished(cx));
+                            }),
+                        ))
                     })
                     .child(
                         Button::new("hide-transfers")

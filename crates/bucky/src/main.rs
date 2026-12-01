@@ -1,6 +1,6 @@
 mod actions;
-mod assets;
 mod app_state;
+mod assets;
 mod browser;
 mod connection_dialog;
 mod dialogs;
@@ -17,6 +17,10 @@ use crate::transfers_ui::TransfersModel;
 use crate::workspace::Workspace;
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("bucky {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     let paths = match AppPaths::platform() {
         Ok(paths) => paths,
         Err(error) => {

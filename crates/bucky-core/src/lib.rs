@@ -9,6 +9,7 @@ pub mod format;
 pub mod listing;
 pub mod paths;
 pub mod s3;
+pub mod selection;
 pub mod session;
 pub mod transfers;
 

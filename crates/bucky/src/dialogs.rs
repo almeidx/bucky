@@ -85,11 +85,8 @@ pub fn confirm_delete(
         (_, true) => "Folders are deleted with everything in them. This can't be undone.",
         _ => "This can't be undone.",
     };
-    let description = if names.len() == 1 {
-        consequence.to_owned()
-    } else {
-        format!("{}. {consequence}", name_list(&names))
-    };
+    let description =
+        if names.len() == 1 { consequence.to_owned() } else { format!("{}. {consequence}", name_list(&names)) };
     window.open_alert_dialog(cx, move |alert, _, _| {
         let on_confirm = on_confirm.clone();
         alert
@@ -170,10 +167,7 @@ impl Render for NameForm {
             })
             .when(self.allow_slash, |this| {
                 this.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child("Use “/” to put it in a subfolder."),
+                    div().text_xs().text_color(cx.theme().muted_foreground).child("Use “/” to put it in a subfolder."),
                 )
             })
     }
@@ -188,17 +182,14 @@ pub fn prompt_name(
     let initial = prompt.initial.clone();
     let form = cx.new(|cx| {
         let input = cx.new(|cx| InputState::new(window, cx).default_value(initial.clone()));
-        let subscription = cx.subscribe_in(&input, window, |this: &mut NameForm, _, event: &InputEvent, window, cx| {
-            match event {
+        let subscription =
+            cx.subscribe_in(&input, window, |this: &mut NameForm, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => this.try_submit(window, cx),
-                InputEvent::Change => {
-                    if this.error.take().is_some() {
-                        cx.notify();
-                    }
+                InputEvent::Change if this.error.take().is_some() => {
+                    cx.notify();
                 }
                 _ => {}
-            }
-        });
+            });
         NameForm {
             input,
             error: None,
@@ -289,7 +280,8 @@ impl Render for PropertiesView {
                 );
             }
             Details::Failed(error) => {
-                rows = rows.child(div().py_2().text_sm().text_color(cx.theme().danger).child(error.message().to_owned()));
+                rows =
+                    rows.child(div().py_2().text_sm().text_color(cx.theme().danger).child(error.message().to_owned()));
             }
             Details::Folder { objects, bytes } => {
                 rows = rows
@@ -350,7 +342,10 @@ pub fn show_properties(
             let details = match session.await {
                 Ok(session) => bucky_core::spawn(async move {
                     if is_folder {
-                        session.usage(&bucket, &lookup_key).await.map(|(objects, bytes)| Details::Folder { objects, bytes })
+                        session
+                            .usage(&bucket, &lookup_key)
+                            .await
+                            .map(|(objects, bytes)| Details::Folder { objects, bytes })
                     } else {
                         session.head(&bucket, &lookup_key).await.map(Details::Object)
                     }
@@ -367,15 +362,11 @@ pub fn show_properties(
         PropertiesView { location, key, entry, details: Details::Loading, _task: task }
     });
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .title("Properties")
-            .w(px(520.))
-            .child(view.clone())
-            .footer(
-                h_flex()
-                    .justify_end()
-                    .child(Button::new("close").label("Close").on_click(|_, window, cx| window.close_dialog(cx))),
-            )
+        dialog.title("Properties").w(px(520.)).child(view.clone()).footer(
+            h_flex()
+                .justify_end()
+                .child(Button::new("close").label("Close").on_click(|_, window, cx| window.close_dialog(cx))),
+        )
     });
 }
 

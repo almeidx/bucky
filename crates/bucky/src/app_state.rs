@@ -169,7 +169,9 @@ impl AppState {
             };
             let found = match from_keyring {
                 Some(found) => Some(found),
-                None => plaintext.load(&connection.id).map_err(|e| Error::local("Could not read credentials.toml", &e))?,
+                None => {
+                    plaintext.load(&connection.id).map_err(|e| Error::local("Could not read credentials.toml", &e))?
+                }
             };
             let result = match found {
                 Some(found) => Session::new(&connection, found),
@@ -279,7 +281,12 @@ impl AppState {
         cx.spawn(async move |this, cx| {
             if let Some(write) = keyring_write {
                 write.await.map_err(|e| {
-                    Error::new(ErrorKind::Local, format!("The system keyring could not store the keys: {e}"))
+                    eprintln!("bucky: keyring write failed: {e:#}");
+                    Error::new(
+                        ErrorKind::Local,
+                        "The keys couldn't be saved in the system keyring. Unlock or install one \
+                         (KWallet, GNOME Keyring), or save them in a file instead.",
+                    )
                 })?;
                 let _ = plaintext.delete(&id);
             }
@@ -322,13 +329,13 @@ impl AppState {
     }
 
     pub fn pin_bucket(&mut self, connection_id: &str, bucket: String, cx: &mut Context<Self>) {
-        if let Some(connection) = self.config.connection_mut(connection_id) {
-            if !connection.pinned_buckets.contains(&bucket) {
-                connection.pinned_buckets.push(bucket);
-                connection.pinned_buckets.sort();
-                self.save_config();
-                cx.notify();
-            }
+        if let Some(connection) = self.config.connection_mut(connection_id)
+            && !connection.pinned_buckets.contains(&bucket)
+        {
+            connection.pinned_buckets.push(bucket);
+            connection.pinned_buckets.sort();
+            self.save_config();
+            cx.notify();
         }
     }
 

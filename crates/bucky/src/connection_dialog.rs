@@ -14,7 +14,7 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, StyledExt, Disableable, Sizable, WindowExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Task, Window, div, px,
@@ -197,14 +197,14 @@ impl ConnectionForm {
         cx.notify();
         let store = if self.use_file_store { KeyStore::File } else { KeyStore::Keyring };
         self._task = Some(cx.spawn_in(window, async move |this, cx| {
-            if let Some(check) = check {
-                if let Err(error) = check.await {
-                    let _ = this.update(cx, |this, cx| {
-                        this.phase = Phase::CheckFailed(explain(&error));
-                        cx.notify();
-                    });
-                    return;
-                }
+            if let Some(check) = check
+                && let Err(error) = check.await
+            {
+                let _ = this.update(cx, |this, cx| {
+                    this.phase = Phase::CheckFailed(explain(&error));
+                    cx.notify();
+                });
+                return;
             }
             let saved = this
                 .update(cx, |this, cx| {
@@ -256,31 +256,34 @@ impl Render for ConnectionForm {
         let provider = self.connection.provider;
         let busy = matches!(self.phase, Phase::Checking | Phase::Saving);
         let this = cx.entity().downgrade();
-        let provider_button = Button::new("provider")
-            .label(provider.preset().name)
-            .dropdown_caret(true)
-            .w_full()
-            .dropdown_menu(move |mut menu, _, _| {
-                for preset in PROVIDERS {
-                    let this = this.clone();
-                    let choice = preset.provider;
-                    menu = menu.item(
-                        PopupMenuItem::new(preset.name)
-                            .checked(choice == provider)
-                            .on_click(move |_, window, cx| {
+        let provider_button =
+            Button::new("provider").label(provider.preset().name).dropdown_caret(true).w_full().dropdown_menu(
+                move |mut menu, _, _| {
+                    for preset in PROVIDERS {
+                        let this = this.clone();
+                        let choice = preset.provider;
+                        menu = menu.item(PopupMenuItem::new(preset.name).checked(choice == provider).on_click(
+                            move |_, window, cx| {
                                 let _ = this.update(cx, |form, cx| form.set_provider(choice, window, cx));
-                            }),
-                    );
-                }
-                menu
-            });
+                            },
+                        ));
+                    }
+                    menu
+                },
+            );
 
         v_flex()
             .gap_3()
             .child(
                 h_flex()
                     .gap_3()
-                    .child(v_flex().flex_1().gap_1().child(div().text_sm().text_color(theme.muted_foreground).child("Provider")).child(provider_button))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .gap_1()
+                            .child(div().text_sm().text_color(theme.muted_foreground).child("Provider"))
+                            .child(provider_button),
+                    )
                     .child(div().flex_1().child(Self::render_field("Name", &self.name, cx))),
             )
             .child(
@@ -316,7 +319,11 @@ impl Render for ConnectionForm {
                         })),
                 )
                 .child(Self::render_field("Session token", &self.session_token, cx))
-                .child(Self::render_field("Extra trusted CA certificates (PEM file)", &self.ca_bundle, cx))
+                .child(Self::render_field(
+                    "Extra trusted CA certificates (PEM file)",
+                    &self.ca_bundle,
+                    cx,
+                ))
             })
             .when(self.keyring_failed, |this| {
                 this.child(
@@ -344,7 +351,13 @@ impl Render for ConnectionForm {
                             .p_2()
                             .rounded(theme.radius)
                             .bg(theme.danger.opacity(0.08))
-                            .child(div().text_sm().font_medium().text_color(theme.danger).child("The connection check failed"))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_medium()
+                                    .text_color(theme.danger)
+                                    .child("The connection check failed"),
+                            )
                             .child(div().text_sm().child(message)),
                     )
                 },
@@ -360,7 +373,11 @@ impl Render for ConnectionForm {
                                 .text_sm()
                                 .text_color(theme.muted_foreground)
                                 .child(Spinner::new().small())
-                                .child(if self.phase == Phase::Checking { "Checking the connection…" } else { "Saving…" }),
+                                .child(if self.phase == Phase::Checking {
+                                    "Checking the connection…"
+                                } else {
+                                    "Saving…"
+                                }),
                         )
                     }))
                     .child(Button::new("cancel").label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))

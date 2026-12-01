@@ -8,7 +8,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, StyledExt, Icon, Sizable, WindowExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
@@ -67,7 +67,11 @@ impl Workspace {
                 TransfersEvent::Finished(snapshot) => this.job_finished(snapshot, window, cx),
             }),
             cx.subscribe_in(&app, window, |this, _, event: &AppEvent, window, cx| this.app_event(event, window, cx)),
-            cx.observe(&app, |_, _, cx| cx.notify()),
+            // Expanded connections are part of the session.
+            cx.observe(&app, |this, _, cx| {
+                this.save_session(cx);
+                cx.notify();
+            }),
             cx.observe_window_appearance(window, |_, window, cx| theme::apply(Some(window), cx)),
         ];
         let mut workspace = Self {
@@ -134,7 +138,11 @@ impl Workspace {
                 .iter()
                 .map(|t| {
                     let l = t.read(cx).location();
-                    SavedTab { connection_id: l.connection_id.clone(), bucket: l.bucket.clone(), prefix: l.prefix.clone() }
+                    SavedTab {
+                        connection_id: l.connection_id.clone(),
+                        bucket: l.bucket.clone(),
+                        prefix: l.prefix.clone(),
+                    }
                 })
                 .collect(),
             active: self.active,
@@ -264,7 +272,7 @@ impl Workspace {
                 let location = tab.read(cx).location().clone();
                 if location.connection_id == job.scope.connection_id
                     && location.bucket == job.scope.bucket
-                    && job.scope.prefixes.iter().any(|p| *p == location.prefix)
+                    && job.scope.prefixes.contains(&location.prefix)
                 {
                     tab.update(cx, |tab, cx| tab.reload(cx));
                 }
@@ -377,15 +385,12 @@ impl Workspace {
             .on_click(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
             .children(titles.into_iter().enumerate().map(|(ix, (title, _path))| {
                 Tab::new().label(title).suffix(
-                    Button::new(("close-tab", ix))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::X)
-                        .tooltip("Close tab")
-                        .on_click(cx.listener(move |this, _, window, cx| {
+                    Button::new(("close-tab", ix)).ghost().xsmall().icon(IconName::X).tooltip("Close tab").on_click(
+                        cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             this.close_tab_at(ix, window, cx)
-                        })),
+                        }),
+                    ),
                 )
             }))
             .suffix(
@@ -409,27 +414,19 @@ impl Workspace {
             .p_8()
             .child(Icon::new(IconName::Database).large().text_color(theme.muted_foreground))
             .when(has_connections, |this| {
-                this.child(div().text_lg().font_semibold().child("Pick a bucket"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child("Choose a bucket on the left to browse it. Ctrl-click opens it in a new tab."),
-                    )
+                this.child(div().text_lg().font_semibold().child("Pick a bucket")).child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("Choose a bucket on the left to browse it. Ctrl-click opens it in a new tab."),
+                )
             })
             .when(!has_connections, |this| {
                 this.child(div().text_lg().font_semibold().child("Connect your storage"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_center()
-                            .max_w_96()
-                            .text_color(theme.muted_foreground)
-                            .child(
-                                "Bucky works with Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, \
+                    .child(div().text_sm().text_center().max_w_96().text_color(theme.muted_foreground).child(
+                        "Bucky works with Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, \
                                  DigitalOcean Spaces, MinIO and other S3-compatible storage.",
-                            ),
-                    )
+                    ))
                     .child(
                         Button::new("welcome-add")
                             .primary()
@@ -470,12 +467,13 @@ impl Render for Workspace {
             .min_w_0()
             .h_full()
             .when(!self.tabs.is_empty(), |this| {
-                this.child(self.render_tabs(cx))
-                    .child(div().flex_1().min_h_0().child(self.tabs[self.active].clone()))
+                this.child(self.render_tabs(cx)).child(div().flex_1().min_h_0().child(self.tabs[self.active].clone()))
             })
             .when(self.tabs.is_empty(), |this| this.child(div().flex_1().min_h_0().child(self.render_welcome(cx))))
             .when(self.show_transfers, |this| {
-                this.child(div().h_56().flex_shrink_0().border_t_1().border_color(theme.border).child(self.panel.clone()))
+                this.child(
+                    div().h_56().flex_shrink_0().border_t_1().border_color(theme.border).child(self.panel.clone()),
+                )
             })
             .child(self.render_status(cx));
 

@@ -128,8 +128,12 @@ impl RawHeaders for aws_smithy_runtime_api::http::Response {
 
 fn classify(code: &str, status: Option<u16>) -> ErrorKind {
     match code {
-        "InvalidAccessKeyId" | "SignatureDoesNotMatch" | "InvalidToken" | "ExpiredToken"
-        | "InvalidSecurity" | "Unauthorized" => ErrorKind::Credentials,
+        "InvalidAccessKeyId"
+        | "SignatureDoesNotMatch"
+        | "InvalidToken"
+        | "ExpiredToken"
+        | "InvalidSecurity"
+        | "Unauthorized" => ErrorKind::Credentials,
         "AccessDenied" | "AllAccessDisabled" | "AccountProblem" => ErrorKind::AccessDenied,
         "NoSuchBucket" | "NoSuchKey" | "NotFound" | "NoSuchUpload" => ErrorKind::NotFound,
         "PermanentRedirect" | "AuthorizationHeaderMalformed" | "IllegalLocationConstraintException" => {
@@ -205,10 +209,7 @@ mod tests {
 
     #[test]
     fn describes_with_provider_detail() {
-        assert_eq!(
-            describe(ErrorKind::AccessDenied, "AccessDenied", "", Some(403)),
-            "Access denied"
-        );
+        assert_eq!(describe(ErrorKind::AccessDenied, "AccessDenied", "", Some(403)), "Access denied");
         assert_eq!(
             describe(ErrorKind::Service, "SlowDown", "Please reduce your request rate.", Some(503)),
             "Please reduce your request rate."

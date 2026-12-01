@@ -5,8 +5,7 @@ use std::time::Duration;
 use aws_sdk_s3::config::retry::RetryConfig;
 use aws_sdk_s3::config::timeout::TimeoutConfig;
 use aws_sdk_s3::config::{
-    AppName, BehaviorVersion, Region, RequestChecksumCalculation, ResponseChecksumValidation,
-    SharedHttpClient,
+    AppName, BehaviorVersion, Region, RequestChecksumCalculation, ResponseChecksumValidation, SharedHttpClient,
 };
 use aws_smithy_http_client::tls::{self, TlsContext, TrustStore};
 
@@ -54,8 +53,7 @@ pub fn normalize_endpoint(endpoint: &str) -> Result<Option<String>> {
     let uri: http::Uri = with_scheme.parse().map_err(|_| Error::invalid("The endpoint isn't a valid URL"))?;
     let host = uri.host().unwrap_or_default();
     let host_ok = !host.is_empty()
-        && (host.starts_with('[')
-            || host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_')));
+        && (host.starts_with('[') || host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_')));
     if !host_ok {
         return Err(Error::invalid("The endpoint's host name isn't valid"));
     }

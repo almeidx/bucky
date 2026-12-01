@@ -25,11 +25,7 @@ impl AppPaths {
     }
 
     pub fn rooted(config: PathBuf, state: PathBuf, cache: PathBuf) -> Self {
-        Self {
-            config_dir: config.join("bucky"),
-            state_dir: state.join("bucky"),
-            cache_dir: cache.join("bucky"),
-        }
+        Self { config_dir: config.join("bucky"), state_dir: state.join("bucky"), cache_dir: cache.join("bucky") }
     }
 
     pub fn config_file(&self) -> PathBuf {

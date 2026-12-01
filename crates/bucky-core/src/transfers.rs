@@ -356,7 +356,8 @@ impl Transfers {
         let title = format!("Open {}", key_label(&item.key));
         self.start(JobKind::Open, title, scope, move |job, slots| async move {
             let dir = cache_dir.join(job.id.to_string());
-            crate::paths::create_private_dir(&dir).map_err(|e| Error::local("Could not create the cache folder", &e))?;
+            crate::paths::create_private_dir(&dir)
+                .map_err(|e| Error::local("Could not create the cache folder", &e))?;
             download_items(session, job, slots, bucket, vec![item], dir).await
         })
     }
@@ -542,8 +543,8 @@ struct UploadFile {
 fn collect_uploads(sources: &[PathBuf], prefix: &str) -> Result<Vec<UploadFile>> {
     let mut files = Vec::new();
     for source in sources {
-        let meta = std::fs::metadata(source)
-            .map_err(|e| Error::local(&format!("Could not read {}", source.display()), &e))?;
+        let meta =
+            std::fs::metadata(source).map_err(|e| Error::local(&format!("Could not read {}", source.display()), &e))?;
         let name = file_label(source);
         if meta.is_file() {
             files.push(UploadFile { path: source.clone(), key: format!("{prefix}{name}"), size: meta.len() });
@@ -553,8 +554,8 @@ fn collect_uploads(sources: &[PathBuf], prefix: &str) -> Result<Vec<UploadFile>>
         let mut empty_dirs = Vec::new();
         while let Some((dir, key_prefix)) = stack.pop() {
             let mut any = false;
-            let entries = std::fs::read_dir(&dir)
-                .map_err(|e| Error::local(&format!("Could not read {}", dir.display()), &e))?;
+            let entries =
+                std::fs::read_dir(&dir).map_err(|e| Error::local(&format!("Could not read {}", dir.display()), &e))?;
             for entry in entries {
                 let entry = entry.map_err(|e| Error::local(&format!("Could not read {}", dir.display()), &e))?;
                 let path = entry.path();
@@ -563,11 +564,11 @@ fn collect_uploads(sources: &[PathBuf], prefix: &str) -> Result<Vec<UploadFile>>
                 if file_type.is_dir() {
                     any = true;
                     stack.push((path, format!("{key_prefix}{child}/")));
-                } else if let Ok(meta) = std::fs::metadata(&path) {
-                    if meta.is_file() {
-                        any = true;
-                        files.push(UploadFile { path, key: format!("{key_prefix}{child}"), size: meta.len() });
-                    }
+                } else if let Ok(meta) = std::fs::metadata(&path)
+                    && meta.is_file()
+                {
+                    any = true;
+                    files.push(UploadFile { path, key: format!("{key_prefix}{child}"), size: meta.len() });
                 }
             }
             if !any {
@@ -697,17 +698,14 @@ impl Body for Counted {
     type Data = Bytes;
     type Error = aws_smithy_types::body::Error;
 
-    fn poll_frame(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+    fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
         let polled = Pin::new(&mut self.inner).poll_frame(cx);
-        if let Poll::Ready(Some(Ok(frame))) = &polled {
-            if let Some(data) = frame.data_ref() {
-                let n = data.len() as u64;
-                self.sent.fetch_add(n, Relaxed);
-                self.job.bytes_done.fetch_add(n, Relaxed);
-            }
+        if let Poll::Ready(Some(Ok(frame))) = &polled
+            && let Some(data) = frame.data_ref()
+        {
+            let n = data.len() as u64;
+            self.sent.fetch_add(n, Relaxed);
+            self.job.bytes_done.fetch_add(n, Relaxed);
         }
         polled
     }
@@ -949,12 +947,7 @@ mod tests {
         let keys: Vec<(&str, u64)> = files.iter().map(|f| (f.key.as_str(), f.size)).collect();
         assert_eq!(
             keys,
-            [
-                ("up/note.txt", 1),
-                ("up/photos/2024/a.jpg", 3),
-                ("up/photos/b.jpg", 2),
-                ("up/photos/empty/", 0),
-            ]
+            [("up/note.txt", 1), ("up/photos/2024/a.jpg", 3), ("up/photos/b.jpg", 2), ("up/photos/empty/", 0),]
         );
     }
 

@@ -119,12 +119,7 @@ pub fn merge_sorted(entries: &[Entry], view: &mut Vec<u32>, mut added: Vec<u32>,
 /// Indices of entries whose name contains `query`, ignoring case.
 pub fn filter_indices(entries: &[Entry], query: &str) -> Vec<u32> {
     let needle = Needle::new(query);
-    entries
-        .iter()
-        .enumerate()
-        .filter(|(_, entry)| needle.matches(&entry.name))
-        .map(|(ix, _)| ix as u32)
-        .collect()
+    entries.iter().enumerate().filter(|(_, entry)| needle.matches(&entry.name)).map(|(ix, _)| ix as u32).collect()
 }
 
 /// A case-insensitive substring query, lowered once.
@@ -150,10 +145,7 @@ impl Needle {
         }
         if self.ascii && haystack.is_ascii() {
             let needle = self.lower.as_bytes();
-            return haystack
-                .as_bytes()
-                .windows(needle.len())
-                .any(|window| window.eq_ignore_ascii_case(needle));
+            return haystack.as_bytes().windows(needle.len()).any(|window| window.eq_ignore_ascii_case(needle));
         }
         haystack.to_lowercase().contains(&self.lower)
     }
@@ -293,7 +285,11 @@ mod tests {
         let entries: Vec<Entry> = names
             .iter()
             .enumerate()
-            .map(|(i, n)| if n.ends_with('/') { Entry::folder(*n) } else { Entry::file(*n, (i * 7 % 5) as u64, i as i64) })
+            .map(
+                |(i, n)| {
+                    if n.ends_with('/') { Entry::folder(*n) } else { Entry::file(*n, (i * 7 % 5) as u64, i as i64) }
+                },
+            )
             .collect();
         for sort in [
             Sort::default(),
@@ -321,11 +317,8 @@ mod tests {
 
     #[test]
     fn filters_case_insensitively_including_unicode() {
-        let entries = vec![
-            Entry::file("Report-2024.PDF", 1, 1),
-            Entry::file("photo.jpg", 1, 1),
-            Entry::file("Ärger.txt", 1, 1),
-        ];
+        let entries =
+            vec![Entry::file("Report-2024.PDF", 1, 1), Entry::file("photo.jpg", 1, 1), Entry::file("Ärger.txt", 1, 1)];
         assert_eq!(filter_indices(&entries, "pdf"), [0]);
         assert_eq!(filter_indices(&entries, "  "), [0, 1, 2]);
         assert_eq!(filter_indices(&entries, "ärg"), [2]);

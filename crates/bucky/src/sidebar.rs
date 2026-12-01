@@ -6,7 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{ActiveTheme, StyledExt, Icon, Sizable, WindowExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, ClickEvent, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, SharedString,
@@ -26,7 +26,7 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> impl IntoEl
     let connections = app_state.config.connections.clone();
     let theme_mode = app_state.config.settings.theme;
 
-    let mut list = v_flex().gap_px();
+    let mut list = v_flex().gap_2();
     for connection in &connections {
         list = list.child(render_connection(connection, active.as_ref(), cx));
     }
@@ -56,37 +56,39 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> impl IntoEl
         )
         .child(div().id("connections").flex_1().min_h_0().overflow_y_scroll().px_2().pb_2().child(list))
         .child(
-            h_flex()
-                .h_10()
-                .px_2()
-                .border_t_1()
-                .border_color(theme.sidebar_border)
-                .child(div().flex_1())
-                .child(
-                    Button::new("theme")
-                        .ghost()
-                        .xsmall()
-                        .icon(match theme_mode {
-                            ThemeMode::System => IconName::SunMoon,
-                            ThemeMode::Light => IconName::Sun,
-                            ThemeMode::Dark => IconName::Moon,
-                        })
-                        .tooltip("Appearance")
-                        .dropdown_menu(move |mut menu, _, _| {
-                            for (mode, label) in
-                                [(ThemeMode::System, "Match system"), (ThemeMode::Light, "Light"), (ThemeMode::Dark, "Dark")]
-                            {
-                                menu = menu.item(PopupMenuItem::new(label).checked(mode == theme_mode).on_click(
-                                    move |_, window, cx| crate::theme::set_mode(mode, window, cx),
-                                ));
-                            }
-                            menu
-                        }),
-                ),
+            h_flex().h_10().px_2().border_t_1().border_color(theme.sidebar_border).child(div().flex_1()).child(
+                Button::new("theme")
+                    .ghost()
+                    .xsmall()
+                    .icon(match theme_mode {
+                        ThemeMode::System => IconName::SunMoon,
+                        ThemeMode::Light => IconName::Sun,
+                        ThemeMode::Dark => IconName::Moon,
+                    })
+                    .tooltip("Appearance")
+                    .dropdown_menu(move |mut menu, _, _| {
+                        for (mode, label) in [
+                            (ThemeMode::System, "Match system"),
+                            (ThemeMode::Light, "Light"),
+                            (ThemeMode::Dark, "Dark"),
+                        ] {
+                            menu = menu.item(
+                                PopupMenuItem::new(label)
+                                    .checked(mode == theme_mode)
+                                    .on_click(move |_, window, cx| crate::theme::set_mode(mode, window, cx)),
+                            );
+                        }
+                        menu
+                    }),
+            ),
         )
 }
 
-fn render_connection(connection: &Connection, active: Option<&Location>, cx: &mut Context<Workspace>) -> impl IntoElement {
+fn render_connection(
+    connection: &Connection,
+    active: Option<&Location>,
+    cx: &mut Context<Workspace>,
+) -> impl IntoElement {
     let theme = cx.theme().clone();
     let app = AppState::global(cx);
     let state = app.read(cx);
@@ -127,22 +129,26 @@ fn render_connection(connection: &Connection, active: Option<&Location>, cx: &mu
             })
             .context_menu(move |menu, _, _| {
                 let (edit, refresh_id, pin_id, remove) = (edit.clone(), menu_id.clone(), menu_id.clone(), edit.clone());
-                menu.item(PopupMenuItem::new("Edit…").on_click(move |_, window, cx| {
-                    connection_dialog::open(Some(edit.clone()), window, cx)
-                }))
+                menu.item(
+                    PopupMenuItem::new("Edit…")
+                        .on_click(move |_, window, cx| connection_dialog::open(Some(edit.clone()), window, cx)),
+                )
                 .item(PopupMenuItem::new("Refresh bucket list").on_click(move |_, _, cx| {
                     AppState::global(cx).update(cx, |app, cx| {
                         app.runtime_mut(&refresh_id).buckets = Loadable::Idle;
                         app.set_expanded(&refresh_id, true, cx);
                     });
                 }))
-                .item(PopupMenuItem::new("Add bucket by name…").on_click(move |_, window, cx| {
-                    prompt_bucket(pin_id.clone(), window, cx)
-                }))
+                .item(
+                    PopupMenuItem::new("Add bucket by name…")
+                        .on_click(move |_, window, cx| prompt_bucket(pin_id.clone(), window, cx)),
+                )
                 .separator()
-                .item(PopupMenuItem::new("Remove connection…").danger().on_click(move |_, window, cx| {
-                    confirm_remove(remove.clone(), window, cx)
-                }))
+                .item(
+                    PopupMenuItem::new("Remove connection…")
+                        .danger()
+                        .on_click(move |_, window, cx| confirm_remove(remove.clone(), window, cx)),
+                )
             })
     };
 
@@ -204,9 +210,8 @@ fn render_connection(connection: &Connection, active: Option<&Location>, cx: &mu
                 );
             }
             Loadable::Ready(_) if buckets.is_empty() => {
-                body = body.child(
-                    div().px_2().py_1().text_xs().text_color(theme.muted_foreground).child("No buckets yet."),
-                );
+                body = body
+                    .child(div().px_2().py_1().text_xs().text_color(theme.muted_foreground).child("No buckets yet."));
             }
             _ => {}
         }
@@ -248,7 +253,8 @@ fn render_connection(connection: &Connection, active: Option<&Location>, cx: &mu
                         }))
                         .when(pinned, |menu| {
                             menu.item(PopupMenuItem::new("Remove from list").on_click(move |_, _, cx| {
-                                AppState::global(cx).update(cx, |app, cx| app.unpin_bucket(&unpin_id, &unpin_bucket, cx));
+                                AppState::global(cx)
+                                    .update(cx, |app, cx| app.unpin_bucket(&unpin_id, &unpin_bucket, cx));
                             }))
                         })
                     }),

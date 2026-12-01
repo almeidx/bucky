@@ -68,8 +68,8 @@ impl Session {
         let endpoint = Endpoint::of(connection)?;
         let http_client = match &connection.ca_bundle {
             Some(path) => {
-                let pem = std::fs::read(path)
-                    .map_err(|e| Error::local(&format!("Could not read {}", path.display()), &e))?;
+                let pem =
+                    std::fs::read(path).map_err(|e| Error::local(&format!("Could not read {}", path.display()), &e))?;
                 Some(s3::http_client_with_ca(pem)?)
             }
             None => None,
@@ -100,9 +100,7 @@ impl Session {
         let mut clients = self.clients.lock().unwrap();
         clients
             .entry(region.to_owned())
-            .or_insert_with(|| {
-                s3::build_client(&self.endpoint, region, &self.credentials, self.http_client.clone())
-            })
+            .or_insert_with(|| s3::build_client(&self.endpoint, region, &self.credentials, self.http_client.clone()))
             .clone()
     }
 
@@ -123,8 +121,7 @@ impl Session {
                 let Some(region) = error.region_hint().map(str::to_owned) else {
                     return Err(error);
                 };
-                let previous =
-                    self.bucket_regions.lock().unwrap().insert(bucket.to_owned(), region.clone());
+                let previous = self.bucket_regions.lock().unwrap().insert(bucket.to_owned(), region.clone());
                 if previous.as_deref() == Some(region.as_str()) {
                     return Err(error);
                 }
@@ -142,13 +139,9 @@ impl Session {
         let mut buckets = Vec::new();
         let mut token: Option<String> = None;
         loop {
-            let output =
-                client.list_buckets().set_continuation_token(token.take()).send().await?;
+            let output = client.list_buckets().set_continuation_token(token.take()).send().await?;
             buckets.extend(output.buckets().iter().filter_map(|bucket| {
-                Some(Bucket {
-                    name: bucket.name()?.to_owned(),
-                    created: bucket.creation_date().map(|d| d.secs()),
-                })
+                Some(Bucket { name: bucket.name()?.to_owned(), created: bucket.creation_date().map(|d| d.secs()) })
             }));
             match output.continuation_token() {
                 Some(next) if !next.is_empty() => token = Some(next.to_owned()),
@@ -162,13 +155,7 @@ impl Session {
     /// One page under `prefix`. With `recursive`, every object below the
     /// prefix is listed (names keep their inner `/`); otherwise folders are
     /// rolled up. The folder's own placeholder object is left out.
-    pub async fn list_page(
-        &self,
-        bucket: &str,
-        prefix: &str,
-        recursive: bool,
-        token: Option<String>,
-    ) -> Result<Page> {
+    pub async fn list_page(&self, bucket: &str, prefix: &str, recursive: bool, token: Option<String>) -> Result<Page> {
         let output = self
             .with_bucket(bucket, |client| {
                 let request = client
@@ -183,10 +170,11 @@ impl Session {
 
         let mut entries = Vec::with_capacity(output.contents().len() + output.common_prefixes().len());
         for common in output.common_prefixes() {
-            if let Some(name) = common.prefix().and_then(|p| p.strip_prefix(prefix)) {
-                if !name.is_empty() && name != "/" {
-                    entries.push(Entry::folder(name));
-                }
+            if let Some(name) = common.prefix().and_then(|p| p.strip_prefix(prefix))
+                && !name.is_empty()
+                && name != "/"
+            {
+                entries.push(Entry::folder(name));
             }
         }
         for object in output.contents() {
@@ -226,11 +214,8 @@ impl Session {
         loop {
             let output = self
                 .with_bucket(bucket, |client| {
-                    let request = client
-                        .list_objects_v2()
-                        .bucket(bucket)
-                        .prefix(prefix)
-                        .set_continuation_token(token.clone());
+                    let request =
+                        client.list_objects_v2().bucket(bucket).prefix(prefix).set_continuation_token(token.clone());
                     async move { Ok(request.send().await?) }
                 })
                 .await?;
@@ -292,10 +277,8 @@ impl Session {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        let objects: Vec<ObjectIdentifier> = keys
-            .iter()
-            .map(|key| ObjectIdentifier::builder().key(key).build().expect("key is set"))
-            .collect();
+        let objects: Vec<ObjectIdentifier> =
+            keys.iter().map(|key| ObjectIdentifier::builder().key(key).build().expect("key is set")).collect();
         let delete = Delete::builder().set_objects(Some(objects)).quiet(true).build().expect("objects are set");
         let output = self
             .with_bucket(bucket, |client| {
@@ -435,8 +418,7 @@ impl Session {
     pub(crate) async fn start_multipart(&self, bucket: &str, key: &str, content_type: &str) -> Result<String> {
         let output = self
             .with_bucket(bucket, |client| {
-                let request =
-                    client.create_multipart_upload().bucket(bucket).key(key).content_type(content_type);
+                let request = client.create_multipart_upload().bucket(bucket).key(key).content_type(content_type);
                 async move { Ok(request.send().await?) }
             })
             .await?;
