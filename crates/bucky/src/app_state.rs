@@ -45,7 +45,6 @@ pub struct ConnectionRuntime {
     /// Set when no keys were found, or loading them failed.
     pub key_problem: Option<String>,
     pub buckets: Loadable<Vec<Bucket>>,
-    pub expanded: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -226,13 +225,11 @@ impl AppState {
         .detach();
     }
 
-    pub fn set_expanded(&mut self, connection_id: &str, expanded: bool, cx: &mut Context<Self>) {
-        let runtime = self.runtime_mut(connection_id);
-        runtime.expanded = expanded;
-        if expanded && matches!(runtime.buckets, Loadable::Idle) {
+    /// List a connection's buckets unless that already happened or is under way.
+    pub fn ensure_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
+        if matches!(self.runtime_mut(connection_id).buckets, Loadable::Idle) {
             self.load_buckets(connection_id, cx);
         }
-        cx.notify();
     }
 
     /// Check keys against the provider, without saving anything.
@@ -305,7 +302,6 @@ impl AppState {
                 runtime.session = None;
                 runtime.key_problem = None;
                 runtime.buckets = Loadable::Idle;
-                runtime.expanded = true;
                 this.load_buckets(&id, cx);
                 if existed {
                     cx.emit(AppEvent::ConnectionChanged(id.clone()));

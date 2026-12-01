@@ -5,7 +5,7 @@
 ## A bucket is missing
 
 Some keys may use a bucket without being allowed to list every bucket in the account. Open the
-connection's menu (right-click its name) and choose **Add bucket by name**.
+connection's menu (right-click its badge on the left, or use ⋯ next to its name) and choose **Add bucket by name**.
 
 ## "The keys couldn't be saved in the system keyring"
 

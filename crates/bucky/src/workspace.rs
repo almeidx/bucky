@@ -30,7 +30,6 @@ struct SavedSession {
     active: usize,
     hide_sidebar: bool,
     show_transfers: bool,
-    expanded: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -49,6 +48,8 @@ pub struct Workspace {
     indicator: Entity<TransfersIndicator>,
     focus: FocusHandle,
     save_task: Option<Task<()>>,
+    /// The connection whose buckets the sidebar lists; `None` follows the active tab.
+    pub(crate) sidebar_connection: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -67,7 +68,6 @@ impl Workspace {
                 TransfersEvent::Finished(snapshot) => this.job_finished(snapshot, window, cx),
             }),
             cx.subscribe_in(&app, window, |this, _, event: &AppEvent, window, cx| this.app_event(event, window, cx)),
-            // Expanded connections are part of the session.
             cx.observe(&app, |this, _, cx| {
                 this.save_session(cx);
                 cx.notify();
@@ -83,6 +83,7 @@ impl Workspace {
             indicator: cx.new(TransfersIndicator::new),
             focus: cx.focus_handle(),
             save_task: None,
+            sidebar_connection: None,
             _subscriptions: subscriptions,
         };
         workspace.restore(window, cx);
@@ -111,17 +112,6 @@ impl Workspace {
         self.active = saved.active.min(self.tabs.len().saturating_sub(1));
         self.show_sidebar = !saved.hide_sidebar;
         self.show_transfers = saved.show_transfers;
-        let expanded: Vec<String> = if saved.expanded.is_empty() && self.tabs.is_empty() {
-            // First start: show the buckets of every connection.
-            known
-        } else {
-            saved.expanded.into_iter().filter(|id| known.contains(id)).collect()
-        };
-        app.update(cx, |app, cx| {
-            for id in expanded {
-                app.set_expanded(&id, true, cx);
-            }
-        });
         if let Some(tab) = self.tabs.get(self.active) {
             let focus = tab.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
@@ -148,13 +138,6 @@ impl Workspace {
             active: self.active,
             hide_sidebar: !self.show_sidebar,
             show_transfers: self.show_transfers,
-            expanded: state
-                .config
-                .connections
-                .iter()
-                .filter(|c| state.runtime(&c.id).is_some_and(|r| r.expanded))
-                .map(|c| c.id.clone())
-                .collect(),
         };
         let path = state.paths.session_file();
         // Coalesce bursts of changes into one write.
@@ -210,6 +193,8 @@ impl Workspace {
     }
 
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // The sidebar follows the tab in front.
+        self.sidebar_connection = None;
         if self.tabs.is_empty() {
             self.active = 0;
         } else {

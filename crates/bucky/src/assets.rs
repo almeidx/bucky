@@ -18,6 +18,7 @@ icon_assets!(
         ChevronDown,
         ChevronRight,
         ChevronUp,
+        ChevronsUpDown,
         CircleAlert,
         CircleCheck,
         CircleX,
