@@ -1,0 +1,361 @@
+//! Rows of a folder listing, and the sort and filter applied to them.
+
+use std::cmp::Ordering;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum EntryKind {
+    Folder,
+    File,
+}
+
+/// One row: a common prefix ("folder") or an object, named relative to the
+/// prefix that was listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    /// Relative to the listed prefix. Folders keep their trailing `/`; search
+    /// results may contain further `/` separators.
+    pub name: Box<str>,
+    pub kind: EntryKind,
+    pub size: u64,
+    /// Seconds since the epoch; 0 when unknown (folders).
+    pub modified: i64,
+}
+
+impl Entry {
+    pub fn folder(name: impl Into<Box<str>>) -> Self {
+        Self { name: name.into(), kind: EntryKind::Folder, size: 0, modified: 0 }
+    }
+
+    pub fn file(name: impl Into<Box<str>>, size: u64, modified: i64) -> Self {
+        Self { name: name.into(), kind: EntryKind::File, size, modified }
+    }
+
+    pub fn is_folder(&self) -> bool {
+        self.kind == EntryKind::Folder
+    }
+
+    /// The name without a folder's trailing slash.
+    pub fn display_name(&self) -> &str {
+        self.name.strip_suffix('/').unwrap_or(&self.name)
+    }
+
+    /// The last path segment, for search results that span folders.
+    pub fn base_name(&self) -> &str {
+        let name = self.display_name();
+        name.rsplit_once('/').map_or(name, |(_, last)| last)
+    }
+
+    /// The full object key (or folder prefix) under `prefix`.
+    pub fn key(&self, prefix: &str) -> String {
+        let mut key = String::with_capacity(prefix.len() + self.name.len());
+        key.push_str(prefix);
+        key.push_str(&self.name);
+        key
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SortKey {
+    #[default]
+    Name,
+    Size,
+    Modified,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Sort {
+    pub key: SortKey,
+    pub descending: bool,
+}
+
+/// How two entries order under `sort`. Folders always come before files,
+/// whichever way the column is sorted; names break ties so the order is
+/// stable across refreshes.
+pub fn compare(a: &Entry, b: &Entry, sort: Sort) -> Ordering {
+    a.kind.cmp(&b.kind).then_with(|| {
+        let ordering = match sort.key {
+            SortKey::Name => natural_cmp(&a.name, &b.name),
+            SortKey::Size => a.size.cmp(&b.size).then_with(|| natural_cmp(&a.name, &b.name)),
+            SortKey::Modified => a.modified.cmp(&b.modified).then_with(|| natural_cmp(&a.name, &b.name)),
+        };
+        if sort.descending { ordering.reverse() } else { ordering }
+    })
+}
+
+/// Order `indices` (into `entries`) by `sort`.
+pub fn sort_indices(entries: &[Entry], indices: &mut [u32], sort: Sort) {
+    indices.sort_unstable_by(|&a, &b| compare(&entries[a as usize], &entries[b as usize], sort));
+}
+
+/// Merge `added` (indices into `entries`, in any order) into `view`, which is
+/// already sorted by `sort`. Linear in the combined length, so a listing that
+/// arrives page by page stays sorted without re-sorting everything.
+pub fn merge_sorted(entries: &[Entry], view: &mut Vec<u32>, mut added: Vec<u32>, sort: Sort) {
+    if added.is_empty() {
+        return;
+    }
+    sort_indices(entries, &mut added, sort);
+    if view.is_empty() {
+        *view = added;
+        return;
+    }
+    let precedes = |a: u32, b: u32| compare(&entries[a as usize], &entries[b as usize], sort).is_le();
+    let old = std::mem::take(view);
+    view.reserve(old.len() + added.len());
+    let (mut i, mut j) = (0, 0);
+    while i < old.len() && j < added.len() {
+        if precedes(old[i], added[j]) {
+            view.push(old[i]);
+            i += 1;
+        } else {
+            view.push(added[j]);
+            j += 1;
+        }
+    }
+    view.extend_from_slice(&old[i..]);
+    view.extend_from_slice(&added[j..]);
+}
+
+/// Indices of entries whose name contains `query`, ignoring case.
+pub fn filter_indices(entries: &[Entry], query: &str) -> Vec<u32> {
+    let needle = Needle::new(query);
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| needle.matches(&entry.name))
+        .map(|(ix, _)| ix as u32)
+        .collect()
+}
+
+/// A case-insensitive substring query, lowered once.
+pub struct Needle {
+    lower: String,
+    ascii: bool,
+}
+
+impl Needle {
+    pub fn new(query: &str) -> Self {
+        let lower = query.trim().to_lowercase();
+        let ascii = lower.is_ascii();
+        Self { lower, ascii }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lower.is_empty()
+    }
+
+    pub fn matches(&self, haystack: &str) -> bool {
+        if self.lower.is_empty() {
+            return true;
+        }
+        if self.ascii && haystack.is_ascii() {
+            let needle = self.lower.as_bytes();
+            return haystack
+                .as_bytes()
+                .windows(needle.len())
+                .any(|window| window.eq_ignore_ascii_case(needle));
+        }
+        haystack.to_lowercase().contains(&self.lower)
+    }
+}
+
+/// Case-insensitive "natural" order: `file2` before `file10`.
+pub fn natural_cmp(a: &str, b: &str) -> Ordering {
+    let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
+    loop {
+        match (a.first(), b.first()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                let a_len = a.iter().take_while(|c| c.is_ascii_digit()).count();
+                let b_len = b.iter().take_while(|c| c.is_ascii_digit()).count();
+                let (a_num, b_num) = (&a[..a_len], &b[..b_len]);
+                let a_trim = trim_zeros(a_num);
+                let b_trim = trim_zeros(b_num);
+                let ordering = a_trim.len().cmp(&b_trim.len()).then_with(|| a_trim.cmp(b_trim));
+                if ordering != Ordering::Equal {
+                    return ordering;
+                }
+                a = &a[a_len..];
+                b = &b[b_len..];
+            }
+            (Some(&x), Some(&y)) => {
+                let ordering = x.to_ascii_lowercase().cmp(&y.to_ascii_lowercase());
+                if ordering != Ordering::Equal {
+                    return ordering;
+                }
+                a = &a[1..];
+                b = &b[1..];
+            }
+        }
+    }
+}
+
+fn trim_zeros(digits: &[u8]) -> &[u8] {
+    let zeros = digits.iter().take_while(|&&c| c == b'0').count();
+    &digits[zeros.min(digits.len().saturating_sub(1))..]
+}
+
+/// A key's name within its folder, as a listing shows it: `a/b.txt` →
+/// `b.txt`, `a/c/` → `c/`.
+pub fn key_name(key: &str) -> &str {
+    &key[parent_prefix(key).len()..]
+}
+
+/// The prefix one level up: `a/b/` → `a/`, `a/` → ``.
+pub fn parent_prefix(prefix: &str) -> &str {
+    let trimmed = prefix.strip_suffix('/').unwrap_or(prefix);
+    match trimmed.rfind('/') {
+        Some(ix) => &prefix[..=ix],
+        None => "",
+    }
+}
+
+/// `(label, prefix)` for each folder from the bucket root down to `prefix`.
+pub fn breadcrumbs(prefix: &str) -> Vec<(&str, &str)> {
+    let mut crumbs = Vec::new();
+    let mut end = 0;
+    for segment in prefix.split_inclusive('/') {
+        end += segment.len();
+        let label = segment.strip_suffix('/').unwrap_or(segment);
+        crumbs.push((label, &prefix[..end]));
+    }
+    crumbs
+}
+
+/// Why `name` cannot be used for a new object or folder, if it cannot.
+/// `allow_slash` permits nested paths (renaming into a subfolder).
+pub fn validate_name(name: &str, allow_slash: bool) -> Result<(), &'static str> {
+    if name.trim().is_empty() {
+        return Err("Enter a name");
+    }
+    if !allow_slash && name.contains('/') {
+        return Err("Names can't contain “/”");
+    }
+    if name.starts_with('/') || name.contains("//") {
+        return Err("Folder names can't be empty");
+    }
+    if name.split('/').any(|part| part == "." || part == "..") {
+        return Err("“.” and “..” can't be used as names");
+    }
+    if name.len() > 1024 {
+        return Err("Names are limited to 1024 bytes");
+    }
+    if name.chars().any(char::is_control) {
+        return Err("Names can't contain control characters");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(entries: &[Entry], indices: &[u32]) -> Vec<String> {
+        indices.iter().map(|&ix| entries[ix as usize].name.to_string()).collect()
+    }
+
+    fn sample() -> Vec<Entry> {
+        vec![
+            Entry::file("file10.txt", 5, 300),
+            Entry::folder("Zeta/"),
+            Entry::file("file2.txt", 50, 100),
+            Entry::folder("alpha/"),
+            Entry::file("File1.txt", 500, 200),
+        ]
+    }
+
+    #[test]
+    fn folders_lead_and_names_sort_naturally() {
+        let entries = sample();
+        let mut ix: Vec<u32> = (0..entries.len() as u32).collect();
+        sort_indices(&entries, &mut ix, Sort::default());
+        assert_eq!(names(&entries, &ix), ["alpha/", "Zeta/", "File1.txt", "file2.txt", "file10.txt"]);
+
+        sort_indices(&entries, &mut ix, Sort { key: SortKey::Name, descending: true });
+        assert_eq!(names(&entries, &ix), ["Zeta/", "alpha/", "file10.txt", "file2.txt", "File1.txt"]);
+    }
+
+    #[test]
+    fn sorts_by_size_and_date_with_folders_first() {
+        let entries = sample();
+        let mut ix: Vec<u32> = (0..entries.len() as u32).collect();
+        sort_indices(&entries, &mut ix, Sort { key: SortKey::Size, descending: true });
+        assert_eq!(names(&entries, &ix), ["Zeta/", "alpha/", "File1.txt", "file2.txt", "file10.txt"]);
+        sort_indices(&entries, &mut ix, Sort { key: SortKey::Modified, descending: false });
+        assert_eq!(&names(&entries, &ix)[2..], ["file2.txt", "File1.txt", "file10.txt"]);
+    }
+
+    #[test]
+    fn merging_pages_matches_a_full_sort() {
+        let names = ["b10", "a/", "B2", "c", "a1", "z/", "b1", "m/", "a10", "A2"];
+        let entries: Vec<Entry> = names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| if n.ends_with('/') { Entry::folder(*n) } else { Entry::file(*n, (i * 7 % 5) as u64, i as i64) })
+            .collect();
+        for sort in [
+            Sort::default(),
+            Sort { key: SortKey::Size, descending: true },
+            Sort { key: SortKey::Modified, descending: false },
+        ] {
+            let mut expected: Vec<u32> = (0..entries.len() as u32).collect();
+            sort_indices(&entries, &mut expected, sort);
+            let mut view = Vec::new();
+            for page in [0..3u32, 3..4, 4..10] {
+                merge_sorted(&entries, &mut view, page.rev().collect(), sort);
+            }
+            assert_eq!(view, expected, "{sort:?}");
+        }
+    }
+
+    #[test]
+    fn natural_order_handles_zeros_and_case() {
+        assert_eq!(natural_cmp("a01", "a1"), Ordering::Equal);
+        assert_eq!(natural_cmp("a9", "a10"), Ordering::Less);
+        assert_eq!(natural_cmp("B", "a"), Ordering::Greater);
+        assert_eq!(natural_cmp("img", "img2"), Ordering::Less);
+        assert_eq!(natural_cmp("0", "00"), Ordering::Equal);
+    }
+
+    #[test]
+    fn filters_case_insensitively_including_unicode() {
+        let entries = vec![
+            Entry::file("Report-2024.PDF", 1, 1),
+            Entry::file("photo.jpg", 1, 1),
+            Entry::file("Ärger.txt", 1, 1),
+        ];
+        assert_eq!(filter_indices(&entries, "pdf"), [0]);
+        assert_eq!(filter_indices(&entries, "  "), [0, 1, 2]);
+        assert_eq!(filter_indices(&entries, "ärg"), [2]);
+        assert_eq!(filter_indices(&entries, "missing"), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn prefixes() {
+        assert_eq!(parent_prefix("a/b/"), "a/");
+        assert_eq!(parent_prefix("a/"), "");
+        assert_eq!(parent_prefix(""), "");
+        assert_eq!(key_name("a/b.txt"), "b.txt");
+        assert_eq!(key_name("a/c/"), "c/");
+        assert_eq!(key_name("top"), "top");
+        assert_eq!(breadcrumbs("a/b/"), [("a", "a/"), ("b", "a/b/")]);
+        assert!(breadcrumbs("").is_empty());
+        let e = Entry::file("x/y.txt", 0, 0);
+        assert_eq!(e.base_name(), "y.txt");
+        assert_eq!(e.key("root/"), "root/x/y.txt");
+        assert_eq!(Entry::folder("dir/").display_name(), "dir");
+    }
+
+    #[test]
+    fn validates_names() {
+        assert!(validate_name("ok.txt", false).is_ok());
+        assert!(validate_name("a/b.txt", false).is_err());
+        assert!(validate_name("a/b.txt", true).is_ok());
+        assert!(validate_name(" ", false).is_err());
+        assert!(validate_name("a//b", true).is_err());
+        assert!(validate_name("../x", true).is_err());
+        assert!(validate_name("bad\nname", false).is_err());
+    }
+}

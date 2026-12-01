@@ -243,7 +243,7 @@ run_tests() {
       "BUCKY_TEST_S3_CUSTOM_CA_BUNDLE=${cert_dir}/ca.pem"
     )
   fi
-  env "${env_args[@]}" pnpm run test:integration
+  env "${env_args[@]}" cargo test -p bucky-core --test integration -- --nocapture
 }
 
 case "${command_name}" in

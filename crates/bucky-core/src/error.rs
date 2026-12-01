@@ -1,0 +1,218 @@
+use std::error::Error as StdError;
+use std::fmt;
+
+use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
+
+/// What went wrong, in the terms the user can act on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// The key pair was rejected or does not match the endpoint.
+    Credentials,
+    /// Credentials work but lack permission for this request.
+    AccessDenied,
+    NotFound,
+    /// The endpoint could not be reached, or the connection broke.
+    Network,
+    /// The bucket lives in another region than the request was signed for.
+    WrongRegion,
+    Cancelled,
+    /// Local files: reading uploads or writing downloads.
+    Local,
+    /// Anything the provider reported that has no better category.
+    Service,
+    Invalid,
+}
+
+#[derive(Debug, Clone)]
+pub struct Error {
+    kind: ErrorKind,
+    message: String,
+    /// The region a `WrongRegion` response named, when it named one.
+    region_hint: Option<String>,
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+impl Error {
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        Self { kind, message: message.into(), region_hint: None }
+    }
+
+    pub fn cancelled() -> Self {
+        Self::new(ErrorKind::Cancelled, "Cancelled")
+    }
+
+    pub fn invalid(message: impl Into<String>) -> Self {
+        Self::new(ErrorKind::Invalid, message)
+    }
+
+    pub fn local(context: &str, error: &std::io::Error) -> Self {
+        Self::new(ErrorKind::Local, format!("{context}: {error}"))
+    }
+
+    pub fn kind(&self) -> ErrorKind {
+        self.kind
+    }
+
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    pub fn region_hint(&self) -> Option<&str> {
+        self.region_hint.as_deref()
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.kind == ErrorKind::Cancelled
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl StdError for Error {}
+
+impl<E, R> From<SdkError<E, R>> for Error
+where
+    E: ProvideErrorMetadata + StdError + 'static,
+    R: fmt::Debug + RawHeaders,
+{
+    fn from(error: SdkError<E, R>) -> Self {
+        let region_hint = error.raw_response().and_then(|raw| raw.header("x-amz-bucket-region"));
+        let status = error.raw_response().map(RawHeaders::status);
+        match &error {
+            SdkError::DispatchFailure(failure) => {
+                let detail = source_chain(failure.as_connector_error().map(|e| e as &dyn StdError));
+                return Self::new(ErrorKind::Network, format!("Could not reach the endpoint{detail}"));
+            }
+            SdkError::TimeoutError(_) => {
+                return Self::new(ErrorKind::Network, "The endpoint did not respond in time");
+            }
+            SdkError::ResponseError(_) => {
+                let detail = source_chain(error.source());
+                return Self::new(ErrorKind::Network, format!("The response was cut off{detail}"));
+            }
+            SdkError::ConstructionFailure(_) => {
+                let detail = source_chain(error.source());
+                return Self::new(ErrorKind::Invalid, format!("Invalid request{detail}"));
+            }
+            _ => {}
+        }
+        let code = error.code().unwrap_or_default().to_owned();
+        let provider_message = error.message().unwrap_or_default().to_owned();
+        let kind = classify(&code, status);
+        let message = describe(kind, &code, &provider_message, status);
+        Self { kind, message, region_hint }
+    }
+}
+
+/// The parts of a raw HTTP response the error conversion reads. Implemented for
+/// the SDK's response type; a trait so the conversion stays generic over it.
+pub trait RawHeaders {
+    fn header(&self, name: &str) -> Option<String>;
+    fn status(&self) -> u16;
+}
+
+impl RawHeaders for aws_smithy_runtime_api::http::Response {
+    fn header(&self, name: &str) -> Option<String> {
+        self.headers().get(name).map(str::to_owned)
+    }
+
+    fn status(&self) -> u16 {
+        self.status().as_u16()
+    }
+}
+
+fn classify(code: &str, status: Option<u16>) -> ErrorKind {
+    match code {
+        "InvalidAccessKeyId" | "SignatureDoesNotMatch" | "InvalidToken" | "ExpiredToken"
+        | "InvalidSecurity" | "Unauthorized" => ErrorKind::Credentials,
+        "AccessDenied" | "AllAccessDisabled" | "AccountProblem" => ErrorKind::AccessDenied,
+        "NoSuchBucket" | "NoSuchKey" | "NotFound" | "NoSuchUpload" => ErrorKind::NotFound,
+        "PermanentRedirect" | "AuthorizationHeaderMalformed" | "IllegalLocationConstraintException" => {
+            ErrorKind::WrongRegion
+        }
+        _ => match status {
+            Some(301 | 307) => ErrorKind::WrongRegion,
+            Some(401) => ErrorKind::Credentials,
+            Some(403) => ErrorKind::AccessDenied,
+            Some(404) => ErrorKind::NotFound,
+            _ => ErrorKind::Service,
+        },
+    }
+}
+
+fn describe(kind: ErrorKind, code: &str, provider_message: &str, status: Option<u16>) -> String {
+    let summary = match kind {
+        ErrorKind::Credentials => "The access key or secret key was rejected",
+        ErrorKind::AccessDenied => "Access denied",
+        ErrorKind::NotFound => "Not found",
+        ErrorKind::WrongRegion => "The bucket is in a different region",
+        _ => "",
+    };
+    let detail = if !provider_message.is_empty() {
+        provider_message.to_owned()
+    } else if !code.is_empty() {
+        code.to_owned()
+    } else if let Some(status) = status {
+        format!("HTTP {status}")
+    } else {
+        "Unknown error".to_owned()
+    };
+    if summary.is_empty() {
+        detail
+    } else if provider_message.is_empty() || provider_message.eq_ignore_ascii_case(summary) {
+        summary.to_owned()
+    } else {
+        format!("{summary}: {detail}")
+    }
+}
+
+/// ": a: b" from an error's sources, without repeats, the connector's
+/// "io:"/"other:" category prefixes, or trailing periods.
+fn source_chain(mut error: Option<&dyn StdError>) -> String {
+    let mut out = String::new();
+    while let Some(current) = error {
+        let text = current.to_string();
+        let text = ["other: ", "io: ", "timeout: ", "user: "]
+            .iter()
+            .find_map(|prefix| text.strip_prefix(prefix))
+            .unwrap_or(&text)
+            .trim_end_matches('.');
+        if !text.is_empty() && !out.contains(text) {
+            out.push_str(": ");
+            out.push_str(text);
+        }
+        error = current.source();
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_by_code_before_status() {
+        assert_eq!(classify("SignatureDoesNotMatch", Some(403)), ErrorKind::Credentials);
+        assert_eq!(classify("", Some(403)), ErrorKind::AccessDenied);
+        assert_eq!(classify("PermanentRedirect", Some(301)), ErrorKind::WrongRegion);
+        assert_eq!(classify("", Some(500)), ErrorKind::Service);
+    }
+
+    #[test]
+    fn describes_with_provider_detail() {
+        assert_eq!(
+            describe(ErrorKind::AccessDenied, "AccessDenied", "", Some(403)),
+            "Access denied"
+        );
+        assert_eq!(
+            describe(ErrorKind::Service, "SlowDown", "Please reduce your request rate.", Some(503)),
+            "Please reduce your request rate."
+        );
+        assert_eq!(describe(ErrorKind::Service, "", "", Some(500)), "HTTP 500");
+    }
+}
