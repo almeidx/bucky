@@ -21,6 +21,12 @@ fn main() {
         println!("bucky {}", env!("CARGO_PKG_VERSION"));
         return;
     }
+    // Without a display GPUI quietly runs headless: no window, no error.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none() {
+        eprintln!("bucky: no display found (WAYLAND_DISPLAY and DISPLAY are unset); run it from your desktop session");
+        std::process::exit(1);
+    }
     let paths = match AppPaths::platform() {
         Ok(paths) => paths,
         Err(error) => {
