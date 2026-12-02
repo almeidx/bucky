@@ -357,19 +357,28 @@ impl Workspace {
     // ----- Rendering -------------------------------------------------------------------------
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let titles: Vec<(String, String)> = self
+        let theme = cx.theme().clone();
+        let connections = &AppState::global(cx).read(cx).config.connections;
+        // With one connection the badge says nothing; with several it tells same-named buckets apart.
+        let badges = connections.len() > 1;
+        let titles: Vec<(String, Option<gpui_kit::Div>)> = self
             .tabs
             .iter()
             .map(|t| {
-                let l = t.read(cx).location();
-                (t.read(cx).title(), format!("{}/{}", l.bucket, l.prefix))
+                let id = &t.read(cx).location().connection_id;
+                let badge = connections
+                    .iter()
+                    .find(|c| &c.id == id)
+                    .filter(|_| badges)
+                    .map(|c| sidebar::tab_badge(c, &theme).ml_3());
+                (t.read(cx).title(), badge)
             })
             .collect();
         TabBar::new("tabs")
             .selected_index(self.active)
             .on_click(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
-            .children(titles.into_iter().enumerate().map(|(ix, (title, _path))| {
-                Tab::new().label(title).suffix(
+            .children(titles.into_iter().enumerate().map(|(ix, (title, badge))| {
+                Tab::new().label(title).when_some(badge, |tab, badge| tab.prefix(badge)).suffix(
                     Button::new(("close-tab", ix)).ghost().xsmall().icon(IconName::X).tooltip("Close tab").on_click(
                         cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();

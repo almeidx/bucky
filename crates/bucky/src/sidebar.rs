@@ -170,16 +170,7 @@ fn ensure_loaded(connection: &Connection, state: &ConnectionState, cx: &mut Cont
 
 /// A rounded square with the connection's initials, tinted per connection.
 fn badge(connection: &Connection, selected: bool, theme: &gpui_kit::component::Theme) -> Div {
-    let palette = [theme.blue, theme.green, theme.magenta, theme.yellow, theme.cyan];
-    let hash = connection.id.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize));
-    let color = palette[hash % palette.len()];
-    let initials: String = connection
-        .name
-        .split_whitespace()
-        .filter_map(|w| w.chars().next())
-        .take(2)
-        .flat_map(char::to_uppercase)
-        .collect();
+    let color = badge_color(connection, theme);
     div()
         .size_8()
         .flex_shrink_0()
@@ -192,7 +183,35 @@ fn badge(connection: &Connection, selected: bool, theme: &gpui_kit::component::T
         .bg(color.opacity(if selected { 0.9 } else { 0.25 }))
         .text_color(if selected { theme.background } else { theme.foreground })
         .when(selected, |this| this.border_2().border_color(theme.ring))
-        .child(initials)
+        .child(initials(connection))
+}
+
+/// The small version of a connection's badge, for tabs.
+pub fn tab_badge(connection: &Connection, theme: &gpui_kit::component::Theme) -> Div {
+    div()
+        .h_4()
+        .px_1()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .rounded(px(4.))
+        .text_size(px(9.))
+        .font_bold()
+        .bg(badge_color(connection, theme).opacity(0.3))
+        .text_color(theme.foreground)
+        .child(initials(connection))
+}
+
+/// A colour that stays the same for a connection, from its id.
+fn badge_color(connection: &Connection, theme: &gpui_kit::component::Theme) -> Hsla {
+    let palette = [theme.blue, theme.green, theme.magenta, theme.yellow, theme.cyan];
+    let hash = connection.id.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize));
+    palette[hash % palette.len()]
+}
+
+/// Up to two initials of the connection's name.
+fn initials(connection: &Connection) -> String {
+    connection.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).flat_map(char::to_uppercase).collect()
 }
 
 fn problem_dot(color: Hsla) -> Div {
