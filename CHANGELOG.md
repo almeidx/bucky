@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+
+## [0.1.0-beta.0] - 2026-12-02
+
+- feat: rewrite in GPUI (#254)
+
 ## [0.1.0-alpha.20] - 2026-12-01
 
 - fix: build the rpm in v4 format
