@@ -240,9 +240,47 @@ pub fn validate_name(name: &str, allow_slash: bool) -> Result<(), &'static str> 
     Ok(())
 }
 
+/// The rules every S3 provider shares for bucket names: 3–63 lowercase
+/// letters, digits, hyphens and dots, starting and ending with a letter or
+/// digit, and not shaped like an IP address.
+pub fn validate_bucket_name(name: &str) -> Result<(), &'static str> {
+    if name.is_empty() {
+        return Err("Enter a name");
+    }
+    if !(3..=63).contains(&name.len()) {
+        return Err("Bucket names are 3 to 63 characters long");
+    }
+    if !name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.') {
+        return Err("Use lowercase letters, digits, “-” and “.” only");
+    }
+    let edge = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    if !edge(name.as_bytes()[0]) || !edge(name.as_bytes()[name.len() - 1]) {
+        return Err("Start and end with a letter or digit");
+    }
+    if name.contains("..") || name.contains(".-") || name.contains("-.") {
+        return Err("Dots can't be next to another dot or a hyphen");
+    }
+    if name.split('.').count() == 4 && name.split('.').all(|part| part.parse::<u8>().is_ok()) {
+        return Err("Bucket names can't look like an IP address");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bucket_names() {
+        for good in ["abc", "my-bucket.2026", "a1b", &"a".repeat(63)] {
+            assert_eq!(validate_bucket_name(good), Ok(()), "{good}");
+        }
+        for bad in
+            ["", "ab", "My-Bucket", "under_score", "-start", "end-", "a..b", "a.-b", "192.168.0.1", &"a".repeat(64)]
+        {
+            assert!(validate_bucket_name(bad).is_err(), "{bad}");
+        }
+    }
 
     fn names(entries: &[Entry], indices: &[u32]) -> Vec<String> {
         indices.iter().map(|&ix| entries[ix as usize].name.to_string()).collect()

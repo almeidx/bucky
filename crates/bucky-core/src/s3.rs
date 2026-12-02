@@ -24,6 +24,12 @@ impl Endpoint {
     pub fn of(connection: &Connection) -> Result<Self> {
         Ok(Self { url: normalize_endpoint(&connection.endpoint)?, path_style: connection.path_style })
     }
+
+    /// Amazon S3 itself, which needs a location constraint to create buckets
+    /// outside us-east-1. Other providers reject or ignore it.
+    pub fn is_aws(&self) -> bool {
+        self.url.as_deref().is_none_or(|url| url.contains(".amazonaws.com"))
+    }
 }
 
 /// `None` for an empty endpoint (the provider default). Adds `https://` when

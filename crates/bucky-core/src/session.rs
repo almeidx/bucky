@@ -7,7 +7,10 @@ use std::time::Duration;
 
 use aws_sdk_s3::config::SharedHttpClient;
 use aws_sdk_s3::presigning::PresigningConfig;
-use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart, Delete, ObjectIdentifier};
+use aws_sdk_s3::types::{
+    BucketLocationConstraint, CompletedMultipartUpload, CompletedPart, CreateBucketConfiguration, Delete,
+    MetadataDirective, ObjectIdentifier, Tag, Tagging,
+};
 
 use crate::config::Connection;
 use crate::credentials::Credentials;
@@ -39,10 +42,95 @@ pub struct Page {
 pub struct ObjectInfo {
     pub size: u64,
     pub modified: Option<i64>,
-    pub content_type: Option<String>,
     pub etag: Option<String>,
     pub storage_class: Option<String>,
-    pub metadata: Vec<(String, String)>,
+    pub metadata: ObjectMetadata,
+}
+
+/// What can be changed about an object without changing its contents: the
+/// standard headers it is served with and its custom (`x-amz-meta-*`) metadata.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ObjectMetadata {
+    pub content_type: Option<String>,
+    pub cache_control: Option<String>,
+    pub content_disposition: Option<String>,
+    pub content_encoding: Option<String>,
+    pub content_language: Option<String>,
+    /// Custom metadata, names without the `x-amz-meta-` prefix, sorted.
+    pub custom: Vec<(String, String)>,
+}
+
+impl ObjectMetadata {
+    fn custom_map(&self) -> Option<HashMap<String, String>> {
+        (!self.custom.is_empty()).then(|| self.custom.iter().cloned().collect())
+    }
+}
+
+/// S3's limit on custom metadata: names and values together, in bytes.
+const MAX_CUSTOM_METADATA: usize = 2048;
+/// S3 allows this many tags per object.
+pub const MAX_TAGS: usize = 10;
+
+/// Check custom metadata before sending it. Names are sent as HTTP header
+/// names and values as header values, so both stay within printable ASCII.
+pub fn validate_custom_metadata(pairs: &[(String, String)]) -> Result<(), String> {
+    let mut seen = std::collections::HashSet::new();
+    for (name, value) in pairs {
+        if name.is_empty() {
+            return Err("Every metadata entry needs a name".into());
+        }
+        if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.') {
+            return Err(format!("“{name}”: use letters, digits, “-”, “_” and “.” in metadata names"));
+        }
+        if !seen.insert(name.to_ascii_lowercase()) {
+            return Err(format!("“{name}” appears twice (names ignore case)"));
+        }
+        if !value.bytes().all(|b| (b' '..=b'~').contains(&b)) {
+            return Err(format!("“{name}”: metadata values are limited to plain ASCII text"));
+        }
+    }
+    let size: usize = pairs.iter().map(|(n, v)| n.len() + v.len()).sum();
+    if size > MAX_CUSTOM_METADATA {
+        return Err(format!("Custom metadata is limited to {MAX_CUSTOM_METADATA} bytes in total"));
+    }
+    Ok(())
+}
+
+/// Check tags against the limits S3 enforces.
+pub fn validate_tags(pairs: &[(String, String)]) -> Result<(), String> {
+    if pairs.len() > MAX_TAGS {
+        return Err(format!("An object can have at most {MAX_TAGS} tags"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (key, value) in pairs {
+        if key.is_empty() {
+            return Err("Every tag needs a name".into());
+        }
+        if key.chars().count() > 128 || value.chars().count() > 256 {
+            return Err(format!("“{key}”: tag names are limited to 128 characters and values to 256"));
+        }
+        if key.to_ascii_lowercase().starts_with("aws:") {
+            return Err("Tag names can't start with “aws:”".into());
+        }
+        if key.chars().chain(value.chars()).any(char::is_control) {
+            return Err(format!("“{key}”: tags can't contain control characters"));
+        }
+        if !seen.insert(key.as_str()) {
+            return Err(format!("“{key}” appears twice"));
+        }
+    }
+    Ok(())
+}
+
+/// `k=v&k2=v2`, the form CreateMultipartUpload takes tags in.
+fn tagging_query(tags: &[(String, String)]) -> String {
+    use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+    tags.iter()
+        .map(|(k, v)| {
+            format!("{}={}", utf8_percent_encode(k, NON_ALPHANUMERIC), utf8_percent_encode(v, NON_ALPHANUMERIC))
+        })
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -257,16 +345,22 @@ impl Session {
                 async move { Ok(request.send().await?) }
             })
             .await?;
-        let mut metadata: Vec<(String, String)> =
+        let mut custom: Vec<(String, String)> =
             output.metadata().map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
-        metadata.sort();
+        custom.sort();
         Ok(ObjectInfo {
             size: output.content_length().unwrap_or(0).max(0) as u64,
             modified: output.last_modified().map(|d| d.secs()),
-            content_type: output.content_type().map(str::to_owned),
             etag: output.e_tag().map(|e| e.trim_matches('"').to_owned()),
             storage_class: output.storage_class().map(|s| s.as_str().to_owned()),
-            metadata,
+            metadata: ObjectMetadata {
+                content_type: output.content_type().map(str::to_owned),
+                cache_control: output.cache_control().map(str::to_owned),
+                content_disposition: output.content_disposition().map(str::to_owned),
+                content_encoding: output.content_encoding().map(str::to_owned),
+                content_language: output.content_language().map(str::to_owned),
+                custom,
+            },
         })
     }
 
@@ -297,12 +391,39 @@ impl Session {
     }
 
     /// Server-side copy within `bucket`, in parts when the object is too large
-    /// for one request.
+    /// for one request. The copy keeps the original's metadata and tags.
     pub async fn copy(&self, bucket: &str, from: &str, to: &str, size: u64) -> Result<()> {
+        self.copy_object(bucket, from, to, size, None).await
+    }
+
+    /// Replace an object's headers and custom metadata. S3 can only do this by
+    /// copying the object onto itself; its contents and tags stay.
+    pub async fn set_metadata(&self, bucket: &str, key: &str, size: u64, metadata: &ObjectMetadata) -> Result<()> {
+        self.copy_object(bucket, key, key, size, Some(metadata)).await
+    }
+
+    async fn copy_object(
+        &self,
+        bucket: &str,
+        from: &str,
+        to: &str,
+        size: u64,
+        replace: Option<&ObjectMetadata>,
+    ) -> Result<()> {
         let source = s3::encode_copy_source(bucket, from);
         if size <= MAX_SINGLE_COPY {
             self.with_bucket(bucket, |client| {
-                let request = client.copy_object().bucket(bucket).key(to).copy_source(&source);
+                let mut request = client.copy_object().bucket(bucket).key(to).copy_source(&source);
+                if let Some(m) = replace {
+                    request = request
+                        .metadata_directive(MetadataDirective::Replace)
+                        .set_content_type(m.content_type.clone())
+                        .set_cache_control(m.cache_control.clone())
+                        .set_content_disposition(m.content_disposition.clone())
+                        .set_content_encoding(m.content_encoding.clone())
+                        .set_content_language(m.content_language.clone())
+                        .set_metadata(m.custom_map());
+                }
                 async move {
                     request.send().await?;
                     Ok(())
@@ -312,8 +433,30 @@ impl Session {
             return Ok(());
         }
 
+        // A multipart copy starts a new object, so carry the metadata and tags over by hand.
+        let metadata = match replace {
+            Some(m) => m.clone(),
+            None => self.head(bucket, from).await?.metadata,
+        };
+        let tags = match self.tags(bucket, from).await {
+            Ok(tags) => tags,
+            Err(e) if e.kind() == ErrorKind::Unsupported => Vec::new(),
+            Err(e) => return Err(e),
+        };
         let client = self.client_for(bucket);
-        let upload = client.create_multipart_upload().bucket(bucket).key(to).send().await?;
+        let upload = client
+            .create_multipart_upload()
+            .bucket(bucket)
+            .key(to)
+            .set_content_type(metadata.content_type.clone())
+            .set_cache_control(metadata.cache_control.clone())
+            .set_content_disposition(metadata.content_disposition.clone())
+            .set_content_encoding(metadata.content_encoding.clone())
+            .set_content_language(metadata.content_language.clone())
+            .set_metadata(metadata.custom_map())
+            .set_tagging((!tags.is_empty()).then(|| tagging_query(&tags)))
+            .send()
+            .await?;
         let upload_id = upload.upload_id().ok_or_else(|| Error::invalid("No upload id returned"))?.to_owned();
         let result: Result<Vec<CompletedPart>> = async {
             let mut parts = Vec::new();
@@ -356,6 +499,86 @@ impl Session {
                 Err(error)
             }
         }
+    }
+
+    /// An object's tags, sorted by name.
+    pub async fn tags(&self, bucket: &str, key: &str) -> Result<Vec<(String, String)>> {
+        let output = self
+            .with_bucket(bucket, |client| {
+                let request = client.get_object_tagging().bucket(bucket).key(key);
+                async move { Ok(request.send().await?) }
+            })
+            .await?;
+        let mut tags: Vec<(String, String)> =
+            output.tag_set().iter().map(|t| (t.key().to_owned(), t.value().to_owned())).collect();
+        tags.sort();
+        Ok(tags)
+    }
+
+    /// Replace an object's tags; an empty list removes them all.
+    pub async fn set_tags(&self, bucket: &str, key: &str, tags: &[(String, String)]) -> Result<()> {
+        if tags.is_empty() {
+            return self
+                .with_bucket(bucket, |client| {
+                    let request = client.delete_object_tagging().bucket(bucket).key(key);
+                    async move {
+                        request.send().await?;
+                        Ok(())
+                    }
+                })
+                .await;
+        }
+        let tag_set = tags
+            .iter()
+            .map(|(k, v)| Tag::builder().key(k).value(v).build().map_err(|e| Error::invalid(e.to_string())))
+            .collect::<Result<Vec<_>>>()?;
+        let tagging =
+            Tagging::builder().set_tag_set(Some(tag_set)).build().map_err(|e| Error::invalid(e.to_string()))?;
+        self.with_bucket(bucket, |client| {
+            let request = client.put_object_tagging().bucket(bucket).key(key).tagging(tagging.clone());
+            async move {
+                request.send().await?;
+                Ok(())
+            }
+        })
+        .await
+    }
+
+    /// Create a bucket in the connection's region.
+    pub async fn create_bucket(&self, name: &str) -> Result<()> {
+        let mut request = self.client(&self.default_region).create_bucket().bucket(name);
+        if self.endpoint.is_aws() && self.default_region != "us-east-1" {
+            request = request.create_bucket_configuration(
+                CreateBucketConfiguration::builder()
+                    .location_constraint(BucketLocationConstraint::from(self.default_region.as_str()))
+                    .build(),
+            );
+        }
+        request.send().await?;
+        Ok(())
+    }
+
+    /// Delete a bucket, which must be empty.
+    pub async fn delete_bucket(&self, name: &str) -> Result<()> {
+        self.with_bucket(name, |client| {
+            let request = client.delete_bucket().bucket(name);
+            async move {
+                request.send().await?;
+                Ok(())
+            }
+        })
+        .await
+    }
+
+    /// Whether the bucket holds any object at all.
+    pub async fn has_objects(&self, bucket: &str) -> Result<bool> {
+        let page = self
+            .with_bucket(bucket, |client| {
+                let request = client.list_objects_v2().bucket(bucket).max_keys(1);
+                async move { Ok(request.send().await?) }
+            })
+            .await?;
+        Ok(!page.contents().is_empty())
     }
 
     /// A folder is a zero-byte object whose key ends in `/`.
@@ -423,5 +646,39 @@ impl Session {
             })
             .await?;
         output.upload_id().map(str::to_owned).ok_or_else(|| Error::invalid("No upload id returned"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn custom_metadata_rules() {
+        assert!(validate_custom_metadata(&pairs(&[("owner", "cyph"), ("build-id", "42")])).is_ok());
+        assert!(validate_custom_metadata(&pairs(&[("", "x")])).is_err());
+        assert!(validate_custom_metadata(&pairs(&[("has space", "x")])).is_err());
+        assert!(validate_custom_metadata(&pairs(&[("Owner", "a"), ("owner", "b")])).is_err());
+        assert!(validate_custom_metadata(&pairs(&[("note", "olá")])).is_err());
+        assert!(validate_custom_metadata(&pairs(&[("big", &"x".repeat(2100))])).is_err());
+    }
+
+    #[test]
+    fn tag_rules() {
+        assert!(validate_tags(&pairs(&[("env", "prod"), ("team", "")])).is_ok());
+        assert!(validate_tags(&pairs(&[("aws:x", "y")])).is_err());
+        assert!(validate_tags(&pairs(&[("a", "1"), ("a", "2")])).is_err());
+        let eleven: Vec<_> = (0..11).map(|i| (format!("k{i}"), String::new())).collect();
+        assert!(validate_tags(&eleven).is_err());
+        assert!(validate_tags(&pairs(&[(&"k".repeat(129), "")])).is_err());
+    }
+
+    #[test]
+    fn tagging_query_escapes() {
+        assert_eq!(tagging_query(&pairs(&[("a b", "c&d"), ("e", "f")])), "a%20b=c%26d&e=f");
     }
 }

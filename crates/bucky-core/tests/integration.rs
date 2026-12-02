@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use bucky_core::config::{Connection, Provider};
 use bucky_core::credentials::Credentials;
+use bucky_core::error::ErrorKind;
 use bucky_core::listing::EntryKind;
-use bucky_core::session::Session;
+use bucky_core::session::{ObjectMetadata, Session};
 use bucky_core::transfers::{JobScope, JobStatus, RemoteItem, Transfers};
 
 struct Target {
@@ -168,6 +169,50 @@ async fn run(t: Target) {
     let page = session.list_page(&bucket, &root, true, None).await.unwrap();
     assert!(page.entries.iter().any(|e| &*e.name == "moved/nested/big.bin"));
 
+    // Edit headers and custom metadata; the contents stay.
+    let note = format!("{root}renamed+ü.txt");
+    let metadata = ObjectMetadata {
+        content_type: Some("text/markdown".into()),
+        cache_control: Some("max-age=60".into()),
+        content_disposition: Some("attachment".into()),
+        content_encoding: None,
+        content_language: Some("pt".into()),
+        custom: vec![("owner".into(), "cyph".into()), ("project".into(), "bucky".into())],
+    };
+    session.set_metadata(&bucket, &note, 5, &metadata).await.unwrap();
+    let info = session.head(&bucket, &note).await.unwrap();
+    assert_eq!(info.metadata, metadata);
+    assert_eq!(info.size, 5);
+
+    // Tags, where the provider has them (Garage doesn't).
+    let tags = vec![("env".to_owned(), "test".to_owned()), ("team".to_owned(), "storage".to_owned())];
+    match session.set_tags(&bucket, &note, &tags).await {
+        Ok(()) => {
+            assert_eq!(session.tags(&bucket, &note).await.unwrap(), tags);
+            session.set_tags(&bucket, &note, &[]).await.unwrap();
+            assert!(session.tags(&bucket, &note).await.unwrap().is_empty());
+        }
+        Err(e) => assert_eq!(e.kind(), ErrorKind::Unsupported, "{e}"),
+    }
+
+    // Move a file and a folder into another folder; the metadata travels with the file.
+    session.create_folder(&bucket, &format!("{root}inbox/")).await.unwrap();
+    let items = vec![RemoteItem { key: note.clone(), size: 5 }, RemoteItem { key: format!("{root}moved/"), size: 0 }];
+    let id = transfers.move_items(session.clone(), scope(&t), bucket.clone(), items, format!("{root}inbox/"));
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.exists(&bucket, &note).await.unwrap());
+    let info = session.head(&bucket, &format!("{root}inbox/renamed+ü.txt")).await.unwrap();
+    assert_eq!(info.metadata, metadata);
+    assert!(session.exists(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap());
+    assert!(!session.exists(&bucket, &format!("{root}moved/")).await.unwrap());
+
+    // Moving a folder into itself fails for that item only.
+    let items = vec![RemoteItem { key: format!("{root}inbox/"), size: 0 }];
+    let id = transfers.move_items(session.clone(), scope(&t), bucket.clone(), items, format!("{root}inbox/moved/"));
+    assert!(matches!(wait(&transfers, id).await.status, JobStatus::Failed(_)));
+    assert!(session.exists(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap());
+
     // Delete everything under the test prefix.
     let id =
         transfers.delete(session.clone(), scope(&t), bucket.clone(), vec![RemoteItem { key: root.clone(), size: 0 }]);
@@ -178,4 +223,21 @@ async fn run(t: Target) {
     // Errors are classified: a missing bucket is "not found".
     let missing = session.list_page("bucky-no-such-bucket-zz", "", false, None).await.unwrap_err();
     assert_eq!(missing.kind(), bucky_core::error::ErrorKind::NotFound, "{missing}");
+
+    // Create a bucket, fill it, then delete it with everything in it.
+    let scratch = format!("bucky-it-{}", &uuid::Uuid::new_v4().simple().to_string()[..12]);
+    session.create_bucket(&scratch).await.unwrap();
+    assert!(session.list_buckets().await.unwrap().iter().any(|b| b.name == scratch));
+    let taken = session.create_bucket(&scratch).await.unwrap_err();
+    assert_eq!(taken.kind(), ErrorKind::Invalid, "{taken}");
+    assert!(!session.has_objects(&scratch).await.unwrap());
+    session.create_folder(&scratch, "a/").await.unwrap();
+    assert!(session.has_objects(&scratch).await.unwrap());
+    let not_empty = session.delete_bucket(&scratch).await.unwrap_err();
+    assert_eq!(not_empty.kind(), ErrorKind::Invalid, "{not_empty}");
+    let scratch_scope = JobScope { connection_id: "test".into(), bucket: scratch.clone(), prefixes: vec![] };
+    let id = transfers.delete_bucket(session.clone(), scratch_scope, scratch.clone());
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.list_buckets().await.unwrap().iter().any(|b| b.name == scratch));
 }

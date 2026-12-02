@@ -21,6 +21,8 @@ pub enum ErrorKind {
     /// Anything the provider reported that has no better category.
     Service,
     Invalid,
+    /// The provider does not implement this request (tags on some providers, for example).
+    Unsupported,
 }
 
 #[derive(Debug, Clone)]
@@ -139,18 +141,38 @@ fn classify(code: &str, status: Option<u16>) -> ErrorKind {
         "PermanentRedirect" | "AuthorizationHeaderMalformed" | "IllegalLocationConstraintException" => {
             ErrorKind::WrongRegion
         }
+        "NotImplemented" => ErrorKind::Unsupported,
+        "BucketAlreadyExists"
+        | "BucketAlreadyOwnedByYou"
+        | "BucketNotEmpty"
+        | "InvalidBucketName"
+        | "TooManyBuckets"
+        | "InvalidTag" => ErrorKind::Invalid,
         _ => match status {
             Some(301 | 307) => ErrorKind::WrongRegion,
             Some(401) => ErrorKind::Credentials,
             Some(403) => ErrorKind::AccessDenied,
             Some(404) => ErrorKind::NotFound,
+            Some(501) => ErrorKind::Unsupported,
             _ => ErrorKind::Service,
         },
     }
 }
 
 fn describe(kind: ErrorKind, code: &str, provider_message: &str, status: Option<u16>) -> String {
+    let plain = match code {
+        "BucketAlreadyExists" => "That bucket name is taken. Bucket names are shared by everyone on this provider",
+        "BucketAlreadyOwnedByYou" => "You already have a bucket with that name",
+        "BucketNotEmpty" => "The bucket still has objects in it",
+        "InvalidBucketName" => "That isn't a valid bucket name",
+        "TooManyBuckets" => "This account can't have more buckets",
+        _ => "",
+    };
+    if !plain.is_empty() {
+        return plain.to_owned();
+    }
     let summary = match kind {
+        ErrorKind::Unsupported => "This provider doesn't support that",
         ErrorKind::Credentials => "The access key or secret key was rejected",
         ErrorKind::AccessDenied => "Access denied",
         ErrorKind::NotFound => "Not found",
