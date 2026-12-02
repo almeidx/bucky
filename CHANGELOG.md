@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-beta.0] - 2026-12-02
+
+Bucky is now a native app, rewritten from scratch in Rust, with a redesigned window: connections
+on the left, buckets in tabs, and one panel for transfers.
+
+- Upgrading: your connections are imported, but their access keys are not. Open each connection's
+  menu, choose **Edit…** and enter the keys again. Settings now live in `~/.config/bucky/config.toml`.
+- Not in this release: file previews inside the app (files open in their usual application),
+  copying objects, renaming several items at once, and importing connections from the AWS CLI or
+  rclone.
+
+- feat: rewrite in GPUI (#254)
+
 ## [0.1.0-alpha.20] - 2026-12-01
 
 - fix: build the rpm in v4 format
