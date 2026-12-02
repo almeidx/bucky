@@ -48,19 +48,20 @@ usual application. Ctrl-click a bucket to open it in a new tab. Right-click obje
 Access keys are kept in your system keyring (KWallet, GNOME Keyring). If none is available, Bucky
 offers to keep them in a file only you can read. See [Local data and credentials](docs/local-data.md).
 
-## Keyboard
+## Keyboard and mouse
 
-| Keys                       | Does                         |
-| -------------------------- | ---------------------------- |
-| Enter, Backspace           | Open, go to the parent       |
-| Ctrl+F                     | Filter; Enter searches below |
-| F2, Delete                 | Rename, delete               |
-| Ctrl+S, Ctrl+Shift+S       | Download, download to…       |
-| Ctrl+U, Ctrl+Shift+N       | Upload files, new folder     |
-| Alt+Enter                  | Properties (view and edit)   |
-| Ctrl+T, Ctrl+W, Ctrl+Tab   | New, close, next tab         |
-| Alt+Left, Alt+Right, F5    | Back, forward, refresh       |
-| Ctrl+Shift+T, Ctrl+B       | Transfers, sidebar           |
+| Keys                        | Does                         |
+| --------------------------- | ---------------------------- |
+| Enter, Backspace            | Open, go to the parent       |
+| Ctrl+F                      | Filter; Enter searches below |
+| F2, Delete                  | Rename, delete               |
+| Ctrl+S, Ctrl+Shift+S        | Download, download to…       |
+| Ctrl+U, Ctrl+Shift+N        | Upload files, new folder     |
+| Alt+Enter                   | Properties (view and edit)   |
+| Ctrl+T, Ctrl+W, Ctrl+Tab    | New, close, next tab         |
+| Alt+Left, Alt+Right, F5     | Back, forward, refresh       |
+| Mouse back, forward buttons | Back, forward                |
+| Ctrl+Shift+T, Ctrl+B        | Transfers, sidebar           |
 
 ## More
 

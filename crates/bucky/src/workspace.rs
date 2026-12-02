@@ -11,8 +11,8 @@ use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, Styled, Subscription, Task, Window, div,
+    App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, MouseButton,
+    NavigationDirection, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div,
 };
 use serde::{Deserialize, Serialize};
 
@@ -48,8 +48,10 @@ pub struct Workspace {
     indicator: Entity<TransfersIndicator>,
     focus: FocusHandle,
     save_task: Option<Task<()>>,
-    /// The connection whose buckets the sidebar lists; `None` follows the active tab.
-    pub(crate) sidebar_connection: Option<String>,
+    /// A connection picked in the rail; `None` follows the front tab.
+    picked_connection: Option<String>,
+    /// The front tab's connection when last seen.
+    last_connection: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -83,7 +85,8 @@ impl Workspace {
             indicator: cx.new(TransfersIndicator::new),
             focus: cx.focus_handle(),
             save_task: None,
-            sidebar_connection: None,
+            picked_connection: None,
+            last_connection: None,
             _subscriptions: subscriptions,
         };
         workspace.restore(window, cx);
@@ -174,6 +177,22 @@ impl Workspace {
         self.tabs.get(self.active).map(|t| t.read(cx).location().clone())
     }
 
+    /// The connection the sidebar lists: the one picked in the rail, else the
+    /// front tab's, else the last one a tab showed (so closing the last tab
+    /// doesn't jump elsewhere).
+    pub fn sidebar_connection(&mut self, cx: &App) -> Option<String> {
+        if let Some(location) = self.active_location(cx) {
+            self.last_connection = Some(location.connection_id.clone());
+            return Some(self.picked_connection.clone().unwrap_or(location.connection_id));
+        }
+        self.picked_connection.clone().or_else(|| self.last_connection.clone())
+    }
+
+    pub fn pick_connection(&mut self, id: String, cx: &mut Context<Self>) {
+        self.picked_connection = Some(id);
+        cx.notify();
+    }
+
     /// Show `location` in the active tab, or in a new tab.
     pub fn open_location(&mut self, location: Location, new_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
         match self.tabs.get(self.active).cloned() {
@@ -194,7 +213,7 @@ impl Workspace {
 
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         // The sidebar follows the tab in front.
-        self.sidebar_connection = None;
+        self.picked_connection = None;
         if self.tabs.is_empty() {
             self.active = 0;
         } else {
@@ -267,6 +286,8 @@ impl Workspace {
                 self.close_tabs_where(window, cx, |l| {
                     l.connection_id == job.scope.connection_id && l.bucket == job.scope.bucket
                 });
+                // Stay on the connection the bucket belonged to, whatever tab is in front now.
+                self.picked_connection = Some(job.scope.connection_id.clone());
                 let (id, bucket) = (job.scope.connection_id.clone(), job.scope.bucket.clone());
                 AppState::global(cx).update(cx, |app, cx| app.bucket_deleted(&id, &bucket, cx));
             }
@@ -479,6 +500,15 @@ impl Render for Workspace {
 
         h_flex()
             .id("workspace")
+            // The mouse's back and forward buttons, anywhere in the window.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.forward(&GoBack, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, window, cx| this.forward(&GoForward, window, cx)),
+            )
             .track_focus(&self.focus)
             .size_full()
             .items_stretch()

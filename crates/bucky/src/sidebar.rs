@@ -23,11 +23,13 @@ use crate::workspace::Workspace;
 use crate::{connection_dialog, dialogs};
 
 /// A narrow column of connection badges beside the chosen connection's buckets.
-pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> impl IntoElement {
+pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let active = workspace.active_location(cx);
     let connections = AppState::global(cx).read(cx).config.connections.clone();
-    let current = shown_connection(workspace, &connections, active.as_ref());
+    let wanted = workspace.sidebar_connection(cx);
+    // A removed connection, or none yet: the first one.
+    let current = wanted.and_then(|id| connections.iter().find(|c| c.id == id)).or(connections.first());
     let current_id = current.map(|c| c.id.clone());
 
     let mut badges = v_flex().items_center().gap_2().pt_2();
@@ -151,21 +153,8 @@ impl ConnectionState {
     }
 }
 
-/// The connection whose buckets are listed: the one picked, else the active tab's, else the first.
-fn shown_connection<'a>(
-    workspace: &Workspace,
-    connections: &'a [Connection],
-    active: Option<&Location>,
-) -> Option<&'a Connection> {
-    let wanted = workspace.sidebar_connection.as_deref().or(active.map(|l| l.connection_id.as_str()));
-    wanted.and_then(|id| connections.iter().find(|c| c.id == id)).or(connections.first())
-}
-
 fn select_connection(workspace: &gpui_kit::WeakEntity<Workspace>, id: &str, cx: &mut App) {
-    let _ = workspace.update(cx, |w, cx| {
-        w.sidebar_connection = Some(id.to_owned());
-        cx.notify();
-    });
+    let _ = workspace.update(cx, |w, cx| w.pick_connection(id.to_owned(), cx));
     AppState::global(cx).update(cx, |app, cx| app.ensure_buckets(id, cx));
 }
 
