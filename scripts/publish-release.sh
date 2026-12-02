@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tag the release commit and publish the GitHub release with the packages in
-# release/. Safe to re-run: a draft left by a failed run is resumed, and an
+# Tag the release commit and publish the GitHub release with the signed packages
+# in release/. Safe to re-run: a draft left by a failed run is resumed, and an
 # already published release is left alone.
 #
 # Environment: TAG (vX.Y.Z), RELEASE_COMMIT (full SHA), PRERELEASE (true|false),
@@ -53,8 +53,8 @@ if [[ "$draft" == false ]]; then
 fi
 
 shopt -s nullglob
-assets=(release/*.rpm release/*.pkg.tar.zst release/SHA256SUMS)
-[[ ${#assets[@]} -eq 3 ]] || fail "expected an rpm, an Arch package and SHA256SUMS in release/"
+assets=(release/*.rpm release/*.pkg.tar.zst release/*.pkg.tar.zst.sig release/SHA256SUMS)
+[[ ${#assets[@]} -eq 4 ]] || fail "expected an rpm, an Arch package, its signature and SHA256SUMS in release/"
 for file in "${assets[@]}" release_notes.txt; do
   [[ -f "$file" && -s "$file" ]] || fail "$file is missing or empty"
 done

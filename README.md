@@ -23,12 +23,28 @@ across as many storage accounts as you like. Currently in alpha, available for L
 
 ## Get Bucky
 
-Download the package for your distribution from
-[GitHub Releases](https://github.com/almeidx/bucky/releases) and install it:
+On Arch Linux, CachyOS and Fedora 44 and 45, Bucky comes from a package repository and updates
+with the rest of the system.
 
 ```sh
-sudo pacman -U bucky-*-x86_64.pkg.tar.zst   # Arch Linux, CachyOS
-sudo dnf install ./bucky-*.x86_64.rpm       # Fedora
+# Arch Linux, CachyOS
+curl -fsSL https://pkgs.almeidx.dev/key.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key E24E5216F8F7623055A806469D332CA71800DFB8
+printf '\n[almeidx]\nServer = https://pkgs.almeidx.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy bucky
+```
+
+```sh
+# Fedora
+sudo tee /etc/yum.repos.d/almeidx.repo << 'EOF'
+[almeidx]
+name=almeidx
+baseurl=https://pkgs.almeidx.dev/fedora/$releasever/$basearch
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkgs.almeidx.dev/key.asc
+EOF
+sudo dnf install bucky
 ```
 
 Bucky then appears in your application launcher, and as `bucky` in a terminal.

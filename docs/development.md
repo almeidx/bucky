@@ -65,4 +65,5 @@ It works under a unique prefix and deletes it at the end.
 The version is `[workspace.package].version` in `Cargo.toml`; `scripts/release-version.sh` prints,
 checks, bumps and writes it. The **Prepare Release** workflow bumps it, updates `CHANGELOG.md`
 and opens a release PR; merging that PR runs **Publish Release**, which builds and verifies the
-packages and publishes them with `scripts/publish-release.sh`.
+packages, signs them and adds them to the pacman and dnf repository at `pkgs.almeidx.dev`, then
+publishes the GitHub release with `scripts/publish-release.sh`.
