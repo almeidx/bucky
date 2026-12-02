@@ -23,8 +23,8 @@ across as many storage accounts as you like. Currently in alpha, available for L
 
 ## Get Bucky
 
-On Arch Linux, CachyOS and Fedora 44 and 45, Bucky comes from a package repository and updates
-with the rest of the system.
+On Arch Linux, CachyOS and Fedora 45, Bucky comes from a package repository and updates with
+the rest of the system.
 
 ```sh
 # Arch Linux, CachyOS
