@@ -5,8 +5,9 @@
 ## Credentials
 
 Bucky keeps each connection's access key and secret in the system keyring through the Secret
-Service API (KWallet or GNOME Keyring on Linux), under the name
-`bucky://connection/<connection id>`. They are never written to `config.toml`.
+Service API (KWallet or GNOME Keyring on Linux). Each entry is labelled "Bucky: <connection name>"
+and carries the attribute `url` = `bucky://connection/<connection id>`. Keys are never written to
+`config.toml`.
 
 When no keyring is available or it refuses the keys, the connection dialog says so and offers
 to keep them in `credentials.toml` instead. That file is readable only by you (mode `0600`),

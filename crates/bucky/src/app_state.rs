@@ -15,6 +15,8 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui_kit::{App, AppContext, Context, Entity, EventEmitter, Global, Task};
 
+use crate::keyring;
+
 /// Something that is fetched once and then shown.
 #[derive(Debug, Clone, Default)]
 pub enum Loadable<T> {
@@ -159,7 +161,7 @@ impl AppState {
         let Some(connection) = self.config.connection(connection_id).cloned() else {
             return Task::ready(Err(Error::invalid("This connection no longer exists")));
         };
-        let keyring = cx.read_credentials(&credentials::keyring_url(connection_id));
+        let keyring = keyring::read(&credentials::keyring_url(connection_id), keyring::label(&connection.name), cx);
         let plaintext = PlaintextStore::new(&self.paths);
         cx.spawn(async move |this, cx| {
             let from_keyring = match keyring.await {
@@ -270,9 +272,10 @@ impl AppState {
         let plaintext = PlaintextStore::new(&self.paths);
         let (keyring_write, keyring_delete) = match &keys {
             Some((keys, KeyStore::Keyring)) => {
-                (Some(cx.write_credentials(&url, &keys.access_key_id, &keys.keyring_secret())), None)
+                let label = keyring::label(&connection.name);
+                (Some(keyring::write(&url, label, &keys.access_key_id, keys.keyring_secret(), cx)), None)
             }
-            Some((_, KeyStore::File)) => (None, Some(cx.delete_credentials(&url))),
+            Some((_, KeyStore::File)) => (None, Some(keyring::delete(&url, cx))),
             None => (None, None),
         };
         cx.spawn(async move |this, cx| {
@@ -319,7 +322,7 @@ impl AppState {
         self.save_config();
         self.runtimes.remove(connection_id);
         let _ = PlaintextStore::new(&self.paths).delete(connection_id);
-        cx.delete_credentials(&credentials::keyring_url(connection_id)).detach();
+        keyring::delete(&credentials::keyring_url(connection_id), cx).detach();
         cx.emit(AppEvent::ConnectionRemoved(connection_id.to_owned()));
         cx.notify();
     }

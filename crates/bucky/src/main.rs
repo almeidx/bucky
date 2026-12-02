@@ -4,6 +4,7 @@ mod assets;
 mod browser;
 mod connection_dialog;
 mod dialogs;
+mod keyring;
 mod sidebar;
 mod theme;
 mod transfers_ui;
