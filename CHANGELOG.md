@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+
+## [0.1.0] - 2026-12-02
+
+- build: publish the rpm for Fedora 45 only
+- feat: publish the packages to a signed package repository
+
 ## [0.1.0-beta.0] - 2026-12-02
 
 Bucky is now a native app, rewritten from scratch in Rust, with a redesigned window: connections
