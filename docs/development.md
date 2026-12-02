@@ -4,80 +4,65 @@
 
 ## Build from source
 
-Use the Node version in [`.node-version`](../.node-version) and the pnpm version in
-[`package.json`](../package.json)'s `packageManager` field.
+Bucky is a Rust workspace built with stable Rust (`rustup` keeps it current). On Linux it also
+needs the development files for the libraries GPUI uses:
 
 ```sh
-pnpm install
-pnpm dev                    # Vite dev server + Electron, with renderer reload
-pnpm run package:linux      # full build -> release/*.rpm, release/*.pkg.tar.xz
+sudo pacman -S --needed base-devel cmake clang libxkbcommon libxkbcommon-x11 libxcb wayland vulkan-icd-loader fontconfig   # Arch, CachyOS
+sudo dnf install gcc cmake clang libxkbcommon-devel libxkbcommon-x11-devel libxcb-devel wayland-devel vulkan-loader-devel fontconfig-devel   # Fedora
 ```
 
-Packaging needs `rpmbuild` (`rpm-tools` on Arch, `rpm-build` on Fedora) and `bsdtar`
-(`libarchive`). `release/linux-unpacked/bucky` runs the packaged app without installing it.
-
-## Testing matrix
-
-| Command                                | What it runs                                                                          | Needs                                           |
-| -------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `pnpm test`                            | Unit tests (`vitest run`)                                                             | —                                               |
-| `pnpm run coverage`                    | Unit tests with coverage                                                              | —                                               |
-| `pnpm run check`                       | lint + typecheck + typecheck:e2e + unit tests (the merge gate)                        | —                                               |
-| `pnpm run check:static`                | lint + both typechecks, no tests                                                      | —                                               |
-| `pnpm run test:silo` / `test:silo:tls` | Silo (MinIO fork) in Podman + the integration suite against it (TLS variant included) | `podman`; `openssl` for the TLS variant         |
-| `pnpm run test:e2e`                    | Playwright-driven Electron e2e smoke tests                                            | built `dist/` bundles; `xvfb` on headless Linux |
-| `pnpm run test:integration`            | Integration suite against an S3 endpoint you provide                                  | `BUCKY_TEST_S3_*` env vars, below               |
-| `pnpm run package:linux`               | Full build + rpm and pacman packaging                                                 | `rpmbuild`, `bsdtar`                            |
-| `pnpm run fmt`                         | `oxfmt --write` + `oxlint --fix` (also formats Markdown/JSON/YAML)                    | —                                               |
-
-For a targeted flaky-test investigation, repeat the selected tests without changing CI defaults:
-
-```bash
-pnpm test --project=renderer-mocked src/renderer/src/features/workspace/AppShell.test.tsx --repeats=20
-# Optionally narrow further with -t 'part of the test name'.
+```sh
+cargo run -p bucky              # debug build
+cargo build --release -p bucky  # optimized build in target/release/bucky
 ```
 
-Vitest's `--repeats=20` runs each test once plus 20 repetitions, even when it passes; any failed
-repetition fails the test. A per-test `repeats` option takes precedence. Keep a file filter so this does not repeat
-the entire suite. Repetitions exercise the test hooks, but do not restart the process or replace
-running related files together when investigating shared module state. Preserve the projects'
-isolation settings and fix the cause of a flake instead of hiding it with retries.
+Dependencies are compiled with optimizations even in debug builds, so `cargo run` stays usable.
 
-For local performance experiments, use a bounded selection with
-`pnpm exec vitest doctor src/shared/ src/renderer/src/features/workspace/`. Doctor runs multiple
-alternative configurations; its recommendations still need validation against the full suite
-and the renderer isolation rules in [AGENTS.md](../AGENTS.md).
+## Layout
 
-Compare repeated local runs with `pnpm test <file-filter> --fsModuleCache` and
-`pnpm test <file-filter> --fsModuleCache=false`, including an untimed cache-priming run.
-The optional filesystem cache lives under `node_modules`; `pnpm exec vitest --clearCache`
-clears it. Vitest invalidates cached transforms for source and lockfile changes, but external
-transform inputs (for example, TypeScript or plugin settings) may need an explicit cache clear.
-Clear it after changing those inputs and when investigating unexpected cached behavior.
+| Crate                | What it holds                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `crates/bucky-core`  | Everything that is not drawing: connection settings, credentials file, the S3 session, listings and sorting, selection, the transfer engine. No UI dependency; unit-tested on its own. |
+| `crates/bucky`       | The GPUI application: window, sidebar, tabs, file list, dialogs, transfers panel.                             |
 
-`pnpm run test:integration` talks to a real S3-compatible endpoint you point it at:
+The UI is built with [GPUI Kit](https://gpui-kit.com) (`gpui-kit` crate). Network and disk work
+runs on a small Tokio runtime owned by `bucky-core` (`bucky_core::spawn`); views await its
+handles from GPUI tasks.
 
-| Variable                   | Required |
-| -------------------------- | -------- |
-| `BUCKY_TEST_S3_ENDPOINT`   | yes      |
-| `BUCKY_TEST_S3_ACCESS_KEY` | yes      |
-| `BUCKY_TEST_S3_SECRET_KEY` | yes      |
-| `BUCKY_TEST_S3_BUCKET`     | yes      |
+## Checks
 
-`pnpm run test:silo` / `test:silo:tls` set these for you against a local Podman container, so
-you don't need to provide them yourself for that path. See [AGENTS.md](../AGENTS.md) for the full
-environment variable reference, including optional integration knobs, e2e mock switches, and
-packaging/debug knobs.
+| Command                                       | What it runs                                         | Needs                             |
+| --------------------------------------------- | ---------------------------------------------------- | --------------------------------- |
+| `cargo fmt --all --check`                     | Formatting (`rustfmt.toml`)                          | —                                 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Lints                                      | —                                 |
+| `cargo test --workspace`                      | Unit tests; the S3 integration test skips itself     | —                                 |
+| `scripts/garage-podman.sh test`               | Starts [Garage](https://garagehq.deuxfleurs.fr) in Podman and runs the S3 integration test against it | `podman`, `openssl`, `curl` |
+| `scripts/garage-podman.sh test-tls`           | The same over HTTPS with a private CA (Caddy terminates TLS) | `podman`, `openssl`, `curl` |
+| `scripts/package.sh`                          | Release build, then rpm and Arch packages in `release/` | [`nfpm`](https://nfpm.goreleaser.com) |
+| `scripts/verify-package.sh`                   | Checks the packages' contents and packaged binary    | `bsdtar`                          |
 
-## Download directory containment
+CI runs all of them. `scripts/garage-podman.sh up` keeps a Garage server running for manual testing
+until Ctrl-C (`down` removes one left behind). It prints the endpoint and keys; in Bucky, pick
+**Other S3-compatible** and use region `garage`.
 
-Directory downloads resolve the selected root once and retain that location across retries.
-Selecting a root that is itself a symlink is supported. Below that root, Bucky rejects symlink
-directories, checks directory identities at transfer boundaries, and creates missing directories
-one component at a time. These checks run before staging or reading an object body and again
-before finalization and transfer cancellation cleanup.
+The integration test (`crates/bucky-core/tests/integration.rs`) talks to any S3-compatible
+endpoint you point it at:
 
-These checks detect existing symlink traversal and directory replacements observed at those
-boundaries. Node's path-based filesystem APIs still leave check-to-use windows when another
-local process concurrently replaces directories; they do not provide the guarantees of native
-directory-relative operations. Remote S3 keys cannot create local symlinks themselves.
+| Variable                           | Required |
+| ---------------------------------- | -------- |
+| `BUCKY_TEST_S3_ENDPOINT`           | yes      |
+| `BUCKY_TEST_S3_ACCESS_KEY`         | yes      |
+| `BUCKY_TEST_S3_SECRET_KEY`         | yes      |
+| `BUCKY_TEST_S3_BUCKET`             | yes      |
+| `BUCKY_TEST_S3_REGION`             | no       |
+| `BUCKY_TEST_S3_CUSTOM_CA_BUNDLE`   | no       |
+
+It works under a unique prefix and deletes it at the end.
+
+## Releases
+
+The version is `[workspace.package].version` in `Cargo.toml`; `scripts/release-version.sh` prints,
+checks, bumps and writes it. The **Prepare Release** workflow bumps it, updates `CHANGELOG.md`
+and opens a release PR; merging that PR runs **Publish Release**, which builds and verifies the
+packages and publishes them with `scripts/publish-release.sh`.

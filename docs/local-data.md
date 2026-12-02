@@ -4,37 +4,50 @@
 
 ## Credentials
 
-Bucky encrypts saved credentials using the system's secure storage when available.
-The encrypted credentials are stored with your connection settings in `config.toml`.
-If secure storage is unavailable or encryption fails, Bucky requires your consent
-before saving credentials in plaintext. Without consent, the save fails.
+Bucky keeps each connection's access key and secret in the system keyring through the Secret
+Service API (KWallet or GNOME Keyring on Linux). Each entry is labelled "Bucky: <connection name>"
+and carries the attribute `url` = `bucky://connection/<connection id>`. Keys are never written to
+`config.toml`.
 
-Older connections stored through `keytar` are read from the system keyring and migrated
-to encrypted configuration storage when possible.
+When no keyring is available or it refuses the keys, the connection dialog says so and offers
+to keep them in `credentials.toml` instead. That file is readable only by you (mode `0600`),
+but it is plaintext. Choosing the keyring again for a connection removes its keys from the file.
+Removing a connection deletes its keys from both places.
 
 ## Files
 
-Bucky stores connection settings, session state, and logs locally:
+| What                                | Path                                        |
+| ----------------------------------- | ------------------------------------------- |
+| Connections and settings            | `$XDG_CONFIG_HOME/bucky/config.toml`        |
+| Keys kept outside the keyring       | `$XDG_CONFIG_HOME/bucky/credentials.toml`   |
+| Open tabs and panels                | `$XDG_STATE_HOME/bucky/session.json`        |
+| Files downloaded to open them       | `$XDG_CACHE_HOME/bucky/open/`               |
 
-| What                      | Path                                  |
-| ------------------------- | ------------------------------------- |
-| Connections and settings  | `$XDG_CONFIG_HOME/bucky/config.toml`  |
-| Session state             | `$XDG_STATE_HOME/bucky/state.json`    |
-| Partial download tracking | `$XDG_STATE_HOME/bucky/partials.json` |
-| Logs                      | `$XDG_STATE_HOME/bucky/logs/`         |
-| Temporary files           | `$XDG_RUNTIME_DIR/bucky/tmp/`         |
+Unset XDG variables fall back to `~/.config`, `~/.local/state` and `~/.cache`. Directories are
+created with mode `0700` and files with `0600`; files are replaced atomically, so a crash never
+leaves half a file behind.
 
-When an XDG variable is unset or isn't an absolute path, Bucky uses the app's user-data
-directory with a `bucky/` subdirectory for configuration and state. Temporary files fall
-back to `bucky-<uid>/tmp/` beneath the system temporary directory, where `<uid>` is your
-user ID. On systems without Unix user IDs, Bucky allocates a unique `bucky-*/tmp/` directory.
+The `open/` cache holds the files you opened from a bucket with another application. Bucky
+empties it the next time it starts.
 
-Bucky checks temporary-directory ownership and ancestry before changing permissions or
-clearing files at startup and shutdown. Unsafe directories cause setup or cleanup to fail.
-The older shared fallback location, `<system temporary directory>/bucky/tmp/`, is left
-untouched; Bucky does not migrate or clean it automatically.
+### Settings
 
-Directories use permissions `0700`; `config.toml` uses `0600`.
+`config.toml` is plain TOML and safe to edit while Bucky is closed. Under `[settings]`:
 
-Activity keeps bounded previews and stores complete retained report results locally. See
-[Transfer resources and history](transfer-resources.md) for retention, retry, and export behavior.
+| Key                  | Meaning                                                    | Default            |
+| -------------------- | ---------------------------------------------------------- | ------------------ |
+| `theme`              | `"system"`, `"light"` or `"dark"`                          | `"system"`         |
+| `download_dir`       | Where **Download** saves files                             | your Downloads     |
+| `parallel_transfers` | Files uploaded or downloaded at once, across all transfers | `4`                |
+
+Each `[[connections]]` entry holds the endpoint, region, path-style setting, an optional
+`ca_bundle` (a PEM file with extra certificates to trust), buckets added by name, and regions
+learned for buckets in other AWS regions.
+
+## Upgrading from the Electron releases
+
+Releases up to 0.1.0-alpha.20 were built with Electron and kept their files one level deeper, in
+`$XDG_CONFIG_HOME/bucky/bucky/`. On first start, Bucky copies those connections into the new
+`config.toml`. Their keys were encrypted with Chromium's key and cannot be read, so Bucky asks for
+them again: open the connection's menu and choose **Edit…**. The old files are left in place; you
+can delete `$XDG_CONFIG_HOME/bucky/bucky/` and the Chromium folders next to it once everything works.

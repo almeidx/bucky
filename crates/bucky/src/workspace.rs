@@ -1,0 +1,544 @@
+//! The window: sidebar, tabs, the active tab, transfers and the status bar.
+
+use std::time::Duration;
+
+use bucky_core::format;
+use bucky_core::transfers::{JobKind, JobSnapshot, JobStatus};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::{
+    App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, MouseButton,
+    NavigationDirection, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::actions::*;
+use crate::app_state::{AppEvent, AppState};
+use crate::browser::{BrowserTab, Location, TabEvent};
+use crate::transfers_ui::{TransfersEvent, TransfersIndicator, TransfersModel, TransfersPanel};
+use crate::{connection_dialog, sidebar, theme};
+
+/// What is restored on the next start.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct SavedSession {
+    tabs: Vec<SavedTab>,
+    active: usize,
+    hide_sidebar: bool,
+    show_transfers: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct SavedTab {
+    connection_id: String,
+    bucket: String,
+    prefix: String,
+}
+
+pub struct Workspace {
+    tabs: Vec<Entity<BrowserTab>>,
+    active: usize,
+    show_sidebar: bool,
+    show_transfers: bool,
+    panel: Entity<TransfersPanel>,
+    indicator: Entity<TransfersIndicator>,
+    focus: FocusHandle,
+    save_task: Option<Task<()>>,
+    /// A connection picked in the rail; `None` follows the front tab.
+    picked_connection: Option<String>,
+    /// The front tab's connection when last seen.
+    last_connection: Option<String>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Focusable for Workspace {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Workspace {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let app = AppState::global(cx);
+        let transfers = TransfersModel::global(cx);
+        let subscriptions = vec![
+            cx.subscribe_in(&transfers, window, |this, _, event: &TransfersEvent, window, cx| match event {
+                TransfersEvent::Finished(snapshot) => this.job_finished(snapshot, window, cx),
+            }),
+            cx.subscribe_in(&app, window, |this, _, event: &AppEvent, window, cx| this.app_event(event, window, cx)),
+            cx.observe(&app, |this, _, cx| {
+                this.save_session(cx);
+                cx.notify();
+            }),
+            cx.observe_window_appearance(window, |_, window, cx| theme::apply(Some(window), cx)),
+        ];
+        let mut workspace = Self {
+            tabs: Vec::new(),
+            active: 0,
+            show_sidebar: true,
+            show_transfers: false,
+            panel: cx.new(TransfersPanel::new),
+            indicator: cx.new(TransfersIndicator::new),
+            focus: cx.focus_handle(),
+            save_task: None,
+            picked_connection: None,
+            last_connection: None,
+            _subscriptions: subscriptions,
+        };
+        workspace.restore(window, cx);
+        if let Some(notice) = app.read(cx).startup_notice.clone() {
+            window.push_notification(Notification::info(notice).autohide(false), cx);
+        }
+        workspace
+    }
+
+    fn restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let app = AppState::global(cx);
+        let path = app.read(cx).paths.session_file();
+        let saved: SavedSession = bucky_core::paths::read_optional(&path)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let known: Vec<String> = app.read(cx).config.connections.iter().map(|c| c.id.clone()).collect();
+        for tab in saved.tabs {
+            if known.contains(&tab.connection_id) {
+                let location = Location { connection_id: tab.connection_id, bucket: tab.bucket, prefix: tab.prefix };
+                let entity = self.make_tab(location, window, cx);
+                self.tabs.push(entity);
+            }
+        }
+        self.active = saved.active.min(self.tabs.len().saturating_sub(1));
+        self.show_sidebar = !saved.hide_sidebar;
+        self.show_transfers = saved.show_transfers;
+        if let Some(tab) = self.tabs.get(self.active) {
+            let focus = tab.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        }
+        self.update_title(window, cx);
+    }
+
+    fn save_session(&mut self, cx: &mut Context<Self>) {
+        let app = AppState::global(cx);
+        let state = app.read(cx);
+        let session = SavedSession {
+            tabs: self
+                .tabs
+                .iter()
+                .map(|t| {
+                    let l = t.read(cx).location();
+                    SavedTab {
+                        connection_id: l.connection_id.clone(),
+                        bucket: l.bucket.clone(),
+                        prefix: l.prefix.clone(),
+                    }
+                })
+                .collect(),
+            active: self.active,
+            hide_sidebar: !self.show_sidebar,
+            show_transfers: self.show_transfers,
+        };
+        let path = state.paths.session_file();
+        // Coalesce bursts of changes into one write.
+        self.save_task = Some(cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(Duration::from_millis(400)).await;
+            if let Ok(text) = serde_json::to_vec_pretty(&session) {
+                let _ = bucky_core::paths::write_private(&path, &text);
+            }
+        }));
+    }
+
+    fn make_tab(&mut self, location: Location, window: &mut Window, cx: &mut Context<Self>) -> Entity<BrowserTab> {
+        let tab = cx.new(|cx| BrowserTab::new(location, window, cx));
+        let subscription = cx.subscribe_in(&tab, window, |this, tab, event: &TabEvent, window, cx| match event {
+            TabEvent::Changed => {
+                this.update_title(window, cx);
+                this.save_session(cx);
+                cx.notify();
+            }
+            TabEvent::OpenInNewTab(location) => {
+                let ix = this.tabs.iter().position(|t| t == tab).map_or(this.tabs.len(), |i| i + 1);
+                let new = this.make_tab(location.clone(), window, cx);
+                this.tabs.insert(ix, new);
+                this.activate(ix, window, cx);
+            }
+        });
+        let observe = cx.observe(&tab, |_, _, cx| cx.notify());
+        self._subscriptions.push(subscription);
+        self._subscriptions.push(observe);
+        tab
+    }
+
+    pub fn active_location(&self, cx: &App) -> Option<Location> {
+        self.tabs.get(self.active).map(|t| t.read(cx).location().clone())
+    }
+
+    /// The connection the sidebar lists: the one picked in the rail, else the
+    /// front tab's, else the last one a tab showed (so closing the last tab
+    /// doesn't jump elsewhere).
+    pub fn sidebar_connection(&mut self, cx: &App) -> Option<String> {
+        if let Some(location) = self.active_location(cx) {
+            self.last_connection = Some(location.connection_id.clone());
+            return Some(self.picked_connection.clone().unwrap_or(location.connection_id));
+        }
+        self.picked_connection.clone().or_else(|| self.last_connection.clone())
+    }
+
+    pub fn pick_connection(&mut self, id: String, cx: &mut Context<Self>) {
+        self.picked_connection = Some(id);
+        cx.notify();
+    }
+
+    /// Show `location` in the active tab, or in a new tab.
+    pub fn open_location(&mut self, location: Location, new_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
+        match self.tabs.get(self.active).cloned() {
+            Some(tab) if !new_tab => {
+                tab.update(cx, |tab, cx| tab.navigate(location, window, cx));
+                let focus = tab.read(cx).focus_handle(cx);
+                window.focus(&focus, cx);
+            }
+            _ => {
+                let tab = self.make_tab(location, window, cx);
+                let ix = if self.tabs.is_empty() { 0 } else { self.active + 1 };
+                self.tabs.insert(ix, tab);
+                self.activate(ix, window, cx);
+            }
+        }
+        self.save_session(cx);
+    }
+
+    fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // The sidebar follows the tab in front.
+        self.picked_connection = None;
+        if self.tabs.is_empty() {
+            self.active = 0;
+        } else {
+            self.active = ix.min(self.tabs.len() - 1);
+            let focus = self.tabs[self.active].read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        }
+        self.update_title(window, cx);
+        self.save_session(cx);
+        cx.notify();
+    }
+
+    fn close_tab_at(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if ix >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(ix);
+        if self.active > ix || self.active >= self.tabs.len() {
+            self.active = self.active.saturating_sub(1);
+        }
+        self.activate(self.active, window, cx);
+    }
+
+    fn update_title(&self, window: &mut Window, cx: &App) {
+        let title = match self.active_location(cx) {
+            Some(l) if l.prefix.is_empty() => format!("{} — Bucky", l.bucket),
+            Some(l) => format!("{}/{} — Bucky", l.bucket, l.prefix.trim_end_matches('/')),
+            None => "Bucky".to_owned(),
+        };
+        window.set_window_title(&title);
+    }
+
+    fn app_event(&mut self, event: &AppEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            AppEvent::ConnectionChanged(id) => {
+                for tab in &self.tabs {
+                    if tab.read(cx).location().connection_id == *id {
+                        tab.update(cx, |tab, cx| tab.reload(cx));
+                    }
+                }
+            }
+            AppEvent::ConnectionRemoved(id) => self.close_tabs_where(window, cx, |l| l.connection_id == *id),
+        }
+    }
+
+    fn close_tabs_where(&mut self, window: &mut Window, cx: &mut Context<Self>, gone: impl Fn(&Location) -> bool) {
+        let before = self.tabs.len();
+        self.tabs.retain(|tab| !gone(tab.read(cx).location()));
+        if self.tabs.len() != before {
+            self.activate(self.active, window, cx);
+            self.save_session(cx);
+        }
+    }
+
+    fn job_finished(&mut self, job: &JobSnapshot, window: &mut Window, cx: &mut Context<Self>) {
+        // Refresh every tab showing a folder the job changed.
+        if job.kind != JobKind::Download && job.kind != JobKind::Open {
+            for tab in &self.tabs {
+                let location = tab.read(cx).location().clone();
+                if location.connection_id == job.scope.connection_id
+                    && location.bucket == job.scope.bucket
+                    && job.scope.prefixes.contains(&location.prefix)
+                {
+                    tab.update(cx, |tab, cx| tab.reload(cx));
+                }
+            }
+        }
+        match (&job.status, job.kind) {
+            (JobStatus::Done, JobKind::DeleteBucket) => {
+                self.close_tabs_where(window, cx, |l| {
+                    l.connection_id == job.scope.connection_id && l.bucket == job.scope.bucket
+                });
+                // Stay on the connection the bucket belonged to, whatever tab is in front now.
+                self.picked_connection = Some(job.scope.connection_id.clone());
+                let (id, bucket) = (job.scope.connection_id.clone(), job.scope.bucket.clone());
+                AppState::global(cx).update(cx, |app, cx| app.bucket_deleted(&id, &bucket, cx));
+            }
+            (JobStatus::Done, JobKind::Open) => {
+                if let Some(path) = &job.output_path {
+                    cx.open_with_system(path);
+                }
+            }
+            (JobStatus::Done, JobKind::Download) => {
+                let Some(path) = job.output_path.clone() else { return };
+                let (what, folder) = if path.is_dir() {
+                    (format::plural(job.items_done, "file", "files"), path.as_path())
+                } else {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    (format!("“{name}”"), path.parent().unwrap_or(&path))
+                };
+                let message = format!("Saved {what} to {}", display_path(folder));
+                let note = Notification::success(message)
+                    .title("Download complete")
+                    .action(move |_, _, _| {
+                        let path = path.clone();
+                        Button::new("reveal").small().label("Show in folder").on_click(move |_, _, cx| {
+                            cx.reveal_path(&path);
+                        })
+                    })
+                    .autohide(true);
+                window.push_notification(note, cx);
+            }
+            (JobStatus::Failed(message), _) => {
+                window.push_notification(Notification::error(message.clone()).title(job.title.clone()), cx);
+            }
+            (JobStatus::Partial, _) => {
+                window.push_notification(
+                    Notification::warning(format!(
+                        "{} could not be completed. Details are in Transfers.",
+                        format::plural(job.items_failed, "item", "items")
+                    ))
+                    .title(job.title.clone()),
+                    cx,
+                );
+                self.show_transfers = true;
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    // ----- Actions ---------------------------------------------------------------------------
+
+    fn new_tab(&mut self, _: &NewTab, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(location) = self.active_location(cx) {
+            self.open_location(location, true, window, cx);
+        }
+    }
+
+    fn close_tab(&mut self, _: &CloseTab, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_tab_at(self.active, window, cx);
+    }
+
+    fn next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.tabs.is_empty() {
+            self.activate((self.active + 1) % self.tabs.len(), window, cx);
+        }
+    }
+
+    fn previous_tab(&mut self, _: &PreviousTab, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.tabs.is_empty() {
+            self.activate((self.active + self.tabs.len() - 1) % self.tabs.len(), window, cx);
+        }
+    }
+
+    fn toggle_transfers(&mut self, _: &ToggleTransfers, _: &mut Window, cx: &mut Context<Self>) {
+        self.show_transfers = !self.show_transfers;
+        self.save_session(cx);
+        cx.notify();
+    }
+
+    fn toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
+        self.show_sidebar = !self.show_sidebar;
+        self.save_session(cx);
+        cx.notify();
+    }
+
+    /// Commands for the file list, when focus is elsewhere (the sidebar):
+    /// hand them to the active tab.
+    fn forward<A: gpui_kit::Action>(&mut self, action: &A, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get(self.active).cloned() {
+            let focus = tab.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+            tab.update(cx, |tab, cx| tab.perform(action, window, cx));
+        }
+    }
+
+    // ----- Rendering -------------------------------------------------------------------------
+
+    fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let connections = &AppState::global(cx).read(cx).config.connections;
+        // With one connection the badge says nothing; with several it tells same-named buckets apart.
+        let badges = connections.len() > 1;
+        let titles: Vec<(String, Option<gpui_kit::Div>)> = self
+            .tabs
+            .iter()
+            .map(|t| {
+                let id = &t.read(cx).location().connection_id;
+                let badge = connections
+                    .iter()
+                    .find(|c| &c.id == id)
+                    .filter(|_| badges)
+                    .map(|c| sidebar::tab_badge(c, &theme).ml_3());
+                (t.read(cx).title(), badge)
+            })
+            .collect();
+        TabBar::new("tabs")
+            .selected_index(self.active)
+            .on_click(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
+            .children(titles.into_iter().enumerate().map(|(ix, (title, badge))| {
+                Tab::new().label(title).when_some(badge, |tab, badge| tab.prefix(badge)).suffix(
+                    Button::new(("close-tab", ix)).ghost().xsmall().icon(IconName::X).tooltip("Close tab").on_click(
+                        cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.close_tab_at(ix, window, cx)
+                        }),
+                    ),
+                )
+            }))
+            .suffix(
+                Button::new("new-tab")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Plus)
+                    .tooltip("New tab")
+                    .on_click(cx.listener(|this, _, window, cx| this.new_tab(&NewTab, window, cx))),
+            )
+    }
+
+    fn render_welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let has_connections = !AppState::global(cx).read(cx).config.connections.is_empty();
+        v_flex()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .gap_3()
+            .p_8()
+            .child(Icon::new(IconName::Database).large().text_color(theme.muted_foreground))
+            .when(has_connections, |this| {
+                this.child(div().text_lg().font_semibold().child("Pick a bucket")).child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("Choose a bucket on the left to browse it. Ctrl-click opens it in a new tab."),
+                )
+            })
+            .when(!has_connections, |this| {
+                this.child(div().text_lg().font_semibold().child("Connect your storage"))
+                    .child(div().text_sm().text_center().max_w_96().text_color(theme.muted_foreground).child(
+                        "Bucky works with Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, \
+                                 DigitalOcean Spaces, MinIO and other S3-compatible storage.",
+                    ))
+                    .child(
+                        Button::new("welcome-add")
+                            .primary()
+                            .icon(IconName::Plus)
+                            .label("Add a connection")
+                            .on_click(|_, window, cx| connection_dialog::open(None, window, cx)),
+                    )
+            })
+    }
+
+    fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let (summary, selection) = match self.tabs.get(self.active) {
+            Some(tab) => tab.read(cx).status_text(),
+            None => (String::new(), None),
+        };
+        h_flex()
+            .h_8()
+            .px_3()
+            .gap_3()
+            .flex_shrink_0()
+            .border_t_1()
+            .border_color(theme.border)
+            .text_xs()
+            .text_color(theme.muted_foreground)
+            .child(div().truncate().child(SharedString::from(summary)))
+            .when_some(selection, |this, s| this.child(div().text_color(theme.foreground).child(SharedString::from(s))))
+            .child(div().flex_1())
+            .child(self.indicator.clone())
+    }
+}
+
+impl Render for Workspace {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let main = v_flex()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .when(!self.tabs.is_empty(), |this| {
+                this.child(self.render_tabs(cx)).child(div().flex_1().min_h_0().child(self.tabs[self.active].clone()))
+            })
+            .when(self.tabs.is_empty(), |this| this.child(div().flex_1().min_h_0().child(self.render_welcome(cx))))
+            .when(self.show_transfers, |this| {
+                this.child(
+                    div().h_56().flex_shrink_0().border_t_1().border_color(theme.border).child(self.panel.clone()),
+                )
+            })
+            .child(self.render_status(cx));
+
+        h_flex()
+            .id("workspace")
+            // The mouse's back and forward buttons, anywhere in the window.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.forward(&GoBack, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, window, cx| this.forward(&GoForward, window, cx)),
+            )
+            .track_focus(&self.focus)
+            .size_full()
+            .items_stretch()
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .on_action(cx.listener(Self::new_tab))
+            .on_action(cx.listener(Self::close_tab))
+            .on_action(cx.listener(Self::next_tab))
+            .on_action(cx.listener(Self::previous_tab))
+            .on_action(cx.listener(Self::toggle_transfers))
+            .on_action(cx.listener(Self::toggle_sidebar))
+            .on_action(cx.listener(|_, _: &AddConnection, window, cx| connection_dialog::open(None, window, cx)))
+            .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
+            .on_action(cx.listener(|this, a: &FocusFilter, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|this, a: &Refresh, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|this, a: &GoBack, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|this, a: &GoForward, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|this, a: &GoUp, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|this, a: &UploadFiles, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|this, a: &NewFolder, window, cx| this.forward(a, window, cx)))
+            .when(self.show_sidebar, |this| this.child(sidebar::render(self, cx)))
+            .child(main)
+    }
+}
+
+/// A path with the home directory shortened to `~`.
+fn display_path(path: &std::path::Path) -> String {
+    match dirs::home_dir().and_then(|home| path.strip_prefix(&home).ok().map(|rest| rest.to_path_buf())) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
+}

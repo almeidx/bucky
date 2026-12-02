@@ -1,0 +1,47 @@
+# Linux packages (rpm for Fedora, archlinux for Arch/CachyOS). Built by
+# scripts/package.sh, which builds target/release/bucky first and sets
+# PACKAGE_VERSION to the release version spelled for each package format.
+name: bucky
+arch: amd64
+platform: linux
+version: ${PACKAGE_VERSION}
+version_schema: none
+release: 1
+section: utils
+maintainer: almeidx <github@almeidx.dev>
+description: Browser for S3-compatible object storage
+homepage: https://github.com/almeidx/bucky
+license: GPL-3.0-only
+
+contents:
+  - src: target/release/bucky
+    dst: /usr/bin/bucky
+    file_info:
+      mode: 0755
+  - src: packaging/dev.almeidx.bucky.desktop
+    dst: /usr/share/applications/dev.almeidx.bucky.desktop
+  - src: packaging/dev.almeidx.bucky.png
+    dst: /usr/share/icons/hicolor/512x512/apps/dev.almeidx.bucky.png
+  - src: packaging/dev.almeidx.bucky.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/dev.almeidx.bucky.svg
+  - src: LICENSE
+    dst: /usr/share/licenses/bucky/LICENSE
+
+overrides:
+  rpm:
+    depends:
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - libwayland-client
+      - vulkan-loader
+    recommends:
+      - mesa-vulkan-drivers
+      - xdg-desktop-portal
+  archlinux:
+    depends:
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - wayland
+      - vulkan-icd-loader

@@ -1,0 +1,74 @@
+mod actions;
+mod app_state;
+mod assets;
+mod browser;
+mod connection_dialog;
+mod dialogs;
+mod keyring;
+mod properties;
+mod sidebar;
+mod theme;
+mod transfers_ui;
+mod workspace;
+
+use bucky_core::paths::AppPaths;
+use gpui_kit::{AppContext, Bounds, Size, WindowBounds, WindowOptions, px, size};
+
+use crate::app_state::AppState;
+use crate::transfers_ui::TransfersModel;
+use crate::workspace::Workspace;
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("bucky {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    // Without a display GPUI quietly runs headless: no window, no error.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none() {
+        eprintln!("bucky: no display found (WAYLAND_DISPLAY and DISPLAY are unset); run it from your desktop session");
+        std::process::exit(1);
+    }
+    let paths = match AppPaths::platform() {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("bucky: {error}");
+            std::process::exit(1);
+        }
+    };
+    // Files opened from a previous run are no longer in use.
+    let _ = std::fs::remove_dir_all(paths.open_cache_dir());
+
+    gpui_kit::application().with_assets(assets::BuckyAssets).run(move |cx| {
+        gpui_kit::init(cx);
+        actions::bind_keys(cx);
+        let app = AppState::init(paths, cx);
+        let engine = app.read(cx).transfers.clone();
+        TransfersModel::init(engine.clone(), cx);
+        theme::apply(None, cx);
+
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1200.), px(780.)), cx))),
+            window_min_size: Some(Size { width: px(720.), height: px(420.) }),
+            app_id: Some("dev.almeidx.bucky".to_owned()),
+            titlebar: Some(gpui_kit::TitlebarOptions { title: Some("Bucky".into()), ..Default::default() }),
+            ..Default::default()
+        };
+        let opened = gpui_kit::open_window(options, cx, |window, cx| {
+            theme::apply(Some(window), cx);
+            cx.new(|cx| Workspace::new(window, cx))
+        });
+        if let Err(error) = opened {
+            eprintln!("bucky: could not open a window: {error}");
+            cx.quit();
+            return;
+        }
+        cx.on_window_closed(move |cx, _| {
+            if cx.windows().is_empty() {
+                engine.cancel_all();
+                cx.quit();
+            }
+        })
+        .detach();
+    });
+}

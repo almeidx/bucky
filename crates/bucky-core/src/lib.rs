@@ -1,0 +1,45 @@
+//! Everything Bucky does that is not drawing: connection settings, credentials,
+//! the S3 client, listing helpers and the transfer engine. Nothing here depends
+//! on the UI toolkit, so it is tested on its own.
+
+pub mod config;
+pub mod credentials;
+pub mod error;
+pub mod format;
+pub mod listing;
+pub mod paths;
+pub mod s3;
+pub mod selection;
+pub mod session;
+pub mod transfers;
+
+use std::sync::LazyLock;
+
+use tokio::runtime::Runtime;
+use tokio::task::JoinHandle;
+
+/// The process-wide I/O runtime. Two worker threads are enough to keep many
+/// network transfers busy; the UI runs on its own executor and only awaits the
+/// handles returned by [`spawn`].
+static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .max_blocking_threads(8)
+        .thread_name("bucky-io")
+        .enable_all()
+        .build()
+        .expect("failed to start the I/O runtime")
+});
+
+pub fn runtime() -> &'static Runtime {
+    &RUNTIME
+}
+
+/// Run `future` on the I/O runtime. The handle can be awaited from any executor.
+pub fn spawn<F>(future: F) -> JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    RUNTIME.spawn(future)
+}

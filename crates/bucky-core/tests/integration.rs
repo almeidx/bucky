@@ -1,0 +1,243 @@
+//! Runs against a real S3-compatible endpoint. Skipped unless
+//! `BUCKY_TEST_S3_ENDPOINT`, `_ACCESS_KEY`, `_SECRET_KEY` and `_BUCKET` are
+//! set; `scripts/garage-podman.sh test` starts a local server and sets them.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use bucky_core::config::{Connection, Provider};
+use bucky_core::credentials::Credentials;
+use bucky_core::error::ErrorKind;
+use bucky_core::listing::EntryKind;
+use bucky_core::session::{ObjectMetadata, Session};
+use bucky_core::transfers::{JobScope, JobStatus, RemoteItem, Transfers};
+
+struct Target {
+    session: Arc<Session>,
+    bucket: String,
+    /// A unique prefix per test run, removed at the end.
+    root: String,
+}
+
+fn target() -> Option<Target> {
+    let var = |name: &str| std::env::var(format!("BUCKY_TEST_S3_{name}")).ok().filter(|v| !v.is_empty());
+    let (endpoint, access, secret, bucket) = (var("ENDPOINT")?, var("ACCESS_KEY")?, var("SECRET_KEY")?, var("BUCKET")?);
+    let mut connection = Connection::new("test", Provider::Custom);
+    connection.endpoint = endpoint;
+    connection.region = var("REGION").unwrap_or_else(|| "us-east-1".into());
+    connection.path_style = true;
+    connection.ca_bundle = var("CUSTOM_CA_BUNDLE").map(Into::into);
+    let credentials = Credentials { access_key_id: access, secret_access_key: secret, session_token: None };
+    let session = Session::new(&connection, credentials).expect("session");
+    let root = format!("bucky-it-{}/", uuid::Uuid::new_v4());
+    Some(Target { session, bucket, root })
+}
+
+fn scope(t: &Target) -> JobScope {
+    JobScope { connection_id: "test".into(), bucket: t.bucket.clone(), prefixes: vec![t.root.clone()] }
+}
+
+async fn wait(transfers: &Transfers, id: u64) -> bucky_core::transfers::JobSnapshot {
+    loop {
+        let snap = transfers.snapshot(id).expect("job exists");
+        if snap.status.is_finished() {
+            return snap;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+fn write_file(path: &Path, len: usize) {
+    let data: Vec<u8> = (0..len).map(|i| (i * 31 % 251) as u8).collect();
+    std::fs::write(path, data).unwrap();
+}
+
+/// Every path below `dir`.
+fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        }
+        out.push(path);
+    }
+    out
+}
+
+#[test]
+fn end_to_end() {
+    let Some(t) = target() else {
+        eprintln!("skipping: BUCKY_TEST_S3_* not set");
+        return;
+    };
+    bucky_core::runtime().block_on(run(t));
+}
+
+async fn run(t: Target) {
+    let (session, bucket, root) = (t.session.clone(), t.bucket.clone(), t.root.clone());
+    session.verify(Some(&bucket)).await.expect("credentials work");
+    let buckets = session.list_buckets().await.expect("list buckets");
+    assert!(buckets.iter().any(|b| b.name == bucket), "test bucket is listed");
+
+    let transfers = Transfers::new(4);
+    let local = tempfile::tempdir().unwrap();
+    let tree = local.path().join("tree");
+    std::fs::create_dir_all(tree.join("nested")).unwrap();
+    write_file(&tree.join("small.bin"), 1000);
+    write_file(&tree.join("nested/big.bin"), 40 * 1024 * 1024 + 123);
+    let single = local.path().join("hello world.txt");
+    std::fs::write(&single, "hello").unwrap();
+
+    // Upload a folder (multipart for the big file) and a single file.
+    let id = transfers.upload(session.clone(), scope(&t), bucket.clone(), root.clone(), vec![tree, single]);
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert_eq!(snap.items_done, 3);
+    assert_eq!(snap.bytes_done, snap.bytes_total);
+
+    // The listing shows the folder and the file, rolled up.
+    let page = session.list_page(&bucket, &root, false, None).await.unwrap();
+    let mut names: Vec<(&str, EntryKind)> = page.entries.iter().map(|e| (&*e.name, e.kind)).collect();
+    names.sort();
+    assert_eq!(names, [("hello world.txt", EntryKind::File), ("tree/", EntryKind::Folder)]);
+
+    let info = session.head(&bucket, &format!("{root}tree/nested/big.bin")).await.unwrap();
+    assert_eq!(info.size, 40 * 1024 * 1024 + 123);
+
+    // Create a folder placeholder; it lists as a folder, not a file.
+    session.create_folder(&bucket, &format!("{root}empty/")).await.unwrap();
+    let page = session.list_page(&bucket, &root, false, None).await.unwrap();
+    assert!(page.entries.iter().any(|e| &*e.name == "empty/" && e.is_folder()));
+    let inside = session.list_page(&bucket, &format!("{root}empty/"), false, None).await.unwrap();
+    assert!(inside.entries.is_empty());
+
+    // Rename a file, then a folder.
+    let from = RemoteItem { key: format!("{root}hello world.txt"), size: 5 };
+    let id = transfers.rename(session.clone(), scope(&t), bucket.clone(), from, format!("{root}renamed+ü.txt"));
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+    assert!(session.exists(&bucket, &format!("{root}renamed+ü.txt")).await.unwrap());
+    assert!(!session.exists(&bucket, &format!("{root}hello world.txt")).await.unwrap());
+
+    let from = RemoteItem { key: format!("{root}tree/"), size: 0 };
+    let id = transfers.rename(session.clone(), scope(&t), bucket.clone(), from.clone(), format!("{root}moved/"));
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.exists(&bucket, &format!("{root}tree/")).await.unwrap());
+    let info = session.head(&bucket, &format!("{root}moved/nested/big.bin")).await.unwrap();
+    assert_eq!(info.size, 40 * 1024 * 1024 + 123);
+
+    // Renaming onto an existing name is refused.
+    let id = transfers.rename(
+        session.clone(),
+        scope(&t),
+        bucket.clone(),
+        RemoteItem { key: format!("{root}renamed+ü.txt"), size: 5 },
+        format!("{root}moved/nested/big.bin"),
+    );
+    assert!(matches!(wait(&transfers, id).await.status, JobStatus::Failed(_)));
+
+    // Download the folder and the file; contents match what went up.
+    let dest = tempfile::tempdir().unwrap();
+    let items = vec![
+        RemoteItem { key: format!("{root}moved/"), size: 0 },
+        RemoteItem { key: format!("{root}renamed+ü.txt"), size: 5 },
+    ];
+    let id = transfers.download(session.clone(), scope(&t), bucket.clone(), items, dest.path().into());
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert_eq!(std::fs::read_to_string(dest.path().join("renamed+ü.txt")).unwrap(), "hello");
+    let big = std::fs::read(dest.path().join("moved/nested/big.bin")).unwrap();
+    assert_eq!(big.len(), 40 * 1024 * 1024 + 123);
+    assert_eq!(big[1000], (1000 * 31 % 251) as u8);
+
+    // A cancelled download ends as cancelled and leaves nothing behind, not even partial files.
+    let dest = tempfile::tempdir().unwrap();
+    let items = vec![RemoteItem { key: format!("{root}moved/"), size: 0 }];
+    let id = transfers.download(session.clone(), scope(&t), bucket.clone(), items, dest.path().into());
+    transfers.cancel(id);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Cancelled);
+    let leftovers: Vec<_> = walk(dest.path()).into_iter().filter(|p| p.is_file()).collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+
+    // Presigned links are full URLs.
+    let url = session.presign(&bucket, &format!("{root}renamed+ü.txt"), Duration::from_secs(60)).await.unwrap();
+    assert!(url.starts_with("http"));
+
+    // Recursive listing sees every object.
+    let page = session.list_page(&bucket, &root, true, None).await.unwrap();
+    assert!(page.entries.iter().any(|e| &*e.name == "moved/nested/big.bin"));
+
+    // Edit headers and custom metadata; the contents stay.
+    let note = format!("{root}renamed+ü.txt");
+    let metadata = ObjectMetadata {
+        content_type: Some("text/markdown".into()),
+        cache_control: Some("max-age=60".into()),
+        content_disposition: Some("attachment".into()),
+        content_encoding: None,
+        content_language: Some("pt".into()),
+        custom: vec![("owner".into(), "cyph".into()), ("project".into(), "bucky".into())],
+    };
+    session.set_metadata(&bucket, &note, 5, &metadata).await.unwrap();
+    let info = session.head(&bucket, &note).await.unwrap();
+    assert_eq!(info.metadata, metadata);
+    assert_eq!(info.size, 5);
+
+    // Tags, where the provider has them (Garage doesn't).
+    let tags = vec![("env".to_owned(), "test".to_owned()), ("team".to_owned(), "storage".to_owned())];
+    match session.set_tags(&bucket, &note, &tags).await {
+        Ok(()) => {
+            assert_eq!(session.tags(&bucket, &note).await.unwrap(), tags);
+            session.set_tags(&bucket, &note, &[]).await.unwrap();
+            assert!(session.tags(&bucket, &note).await.unwrap().is_empty());
+        }
+        Err(e) => assert_eq!(e.kind(), ErrorKind::Unsupported, "{e}"),
+    }
+
+    // Move a file and a folder into another folder; the metadata travels with the file.
+    session.create_folder(&bucket, &format!("{root}inbox/")).await.unwrap();
+    let items = vec![RemoteItem { key: note.clone(), size: 5 }, RemoteItem { key: format!("{root}moved/"), size: 0 }];
+    let id = transfers.move_items(session.clone(), scope(&t), bucket.clone(), items, format!("{root}inbox/"));
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.exists(&bucket, &note).await.unwrap());
+    let info = session.head(&bucket, &format!("{root}inbox/renamed+ü.txt")).await.unwrap();
+    assert_eq!(info.metadata, metadata);
+    assert!(session.exists(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap());
+    assert!(!session.exists(&bucket, &format!("{root}moved/")).await.unwrap());
+
+    // Moving a folder into itself fails for that item only.
+    let items = vec![RemoteItem { key: format!("{root}inbox/"), size: 0 }];
+    let id = transfers.move_items(session.clone(), scope(&t), bucket.clone(), items, format!("{root}inbox/moved/"));
+    assert!(matches!(wait(&transfers, id).await.status, JobStatus::Failed(_)));
+    assert!(session.exists(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap());
+
+    // Delete everything under the test prefix.
+    let id =
+        transfers.delete(session.clone(), scope(&t), bucket.clone(), vec![RemoteItem { key: root.clone(), size: 0 }]);
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.exists(&bucket, &root).await.unwrap());
+
+    // Errors are classified: a missing bucket is "not found".
+    let missing = session.list_page("bucky-no-such-bucket-zz", "", false, None).await.unwrap_err();
+    assert_eq!(missing.kind(), bucky_core::error::ErrorKind::NotFound, "{missing}");
+
+    // Create a bucket, fill it, then delete it with everything in it.
+    let scratch = format!("bucky-it-{}", &uuid::Uuid::new_v4().simple().to_string()[..12]);
+    session.create_bucket(&scratch).await.unwrap();
+    assert!(session.list_buckets().await.unwrap().iter().any(|b| b.name == scratch));
+    let taken = session.create_bucket(&scratch).await.unwrap_err();
+    assert_eq!(taken.kind(), ErrorKind::Invalid, "{taken}");
+    assert!(!session.has_objects(&scratch).await.unwrap());
+    session.create_folder(&scratch, "a/").await.unwrap();
+    assert!(session.has_objects(&scratch).await.unwrap());
+    let not_empty = session.delete_bucket(&scratch).await.unwrap_err();
+    assert_eq!(not_empty.kind(), ErrorKind::Invalid, "{not_empty}");
+    let scratch_scope = JobScope { connection_id: "test".into(), bucket: scratch.clone(), prefixes: vec![] };
+    let id = transfers.delete_bucket(session.clone(), scratch_scope, scratch.clone());
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.list_buckets().await.unwrap().iter().any(|b| b.name == scratch));
+}

@@ -40,14 +40,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
 
       - name: Configure Git
         run: |
@@ -59,21 +52,14 @@ jobs:
           BUMP: ${{ inputs.bump }}
           PRERELEASE_TAG: ${{ inputs.prerelease_tag }}
         run: |
-          if [[ "$BUMP" == "prerelease" ]]; then
-            npm version "$BUMP" --preid "$PRERELEASE_TAG" --no-git-tag-version
-          else
-            npm version "$BUMP" --no-git-tag-version
-          fi
-
-          VERSION="$(node -p "require('./package.json').version")"
-          pnpm --silent run release:prepare "$VERSION"
-          pnpm --silent run release:check "$VERSION"
-          pnpm install --lockfile-only
+          VERSION="$(scripts/release-version.sh next "$BUMP" "$PRERELEASE_TAG")"
+          scripts/release-version.sh prepare "$VERSION"
+          scripts/release-version.sh check "$VERSION"
 
       - name: Get new version
         id: release
         run: |
-          VERSION="$(pnpm --silent run release:version)"
+          VERSION="$(scripts/release-version.sh print)"
           TAG="v$VERSION"
           BRANCH="release/$TAG"
           PRERELEASE="false"
@@ -142,7 +128,7 @@ jobs:
           BRANCH="${{ steps.release.outputs.branch }}"
 
           git checkout -B "$BRANCH"
-          git add package.json pnpm-lock.yaml src/shared/constants.ts CHANGELOG.md
+          git add Cargo.toml Cargo.lock CHANGELOG.md
           git commit -m "chore: release $TAG"
           git fetch origin "$BRANCH" || true
           git push --force-with-lease origin "$BRANCH"
@@ -170,7 +156,7 @@ jobs:
           This PR prepares version $VERSION.
 
           ### Changes
-          - Updated version in package.json and the shared app constant to $VERSION
+          - Updated the workspace version in Cargo.toml (and Cargo.lock) to $VERSION
           - Updated CHANGELOG.md with changes since the last release
 
           ### After Merge

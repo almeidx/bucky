@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Bucky
+GenericName=S3 Browser
+Comment=Browse, upload and manage files in S3-compatible object storage
+Exec=/usr/bin/bucky
+Icon=dev.almeidx.bucky
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=S3;bucket;object storage;R2;MinIO;Backblaze;Wasabi;
+StartupWMClass=dev.almeidx.bucky

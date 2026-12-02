@@ -17,29 +17,16 @@
 			"matchUpdateTypes": ["patch", "minor"],
 		},
 		{
-			"enabled": true,
-			"groupName": "Node.js runtime",
-			"groupSlug": "node-js",
-			"matchDatasources": ["docker", "node-version"],
-			"matchPackageNames": [
-				"/(?:^|/)node$/",
-				"!calico/node",
-				"!docker.io/calico/node",
-				"!ghcr.io/devcontainers/features/node",
-				"!kindest/node",
-				"!docker.io/kindest/node",
-			],
-		},
-		{
-			"enabled": false,
-			"matchDepTypes": ["engines"],
+			// GPUI and GPUI Kit move together and pin each other exactly; update them as one.
+			"groupName": "GPUI Kit",
+			"groupSlug": "gpui-kit",
+			"matchPackageNames": ["gpui-kit", "gpui-pre*", "gpui-component", "gpui-base"],
 		},
 		{
 			"matchUpdateTypes": ["lockFileMaintenance"],
 			"minimumReleaseAge": null,
 		},
 	],
-	"postUpdateOptions": ["pnpmDedupe"],
 	"prHourlyLimit": 0,
 	"rangeStrategy": "bump",
 	"schedule": ["* 0-8 * * 5"],
