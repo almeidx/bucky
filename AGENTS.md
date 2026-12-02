@@ -27,9 +27,10 @@ Two crates, built with stable Rust (edition 2024):
   (`error.rs`), and text formatting (`format.rs`). It owns a small Tokio runtime;
   `bucky_core::spawn` runs I/O there and returns a handle any executor can await.
 - **`crates/bucky`** — the GPUI application on GPUI Kit: `workspace.rs` (window, tabs, status
-  bar), `sidebar.rs`, `browser.rs` (one tab: listing, selection, commands), `connection_dialog.rs`,
-  `dialogs.rs`, `transfers_ui.rs`, `app_state.rs` (connections, sessions, keyring),
-  `actions.rs` (every command and its key binding).
+  bar), `sidebar.rs` (connections, buckets, bucket create/delete), `browser.rs` (one tab:
+  listing, selection, commands, drag-to-move), `properties.rs` (object info and metadata/tag
+  editing), `connection_dialog.rs`, `dialogs.rs`, `transfers_ui.rs`, `app_state.rs` (connections,
+  sessions), `keyring.rs` (system keyring entries), `actions.rs` (every command and its key binding).
 
 ## Verification
 
@@ -57,6 +58,9 @@ and `cargo test --workspace`. Know what it does **not** cover:
   dispatch the same action. File-list keys are bound in the `FileList` key context.
 - Inside a listener (`cx.listener`) for an entity, do not `update` that same entity again
   through a weak handle: GPUI panics on re-entrant updates. Call the method on `self` instead.
+- Dialogs with inputs: Enter reaches them twice (the input's `PressEnter` and the dialog's
+  `Confirm`, which closes the dialog unless `on_ok` returns `false`). Give every such dialog an
+  `on_ok` that submits and returns `false`, and make the submit idempotent.
 - Errors shown to users come from `bucky_core::error::Error`, which classifies SDK failures
   (credentials, access, network, region). Do not show raw SDK error strings.
 

@@ -13,7 +13,10 @@ across as many storage accounts as you like. Currently in alpha, available for L
 - **Upload** by dragging files and folders from your file manager onto the window, or with
   **Upload**. Large files are sent in parts, several at a time.
 - **Download** objects and whole folders, or open a file straight in its usual application.
-- **Organize**: create folders, rename or move objects and folders, delete them.
+- **Organize**: create folders, rename objects and folders, drag them onto another folder (or a
+  folder in the path bar) to move them, and delete them. Create and delete buckets.
+- **Edit properties**: change an object's content type and other headers, its custom metadata,
+  and its tags, where the provider supports them.
 - **Check sizes**: see each object's size, and the total size and object count of any folder.
 - **Share** objects with expiring links, or copy their `s3://` addresses.
 - **Follow transfers** in one panel, with progress, speed, cancel and per-file errors.
@@ -54,7 +57,7 @@ offers to keep them in a file only you can read. See [Local data and credentials
 | F2, Delete                 | Rename, delete               |
 | Ctrl+S, Ctrl+Shift+S       | Download, download to…       |
 | Ctrl+U, Ctrl+Shift+N       | Upload files, new folder     |
-| Alt+Enter                  | Properties                   |
+| Alt+Enter                  | Properties (view and edit)   |
 | Ctrl+T, Ctrl+W, Ctrl+Tab   | New, close, next tab         |
 | Alt+Left, Alt+Right, F5    | Back, forward, refresh       |
 | Ctrl+Shift+T, Ctrl+B       | Transfers, sidebar           |

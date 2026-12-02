@@ -15,7 +15,6 @@ use bucky_core::transfers::{JobScope, RemoteItem};
 use futures::channel::mpsc;
 use futures::{SinkExt, StreamExt};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu};
@@ -27,13 +26,49 @@ use gpui_kit::{
     App, AppContext, ClickEvent, ClipboardItem, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
     InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, PathPromptOptions, Render,
     ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, Subscription, Task, UniformListScrollHandle,
-    Window, div, uniform_list,
+    WeakEntity, Window, div, uniform_list,
 };
 
 use crate::actions::*;
 use crate::app_state::AppState;
-use crate::dialogs;
 use crate::transfers_ui::TransfersModel;
+use crate::{dialogs, properties};
+
+/// Rows being dragged to another folder: the row the drag started on, and
+/// through it the selection, resolved when they are dropped.
+pub struct DraggedRows {
+    tab: WeakEntity<BrowserTab>,
+    entry: u32,
+}
+
+/// What follows the pointer while rows are dragged.
+struct DragPreview {
+    label: SharedString,
+    folder: bool,
+}
+
+impl Render for DragPreview {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        h_flex()
+            .px_2()
+            .py_1()
+            .gap_1p5()
+            .rounded(theme.radius)
+            .bg(theme.popover)
+            .border_1()
+            .border_color(theme.border)
+            .shadow_md()
+            .text_sm()
+            .text_color(theme.popover_foreground)
+            .child(
+                Icon::new(if self.folder { IconName::Folder } else { IconName::File })
+                    .small()
+                    .text_color(theme.muted_foreground),
+            )
+            .child(self.label.clone())
+    }
+}
 
 /// Rows moved by Page Up / Page Down.
 const PAGE_ROWS: isize = 20;
@@ -465,6 +500,68 @@ impl BrowserTab {
         self.selected_entries().into_iter().map(|e| RemoteItem { key: e.key(base), size: e.size }).collect()
     }
 
+    /// What a drag starting on `entry` carries: the selection when the row is
+    /// part of it, else just that row.
+    fn dragged_items(&self, entry: u32) -> Vec<RemoteItem> {
+        if self.selection.contains(entry) {
+            return self.selected_items();
+        }
+        self.listing()
+            .entries
+            .get(entry as usize)
+            .map(|e| vec![RemoteItem { key: e.key(self.base_prefix()), size: e.size }])
+            .unwrap_or_default()
+    }
+
+    fn drag_label(&self, entry: u32) -> (SharedString, bool) {
+        let items = self.dragged_items(entry);
+        match items.as_slice() {
+            [one] => (listing::key_name(&one.key).trim_end_matches('/').to_owned().into(), one.is_folder()),
+            many => (format!("{} items", format::count(many.len() as u64)).into(), false),
+        }
+    }
+
+    /// Move dragged rows into the folder `dest` (`""` for the bucket's top level).
+    fn drop_rows(&mut self, rows: &DraggedRows, dest: String, window: &mut Window, cx: &mut Context<Self>) {
+        // A drag can start under an open dialog, whose rows still take the press.
+        if rows.tab.entity_id() != cx.entity_id() || window.has_active_dialog(cx) {
+            return;
+        }
+        // Leave out what is already there, and folders dropped on themselves or inside themselves.
+        let items: Vec<RemoteItem> = self
+            .dragged_items(rows.entry)
+            .into_iter()
+            .filter(|item| listing::parent_prefix(&item.key) != dest)
+            .filter(|item| !(item.is_folder() && dest.starts_with(&item.key)))
+            .collect();
+        if items.is_empty() {
+            return;
+        }
+        let mut scope = self.scope(Some(dest.clone()));
+        for item in &items {
+            let parent = listing::parent_prefix(&item.key).to_owned();
+            if !scope.prefixes.contains(&parent) {
+                scope.prefixes.push(parent);
+            }
+        }
+        self.selection.clear();
+        cx.notify();
+        let session = self.session(cx);
+        let bucket = self.location.bucket.clone();
+        cx.spawn_in(window, async move |_, cx| {
+            let result = session.await;
+            cx.update(|window, cx| match result {
+                Ok(session) => {
+                    TransfersModel::global(cx)
+                        .update(cx, |m, cx| m.start(|t| t.move_items(session, scope, bucket, items, dest), cx));
+                }
+                Err(error) => dialogs::notify_error(window, cx, &error),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn click_row(&mut self, entry: u32, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         // The list itself clears the selection on clicks that reach it.
         cx.stop_propagation();
@@ -725,7 +822,7 @@ impl BrowserTab {
                 initial: String::new(),
                 select_stem: false,
                 confirm: "Create".into(),
-                allow_slash: true,
+                rules: dialogs::NameRules::Path,
                 taken: existing,
             },
             move |name, window, cx| {
@@ -782,7 +879,7 @@ impl BrowserTab {
                 initial: entry.base_name().to_owned(),
                 select_stem: !is_folder,
                 confirm: "Rename".into(),
-                allow_slash: true,
+                rules: dialogs::NameRules::Path,
                 taken,
             },
             move |name, window, cx| {
@@ -855,7 +952,11 @@ impl BrowserTab {
         let key = entry.key(self.base_prefix());
         let entry = (*entry).clone();
         let session = self.session(cx);
-        dialogs::show_properties(self.location.clone(), key, entry, session, window, cx);
+        let this = cx.entity().downgrade();
+        let on_saved = move |cx: &mut App| {
+            let _ = this.update(cx, |this, cx| this.reload(cx));
+        };
+        properties::show(self.location.clone(), key, entry, session, on_saved, window, cx);
     }
 
     fn calculate_size(&mut self, _: &CalculateSize, window: &mut Window, cx: &mut Context<Self>) {
@@ -1011,33 +1112,56 @@ impl BrowserTab {
     // ----- Rendering -------------------------------------------------------------------------
 
     fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
+        let theme = cx.theme().clone();
         let (files, folders) = self.selection_counts();
         let has_selection = files + folders > 0;
         let single = files + folders == 1;
         let single_file = files == 1 && folders == 0;
         let focus = self.focus.clone();
 
-        let mut crumbs = Breadcrumb::new().child({
-            let this = cx.entity().downgrade();
-            BreadcrumbItem::new(self.location.bucket.clone()).on_click(move |_, window, cx| {
-                let _ = this.update(cx, |this, cx| {
-                    let mut location = this.location.clone();
-                    location.prefix.clear();
-                    this.navigate(location, window, cx);
-                });
-            })
-        });
-        for (label, prefix) in listing::breadcrumbs(&self.location.prefix) {
-            let this = cx.entity().downgrade();
-            let prefix = prefix.to_owned();
-            crumbs = crumbs.child(BreadcrumbItem::new(label.to_owned()).on_click(move |_, window, cx| {
-                let _ = this.update(cx, |this, cx| {
-                    let mut location = this.location.clone();
-                    location.prefix = prefix.clone();
-                    this.navigate(location, window, cx);
-                });
-            }));
+        // The bucket, then each folder down to this one. Each crumb takes
+        // dropped rows, which move there.
+        let mut path: Vec<(String, String)> = vec![(self.location.bucket.clone(), String::new())];
+        path.extend(
+            listing::breadcrumbs(&self.location.prefix)
+                .into_iter()
+                .map(|(label, prefix)| (label.to_owned(), prefix.to_owned())),
+        );
+        let last = path.len() - 1;
+        let drop_bg = theme.drop_target;
+        let mut crumbs = h_flex().gap_0p5().text_sm().min_w_0();
+        for (ix, (label, prefix)) in path.into_iter().enumerate() {
+            let is_last = ix == last;
+            let drop_prefix = prefix.clone();
+            if ix > 0 {
+                crumbs = crumbs.child(
+                    Icon::new(IconName::ChevronRight).size_3p5().flex_shrink_0().text_color(theme.muted_foreground),
+                );
+            }
+            crumbs = crumbs.child(
+                div()
+                    .id(("crumb", ix))
+                    .px_1()
+                    .rounded(theme.radius)
+                    .truncate()
+                    .when(ix == 0 && !is_last, |this| this.flex_shrink_0())
+                    .text_color(if is_last { theme.foreground } else { theme.muted_foreground })
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(theme.foreground))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let mut location = this.location.clone();
+                        location.prefix = prefix.clone();
+                        this.navigate(location, window, cx);
+                    }))
+                    .when(!is_last || self.search.is_some(), |this| {
+                        this.drag_over::<DraggedRows>(move |s, _, _, _| s.bg(drop_bg)).on_drop(cx.listener(
+                            move |this, rows: &DraggedRows, window, cx| {
+                                this.drop_rows(rows, drop_prefix.clone(), window, cx)
+                            },
+                        ))
+                    }),
+            );
         }
 
         let nav = h_flex()
@@ -1250,6 +1374,9 @@ impl BrowserTab {
         let in_search = self.search.is_some();
         let focus = self.focus.clone();
         let list_focused = self.focus.is_focused(window);
+        let tab = cx.entity().downgrade();
+        let base = self.base_prefix().to_owned();
+        let base = base.as_str();
         let listing = self.listing();
         range
             .filter_map(|pos| listing.view.get(pos).map(|&ix| (pos, ix)))
@@ -1290,6 +1417,8 @@ impl BrowserTab {
                 };
                 let bg = if selected { Some(theme.list_active_border.opacity(0.2)) } else { None };
                 let focus = focus.clone();
+                let folder_key = entry.is_folder().then(|| entry.key(base));
+                let drop_bg = theme.drop_target;
                 h_flex()
                     .id(("row", ix as u64))
                     .w_full()
@@ -1307,6 +1436,16 @@ impl BrowserTab {
                     .on_click(
                         cx.listener(move |this, event: &ClickEvent, window, cx| this.click_row(ix, event, window, cx)),
                     )
+                    .on_drag(DraggedRows { tab: tab.clone(), entry: ix }, |rows, _, _, cx| {
+                        let (label, folder) =
+                            rows.tab.upgrade().map(|t| t.read(cx).drag_label(rows.entry)).unwrap_or_default();
+                        cx.new(|_| DragPreview { label, folder })
+                    })
+                    .when_some(folder_key, |row, dest| {
+                        row.drag_over::<DraggedRows>(move |s, _, _, _| s.bg(drop_bg)).on_drop(cx.listener(
+                            move |this, rows: &DraggedRows, window, cx| this.drop_rows(rows, dest.clone(), window, cx),
+                        ))
+                    })
                     .child(
                         h_flex()
                             .flex_1()

@@ -346,6 +346,47 @@ impl AppState {
         }
     }
 
+    /// Run `op` with the connection's session on the I/O runtime.
+    pub fn with_session<T: Send + 'static, Fut>(
+        &mut self,
+        connection_id: &str,
+        op: impl FnOnce(Arc<Session>) -> Fut + Send + 'static,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<T, Error>>
+    where
+        Fut: Future<Output = Result<T, Error>> + Send + 'static,
+    {
+        let session = self.session(connection_id, cx);
+        cx.background_spawn(async move {
+            let session = session.await?;
+            bucky_core::spawn(op(session)).await.unwrap_or_else(|e| Err(Error::new(ErrorKind::Service, e.to_string())))
+        })
+    }
+
+    /// Create a bucket, then list the connection's buckets again.
+    pub fn create_bucket(
+        &mut self,
+        connection_id: &str,
+        name: String,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), Error>> {
+        let created =
+            self.with_session(connection_id, move |session| async move { session.create_bucket(&name).await }, cx);
+        let id = connection_id.to_owned();
+        cx.spawn(async move |this, cx| {
+            created.await?;
+            this.update(cx, |this, cx| this.load_buckets(&id, cx)).map_err(|_| Error::cancelled())
+        })
+    }
+
+    /// Forget a deleted bucket: drop it from the added-by-name list and list again.
+    pub fn bucket_deleted(&mut self, connection_id: &str, bucket: &str, cx: &mut Context<Self>) {
+        if self.config.connection(connection_id).is_some_and(|c| c.pinned_buckets.iter().any(|b| b == bucket)) {
+            self.unpin_bucket(connection_id, bucket, cx);
+        }
+        self.load_buckets(connection_id, cx);
+    }
+
     /// The keys a connection uses now, for the edit form.
     pub fn saved_keys(&self, connection_id: &str) -> Option<Credentials> {
         self.runtimes.get(connection_id)?.session.as_ref().map(|s| s.credentials().clone())

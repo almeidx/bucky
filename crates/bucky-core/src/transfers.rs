@@ -47,6 +47,10 @@ pub enum JobKind {
     Download,
     Delete,
     Rename,
+    /// Move objects and folders into another folder of the same bucket.
+    Move,
+    /// Empty a bucket, then delete it.
+    DeleteBucket,
     /// Download to a private cache, then hand the file to another application.
     Open,
 }
@@ -411,82 +415,150 @@ impl Transfers {
     ) -> JobId {
         let title = format!("Rename {} to {}", key_label(&from.key), key_label(&to_key));
         self.start(JobKind::Rename, title, scope, move |job, _slots| async move {
-            if from.is_folder() != to_key.ends_with('/') || (from.is_folder() && to_key.starts_with(&from.key)) {
-                return Err(Error::invalid("A folder can't be moved into itself"));
-            }
-            if session.exists(&bucket, &to_key).await? {
-                return Err(Error::invalid(format!("“{}” already exists", key_label(&to_key))));
-            }
-            if !from.is_folder() {
-                job.items_total.store(1, Relaxed);
-                job.bytes_total.store(from.size, Relaxed);
-                session.copy(&bucket, &from.key, &to_key, from.size).await?;
-                job.bytes_done.store(from.size, Relaxed);
+            move_one(&session, &job, &bucket, &from, &to_key).await
+        })
+    }
+
+    /// Move objects and folders into the folder `dest` (`""` for the bucket's
+    /// top level), keeping their names. Items already there are skipped.
+    pub fn move_items(
+        self: &Arc<Self>,
+        session: Arc<Session>,
+        scope: JobScope,
+        bucket: String,
+        items: Vec<RemoteItem>,
+        dest: String,
+    ) -> JobId {
+        let into = if dest.is_empty() { bucket.clone() } else { key_label(&dest).to_owned() };
+        let title = match items.as_slice() {
+            [one] => format!("Move {} to {into}", key_label(&one.key)),
+            many => format!("Move {} items to {into}", many.len()),
+        };
+        self.start(JobKind::Move, title, scope, move |job, _slots| async move {
+            for from in &items {
                 job.check_cancelled()?;
-                let failures = session.delete_batch(&bucket, std::slice::from_ref(&from.key)).await?;
-                if let Some(failure) = failures.first() {
-                    return Err(Error::new(
-                        ErrorKind::Service,
-                        format!("Copied, but the original could not be deleted: {}", failure.message),
-                    ));
+                if crate::listing::parent_prefix(&from.key) == dest {
+                    continue;
                 }
-                job.items_done.store(1, Relaxed);
-                return Ok(());
-            }
-
-            let mut keys: Vec<(String, u64)> = Vec::new();
-            session
-                .list_keys(&bucket, &from.key, |page| {
-                    job.check_cancelled()?;
-                    keys.extend(page);
-                    Ok(())
-                })
-                .await?;
-            job.items_total.store(keys.len() as u64, Relaxed);
-            job.bytes_total.store(keys.iter().map(|(_, s)| s).sum(), Relaxed);
-
-            let gate = Arc::new(Semaphore::new(COPY_CONCURRENCY));
-            let mut tasks = JoinSet::new();
-            for (key, size) in &keys {
-                job.check_cancelled()?;
-                let permit = gate.clone().acquire_owned().await.expect("semaphore is never closed");
-                let target = format!("{to_key}{}", &key[from.key.len()..]);
-                let (session, job, bucket, key, size) =
-                    (session.clone(), job.clone(), bucket.clone(), key.clone(), *size);
-                tasks.spawn(async move {
-                    let result = session.copy(&bucket, &key, &target, size).await;
-                    drop(permit);
-                    match result {
-                        Ok(()) => {
-                            job.items_done.fetch_add(1, Relaxed);
-                            job.bytes_done.fetch_add(size, Relaxed);
-                        }
-                        Err(e) => job.fail_item(&key, &e),
-                    }
-                });
-                while tasks.try_join_next().is_some() {}
-            }
-            while tasks.join_next().await.is_some() {}
-            job.check_cancelled()?;
-            if job.items_failed.load(Relaxed) > 0 {
-                return Err(Error::new(
-                    ErrorKind::Service,
-                    "Some objects could not be copied; the originals were kept",
-                ));
-            }
-            let originals: Vec<String> = keys.into_iter().map(|(k, _)| k).collect();
-            for batch in originals.chunks(DELETE_BATCH) {
-                let failures = session.delete_batch(&bucket, batch).await?;
-                if let Some(failure) = failures.first() {
-                    return Err(Error::new(
-                        ErrorKind::Service,
-                        format!("Copied, but some originals could not be deleted: {}", failure.message),
-                    ));
+                let suffix = if from.is_folder() { "/" } else { "" };
+                let to_key = format!("{dest}{}{suffix}", key_label(&from.key));
+                let failed_before = job.items_failed.load(Relaxed);
+                match move_one(&session, &job, &bucket, from, &to_key).await {
+                    Ok(()) => {}
+                    Err(e) if e.is_cancelled() => return Err(e),
+                    // A folder whose objects failed already counted them.
+                    Err(_) if job.items_failed.load(Relaxed) > failed_before => {}
+                    Err(e) => job.fail_item(key_label(&from.key), &e),
                 }
             }
             Ok(())
         })
     }
+
+    /// Delete everything in a bucket, then the bucket. When any object can't
+    /// be deleted, the bucket is kept.
+    pub fn delete_bucket(self: &Arc<Self>, session: Arc<Session>, scope: JobScope, bucket: String) -> JobId {
+        let title = format!("Delete bucket {bucket}");
+        self.start(JobKind::DeleteBucket, title, scope, move |job, _slots| async move {
+            let mut keys = Vec::new();
+            session
+                .list_keys(&bucket, "", |page| {
+                    job.check_cancelled()?;
+                    keys.extend(page.into_iter().map(|(key, _)| key));
+                    Ok(())
+                })
+                .await?;
+            job.items_total.store(keys.len() as u64 + 1, Relaxed);
+            for batch in keys.chunks(DELETE_BATCH) {
+                job.check_cancelled()?;
+                delete_keys(&session, &job, &bucket, batch).await?;
+            }
+            if job.items_failed.load(Relaxed) > 0 {
+                return Err(Error::new(ErrorKind::Service, "Some objects could not be deleted; the bucket was kept"));
+            }
+            job.check_cancelled()?;
+            session.delete_bucket(&bucket).await?;
+            job.items_done.fetch_add(1, Relaxed);
+            Ok(())
+        })
+    }
+}
+
+/// Copy `from` to `to_key`, then delete the original; for a folder, every
+/// object below it, deleting the originals only once all copies succeeded.
+/// Adds to the job's counters.
+async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &RemoteItem, to_key: &str) -> Result<()> {
+    if from.is_folder() != to_key.ends_with('/') || (from.is_folder() && to_key.starts_with(&from.key)) {
+        return Err(Error::invalid("A folder can't be moved into itself"));
+    }
+    if session.exists(bucket, to_key).await? {
+        return Err(Error::invalid(format!("“{}” already exists", key_label(to_key))));
+    }
+    if !from.is_folder() {
+        job.items_total.fetch_add(1, Relaxed);
+        job.bytes_total.fetch_add(from.size, Relaxed);
+        session.copy(bucket, &from.key, to_key, from.size).await?;
+        job.bytes_done.fetch_add(from.size, Relaxed);
+        job.check_cancelled()?;
+        let failures = session.delete_batch(bucket, std::slice::from_ref(&from.key)).await?;
+        if let Some(failure) = failures.first() {
+            return Err(Error::new(
+                ErrorKind::Service,
+                format!("Copied, but the original could not be deleted: {}", failure.message),
+            ));
+        }
+        job.items_done.fetch_add(1, Relaxed);
+        return Ok(());
+    }
+
+    let mut keys: Vec<(String, u64)> = Vec::new();
+    session
+        .list_keys(bucket, &from.key, |page| {
+            job.check_cancelled()?;
+            keys.extend(page);
+            Ok(())
+        })
+        .await?;
+    job.items_total.fetch_add(keys.len() as u64, Relaxed);
+    job.bytes_total.fetch_add(keys.iter().map(|(_, s)| s).sum(), Relaxed);
+
+    let failed_before = job.items_failed.load(Relaxed);
+    let gate = Arc::new(Semaphore::new(COPY_CONCURRENCY));
+    let mut tasks = JoinSet::new();
+    for (key, size) in &keys {
+        job.check_cancelled()?;
+        let permit = gate.clone().acquire_owned().await.expect("semaphore is never closed");
+        let target = format!("{to_key}{}", &key[from.key.len()..]);
+        let (session, job, bucket, key, size) = (session.clone(), job.clone(), bucket.to_owned(), key.clone(), *size);
+        tasks.spawn(async move {
+            let result = session.copy(&bucket, &key, &target, size).await;
+            drop(permit);
+            match result {
+                Ok(()) => {
+                    job.items_done.fetch_add(1, Relaxed);
+                    job.bytes_done.fetch_add(size, Relaxed);
+                }
+                Err(e) => job.fail_item(&key, &e),
+            }
+        });
+        while tasks.try_join_next().is_some() {}
+    }
+    while tasks.join_next().await.is_some() {}
+    job.check_cancelled()?;
+    if job.items_failed.load(Relaxed) > failed_before {
+        return Err(Error::new(ErrorKind::Service, "Some objects could not be copied; the originals were kept"));
+    }
+    let originals: Vec<String> = keys.into_iter().map(|(k, _)| k).collect();
+    for batch in originals.chunks(DELETE_BATCH) {
+        let failures = session.delete_batch(bucket, batch).await?;
+        if let Some(failure) = failures.first() {
+            return Err(Error::new(
+                ErrorKind::Service,
+                format!("Copied, but some originals could not be deleted: {}", failure.message),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn snapshot(job: &Job) -> JobSnapshot {

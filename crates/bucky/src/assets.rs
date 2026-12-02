@@ -38,6 +38,7 @@ icon_assets!(
         FileText,
         Folder,
         FolderDown,
+        FolderInput,
         FolderOpen,
         FolderPlus,
         FolderSearch,

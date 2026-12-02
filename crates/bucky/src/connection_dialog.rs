@@ -177,6 +177,13 @@ impl ConnectionForm {
         Ok((connection, keys))
     }
 
+    /// Enter in any field: the same as Save, unless a check or save is running.
+    fn submit_from_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !matches!(self.phase, Phase::Checking | Phase::Saving) {
+            self.submit(false, window, cx);
+        }
+    }
+
     fn submit(&mut self, skip_check: bool, window: &mut Window, cx: &mut Context<Self>) {
         let (connection, keys) = match self.collect(cx) {
             Ok(collected) => collected,
@@ -402,5 +409,16 @@ impl Render for ConnectionForm {
 pub fn open(connection: Option<Connection>, window: &mut Window, cx: &mut App) {
     let title = if connection.is_some() { "Edit connection" } else { "Add a connection" };
     let form = cx.new(|cx| ConnectionForm::new(connection, window, cx));
-    window.open_dialog(cx, move |dialog, _, _| dialog.title(title).w(px(560.)).child(form.clone()));
+    window.open_dialog(cx, move |dialog, _, _| {
+        let enter_form = form.clone();
+        dialog
+            .title(title)
+            .w(px(560.))
+            // Enter saves like the button does; the form closes itself once saved.
+            .on_ok(move |_, window, cx| {
+                enter_form.update(cx, |form, cx| form.submit_from_enter(window, cx));
+                false
+            })
+            .child(form.clone())
+    });
 }

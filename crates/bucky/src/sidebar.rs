@@ -11,11 +11,14 @@ use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_fl
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, Div, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div, px,
 };
+
+use bucky_core::transfers::JobScope;
 
 use crate::app_state::{AppState, Loadable};
 use crate::browser::Location;
+use crate::transfers_ui::TransfersModel;
 use crate::workspace::Workspace;
 use crate::{connection_dialog, dialogs};
 
@@ -47,7 +50,8 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> impl IntoEl
                 .on_click(move |_, _, cx| select_connection(&entity, &id, cx))
                 .context_menu({
                     let connection = connection.clone();
-                    move |menu, _, _| connection_menu(menu, &connection)
+                    let workspace = cx.entity().downgrade();
+                    move |menu, _, _| connection_menu(menu, &connection, &workspace)
                 }),
         );
     }
@@ -63,6 +67,8 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> impl IntoEl
     let panel = current.map(|connection| {
         let state = ConnectionState::read(connection, cx);
         let connection_for_menu = connection.clone();
+        let menu_workspace = cx.entity().downgrade();
+        let (new_id, new_workspace) = (connection.id.clone(), cx.entity().downgrade());
         v_flex()
             .child(
                 h_flex()
@@ -83,11 +89,14 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> impl IntoEl
                             ),
                     )
                     .child(
-                        Button::new("connection-menu")
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Ellipsis)
-                            .dropdown_menu(move |menu, _, _| connection_menu(menu, &connection_for_menu)),
+                        Button::new("new-bucket").ghost().xsmall().icon(IconName::Plus).tooltip("New bucket").on_click(
+                            move |_, window, cx| prompt_new_bucket(new_id.clone(), new_workspace.clone(), window, cx),
+                        ),
+                    )
+                    .child(
+                        Button::new("connection-menu").ghost().xsmall().icon(IconName::Ellipsis).dropdown_menu(
+                            move |menu, _, _| connection_menu(menu, &connection_for_menu, &menu_workspace),
+                        ),
                     ),
             )
             .children(bucket_rows(connection, &state, active.as_ref(), cx))
@@ -218,9 +227,10 @@ fn problem_dot(color: Hsla) -> Div {
     div().size_2().flex_shrink_0().rounded_full().bg(color)
 }
 
-fn connection_menu(menu: PopupMenu, connection: &Connection) -> PopupMenu {
+fn connection_menu(menu: PopupMenu, connection: &Connection, workspace: &WeakEntity<Workspace>) -> PopupMenu {
     let (edit, remove) = (connection.clone(), connection.clone());
-    let (refresh_id, pin_id) = (connection.id.clone(), connection.id.clone());
+    let (refresh_id, pin_id, new_id) = (connection.id.clone(), connection.id.clone(), connection.id.clone());
+    let workspace = workspace.clone();
     menu.item(
         PopupMenuItem::new("Edit…")
             .on_click(move |_, window, cx| connection_dialog::open(Some(edit.clone()), window, cx)),
@@ -231,6 +241,10 @@ fn connection_menu(menu: PopupMenu, connection: &Connection) -> PopupMenu {
             app.load_buckets(&refresh_id, cx);
         });
     }))
+    .item(
+        PopupMenuItem::new("New bucket…")
+            .on_click(move |_, window, cx| prompt_new_bucket(new_id.clone(), workspace.clone(), window, cx)),
+    )
     .item(
         PopupMenuItem::new("Add bucket by name…")
             .on_click(move |_, window, cx| prompt_bucket(pin_id.clone(), window, cx)),
@@ -320,15 +334,21 @@ fn bucket_rows(
                     .into_any_element(),
             );
         }
-        Loadable::Ready(_) if state.buckets.is_empty() => rows.push(
-            div()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child("No buckets yet.")
-                .into_any_element(),
-        ),
+        Loadable::Ready(_) if state.buckets.is_empty() => {
+            let (new_id, workspace) = (id.clone(), cx.entity().downgrade());
+            rows.push(
+                v_flex()
+                    .px_2()
+                    .py_1()
+                    .gap_1()
+                    .items_start()
+                    .child(div().text_xs().text_color(theme.muted_foreground).child("No buckets yet."))
+                    .child(Button::new("first-bucket").xsmall().label("New bucket…").on_click(move |_, window, cx| {
+                        prompt_new_bucket(new_id.clone(), workspace.clone(), window, cx)
+                    }))
+                    .into_any_element(),
+            )
+        }
         _ => {}
     }
     for bucket in &state.buckets {
@@ -364,6 +384,7 @@ fn bucket_rows(
                 .context_menu(move |menu, _, _| {
                     let (workspace, location) = (menu_workspace.clone(), menu_location.clone());
                     let (unpin_id, unpin_bucket) = (unpin_id.clone(), unpin_bucket.clone());
+                    let (delete_id, delete_bucket) = (unpin_id.clone(), unpin_bucket.clone());
                     menu.item(PopupMenuItem::new("Open in new tab").on_click(move |_, window, cx| {
                         let _ = workspace.update(cx, |w, cx| w.open_location(location.clone(), true, window, cx));
                     }))
@@ -372,6 +393,12 @@ fn bucket_rows(
                             AppState::global(cx).update(cx, |app, cx| app.unpin_bucket(&unpin_id, &unpin_bucket, cx));
                         }))
                     })
+                    .separator()
+                    .item(PopupMenuItem::new("Delete bucket…").danger().on_click(
+                        move |_, window, cx| {
+                            confirm_delete_bucket(delete_id.clone(), delete_bucket.clone(), window, cx)
+                        },
+                    ))
                 })
                 .into_any_element(),
         );
@@ -408,6 +435,93 @@ fn footer(cx: &mut Context<Workspace>) -> impl IntoElement {
     )
 }
 
+fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, window: &mut Window, cx: &mut App) {
+    let taken = {
+        let app = AppState::global(cx).read(cx);
+        app.config.connection(&connection_id).map(|c| app.bucket_names(c).into_iter().collect()).unwrap_or_default()
+    };
+    dialogs::prompt_name(
+        dialogs::NamePrompt {
+            title: "New bucket".into(),
+            label: "Bucket name".into(),
+            initial: String::new(),
+            select_stem: false,
+            confirm: "Create".into(),
+            rules: dialogs::NameRules::Bucket,
+            taken,
+        },
+        move |name, window, cx| {
+            let created =
+                AppState::global(cx).update(cx, |app, cx| app.create_bucket(&connection_id, name.clone(), cx));
+            let (id, workspace) = (connection_id.clone(), workspace.clone());
+            window
+                .spawn(cx, async move |cx| {
+                    let result = created.await;
+                    cx.update(|window, cx| match result {
+                        Ok(()) => {
+                            let location = Location::root(id, name);
+                            let _ = workspace.update(cx, |w, cx| w.open_location(location, false, window, cx));
+                        }
+                        Err(error) => dialogs::notify_error(window, cx, &error),
+                    })
+                    .ok();
+                })
+                .detach();
+        },
+        window,
+        cx,
+    );
+}
+
+/// Ask before deleting a bucket; one with objects in it asks for its name.
+fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Window, cx: &mut App) {
+    let check = {
+        let bucket = bucket.clone();
+        AppState::global(cx).update(cx, |app, cx| {
+            app.with_session(&connection_id, move |session| async move { session.has_objects(&bucket).await }, cx)
+        })
+    };
+    window
+        .spawn(cx, async move |cx| {
+            let has_objects = check.await;
+            cx.update(|window, cx| {
+                let start = {
+                    let (id, bucket) = (connection_id.clone(), bucket.clone());
+                    move |_: &mut Window, cx: &mut App| start_bucket_delete(id.clone(), bucket.clone(), cx)
+                };
+                match has_objects {
+                    Ok(false) => dialogs::confirm_delete_empty_bucket(bucket.clone(), start, window, cx),
+                    Ok(true) => dialogs::confirm_typed(
+                        format!("Delete “{bucket}” and everything in it?"),
+                        "Every object in the bucket is deleted, then the bucket. This can't be undone. \
+                         Type the bucket's name to confirm."
+                            .into(),
+                        bucket.clone(),
+                        "Delete bucket".into(),
+                        start,
+                        window,
+                        cx,
+                    ),
+                    Err(error) => dialogs::notify_error(window, cx, &error),
+                }
+            })
+            .ok();
+        })
+        .detach();
+}
+
+fn start_bucket_delete(connection_id: String, bucket: String, cx: &mut App) {
+    let session = AppState::global(cx).update(cx, |app, cx| app.session(&connection_id, cx));
+    cx.spawn(async move |cx| {
+        let Ok(session) = session.await else { return };
+        let scope = JobScope { connection_id, bucket: bucket.clone(), prefixes: Vec::new() };
+        cx.update(|cx| {
+            TransfersModel::global(cx).update(cx, |m, cx| m.start(|t| t.delete_bucket(session, scope, bucket), cx));
+        });
+    })
+    .detach();
+}
+
 fn prompt_bucket(connection_id: String, window: &mut Window, cx: &mut App) {
     dialogs::prompt_name(
         dialogs::NamePrompt {
@@ -416,7 +530,7 @@ fn prompt_bucket(connection_id: String, window: &mut Window, cx: &mut App) {
             initial: String::new(),
             select_stem: false,
             confirm: "Add".into(),
-            allow_slash: false,
+            rules: dialogs::NameRules::Bucket,
             taken: Default::default(),
         },
         move |name, _, cx| {

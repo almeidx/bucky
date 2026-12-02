@@ -236,17 +236,16 @@ impl Workspace {
                     }
                 }
             }
-            AppEvent::ConnectionRemoved(id) => {
-                let mut ix = 0;
-                while ix < self.tabs.len() {
-                    if self.tabs[ix].read(cx).location().connection_id == *id {
-                        self.tabs.remove(ix);
-                    } else {
-                        ix += 1;
-                    }
-                }
-                self.activate(self.active, window, cx);
-            }
+            AppEvent::ConnectionRemoved(id) => self.close_tabs_where(window, cx, |l| l.connection_id == *id),
+        }
+    }
+
+    fn close_tabs_where(&mut self, window: &mut Window, cx: &mut Context<Self>, gone: impl Fn(&Location) -> bool) {
+        let before = self.tabs.len();
+        self.tabs.retain(|tab| !gone(tab.read(cx).location()));
+        if self.tabs.len() != before {
+            self.activate(self.active, window, cx);
+            self.save_session(cx);
         }
     }
 
@@ -264,6 +263,13 @@ impl Workspace {
             }
         }
         match (&job.status, job.kind) {
+            (JobStatus::Done, JobKind::DeleteBucket) => {
+                self.close_tabs_where(window, cx, |l| {
+                    l.connection_id == job.scope.connection_id && l.bucket == job.scope.bucket
+                });
+                let (id, bucket) = (job.scope.connection_id.clone(), job.scope.bucket.clone());
+                AppState::global(cx).update(cx, |app, cx| app.bucket_deleted(&id, &bucket, cx));
+            }
             (JobStatus::Done, JobKind::Open) => {
                 if let Some(path) = &job.output_path {
                     cx.open_with_system(path);

@@ -5,6 +5,7 @@ mod browser;
 mod connection_dialog;
 mod dialogs;
 mod keyring;
+mod properties;
 mod sidebar;
 mod theme;
 mod transfers_ui;

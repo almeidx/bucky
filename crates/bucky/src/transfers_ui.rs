@@ -179,6 +179,8 @@ pub fn job_detail(row: &JobRow) -> String {
             let what = match s.kind {
                 JobKind::Delete => format!("Deleted {}", format::plural(s.items_done, "item", "items")),
                 JobKind::Rename => "Renamed".to_owned(),
+                JobKind::Move => format!("Moved {}", format::plural(s.items_done, "object", "objects")),
+                JobKind::DeleteBucket => "Deleted the bucket".to_owned(),
                 JobKind::Open => "Opened".to_owned(),
                 JobKind::Upload | JobKind::Download => {
                     format!("{} · {}", format::plural(s.items_done, "file", "files"), format::size(s.bytes_done))
@@ -199,8 +201,9 @@ fn kind_icon(kind: JobKind) -> IconName {
     match kind {
         JobKind::Upload => IconName::ArrowUp,
         JobKind::Download | JobKind::Open => IconName::ArrowDown,
-        JobKind::Delete => IconName::Trash,
+        JobKind::Delete | JobKind::DeleteBucket => IconName::Trash,
         JobKind::Rename => IconName::Replace,
+        JobKind::Move => IconName::FolderInput,
     }
 }
 

@@ -24,6 +24,17 @@ files onto the window works without it.
 Bucky follows AWS's redirect to the bucket's region the first time and remembers it, so later
 requests go straight there.
 
+## "This provider doesn't support tags"
+
+Object tags are an optional part of S3. Garage and some other providers don't implement them;
+Properties says so instead of showing the tag list. Headers and custom metadata still work.
+
+## A bucket can't be deleted
+
+Bucky deletes every object in the bucket first, then the bucket. If the provider keeps old
+versions of objects (versioning) or the key may not delete some objects, the bucket is kept and
+Transfers lists what failed. Remove those versions with your provider's tools, then try again.
+
 ## A rename or move left the original behind
 
 S3 has no rename: Bucky copies, then deletes the original. A folder's originals are deleted only
