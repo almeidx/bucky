@@ -15,19 +15,19 @@ use crate::error::{Error, Result};
 
 /// Everything a client is built from, besides credentials.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Endpoint {
-    pub url: Option<String>,
-    pub path_style: bool,
+pub(crate) struct Endpoint {
+    url: Option<String>,
+    path_style: bool,
 }
 
 impl Endpoint {
-    pub fn of(connection: &Connection) -> Result<Self> {
+    pub(crate) fn of(connection: &Connection) -> Result<Self> {
         Ok(Self { url: normalize_endpoint(&connection.endpoint)?, path_style: connection.path_style })
     }
 
     /// Amazon S3 itself, which needs a location constraint to create buckets
     /// outside us-east-1. Other providers reject or ignore it.
-    pub fn is_aws(&self) -> bool {
+    pub(crate) fn is_aws(&self) -> bool {
         self.url.as_deref().is_none_or(|url| url.contains(".amazonaws.com"))
     }
 }
@@ -67,7 +67,7 @@ pub fn normalize_endpoint(endpoint: &str) -> Result<Option<String>> {
 }
 
 /// An HTTP client that also trusts the PEM certificates in `pem`.
-pub fn http_client_with_ca(pem: Vec<u8>) -> Result<SharedHttpClient> {
+pub(crate) fn http_client_with_ca(pem: Vec<u8>) -> Result<SharedHttpClient> {
     let trust = TrustStore::empty().with_native_roots(true).with_pem_certificate(pem);
     let context = TlsContext::builder()
         .with_trust_store(trust)
@@ -79,7 +79,7 @@ pub fn http_client_with_ca(pem: Vec<u8>) -> Result<SharedHttpClient> {
         .build_https())
 }
 
-pub fn build_client(
+pub(crate) fn build_client(
     endpoint: &Endpoint,
     region: &str,
     credentials: &Credentials,
@@ -115,7 +115,7 @@ pub fn build_client(
 
 /// Percent-encode an object key for the `x-amz-copy-source` header. Slashes
 /// stay literal, as S3 expects.
-pub fn encode_copy_source(bucket: &str, key: &str) -> String {
+pub(crate) fn encode_copy_source(bucket: &str, key: &str) -> String {
     use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
     const KEY: &AsciiSet = &NON_ALPHANUMERIC.remove(b'/').remove(b'-').remove(b'_').remove(b'.').remove(b'~');
     format!("{bucket}/{}", utf8_percent_encode(key, KEY))

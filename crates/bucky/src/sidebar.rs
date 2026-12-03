@@ -7,19 +7,18 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, Div, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div, px,
 };
 
-use bucky_core::transfers::JobScope;
-
-use crate::app_state::{AppState, Loadable};
+use crate::actions::AddConnection;
+use crate::app_state::{self, AppState, Loadable};
 use crate::browser::Location;
-use crate::transfers_ui::TransfersModel;
-use crate::workspace::Workspace;
+use crate::transfers_ui::start_job;
+use crate::workspace::{Workspace, bottom_bar};
 use crate::{connection_dialog, dialogs};
 
 /// A narrow column of connection badges beside the chosen connection's buckets.
@@ -28,7 +27,6 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
     let active = workspace.active_location(cx);
     let connections = AppState::global(cx).read(cx).config.connections.clone();
     let wanted = workspace.sidebar_connection(cx);
-    // A removed connection, or none yet: the first one.
     let current = wanted.and_then(|id| connections.iter().find(|c| c.id == id)).or(connections.first());
     let current_id = current.map(|c| c.id.clone());
 
@@ -49,7 +47,9 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
                     this.child(div().absolute().top(px(-2.)).right(px(-2.)).child(problem_dot(theme.danger)))
                 })
                 .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
-                .on_click(move |_, _, cx| select_connection(&entity, &id, cx))
+                .on_click(move |_, _, cx| {
+                    let _ = entity.update(cx, |w, cx| w.pick_connection(id.clone(), cx));
+                })
                 .context_menu({
                     let connection = connection.clone();
                     let workspace = cx.entity().downgrade();
@@ -63,7 +63,7 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
             .small()
             .icon(IconName::Plus)
             .tooltip("Add a connection")
-            .on_click(|_, window, cx| connection_dialog::open(None, window, cx)),
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(AddConnection), cx)),
     );
 
     let panel = current.map(|connection| {
@@ -119,7 +119,7 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
                 .border_r_1()
                 .border_color(theme.border)
                 .child(div().id("rail").flex_1().min_h_0().overflow_y_scroll().child(badges))
-                .child(h_flex().h_8().flex_shrink_0().justify_center().border_t_1().border_color(theme.border)),
+                .child(bottom_bar(&theme).justify_center()),
         )
         .child(
             v_flex()
@@ -133,29 +133,25 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
 
 struct ConnectionState {
     buckets: Vec<String>,
-    status: Loadable<Vec<bucky_core::session::Bucket>>,
-    key_problem: bool,
+    /// How listing went; the names themselves are in `buckets`.
+    status: Loadable<()>,
 }
 
 impl ConnectionState {
     fn read(connection: &Connection, cx: &App) -> Self {
         let app = AppState::global(cx).read(cx);
-        let runtime = app.runtime(&connection.id);
-        Self {
-            buckets: app.bucket_names(connection),
-            status: runtime.map(|r| r.buckets.clone()).unwrap_or_default(),
-            key_problem: runtime.is_some_and(|r| r.key_problem.is_some()),
-        }
+        let status = match app.runtime(&connection.id).map(|r| &r.buckets) {
+            None | Some(Loadable::Idle) => Loadable::Idle,
+            Some(Loadable::Loading) => Loadable::Loading,
+            Some(Loadable::Ready(_)) => Loadable::Ready(()),
+            Some(Loadable::Failed(error)) => Loadable::Failed(error.clone()),
+        };
+        Self { buckets: app.bucket_names(connection), status }
     }
 
     fn has_problem(&self) -> bool {
-        self.key_problem || matches!(self.status, Loadable::Failed(_))
+        matches!(self.status, Loadable::Failed(_))
     }
-}
-
-fn select_connection(workspace: &gpui_kit::WeakEntity<Workspace>, id: &str, cx: &mut App) {
-    let _ = workspace.update(cx, |w, cx| w.pick_connection(id.to_owned(), cx));
-    AppState::global(cx).update(cx, |app, cx| app.ensure_buckets(id, cx));
 }
 
 /// Start listing a connection's buckets the first time the sidebar shows it.
@@ -225,10 +221,7 @@ fn connection_menu(menu: PopupMenu, connection: &Connection, workspace: &WeakEnt
             .on_click(move |_, window, cx| connection_dialog::open(Some(edit.clone()), window, cx)),
     )
     .item(PopupMenuItem::new("Refresh bucket list").on_click(move |_, _, cx| {
-        AppState::global(cx).update(cx, |app, cx| {
-            app.runtime_mut(&refresh_id).buckets = Loadable::Idle;
-            app.load_buckets(&refresh_id, cx);
-        });
+        AppState::global(cx).update(cx, |app, cx| app.load_buckets(&refresh_id, cx));
     }))
     .item(
         PopupMenuItem::new("New bucket…")
@@ -272,14 +265,10 @@ fn bucket_rows(
             let edit = connection.clone();
             let pin_id = id.clone();
             let denied = error.kind() == ErrorKind::AccessDenied;
-            let message = if state.key_problem {
-                "Enter the access keys to use this connection.".to_owned()
-            } else if denied {
-                "This key can't list buckets. Add the ones you use by name.".to_owned()
-            } else if error.kind() == ErrorKind::Network {
-                format!("Can't reach {}.", connection.endpoint_label())
-            } else {
-                error.message().to_owned()
+            let message = match error.kind() {
+                ErrorKind::AccessDenied => "This key can't list buckets. Add the ones you use by name.".to_owned(),
+                ErrorKind::Network => format!("Can't reach {}.", connection.endpoint_label()),
+                _ => error.message().to_owned(),
             };
             rows.push(
                 v_flex()
@@ -290,7 +279,7 @@ fn bucket_rows(
                     .child(
                         h_flex()
                             .gap_1()
-                            .when(state.key_problem || error.kind() == ErrorKind::Credentials, |this| {
+                            .when(error.kind() == ErrorKind::Credentials, |this| {
                                 this.child(
                                     Button::new(SharedString::from(format!("keys-{id}")))
                                         .xsmall()
@@ -395,11 +384,10 @@ fn bucket_rows(
     rows
 }
 
-/// The bottom bar: same height and border as the status bar beside it, so the two line up.
 fn footer(cx: &mut Context<Workspace>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let theme_mode = AppState::global(cx).read(cx).config.settings.theme;
-    h_flex().h_8().flex_shrink_0().px_2().gap_1().border_t_1().border_color(theme.border).child(div().flex_1()).child(
+    bottom_bar(&theme).px_2().gap_1().child(div().flex_1()).child(
         Button::new("theme")
             .ghost()
             .xsmall()
@@ -466,9 +454,11 @@ fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, wi
 fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Window, cx: &mut App) {
     let check = {
         let bucket = bucket.clone();
-        AppState::global(cx).update(cx, |app, cx| {
-            app.with_session(&connection_id, move |session| async move { session.has_objects(&bucket).await }, cx)
-        })
+        app_state::with_session(
+            &connection_id,
+            move |session| async move { session.has_objects(&bucket, "").await },
+            cx,
+        )
     };
     window
         .spawn(cx, async move |cx| {
@@ -476,10 +466,20 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
             cx.update(|window, cx| {
                 let start = {
                     let (id, bucket) = (connection_id.clone(), bucket.clone());
-                    move |_: &mut Window, cx: &mut App| start_bucket_delete(id.clone(), bucket.clone(), cx)
+                    move |window: &mut Window, cx: &mut App| {
+                        let bucket = bucket.clone();
+                        start_job(&id, move |t, session| t.delete_bucket(session, bucket), window, cx);
+                    }
                 };
                 match has_objects {
-                    Ok(false) => dialogs::confirm_delete_empty_bucket(bucket.clone(), start, window, cx),
+                    Ok(false) => dialogs::confirm_danger(
+                        format!("Delete bucket “{bucket}”?"),
+                        "The bucket is empty. Its name may be taken by someone else once it's gone.".to_owned(),
+                        "Delete",
+                        start,
+                        window,
+                        cx,
+                    ),
                     Ok(true) => dialogs::confirm_typed(
                         format!("Delete “{bucket}” and everything in it?"),
                         "Every object in the bucket is deleted, then the bucket. This can't be undone. \
@@ -497,18 +497,6 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
             .ok();
         })
         .detach();
-}
-
-fn start_bucket_delete(connection_id: String, bucket: String, cx: &mut App) {
-    let session = AppState::global(cx).update(cx, |app, cx| app.session(&connection_id, cx));
-    cx.spawn(async move |cx| {
-        let Ok(session) = session.await else { return };
-        let scope = JobScope { connection_id, bucket: bucket.clone(), prefixes: Vec::new() };
-        cx.update(|cx| {
-            TransfersModel::global(cx).update(cx, |m, cx| m.start(|t| t.delete_bucket(session, scope, bucket), cx));
-        });
-    })
-    .detach();
 }
 
 fn prompt_bucket(connection_id: String, window: &mut Window, cx: &mut App) {
@@ -531,19 +519,13 @@ fn prompt_bucket(connection_id: String, window: &mut Window, cx: &mut App) {
 }
 
 fn confirm_remove(connection: Connection, window: &mut Window, cx: &mut App) {
-    let id = connection.id.clone();
-    let title = format!("Remove “{}”?", connection.name);
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let id = id.clone();
-        alert
-            .title(title.clone())
-            .description("Bucky forgets this connection and its saved keys. Nothing in the buckets changes.")
-            .confirm()
-            .ok_text("Remove")
-            .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
-            .on_ok(move |_, _, cx| {
-                AppState::global(cx).update(cx, |app, cx| app.remove_connection(&id, cx));
-                true
-            })
-    });
+    let id = connection.id;
+    dialogs::confirm_danger(
+        format!("Remove “{}”?", connection.name),
+        "Bucky forgets this connection and its saved keys. Nothing in the buckets changes.".to_owned(),
+        "Remove",
+        move |_, cx| AppState::global(cx).update(cx, |app, cx| app.remove_connection(&id, cx)),
+        window,
+        cx,
+    );
 }

@@ -1,5 +1,6 @@
 //! The window: sidebar, tabs, the active tab, transfers and the status bar.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use bucky_core::format;
@@ -8,10 +9,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, Theme, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, MouseButton,
+    App, AppContext, Context, Div, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, MouseButton,
     NavigationDirection, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div,
 };
 use serde::{Deserialize, Serialize};
@@ -26,17 +27,10 @@ use crate::{connection_dialog, sidebar, theme};
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct SavedSession {
-    tabs: Vec<SavedTab>,
+    tabs: Vec<Location>,
     active: usize,
     hide_sidebar: bool,
     show_transfers: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct SavedTab {
-    connection_id: String,
-    bucket: String,
-    prefix: String,
 }
 
 pub struct Workspace {
@@ -70,11 +64,18 @@ impl Workspace {
                 TransfersEvent::Finished(snapshot) => this.job_finished(snapshot, window, cx),
             }),
             cx.subscribe_in(&app, window, |this, _, event: &AppEvent, window, cx| this.app_event(event, window, cx)),
-            cx.observe(&app, |this, _, cx| {
-                this.save_session(cx);
-                cx.notify();
-            }),
+            cx.observe(&app, |_, _, cx| cx.notify()),
             cx.observe_window_appearance(window, |_, window, cx| theme::apply(Some(window), cx)),
+            // A closed dialog or removed row can leave nothing focused, and then
+            // no window-wide command would reach the workspace.
+            cx.on_focus_lost(window, |this, window, cx| this.focus_front(window, cx)),
+            // The debounced save dies with the window; write what it would have.
+            cx.on_release(|this, cx| {
+                let (path, session) = this.session_snapshot(cx);
+                if let Err(error) = write_session(&path, &session) {
+                    eprintln!("bucky: could not save the window session: {error}");
+                }
+            }),
         ];
         let mut workspace = Self {
             tabs: Vec::new(),
@@ -105,9 +106,8 @@ impl Workspace {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         let known: Vec<String> = app.read(cx).config.connections.iter().map(|c| c.id.clone()).collect();
-        for tab in saved.tabs {
-            if known.contains(&tab.connection_id) {
-                let location = Location { connection_id: tab.connection_id, bucket: tab.bucket, prefix: tab.prefix };
+        for location in saved.tabs {
+            if known.contains(&location.connection_id) {
                 let entity = self.make_tab(location, window, cx);
                 self.tabs.push(entity);
             }
@@ -115,39 +115,29 @@ impl Workspace {
         self.active = saved.active.min(self.tabs.len().saturating_sub(1));
         self.show_sidebar = !saved.hide_sidebar;
         self.show_transfers = saved.show_transfers;
-        if let Some(tab) = self.tabs.get(self.active) {
-            let focus = tab.read(cx).focus_handle(cx);
-            window.focus(&focus, cx);
-        }
+        self.focus_front(window, cx);
+        self.follow_front_tab(cx);
         self.update_title(window, cx);
     }
 
-    fn save_session(&mut self, cx: &mut Context<Self>) {
-        let app = AppState::global(cx);
-        let state = app.read(cx);
+    fn session_snapshot(&self, cx: &App) -> (PathBuf, SavedSession) {
         let session = SavedSession {
-            tabs: self
-                .tabs
-                .iter()
-                .map(|t| {
-                    let l = t.read(cx).location();
-                    SavedTab {
-                        connection_id: l.connection_id.clone(),
-                        bucket: l.bucket.clone(),
-                        prefix: l.prefix.clone(),
-                    }
-                })
-                .collect(),
+            tabs: self.tabs.iter().map(|t| t.read(cx).location().clone()).collect(),
             active: self.active,
             hide_sidebar: !self.show_sidebar,
             show_transfers: self.show_transfers,
         };
-        let path = state.paths.session_file();
+        (AppState::global(cx).read(cx).paths.session_file(), session)
+    }
+
+    fn save_session(&mut self, cx: &mut Context<Self>) {
         // Coalesce bursts of changes into one write.
-        self.save_task = Some(cx.spawn(async move |_, cx| {
+        self.save_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(400)).await;
-            if let Ok(text) = serde_json::to_vec_pretty(&session) {
-                let _ = bucky_core::paths::write_private(&path, &text);
+            let Ok((path, session)) = this.update(cx, |this, cx| this.session_snapshot(cx)) else { return };
+            let written = cx.background_spawn(async move { write_session(&path, &session) });
+            if let Err(error) = written.await {
+                eprintln!("bucky: could not save the window session: {error}");
             }
         }));
     }
@@ -156,9 +146,9 @@ impl Workspace {
         let tab = cx.new(|cx| BrowserTab::new(location, window, cx));
         let subscription = cx.subscribe_in(&tab, window, |this, tab, event: &TabEvent, window, cx| match event {
             TabEvent::Changed => {
+                this.follow_front_tab(cx);
                 this.update_title(window, cx);
                 this.save_session(cx);
-                cx.notify();
             }
             TabEvent::OpenInNewTab(location) => {
                 let ix = this.tabs.iter().position(|t| t == tab).map_or(this.tabs.len(), |i| i + 1);
@@ -180,12 +170,17 @@ impl Workspace {
     /// The connection the sidebar lists: the one picked in the rail, else the
     /// front tab's, else the last one a tab showed (so closing the last tab
     /// doesn't jump elsewhere).
-    pub fn sidebar_connection(&mut self, cx: &App) -> Option<String> {
+    pub fn sidebar_connection(&self, cx: &App) -> Option<String> {
+        self.picked_connection
+            .clone()
+            .or_else(|| self.active_location(cx).map(|l| l.connection_id))
+            .or_else(|| self.last_connection.clone())
+    }
+
+    fn follow_front_tab(&mut self, cx: &App) {
         if let Some(location) = self.active_location(cx) {
-            self.last_connection = Some(location.connection_id.clone());
-            return Some(self.picked_connection.clone().unwrap_or(location.connection_id));
+            self.last_connection = Some(location.connection_id);
         }
-        self.picked_connection.clone().or_else(|| self.last_connection.clone())
     }
 
     pub fn pick_connection(&mut self, id: String, cx: &mut Context<Self>) {
@@ -198,8 +193,7 @@ impl Workspace {
         match self.tabs.get(self.active).cloned() {
             Some(tab) if !new_tab => {
                 tab.update(cx, |tab, cx| tab.navigate(location, window, cx));
-                let focus = tab.read(cx).focus_handle(cx);
-                window.focus(&focus, cx);
+                self.focus_front(window, cx);
             }
             _ => {
                 let tab = self.make_tab(location, window, cx);
@@ -208,22 +202,27 @@ impl Workspace {
                 self.activate(ix, window, cx);
             }
         }
-        self.save_session(cx);
     }
 
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         // The sidebar follows the tab in front.
         self.picked_connection = None;
-        if self.tabs.is_empty() {
-            self.active = 0;
-        } else {
-            self.active = ix.min(self.tabs.len() - 1);
-            let focus = self.tabs[self.active].read(cx).focus_handle(cx);
-            window.focus(&focus, cx);
-        }
+        self.active = ix.min(self.tabs.len().saturating_sub(1));
+        self.focus_front(window, cx);
+        self.follow_front_tab(cx);
         self.update_title(window, cx);
         self.save_session(cx);
         cx.notify();
+    }
+
+    /// Focus the tab in front or, without tabs, the window itself, so that
+    /// window-wide commands always have a place to start from.
+    fn focus_front(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = match self.tabs.get(self.active) {
+            Some(tab) => tab.read(cx).focus_handle(cx),
+            None => self.focus.clone(),
+        };
+        window.focus(&focus, cx);
     }
 
     fn close_tab_at(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -264,23 +263,10 @@ impl Workspace {
         self.tabs.retain(|tab| !gone(tab.read(cx).location()));
         if self.tabs.len() != before {
             self.activate(self.active, window, cx);
-            self.save_session(cx);
         }
     }
 
     fn job_finished(&mut self, job: &JobSnapshot, window: &mut Window, cx: &mut Context<Self>) {
-        // Refresh every tab showing a folder the job changed.
-        if job.kind != JobKind::Download && job.kind != JobKind::Open {
-            for tab in &self.tabs {
-                let location = tab.read(cx).location().clone();
-                if location.connection_id == job.scope.connection_id
-                    && location.bucket == job.scope.bucket
-                    && job.scope.prefixes.contains(&location.prefix)
-                {
-                    tab.update(cx, |tab, cx| tab.reload(cx));
-                }
-            }
-        }
         match (&job.status, job.kind) {
             (JobStatus::Done, JobKind::DeleteBucket) => {
                 self.close_tabs_where(window, cx, |l| {
@@ -297,24 +283,9 @@ impl Workspace {
                 }
             }
             (JobStatus::Done, JobKind::Download) => {
-                let Some(path) = job.output_path.clone() else { return };
-                let (what, folder) = if path.is_dir() {
-                    (format::plural(job.items_done, "file", "files"), path.as_path())
-                } else {
-                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    (format!("“{name}”"), path.parent().unwrap_or(&path))
-                };
-                let message = format!("Saved {what} to {}", display_path(folder));
-                let note = Notification::success(message)
-                    .title("Download complete")
-                    .action(move |_, _, _| {
-                        let path = path.clone();
-                        Button::new("reveal").small().label("Show in folder").on_click(move |_, _, cx| {
-                            cx.reveal_path(&path);
-                        })
-                    })
-                    .autohide(true);
-                window.push_notification(note, cx);
+                if let Some(path) = job.output_path.clone() {
+                    notify_saved(path, job.items_done, window, cx);
+                }
             }
             (JobStatus::Failed(message), _) => {
                 window.push_notification(Notification::error(message.clone()).title(job.title.clone()), cx);
@@ -332,6 +303,11 @@ impl Workspace {
                 cx.notify();
             }
             _ => {}
+        }
+        for tab in &self.tabs {
+            if tab.read(cx).shows_changes_in(&job.scope) {
+                tab.update(cx, |tab, cx| tab.reload(cx));
+            }
         }
     }
 
@@ -373,11 +349,12 @@ impl Workspace {
 
     /// Commands for the file list, when focus is elsewhere (the sidebar):
     /// hand them to the active tab.
-    fn forward<A: gpui_kit::Action>(&mut self, action: &A, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tabs.get(self.active).cloned() {
+    fn forward(&mut self, action: &dyn gpui_kit::Action, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get(self.active) {
             let focus = tab.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
-            tab.update(cx, |tab, cx| tab.perform(action, window, cx));
+            let action = action.boxed_clone();
+            window.defer(cx, move |window, cx| focus.dispatch_action(action.as_ref(), window, cx));
         }
     }
 
@@ -398,7 +375,7 @@ impl Workspace {
                     .find(|c| &c.id == id)
                     .filter(|_| badges)
                     .map(|c| sidebar::tab_badge(c, &theme).ml_3());
-                (t.read(cx).title(), badge)
+                (t.read(cx).location().title().to_owned(), badge)
             })
             .collect();
         TabBar::new("tabs")
@@ -420,7 +397,7 @@ impl Workspace {
                     .xsmall()
                     .icon(IconName::Plus)
                     .tooltip("New tab")
-                    .on_click(cx.listener(|this, _, window, cx| this.new_tab(&NewTab, window, cx))),
+                    .on_click(|_, window, cx| window.dispatch_action(Box::new(NewTab), cx)),
             )
     }
 
@@ -453,7 +430,7 @@ impl Workspace {
                             .primary()
                             .icon(IconName::Plus)
                             .label("Add a connection")
-                            .on_click(|_, window, cx| connection_dialog::open(None, window, cx)),
+                            .on_click(|_, window, cx| window.dispatch_action(Box::new(AddConnection), cx)),
                     )
             })
     }
@@ -464,13 +441,9 @@ impl Workspace {
             Some(tab) => tab.read(cx).status_text(),
             None => (String::new(), None),
         };
-        h_flex()
-            .h_8()
+        bottom_bar(theme)
             .px_3()
             .gap_3()
-            .flex_shrink_0()
-            .border_t_1()
-            .border_color(theme.border)
             .text_xs()
             .text_color(theme.muted_foreground)
             .child(div().truncate().child(SharedString::from(summary)))
@@ -498,7 +471,11 @@ impl Render for Workspace {
             })
             .child(self.render_status(cx));
 
-        h_flex()
+        let workspace = cx.entity().downgrade();
+        let forward = move |action: &dyn gpui_kit::Action, window: &mut Window, cx: &mut App| {
+            let _ = workspace.update(cx, |this, cx| this.forward(action, window, cx));
+        };
+        let root = h_flex()
             .id("workspace")
             // The mouse's back and forward buttons, anywhere in the window.
             .on_mouse_down(
@@ -521,24 +498,49 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::toggle_transfers))
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(|_, _: &AddConnection, window, cx| connection_dialog::open(None, window, cx)))
-            .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
-            .on_action(cx.listener(|this, a: &FocusFilter, window, cx| this.forward(a, window, cx)))
-            .on_action(cx.listener(|this, a: &Refresh, window, cx| this.forward(a, window, cx)))
-            .on_action(cx.listener(|this, a: &GoBack, window, cx| this.forward(a, window, cx)))
-            .on_action(cx.listener(|this, a: &GoForward, window, cx| this.forward(a, window, cx)))
-            .on_action(cx.listener(|this, a: &GoUp, window, cx| this.forward(a, window, cx)))
-            .on_action(cx.listener(|this, a: &UploadFiles, window, cx| this.forward(a, window, cx)))
-            .on_action(cx.listener(|this, a: &NewFolder, window, cx| this.forward(a, window, cx)))
+            .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()));
+        forward_tab_commands(root, forward)
             .when(self.show_sidebar, |this| this.child(sidebar::render(self, cx)))
             .child(main)
     }
 }
 
 /// A path with the home directory shortened to `~`.
-fn display_path(path: &std::path::Path) -> String {
+fn display_path(path: &Path) -> String {
     match dirs::home_dir().and_then(|home| path.strip_prefix(&home).ok().map(|rest| rest.to_path_buf())) {
         Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
         Some(rest) => format!("~/{}", rest.display()),
         None => path.display().to_string(),
     }
+}
+
+/// The strip along the bottom of the window; the sidebar's matches the status bar's so they line up.
+pub fn bottom_bar(theme: &Theme) -> Div {
+    h_flex().h_8().flex_shrink_0().border_t_1().border_color(theme.border)
+}
+
+fn write_session(path: &Path, session: &SavedSession) -> std::io::Result<()> {
+    let text = serde_json::to_vec_pretty(session).map_err(std::io::Error::other)?;
+    bucky_core::paths::write_private(path, &text)
+}
+
+/// "Saved 3 files to ~/Downloads", with a button that shows them.
+fn notify_saved(path: PathBuf, files: u64, window: &mut Window, cx: &mut App) {
+    let (what, folder) = if path.is_dir() {
+        (format::plural(files, "file", "files"), path.as_path())
+    } else {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        (format!("“{name}”"), path.parent().unwrap_or(&path))
+    };
+    let message = format!("Saved {what} to {}", display_path(folder));
+    let note = Notification::success(message)
+        .title("Download complete")
+        .action(move |_, _, _| {
+            let path = path.clone();
+            Button::new("reveal").small().label("Show in folder").on_click(move |_, _, cx| {
+                cx.reveal_path(&path);
+            })
+        })
+        .autohide(true);
+    window.push_notification(note, cx);
 }

@@ -12,6 +12,7 @@ mod transfers_ui;
 mod workspace;
 
 use bucky_core::paths::AppPaths;
+use bucky_core::transfers::Transfers;
 use gpui_kit::{AppContext, Bounds, Size, WindowBounds, WindowOptions, px, size};
 
 use crate::app_state::AppState;
@@ -43,7 +44,7 @@ fn main() {
         gpui_kit::init(cx);
         actions::bind_keys(cx);
         let app = AppState::init(paths, cx);
-        let engine = app.read(cx).transfers.clone();
+        let engine = Transfers::new(app.read(cx).config.settings.parallel_transfers);
         TransfersModel::init(engine.clone(), cx);
         theme::apply(None, cx);
 

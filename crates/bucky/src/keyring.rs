@@ -10,16 +10,21 @@ use gpui_kit::{App, Result, Task};
 /// A stored entry: the user name (access key id) and the secret.
 pub type Entry = (String, Vec<u8>);
 
+fn url(connection_id: &str) -> String {
+    format!("bucky://connection/{connection_id}")
+}
+
 /// The label people see in KWallet Manager or Seahorse.
-pub fn label(connection_name: &str) -> String {
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn label(connection_name: &str) -> String {
     format!("Bucky: {connection_name}")
 }
 
-/// The user name and secret stored for `url`. On Linux, an entry with another
-/// label (written by an older build, or before a rename) is relabelled.
+/// The user name and secret stored for a connection. On Linux, an entry with
+/// another label (written by an older build, or before a rename) is relabelled.
 #[cfg(target_os = "linux")]
-pub fn read(url: &str, label: String, cx: &App) -> Task<Result<Option<Entry>>> {
-    let url = url.to_owned();
+pub fn read(connection_id: &str, connection_name: &str, cx: &App) -> Task<Result<Option<Entry>>> {
+    let (url, label) = (url(connection_id), label(connection_name));
     cx.background_executor().spawn(async move {
         let keyring = oo7::Keyring::new().await?;
         keyring.unlock().await?;
@@ -36,10 +41,16 @@ pub fn read(url: &str, label: String, cx: &App) -> Task<Result<Option<Entry>>> {
     })
 }
 
-/// Store `username` and `secret` for `url`, replacing whatever was there.
+/// Store `username` and `secret` for a connection, replacing whatever was there.
 #[cfg(target_os = "linux")]
-pub fn write(url: &str, label: String, username: &str, secret: Vec<u8>, cx: &App) -> Task<Result<()>> {
-    let (url, username) = (url.to_owned(), username.to_owned());
+pub fn write(
+    connection_id: &str,
+    connection_name: &str,
+    username: &str,
+    secret: Vec<u8>,
+    cx: &App,
+) -> Task<Result<()>> {
+    let (url, label, username) = (url(connection_id), label(connection_name), username.to_owned());
     cx.background_executor().spawn(async move {
         let keyring = oo7::Keyring::new().await?;
         keyring.unlock().await?;
@@ -51,8 +62,8 @@ pub fn write(url: &str, label: String, username: &str, secret: Vec<u8>, cx: &App
 }
 
 #[cfg(target_os = "linux")]
-pub fn delete(url: &str, cx: &App) -> Task<Result<()>> {
-    let url = url.to_owned();
+pub fn delete(connection_id: &str, cx: &App) -> Task<Result<()>> {
+    let url = url(connection_id);
     cx.background_executor().spawn(async move {
         let keyring = oo7::Keyring::new().await?;
         keyring.unlock().await?;
@@ -62,16 +73,22 @@ pub fn delete(url: &str, cx: &App) -> Task<Result<()>> {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn read(url: &str, _label: String, cx: &App) -> Task<Result<Option<Entry>>> {
-    cx.read_credentials(url)
+pub fn read(connection_id: &str, _connection_name: &str, cx: &App) -> Task<Result<Option<Entry>>> {
+    cx.read_credentials(&url(connection_id))
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn write(url: &str, _label: String, username: &str, secret: Vec<u8>, cx: &App) -> Task<Result<()>> {
-    cx.write_credentials(url, username, &secret)
+pub fn write(
+    connection_id: &str,
+    _connection_name: &str,
+    username: &str,
+    secret: Vec<u8>,
+    cx: &App,
+) -> Task<Result<()>> {
+    cx.write_credentials(&url(connection_id), username, &secret)
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn delete(url: &str, cx: &App) -> Task<Result<()>> {
-    cx.delete_credentials(url)
+pub fn delete(connection_id: &str, cx: &App) -> Task<Result<()>> {
+    cx.delete_credentials(&url(connection_id))
 }

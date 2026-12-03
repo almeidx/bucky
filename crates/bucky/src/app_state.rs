@@ -1,19 +1,20 @@
-//! Application-wide state: saved connections, their live sessions and
-//! bucket lists, and the transfer engine. One entity, reachable from every
-//! view through [`AppState::global`].
+//! Application-wide state: saved connections, and their live sessions and
+//! bucket lists. One entity, reachable from every view through
+//! [`AppState::global`].
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use bucky_core::config::{Config, Connection, LoadOutcome};
-use bucky_core::credentials::{self, Credentials, PlaintextStore};
+use bucky_core::credentials::{Credentials, PlaintextStore};
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::paths::AppPaths;
-use bucky_core::session::{Bucket, Session};
-use bucky_core::transfers::Transfers;
+use bucky_core::session::Session;
+use futures::FutureExt;
 use futures::StreamExt;
 use futures::channel::mpsc;
-use gpui_kit::{App, AppContext, Context, Entity, EventEmitter, Global, Task};
+use futures::future::Shared;
+use gpui_kit::{App, AppContext, Context, Entity, EventEmitter, Global, Subscription, Task};
 
 use crate::keyring;
 
@@ -27,12 +28,6 @@ pub enum Loadable<T> {
     Failed(Error),
 }
 
-impl<T> Loadable<T> {
-    pub fn is_loading(&self) -> bool {
-        matches!(self, Self::Loading)
-    }
-}
-
 /// Where a connection's keys live.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyStore {
@@ -41,12 +36,39 @@ pub enum KeyStore {
     File,
 }
 
-#[derive(Default)]
+/// Why a connection could not be saved.
+pub enum SaveError {
+    /// The system keyring refused the keys; a file may still take them.
+    Keyring(Error),
+    Other(Error),
+}
+
+/// A connection's session, loading or loaded; every caller shares one.
+pub type SessionTask = Shared<Task<Result<Arc<Session>, Error>>>;
+
+/// [`AppState::session`] for views outside the app state.
+pub fn session(connection_id: &str, cx: &mut App) -> SessionTask {
+    AppState::global(cx).update(cx, |app, cx| app.session(connection_id, cx))
+}
+
+/// [`AppState::with_session`] for views outside the app state.
+pub fn with_session<T: Send + 'static, Fut>(
+    connection_id: &str,
+    op: impl FnOnce(Arc<Session>) -> Fut + Send + 'static,
+    cx: &mut App,
+) -> Task<Result<T, Error>>
+where
+    Fut: Future<Output = Result<T, Error>> + Send + 'static,
+{
+    AppState::global(cx).update(cx, |app, cx| app.with_session(connection_id, op, cx))
+}
+
 pub struct ConnectionRuntime {
-    pub session: Option<Arc<Session>>,
-    /// Set when no keys were found, or loading them failed.
-    pub key_problem: Option<String>,
-    pub buckets: Loadable<Vec<Bucket>>,
+    /// Tells this runtime from one that replaced it, so a load that finishes
+    /// late can't write into its successor.
+    generation: u64,
+    session: Option<SessionTask>,
+    pub buckets: Loadable<Vec<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -56,15 +78,20 @@ pub enum AppEvent {
     ConnectionRemoved(String),
 }
 
+/// `(connection id, bucket, region)`.
+type LearnedRegion = (String, String, String);
+
 pub struct AppState {
     pub paths: AppPaths,
     pub config: Config,
     runtimes: HashMap<String, ConnectionRuntime>,
-    pub transfers: Arc<Transfers>,
+    generations: u64,
     /// Told to the user once, after the window opens.
     pub startup_notice: Option<String>,
-    region_tx: mpsc::UnboundedSender<(String, String, String)>,
-    _region_task: Task<()>,
+    region_tx: mpsc::UnboundedSender<LearnedRegion>,
+    config_tx: mpsc::UnboundedSender<Config>,
+    config_writer: Option<Task<()>>,
+    _tasks: (Task<()>, Subscription),
 }
 
 struct GlobalAppState(Entity<AppState>);
@@ -76,7 +103,7 @@ impl EventEmitter<AppEvent> for AppState {}
 impl AppState {
     pub fn init(paths: AppPaths, cx: &mut App) -> Entity<Self> {
         let (config, startup_notice) = match Config::load(&paths) {
-            Ok((config, LoadOutcome::ImportedLegacy(n))) if n > 0 => (
+            Ok((config, LoadOutcome::ImportedLegacy(n))) => (
                 config,
                 Some(format!(
                     "Imported {} from the previous version. Enter the access keys again to use them.",
@@ -89,9 +116,8 @@ impl AppState {
                 Some(format!("Your settings could not be read, so Bucky started without them: {error}")),
             ),
         };
-        let transfers = Transfers::new(config.settings.parallel_transfers);
         let entity = cx.new(|cx: &mut Context<Self>| {
-            let (region_tx, mut region_rx) = mpsc::unbounded::<(String, String, String)>();
+            let (region_tx, mut region_rx) = mpsc::unbounded::<LearnedRegion>();
             // Regions learned on the I/O threads are saved here, on the UI thread.
             let region_task = cx.spawn(async move |this, cx| {
                 while let Some((connection_id, bucket, region)) = region_rx.next().await {
@@ -106,14 +132,33 @@ impl AppState {
                     }
                 }
             });
+            let (config_tx, mut config_rx) = mpsc::unbounded::<Config>();
+            let writer_paths = paths.clone();
+            let config_writer = cx.background_spawn(async move {
+                while let Some(mut config) = config_rx.next().await {
+                    while let Ok(newer) = config_rx.try_recv() {
+                        config = newer;
+                    }
+                    if let Err(error) = config.save(&writer_paths) {
+                        eprintln!("bucky: could not save settings: {error}");
+                    }
+                }
+            });
+            // Let queued settings reach the disk before the app exits.
+            let quit = cx.on_app_quit(|this, _| {
+                this.config_tx.close_channel();
+                this.config_writer.take().unwrap_or_else(|| Task::ready(()))
+            });
             Self {
                 paths,
                 config,
                 runtimes: HashMap::new(),
-                transfers,
+                generations: 0,
                 startup_notice,
                 region_tx,
-                _region_task: region_task,
+                config_tx,
+                config_writer: Some(config_writer),
+                _tasks: (region_task, quit),
             }
         });
         cx.set_global(GlobalAppState(entity.clone()));
@@ -124,24 +169,32 @@ impl AppState {
         cx.global::<GlobalAppState>().0.clone()
     }
 
+    /// Write the settings in the background; the latest call wins.
     pub fn save_config(&self) {
-        if let Err(error) = self.config.save(&self.paths) {
-            eprintln!("bucky: could not save settings: {error}");
-        }
+        let _ = self.config_tx.unbounded_send(self.config.clone());
     }
 
     pub fn runtime(&self, connection_id: &str) -> Option<&ConnectionRuntime> {
         self.runtimes.get(connection_id)
     }
 
-    pub fn runtime_mut(&mut self, connection_id: &str) -> &mut ConnectionRuntime {
-        self.runtimes.entry(connection_id.to_owned()).or_default()
+    fn runtime_mut(&mut self, connection_id: &str) -> &mut ConnectionRuntime {
+        let generations = &mut self.generations;
+        self.runtimes.entry(connection_id.to_owned()).or_insert_with(|| {
+            *generations += 1;
+            ConnectionRuntime { generation: *generations, session: None, buckets: Loadable::Idle }
+        })
+    }
+
+    /// The runtime a load started in, unless it was replaced or removed since.
+    fn runtime_of(&mut self, connection_id: &str, generation: u64) -> Option<&mut ConnectionRuntime> {
+        self.runtimes.get_mut(connection_id).filter(|r| r.generation == generation)
     }
 
     /// Bucket names to show for a connection: listed ones plus pinned ones.
     pub fn bucket_names(&self, connection: &Connection) -> Vec<String> {
         let mut names: Vec<String> = match self.runtimes.get(&connection.id).map(|r| &r.buckets) {
-            Some(Loadable::Ready(buckets)) => buckets.iter().map(|b| b.name.clone()).collect(),
+            Some(Loadable::Ready(buckets)) => buckets.clone(),
             _ => Vec::new(),
         };
         for pinned in &connection.pinned_buckets {
@@ -153,197 +206,80 @@ impl AppState {
         names
     }
 
-    /// The live session for a connection, loading its keys first if needed.
-    pub fn session(&mut self, connection_id: &str, cx: &mut Context<Self>) -> Task<Result<Arc<Session>, Error>> {
-        if let Some(session) = self.runtimes.get(connection_id).and_then(|r| r.session.clone()) {
-            return Task::ready(Ok(session));
-        }
-        let Some(connection) = self.config.connection(connection_id).cloned() else {
-            return Task::ready(Err(Error::invalid("This connection no longer exists")));
-        };
-        let keyring = keyring::read(&credentials::keyring_url(connection_id), keyring::label(&connection.name), cx);
-        let plaintext = PlaintextStore::new(&self.paths);
-        cx.spawn(async move |this, cx| {
-            let from_keyring = match keyring.await {
-                Ok(Some((user, secret))) => Credentials::from_keyring(user, &secret),
-                _ => None,
-            };
-            let found = match from_keyring {
-                Some(found) => Some(found),
-                None => {
-                    plaintext.load(&connection.id).map_err(|e| Error::local("Could not read credentials.toml", &e))?
-                }
-            };
-            let result = match found {
-                Some(found) => Session::new(&connection, found),
-                None => Err(Error::new(ErrorKind::Credentials, "No access keys are saved for this connection")),
-            };
-            this.update(cx, |this, cx| {
-                let tx = this.region_tx.clone();
-                let runtime = this.runtime_mut(&connection.id);
-                match &result {
-                    Ok(session) => {
-                        let id = connection.id.clone();
-                        session.on_region_learned(move |bucket, region| {
-                            let _ = tx.unbounded_send((id.clone(), bucket.to_owned(), region.to_owned()));
-                        });
-                        runtime.session = Some(session.clone());
-                        runtime.key_problem = None;
-                    }
-                    Err(error) => runtime.key_problem = Some(error.message().to_owned()),
-                }
-                cx.notify();
-            })
-            .map_err(|_| Error::cancelled())?;
-            result
-        })
-    }
-
-    /// Fetch a connection's bucket list (unless it is already loading).
-    pub fn load_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
-        let runtime = self.runtime_mut(connection_id);
-        if runtime.buckets.is_loading() {
-            return;
-        }
-        runtime.buckets = Loadable::Loading;
-        cx.notify();
-        let session = self.session(connection_id, cx);
-        let id = connection_id.to_owned();
-        cx.spawn(async move |this, cx| {
-            let result = match session.await {
-                Ok(session) => bucky_core::spawn(async move { session.list_buckets().await })
-                    .await
-                    .unwrap_or_else(|e| Err(Error::new(ErrorKind::Service, e.to_string()))),
-                Err(error) => Err(error),
-            };
-            let _ = this.update(cx, |this, cx| {
-                this.runtime_mut(&id).buckets = match result {
-                    Ok(buckets) => Loadable::Ready(buckets),
-                    Err(error) => Loadable::Failed(error),
-                };
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// List a connection's buckets unless that already happened or is under way.
-    pub fn ensure_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
-        if matches!(self.runtime_mut(connection_id).buckets, Loadable::Idle) {
-            self.load_buckets(connection_id, cx);
-        }
-    }
-
-    /// Check keys against the provider, without saving anything.
-    pub fn verify(
+    /// The keys saved for a connection: `credentials.toml` first, then the
+    /// keyring. Saving keys to one store removes them from the other, so only
+    /// stale ones could clash.
+    pub fn load_keys(
         &self,
         connection: &Connection,
-        keys: Credentials,
         cx: &mut Context<Self>,
-    ) -> Task<Result<(), Error>> {
-        let probe_bucket = connection.pinned_buckets.first().cloned();
-        let session = Session::new(connection, keys);
-        cx.background_spawn(async move {
-            let session = session?;
-            bucky_core::spawn(async move {
-                match session.verify(None).await {
-                    // Keys scoped to a bucket may not list buckets; try the bucket.
-                    Err(e) if e.kind() == ErrorKind::AccessDenied && probe_bucket.is_some() => {
-                        session.verify(probe_bucket.as_deref()).await
-                    }
-                    other => other,
-                }
-            })
-            .await
-            .unwrap_or_else(|e| Err(Error::new(ErrorKind::Service, e.to_string())))
-        })
-    }
-
-    /// Save a connection and, when given, its keys. Keys go to the keyring,
-    /// or to `credentials.toml` when `store` says so.
-    pub fn save_connection(
-        &mut self,
-        connection: Connection,
-        keys: Option<(Credentials, KeyStore)>,
-        cx: &mut Context<Self>,
-    ) -> Task<Result<(), Error>> {
-        let id = connection.id.clone();
-        let url = credentials::keyring_url(&id);
+    ) -> Task<Result<Option<Credentials>, Error>> {
         let plaintext = PlaintextStore::new(&self.paths);
-        let (keyring_write, keyring_delete) = match &keys {
-            Some((keys, KeyStore::Keyring)) => {
-                let label = keyring::label(&connection.name);
-                (Some(keyring::write(&url, label, &keys.access_key_id, keys.keyring_secret(), cx)), None)
+        let (id, name) = (connection.id.clone(), connection.name.clone());
+        cx.spawn(async move |_, cx| {
+            let stored = {
+                let id = id.clone();
+                bucky_core::spawn(async move { plaintext.load(&id) }).await?
+            };
+            if stored.is_some() {
+                return Ok(stored);
             }
-            Some((_, KeyStore::File)) => (None, Some(keyring::delete(&url, cx))),
-            None => (None, None),
-        };
-        cx.spawn(async move |this, cx| {
-            if let Some(write) = keyring_write {
-                write.await.map_err(|e| {
-                    eprintln!("bucky: keyring write failed: {e:#}");
-                    Error::new(
-                        ErrorKind::Local,
-                        "The keys couldn't be saved in the system keyring. Unlock or install one \
-                         (KWallet, GNOME Keyring), or save them in a file instead.",
-                    )
-                })?;
-                let _ = plaintext.delete(&id);
-            }
-            if let Some((keys, KeyStore::File)) = &keys {
-                plaintext.store(&id, keys).map_err(|e| Error::local("Could not write credentials.toml", &e))?;
-            }
-            if let Some(delete) = keyring_delete {
-                let _ = delete.await;
-            }
-            this.update(cx, |this, cx| {
-                let existed = this.config.connection(&id).is_some();
-                this.config.upsert(connection);
-                this.save_config();
-                // Rebuild the session from the new settings on next use.
-                let runtime = this.runtime_mut(&id);
-                runtime.session = None;
-                runtime.key_problem = None;
-                runtime.buckets = Loadable::Idle;
-                this.load_buckets(&id, cx);
-                if existed {
-                    cx.emit(AppEvent::ConnectionChanged(id.clone()));
+            match cx.update(|cx| keyring::read(&id, &name, cx)).await {
+                Ok(found) => Ok(found.and_then(|(user, secret)| Credentials::from_keyring(user, &secret))),
+                Err(error) => {
+                    Err(Error::new(ErrorKind::Local, format!("The system keyring couldn't be read: {error:#}")))
                 }
-                cx.notify();
-            })
-            .map_err(|_| Error::cancelled())
+            }
         })
     }
 
-    pub fn remove_connection(&mut self, connection_id: &str, cx: &mut Context<Self>) {
-        if self.config.remove(connection_id).is_none() {
-            return;
+    /// The live session for a connection, loading its keys first if needed.
+    pub fn session(&mut self, connection_id: &str, cx: &mut Context<Self>) -> SessionTask {
+        if let Some(session) = self.runtimes.get(connection_id).and_then(|r| r.session.clone()) {
+            return session;
         }
-        self.save_config();
-        self.runtimes.remove(connection_id);
-        let _ = PlaintextStore::new(&self.paths).delete(connection_id);
-        keyring::delete(&credentials::keyring_url(connection_id), cx).detach();
-        cx.emit(AppEvent::ConnectionRemoved(connection_id.to_owned()));
-        cx.notify();
-    }
-
-    pub fn pin_bucket(&mut self, connection_id: &str, bucket: String, cx: &mut Context<Self>) {
-        if let Some(connection) = self.config.connection_mut(connection_id)
-            && !connection.pinned_buckets.contains(&bucket)
-        {
-            connection.pinned_buckets.push(bucket);
-            connection.pinned_buckets.sort();
-            self.save_config();
-            cx.notify();
-        }
-    }
-
-    pub fn unpin_bucket(&mut self, connection_id: &str, bucket: &str, cx: &mut Context<Self>) {
-        if let Some(connection) = self.config.connection_mut(connection_id) {
-            connection.pinned_buckets.retain(|b| b != bucket);
-            self.save_config();
-            cx.notify();
-        }
+        let Some(connection) = self.config.connection(connection_id).cloned() else {
+            return Task::ready(Err(Error::invalid("This connection no longer exists"))).shared();
+        };
+        let keys = self.load_keys(&connection, cx);
+        let region_tx = self.region_tx.clone();
+        let generation = self.runtime_mut(connection_id).generation;
+        let task = cx
+            .spawn(async move |this, cx| {
+                let id = connection.id.clone();
+                let keys = keys.await.and_then(|found| {
+                    found.ok_or_else(|| {
+                        Error::new(ErrorKind::Credentials, "No access keys are saved for this connection")
+                    })
+                });
+                let result = match keys {
+                    Ok(credentials) => {
+                        let id = id.clone();
+                        bucky_core::spawn(async move {
+                            let session =
+                                Session::new(&connection, credentials)?.on_region_learned(move |bucket, region| {
+                                    let _ =
+                                        region_tx.unbounded_send((id.clone(), bucket.to_owned(), region.to_owned()));
+                                });
+                            Ok(Arc::new(session))
+                        })
+                        .await
+                    }
+                    Err(error) => Err(error),
+                };
+                if result.is_err() {
+                    // Try again on next use, with whatever keys are saved by then.
+                    let _ = this.update(cx, |this, _| {
+                        if let Some(runtime) = this.runtime_of(&id, generation) {
+                            runtime.session = None;
+                        }
+                    });
+                }
+                result
+            })
+            .shared();
+        self.runtime_mut(connection_id).session = Some(task.clone());
+        task
     }
 
     /// Run `op` with the connection's session on the I/O runtime.
@@ -357,10 +293,138 @@ impl AppState {
         Fut: Future<Output = Result<T, Error>> + Send + 'static,
     {
         let session = self.session(connection_id, cx);
-        cx.background_spawn(async move {
-            let session = session.await?;
-            bucky_core::spawn(op(session)).await.unwrap_or_else(|e| Err(Error::new(ErrorKind::Service, e.to_string())))
+        cx.background_spawn(async move { bucky_core::spawn(op(session.await?)).await })
+    }
+
+    /// Fetch a connection's bucket list (unless it is already loading).
+    pub fn load_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
+        let runtime = self.runtime_mut(connection_id);
+        if matches!(runtime.buckets, Loadable::Loading) {
+            return;
+        }
+        runtime.buckets = Loadable::Loading;
+        let generation = runtime.generation;
+        cx.notify();
+        let listed = self.with_session(connection_id, |session| async move { session.list_buckets().await }, cx);
+        let id = connection_id.to_owned();
+        cx.spawn(async move |this, cx| {
+            let result = listed.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(runtime) = this.runtime_of(&id, generation) {
+                    runtime.buckets = match result {
+                        Ok(buckets) => Loadable::Ready(buckets),
+                        Err(error) => Loadable::Failed(error),
+                    };
+                    cx.notify();
+                }
+            });
         })
+        .detach();
+    }
+
+    /// List a connection's buckets unless that already happened or is under way.
+    pub fn ensure_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
+        if matches!(self.runtime_mut(connection_id).buckets, Loadable::Idle) {
+            self.load_buckets(connection_id, cx);
+        }
+    }
+
+    /// Save a connection and, when given, its keys. Keys go to the keyring,
+    /// or to `credentials.toml` when `store` says so; either way the other
+    /// store forgets them.
+    pub fn save_connection(
+        &mut self,
+        connection: Connection,
+        keys: Option<(Credentials, KeyStore)>,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), SaveError>> {
+        let id = connection.id.clone();
+        let plaintext = PlaintextStore::new(&self.paths);
+        let (keyring_write, keyring_delete) = match &keys {
+            Some((keys, KeyStore::Keyring)) => {
+                (Some(keyring::write(&id, &connection.name, &keys.access_key_id, keys.keyring_secret(), cx)), None)
+            }
+            Some((_, KeyStore::File)) => (None, Some(keyring::delete(&id, cx))),
+            None => (None, None),
+        };
+        cx.spawn(async move |this, cx| {
+            if let Some(write) = keyring_write {
+                write.await.map_err(|e| {
+                    eprintln!("bucky: keyring write failed: {e:#}");
+                    SaveError::Keyring(Error::new(
+                        ErrorKind::Local,
+                        "The keys couldn't be saved in the system keyring. Unlock or install one \
+                         (KWallet, GNOME Keyring), or save them in a file instead.",
+                    ))
+                })?;
+            }
+            if let Some((keys, store)) = keys {
+                let id = id.clone();
+                bucky_core::spawn(async move {
+                    match store {
+                        KeyStore::Keyring => plaintext.delete(&id),
+                        KeyStore::File => plaintext.store(&id, &keys),
+                    }
+                })
+                .await
+                .map_err(SaveError::Other)?;
+            }
+            if let Some(delete) = keyring_delete
+                && let Err(error) = delete.await
+            {
+                // Harmless for this connection, which now reads its keys from the file.
+                eprintln!("bucky: could not remove the keys from the keyring: {error:#}");
+            }
+            this.update(cx, |this, cx| {
+                let existed = this.config.connection(&id).is_some();
+                this.config.upsert(connection);
+                this.save_config();
+                this.runtimes.remove(&id);
+                this.load_buckets(&id, cx);
+                if existed {
+                    cx.emit(AppEvent::ConnectionChanged(id.clone()));
+                }
+                cx.notify();
+            })
+            .map_err(|_| SaveError::Other(Error::cancelled()))
+        })
+    }
+
+    pub fn remove_connection(&mut self, connection_id: &str, cx: &mut Context<Self>) {
+        if self.config.remove(connection_id).is_none() {
+            return;
+        }
+        self.save_config();
+        self.runtimes.remove(connection_id);
+        let plaintext = PlaintextStore::new(&self.paths);
+        let id = connection_id.to_owned();
+        let file_delete = bucky_core::spawn(async move { plaintext.delete(&id) });
+        let keyring_delete = keyring::delete(connection_id, cx);
+        cx.background_spawn(async move {
+            if let Err(error) = file_delete.await {
+                eprintln!("bucky: could not remove the keys from credentials.toml: {error}");
+            }
+            if let Err(error) = keyring_delete.await {
+                eprintln!("bucky: could not remove the keys from the keyring: {error:#}");
+            }
+        })
+        .detach();
+        cx.emit(AppEvent::ConnectionRemoved(connection_id.to_owned()));
+        cx.notify();
+    }
+
+    pub fn pin_bucket(&mut self, connection_id: &str, bucket: String, cx: &mut Context<Self>) {
+        if self.config.connection_mut(connection_id).is_some_and(|c| c.pin(bucket)) {
+            self.save_config();
+            cx.notify();
+        }
+    }
+
+    pub fn unpin_bucket(&mut self, connection_id: &str, bucket: &str, cx: &mut Context<Self>) {
+        if self.config.connection_mut(connection_id).is_some_and(|c| c.unpin(bucket)) {
+            self.save_config();
+            cx.notify();
+        }
     }
 
     /// Create a bucket, then list the connection's buckets again.
@@ -381,14 +445,7 @@ impl AppState {
 
     /// Forget a deleted bucket: drop it from the added-by-name list and list again.
     pub fn bucket_deleted(&mut self, connection_id: &str, bucket: &str, cx: &mut Context<Self>) {
-        if self.config.connection(connection_id).is_some_and(|c| c.pinned_buckets.iter().any(|b| b == bucket)) {
-            self.unpin_bucket(connection_id, bucket, cx);
-        }
+        self.unpin_bucket(connection_id, bucket, cx);
         self.load_buckets(connection_id, cx);
-    }
-
-    /// The keys a connection uses now, for the edit form.
-    pub fn saved_keys(&self, connection_id: &str) -> Option<Credentials> {
-        self.runtimes.get(connection_id)?.session.as_ref().map(|s| s.credentials().clone())
     }
 }

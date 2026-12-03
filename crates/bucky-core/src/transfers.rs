@@ -1,6 +1,6 @@
 //! Long-running work the user starts and watches: uploads, downloads,
-//! deletes and renames. Each is a [`Job`] with live counters the UI samples;
-//! all jobs share one limit on files in flight.
+//! deletes, renames and moves. Each is a [`Job`] with live counters the UI
+//! samples; uploads and downloads share one limit on files in flight.
 
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
@@ -11,17 +11,17 @@ use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use aws_sdk_s3::primitives::{ByteStream, Length};
-use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart};
 use aws_smithy_types::body::SdkBody;
 use bytes::Bytes;
 use http_body::{Body, Frame, SizeHint};
 use tokio::io::AsyncWriteExt;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{Error, ErrorKind, Result};
-use crate::session::{DELETE_BATCH, Session};
+use crate::listing::{is_placeholder, key_label, parent_prefix};
+use crate::session::{DELETE_BATCH, ObjectMetadata, Session};
 
 /// Files up to this size go up in one request.
 const SINGLE_PUT_LIMIT: u64 = 32 * 1024 * 1024;
@@ -30,7 +30,8 @@ const MIN_PART_SIZE: u64 = 16 * 1024 * 1024;
 const MAX_PARTS: u64 = 9_000;
 /// Parts of one file uploaded at once.
 const PART_CONCURRENCY: usize = 4;
-/// Copies in flight while renaming a folder.
+/// Server-side copies in flight while moving a folder. Copies move no bytes
+/// through this machine, so they don't take the shared transfer slots.
 const COPY_CONCURRENCY: usize = 8;
 const READ_BUFFER: usize = 128 * 1024;
 const WRITE_BUFFER: usize = 256 * 1024;
@@ -76,8 +77,46 @@ impl JobStatus {
 pub struct JobScope {
     pub connection_id: String,
     pub bucket: String,
-    /// Folder prefixes whose listing the job changed.
+    /// Folders whose own listing the job changed.
     pub prefixes: Vec<String>,
+    /// Folders the job changed everything inside of (deleted, moved away or
+    /// moved in).
+    pub trees: Vec<String>,
+}
+
+impl JobScope {
+    fn new(
+        session: &Session,
+        bucket: &str,
+        prefixes: impl IntoIterator<Item = String>,
+        trees: impl IntoIterator<Item = String>,
+    ) -> Self {
+        fn unique(items: impl IntoIterator<Item = String>) -> Vec<String> {
+            let mut unique = Vec::new();
+            for item in items {
+                if !unique.contains(&item) {
+                    unique.push(item);
+                }
+            }
+            unique
+        }
+        Self {
+            connection_id: session.connection_id().to_owned(),
+            bucket: bucket.to_owned(),
+            prefixes: unique(prefixes),
+            trees: unique(trees),
+        }
+    }
+
+    /// Whether a listing of `prefix` (with everything below it when
+    /// `recursive`) in this bucket shows what the job changed.
+    pub fn touches(&self, connection_id: &str, bucket: &str, prefix: &str, recursive: bool) -> bool {
+        let listed = |changed: &String| if recursive { changed.starts_with(prefix) } else { changed == prefix };
+        let inside = |tree: &String| prefix.starts_with(tree.as_str()) || (recursive && tree.starts_with(prefix));
+        self.connection_id == connection_id
+            && self.bucket == bucket
+            && (self.prefixes.iter().any(listed) || self.trees.iter().any(inside))
+    }
 }
 
 /// A key to act on: an object, or a folder (prefix ending in `/`).
@@ -90,6 +129,37 @@ pub struct RemoteItem {
 impl RemoteItem {
     pub fn is_folder(&self) -> bool {
         self.key.ends_with('/')
+    }
+
+    /// Whether the item sits directly in `folder`.
+    pub fn is_in(&self, folder: &str) -> bool {
+        parent_prefix(&self.key) == folder
+    }
+
+    /// Whether `key` is this folder or lies inside it.
+    pub fn contains(&self, key: &str) -> bool {
+        self.is_folder() && key.starts_with(&self.key)
+    }
+
+    /// The key this item gets when renamed to `name` in its folder; a `/` in
+    /// `name` puts it in a subfolder.
+    pub fn renamed(&self, name: &str) -> String {
+        self.key_in(parent_prefix(&self.key), name.trim_end_matches('/'))
+    }
+
+    /// The key this item gets when moved into the folder `dest`.
+    fn moved_into(&self, dest: &str) -> String {
+        self.key_in(dest, key_label(&self.key))
+    }
+
+    fn key_in(&self, folder: &str, name: &str) -> String {
+        let suffix = if self.is_folder() { "/" } else { "" };
+        format!("{folder}{name}{suffix}")
+    }
+
+    /// The folder itself, for a folder.
+    fn tree(&self) -> Option<String> {
+        self.is_folder().then(|| self.key.clone())
     }
 }
 
@@ -109,7 +179,8 @@ struct Job {
     cancel: CancellationToken,
     started: Instant,
     finished: Mutex<Option<Instant>>,
-    /// Where an `Open` job (or a single-file download) put the file.
+    /// The downloaded file, or the folder several downloads went into; set
+    /// once the files are known, before they arrive.
     output_path: Mutex<Option<PathBuf>>,
 }
 
@@ -124,6 +195,19 @@ impl Job {
 
     fn check_cancelled(&self) -> Result<()> {
         if self.cancel.is_cancelled() { Err(Error::cancelled()) } else { Ok(()) }
+    }
+
+    /// `work`, or a cancellation error as soon as the job is cancelled.
+    async fn until_cancelled<T>(&self, work: impl Future<Output = Result<T>>) -> Result<T> {
+        tokio::select! {
+            result = work => result,
+            () = self.cancel.cancelled() => Err(Error::cancelled()),
+        }
+    }
+
+    /// A permit from `gate`, unless the job is cancelled first.
+    async fn permit(&self, gate: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit> {
+        self.until_cancelled(async { Ok(gate.clone().acquire_owned().await.expect("semaphore is never closed")) }).await
     }
 }
 
@@ -255,7 +339,7 @@ impl Transfers {
             }
         }
         let this = Arc::clone(self);
-        crate::spawn(async move {
+        crate::runtime().spawn(async move {
             let result = work(job.clone(), this.slots.clone()).await;
             let status = match result {
                 Err(e) if e.is_cancelled() || job.cancel.is_cancelled() => JobStatus::Cancelled,
@@ -286,45 +370,30 @@ impl Transfers {
     pub fn upload(
         self: &Arc<Self>,
         session: Arc<Session>,
-        scope: JobScope,
         bucket: String,
         prefix: String,
         sources: Vec<PathBuf>,
     ) -> JobId {
-        let title = match sources.as_slice() {
-            [one] => format!("Upload {}", file_label(one)),
-            many => format!("Upload {} items", many.len()),
-        };
+        let first = sources.first().map(|p| file_label(p)).unwrap_or_default();
+        let title = title("Upload", sources.len(), &first);
+        // A dropped folder may merge into one already there. A file's entry here names no folder.
+        let dropped = sources.iter().map(|p| format!("{prefix}{}/", file_label(p))).collect::<Vec<_>>();
+        let scope = JobScope::new(&session, &bucket, [prefix.clone()], dropped);
         self.start(JobKind::Upload, title, scope, move |job, slots| async move {
-            let files = tokio::task::spawn_blocking(move || collect_uploads(&sources, &prefix))
-                .await
-                .map_err(|e| Error::new(ErrorKind::Local, e.to_string()))?;
-            let files = files?;
+            let files = tokio::task::spawn_blocking(move || collect_uploads(&sources, &prefix)).await??;
             job.items_total.store(files.len() as u64, Relaxed);
             job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
-            let mut tasks = JoinSet::new();
-            for file in files {
-                let permit = tokio::select! {
-                    permit = slots.clone().acquire_owned() => permit.expect("semaphore is never closed"),
-                    () = job.cancel.cancelled() => break,
-                };
-                let (job, session, bucket) = (job.clone(), session.clone(), bucket.clone());
-                tasks.spawn(async move {
-                    let result = upload_file(&session, &job, &bucket, &file).await;
-                    drop(permit);
-                    match result {
-                        Ok(()) => {
-                            job.items_done.fetch_add(1, Relaxed);
-                        }
-                        Err(e) if e.is_cancelled() => {}
-                        Err(e) => job.fail_item(&file.path.display().to_string(), &e),
-                    }
-                });
-                // Reap finished uploads so a large folder does not pile up handles.
-                while tasks.try_join_next().is_some() {}
-            }
-            while tasks.join_next().await.is_some() {}
-            job.check_cancelled()
+            run_each(
+                &job,
+                slots,
+                files,
+                |file| file.path.display().to_string(),
+                |file| {
+                    let (session, job, bucket) = (session.clone(), job.clone(), bucket.clone());
+                    async move { upload_file(&session, &job, &bucket, &file).await }
+                },
+            )
+            .await
         })
     }
 
@@ -333,89 +402,67 @@ impl Transfers {
     pub fn download(
         self: &Arc<Self>,
         session: Arc<Session>,
-        scope: JobScope,
         bucket: String,
         items: Vec<RemoteItem>,
         dest_dir: PathBuf,
     ) -> JobId {
-        let title = match items.as_slice() {
-            [one] => format!("Download {}", key_label(&one.key)),
-            many => format!("Download {} items", many.len()),
-        };
-        self.start(JobKind::Download, title, scope, move |job, slots| async move {
-            download_items(session, job, slots, bucket, items, dest_dir).await
+        let title = title("Download", items.len(), items.first().map_or("", |i| key_label(&i.key)));
+        let scope = JobScope::new(&session, &bucket, [], []);
+        self.start(JobKind::Download, title, scope, move |job, slots| {
+            download_items(session, job, slots, bucket, items, dest_dir)
         })
     }
 
     /// Download one object to a private folder; the snapshot's
-    /// `output_path` is set when it is ready to open.
+    /// `output_path` names the file once the job is done.
     pub fn open(
         self: &Arc<Self>,
         session: Arc<Session>,
-        scope: JobScope,
         bucket: String,
         item: RemoteItem,
         cache_dir: PathBuf,
     ) -> JobId {
         let title = format!("Open {}", key_label(&item.key));
+        let scope = JobScope::new(&session, &bucket, [], []);
         self.start(JobKind::Open, title, scope, move |job, slots| async move {
             let dir = cache_dir.join(job.id.to_string());
-            crate::paths::create_private_dir(&dir)
-                .map_err(|e| Error::local("Could not create the cache folder", &e))?;
+            crate::paths::create_private_dir(&dir).map_err(|e| Error::io("create", &dir, &e))?;
             download_items(session, job, slots, bucket, vec![item], dir).await
         })
     }
 
     /// Delete objects, and folders with everything in them.
-    pub fn delete(
-        self: &Arc<Self>,
-        session: Arc<Session>,
-        scope: JobScope,
-        bucket: String,
-        items: Vec<RemoteItem>,
-    ) -> JobId {
-        let title = match items.as_slice() {
-            [one] => format!("Delete {}", key_label(&one.key)),
-            many => format!("Delete {} items", many.len()),
-        };
+    pub fn delete(self: &Arc<Self>, session: Arc<Session>, bucket: String, items: Vec<RemoteItem>) -> JobId {
+        let title = title("Delete", items.len(), items.first().map_or("", |i| key_label(&i.key)));
+        let parents = items.iter().map(|i| parent_prefix(&i.key).to_owned());
+        let scope = JobScope::new(&session, &bucket, parents, items.iter().filter_map(RemoteItem::tree));
         self.start(JobKind::Delete, title, scope, move |job, _slots| async move {
             let mut keys = Vec::new();
             for item in items {
-                if !item.is_folder() {
+                if item.is_folder() {
+                    keys.extend(keys_below(&session, &job, &bucket, &item.key).await?.into_iter().map(|(key, _)| key));
+                } else {
                     keys.push(item.key);
-                    continue;
                 }
-                session
-                    .list_keys(&bucket, &item.key, |page| {
-                        job.check_cancelled()?;
-                        keys.extend(page.into_iter().map(|(key, _)| key));
-                        Ok(())
-                    })
-                    .await?;
             }
             job.items_total.store(keys.len() as u64, Relaxed);
-            for batch in keys.chunks(DELETE_BATCH) {
-                job.check_cancelled()?;
-                delete_keys(&session, &job, &bucket, batch).await?;
-            }
-            Ok(())
+            delete_keys(&session, &job, &bucket, &keys).await
         })
     }
 
-    /// Rename (or move) an object or folder within its bucket: copy, then
-    /// delete the original. A folder's originals are only deleted when every
-    /// copy succeeded, so a failure never loses data.
-    pub fn rename(
-        self: &Arc<Self>,
-        session: Arc<Session>,
-        scope: JobScope,
-        bucket: String,
-        from: RemoteItem,
-        to_key: String,
-    ) -> JobId {
-        let title = format!("Rename {} to {}", key_label(&from.key), key_label(&to_key));
+    /// Rename an object or folder to `name` in its folder (a `/` in `name`
+    /// puts it in a subfolder): copy, then delete the original. A folder's
+    /// originals are only deleted when every copy succeeded, so a failure
+    /// never loses data.
+    pub fn rename(self: &Arc<Self>, session: Arc<Session>, bucket: String, from: RemoteItem, name: String) -> JobId {
+        let to = RemoteItem { key: from.renamed(&name), size: from.size };
+        let title = format!("Rename {} to {}", key_label(&from.key), key_label(&to.key));
+        let parents = [parent_prefix(&from.key).to_owned(), parent_prefix(&to.key).to_owned()];
+        // A name with `/` may create folders in between; the first one holds them all.
+        let created = name.split_once('/').map(|(top, _)| format!("{}{top}/", parent_prefix(&from.key)));
+        let scope = JobScope::new(&session, &bucket, parents, from.tree().into_iter().chain(to.tree()).chain(created));
         self.start(JobKind::Rename, title, scope, move |job, _slots| async move {
-            move_one(&session, &job, &bucket, &from, &to_key).await
+            move_one(&session, &job, &bucket, &from, &to.key).await
         })
     }
 
@@ -424,31 +471,35 @@ impl Transfers {
     pub fn move_items(
         self: &Arc<Self>,
         session: Arc<Session>,
-        scope: JobScope,
         bucket: String,
         items: Vec<RemoteItem>,
         dest: String,
     ) -> JobId {
-        let into = if dest.is_empty() { bucket.clone() } else { key_label(&dest).to_owned() };
-        let title = match items.as_slice() {
-            [one] => format!("Move {} to {into}", key_label(&one.key)),
-            many => format!("Move {} items to {into}", many.len()),
-        };
+        let into = if dest.is_empty() { bucket.as_str() } else { key_label(&dest) };
+        let title =
+            format!("{} to {into}", title("Move", items.len(), items.first().map_or("", |i| key_label(&i.key))));
+        let parents = items.iter().map(|i| parent_prefix(&i.key).to_owned());
+        let trees = items.iter().filter(|i| i.is_folder()).flat_map(|i| [i.key.clone(), i.moved_into(&dest)]);
+        let scope = JobScope::new(&session, &bucket, std::iter::once(dest.clone()).chain(parents), trees);
         self.start(JobKind::Move, title, scope, move |job, _slots| async move {
             for from in &items {
                 job.check_cancelled()?;
-                if crate::listing::parent_prefix(&from.key) == dest {
+                if from.is_in(&dest) {
                     continue;
                 }
-                let suffix = if from.is_folder() { "/" } else { "" };
-                let to_key = format!("{dest}{}{suffix}", key_label(&from.key));
-                let failed_before = job.items_failed.load(Relaxed);
-                match move_one(&session, &job, &bucket, from, &to_key).await {
+                let (failed_before, total_before) = (job.items_failed.load(Relaxed), job.items_total.load(Relaxed));
+                match move_one(&session, &job, &bucket, from, &from.moved_into(&dest)).await {
                     Ok(()) => {}
                     Err(e) if e.is_cancelled() => return Err(e),
                     // A folder whose objects failed already counted them.
                     Err(_) if job.items_failed.load(Relaxed) > failed_before => {}
-                    Err(e) => job.fail_item(key_label(&from.key), &e),
+                    Err(e) => {
+                        // Refused before its objects were counted: it still counts as one.
+                        if job.items_total.load(Relaxed) == total_before {
+                            job.items_total.fetch_add(1, Relaxed);
+                        }
+                        job.fail_item(key_label(&from.key), &e);
+                    }
                 }
             }
             Ok(())
@@ -457,22 +508,14 @@ impl Transfers {
 
     /// Delete everything in a bucket, then the bucket. When any object can't
     /// be deleted, the bucket is kept.
-    pub fn delete_bucket(self: &Arc<Self>, session: Arc<Session>, scope: JobScope, bucket: String) -> JobId {
+    pub fn delete_bucket(self: &Arc<Self>, session: Arc<Session>, bucket: String) -> JobId {
         let title = format!("Delete bucket {bucket}");
+        let scope = JobScope::new(&session, &bucket, [], [String::new()]);
         self.start(JobKind::DeleteBucket, title, scope, move |job, _slots| async move {
-            let mut keys = Vec::new();
-            session
-                .list_keys(&bucket, "", |page| {
-                    job.check_cancelled()?;
-                    keys.extend(page.into_iter().map(|(key, _)| key));
-                    Ok(())
-                })
-                .await?;
+            let keys: Vec<String> =
+                keys_below(&session, &job, &bucket, "").await?.into_iter().map(|(key, _)| key).collect();
             job.items_total.store(keys.len() as u64 + 1, Relaxed);
-            for batch in keys.chunks(DELETE_BATCH) {
-                job.check_cancelled()?;
-                delete_keys(&session, &job, &bucket, batch).await?;
-            }
+            delete_keys(&session, &job, &bucket, &keys).await?;
             if job.items_failed.load(Relaxed) > 0 {
                 return Err(Error::new(ErrorKind::Service, "Some objects could not be deleted; the bucket was kept"));
             }
@@ -484,11 +527,78 @@ impl Transfers {
     }
 }
 
+/// "Upload notes.txt", or "Upload 3 items".
+fn title(verb: &str, count: usize, first: &str) -> String {
+    if count == 1 { format!("{verb} {first}") } else { format!("{verb} {count} items") }
+}
+
+/// Run `work` on each item, as many at once as `gate` allows, counting each
+/// finished item into the job; a failure is recorded under `name(&item)` and
+/// the rest go on. Nothing new starts once the job is cancelled, which ends
+/// in a cancellation error.
+async fn run_each<T, Fut>(
+    job: &Arc<Job>,
+    gate: Arc<Semaphore>,
+    items: Vec<T>,
+    name: impl Fn(&T) -> String,
+    mut work: impl FnMut(T) -> Fut,
+) -> Result<()>
+where
+    Fut: Future<Output = Result<()>> + Send + 'static,
+{
+    let mut tasks = JoinSet::new();
+    for item in items {
+        let Ok(permit) = job.permit(&gate).await else { break };
+        let (name, job, work) = (name(&item), job.clone(), work(item));
+        tasks.spawn(async move {
+            let result = work.await;
+            drop(permit);
+            match result {
+                Ok(()) => {
+                    job.items_done.fetch_add(1, Relaxed);
+                }
+                Err(e) if e.is_cancelled() => {}
+                Err(e) => job.fail_item(&name, &e),
+            }
+        });
+        while tasks.try_join_next().is_some() {}
+    }
+    while tasks.join_next().await.is_some() {}
+    job.check_cancelled()
+}
+
+/// Every object at or below `prefix`, with its size.
+async fn keys_below(session: &Session, job: &Job, bucket: &str, prefix: &str) -> Result<Vec<(String, u64)>> {
+    let mut keys = Vec::new();
+    session
+        .list_keys(bucket, prefix, |page| {
+            job.check_cancelled()?;
+            keys.extend(page);
+            Ok(())
+        })
+        .await?;
+    Ok(keys)
+}
+
+/// Delete `keys`, counting each into the job; keys the provider refuses are
+/// recorded as failures.
+async fn delete_keys(session: &Session, job: &Job, bucket: &str, keys: &[String]) -> Result<()> {
+    for batch in keys.chunks(DELETE_BATCH) {
+        job.check_cancelled()?;
+        let failures = session.delete_batch(bucket, batch).await?;
+        job.items_done.fetch_add(batch.len().saturating_sub(failures.len()) as u64, Relaxed);
+        for failure in failures {
+            job.fail_item(&failure.key, &Error::new(ErrorKind::Service, failure.message));
+        }
+    }
+    Ok(())
+}
+
 /// Copy `from` to `to_key`, then delete the original; for a folder, every
 /// object below it, deleting the originals only once all copies succeeded.
 /// Adds to the job's counters.
 async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &RemoteItem, to_key: &str) -> Result<()> {
-    if from.is_folder() != to_key.ends_with('/') || (from.is_folder() && to_key.starts_with(&from.key)) {
+    if from.contains(to_key) {
         return Err(Error::invalid("A folder can't be moved into itself"));
     }
     if session.exists(bucket, to_key).await? {
@@ -511,44 +621,30 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
         return Ok(());
     }
 
-    let mut keys: Vec<(String, u64)> = Vec::new();
-    session
-        .list_keys(bucket, &from.key, |page| {
-            job.check_cancelled()?;
-            keys.extend(page);
-            Ok(())
-        })
-        .await?;
+    let keys = keys_below(session, job, bucket, &from.key).await?;
     job.items_total.fetch_add(keys.len() as u64, Relaxed);
-    job.bytes_total.fetch_add(keys.iter().map(|(_, s)| s).sum(), Relaxed);
-
+    job.bytes_total.fetch_add(keys.iter().map(|(_, size)| size).sum(), Relaxed);
+    let originals: Vec<String> = keys.iter().map(|(key, _)| key.clone()).collect();
     let failed_before = job.items_failed.load(Relaxed);
-    let gate = Arc::new(Semaphore::new(COPY_CONCURRENCY));
-    let mut tasks = JoinSet::new();
-    for (key, size) in &keys {
-        job.check_cancelled()?;
-        let permit = gate.clone().acquire_owned().await.expect("semaphore is never closed");
-        let target = format!("{to_key}{}", &key[from.key.len()..]);
-        let (session, job, bucket, key, size) = (session.clone(), job.clone(), bucket.to_owned(), key.clone(), *size);
-        tasks.spawn(async move {
-            let result = session.copy(&bucket, &key, &target, size).await;
-            drop(permit);
-            match result {
-                Ok(()) => {
-                    job.items_done.fetch_add(1, Relaxed);
-                    job.bytes_done.fetch_add(size, Relaxed);
-                }
-                Err(e) => job.fail_item(&key, &e),
+    run_each(
+        job,
+        Arc::new(Semaphore::new(COPY_CONCURRENCY)),
+        keys,
+        |(key, _)| key.clone(),
+        |(key, size)| {
+            let target = format!("{to_key}{}", &key[from.key.len()..]);
+            let (session, job, bucket) = (session.clone(), job.clone(), bucket.to_owned());
+            async move {
+                session.copy(&bucket, &key, &target, size).await?;
+                job.bytes_done.fetch_add(size, Relaxed);
+                Ok(())
             }
-        });
-        while tasks.try_join_next().is_some() {}
-    }
-    while tasks.join_next().await.is_some() {}
-    job.check_cancelled()?;
+        },
+    )
+    .await?;
     if job.items_failed.load(Relaxed) > failed_before {
         return Err(Error::new(ErrorKind::Service, "Some objects could not be copied; the originals were kept"));
     }
-    let originals: Vec<String> = keys.into_iter().map(|(k, _)| k).collect();
     for batch in originals.chunks(DELETE_BATCH) {
         let failures = session.delete_batch(bucket, batch).await?;
         if let Some(failure) = failures.first() {
@@ -580,27 +676,8 @@ fn snapshot(job: &Job) -> JobSnapshot {
     }
 }
 
-async fn delete_keys(session: &Session, job: &Job, bucket: &str, keys: &[String]) -> Result<()> {
-    if keys.is_empty() {
-        return Ok(());
-    }
-    let failures = session.delete_batch(bucket, keys).await?;
-    let failed: HashSet<&str> = failures.iter().map(|f| f.key.as_str()).collect();
-    job.items_done.fetch_add((keys.len() - failed.len().min(keys.len())) as u64, Relaxed);
-    for failure in &failures {
-        job.fail_item(&failure.key, &Error::new(ErrorKind::Service, failure.message.clone()));
-    }
-    Ok(())
-}
-
 fn file_label(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
-}
-
-/// The last segment of a key, without a folder's trailing slash.
-pub fn key_label(key: &str) -> &str {
-    let trimmed = key.strip_suffix('/').unwrap_or(key);
-    trimmed.rsplit_once('/').map_or(trimmed, |(_, last)| last)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -615,8 +692,7 @@ struct UploadFile {
 fn collect_uploads(sources: &[PathBuf], prefix: &str) -> Result<Vec<UploadFile>> {
     let mut files = Vec::new();
     for source in sources {
-        let meta =
-            std::fs::metadata(source).map_err(|e| Error::local(&format!("Could not read {}", source.display()), &e))?;
+        let meta = std::fs::metadata(source).map_err(|e| Error::io("read", source, &e))?;
         let name = file_label(source);
         if meta.is_file() {
             files.push(UploadFile { path: source.clone(), key: format!("{prefix}{name}"), size: meta.len() });
@@ -626,29 +702,33 @@ fn collect_uploads(sources: &[PathBuf], prefix: &str) -> Result<Vec<UploadFile>>
         let mut empty_dirs = Vec::new();
         while let Some((dir, key_prefix)) = stack.pop() {
             let mut any = false;
-            let entries =
-                std::fs::read_dir(&dir).map_err(|e| Error::local(&format!("Could not read {}", dir.display()), &e))?;
-            for entry in entries {
-                let entry = entry.map_err(|e| Error::local(&format!("Could not read {}", dir.display()), &e))?;
+            for entry in std::fs::read_dir(&dir).map_err(|e| Error::io("read", &dir, &e))? {
+                let entry = entry.map_err(|e| Error::io("read", &dir, &e))?;
                 let path = entry.path();
-                let file_type = entry.file_type().map_err(|e| Error::local("Could not read a file type", &e))?;
+                let file_type = entry.file_type().map_err(|e| Error::io("read", &path, &e))?;
                 let child = entry.file_name().to_string_lossy().into_owned();
                 if file_type.is_dir() {
                     any = true;
                     stack.push((path, format!("{key_prefix}{child}/")));
-                } else if let Ok(meta) = std::fs::metadata(&path)
-                    && meta.is_file()
-                {
-                    any = true;
-                    files.push(UploadFile { path, key: format!("{key_prefix}{child}"), size: meta.len() });
+                } else {
+                    let meta = match std::fs::metadata(&path) {
+                        Ok(meta) => meta,
+                        // A broken symlink: nothing to upload.
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                        Err(e) => return Err(Error::io("read", &path, &e)),
+                    };
+                    if meta.is_file() {
+                        any = true;
+                        files.push(UploadFile { path, key: format!("{key_prefix}{child}"), size: meta.len() });
+                    }
                 }
             }
             if !any {
-                empty_dirs.push(key_prefix);
+                empty_dirs.push((dir, key_prefix));
             }
         }
         // Keep empty folders visible: S3 has no folders, only a placeholder object.
-        files.extend(empty_dirs.into_iter().map(|key| UploadFile { path: PathBuf::new(), key, size: 0 }));
+        files.extend(empty_dirs.into_iter().map(|(path, key)| UploadFile { path, key, size: 0 }));
     }
     files.sort_by(|a, b| a.key.cmp(&b.key));
     Ok(files)
@@ -667,76 +747,37 @@ async fn upload_file(session: &Session, job: &Arc<Job>, bucket: &str, file: &Upl
     let content_type = mime_guess::from_path(&file.path).first_or_octet_stream().essence_str().to_owned();
     if file.size <= SINGLE_PUT_LIMIT {
         let body = file_body(&file.path, 0, file.size, job).await?;
-        let put = session.client_for(bucket).put_object().bucket(bucket).key(&file.key).content_type(&content_type);
-        let request = put.content_length(file.size as i64).body(body);
-        return tokio::select! {
-            result = request.send() => result.map(drop).map_err(Error::from),
-            () = job.cancel.cancelled() => Err(Error::cancelled()),
-        };
+        return job.until_cancelled(session.put(bucket, &file.key, &content_type, body, file.size)).await;
     }
 
-    let upload_id = session.start_multipart(bucket, &file.key, &content_type).await?;
-    let client = session.client_for(bucket);
-    let result: Result<Vec<CompletedPart>> = async {
+    let metadata = ObjectMetadata { content_type: Some(content_type), ..ObjectMetadata::default() };
+    let upload = session.start_multipart(bucket, &file.key, &metadata, &[]).await?;
+    let parts = async {
         let part = part_size(file.size);
         let count = file.size.div_ceil(part);
         let gate = Arc::new(Semaphore::new(PART_CONCURRENCY));
         let mut tasks = JoinSet::new();
         for index in 0..count {
-            let permit = tokio::select! {
-                permit = gate.clone().acquire_owned() => permit.expect("semaphore is never closed"),
-                () = job.cancel.cancelled() => return Err(Error::cancelled()),
-            };
+            let permit = job.permit(&gate).await?;
             let offset = index * part;
             let length = part.min(file.size - offset);
             let number = (index + 1) as i32;
-            let (client, job, path) = (client.clone(), job.clone(), file.path.clone());
-            let (bucket, key, upload_id) = (bucket.to_owned(), file.key.clone(), upload_id.clone());
+            let (upload, job, path) = (upload.clone(), job.clone(), file.path.clone());
             tasks.spawn(async move {
                 let body = file_body(&path, offset, length, &job).await?;
-                let request = client
-                    .upload_part()
-                    .bucket(bucket)
-                    .key(key)
-                    .upload_id(upload_id)
-                    .part_number(number)
-                    .content_length(length as i64)
-                    .body(body);
-                let output = tokio::select! {
-                    result = request.send() => result.map_err(Error::from)?,
-                    () = job.cancel.cancelled() => return Err(Error::cancelled()),
-                };
+                let part = job.until_cancelled(upload.upload_part(number, body, length)).await;
                 drop(permit);
-                Ok(CompletedPart::builder().set_e_tag(output.e_tag().map(str::to_owned)).part_number(number).build())
+                part
             });
         }
         let mut parts = Vec::with_capacity(count as usize);
         while let Some(joined) = tasks.join_next().await {
-            let part = joined.map_err(|e| Error::new(ErrorKind::Service, e.to_string()))??;
-            parts.push(part);
+            parts.push(joined??);
         }
-        parts.sort_by_key(|p| p.part_number());
         Ok(parts)
     }
     .await;
-
-    match result {
-        Ok(parts) => {
-            client
-                .complete_multipart_upload()
-                .bucket(bucket)
-                .key(&file.key)
-                .upload_id(&upload_id)
-                .multipart_upload(CompletedMultipartUpload::builder().set_parts(Some(parts)).build())
-                .send()
-                .await?;
-            Ok(())
-        }
-        Err(error) => {
-            let _ = client.abort_multipart_upload().bucket(bucket).key(&file.key).upload_id(&upload_id).send().await;
-            Err(error)
-        }
-    }
+    upload.finish(parts).await
 }
 
 /// A body reading `length` bytes of `path` from `offset`, re-readable for
@@ -749,7 +790,7 @@ async fn file_body(path: &Path, offset: u64, length: u64, job: &Arc<Job>) -> Res
         .buffer_size(READ_BUFFER)
         .build()
         .await
-        .map_err(|e| Error::new(ErrorKind::Local, format!("Could not read {}: {e}", path.display())))?;
+        .map_err(|e| Error::io("read", path, e))?;
     let job = job.clone();
     let sent = Arc::new(AtomicU64::new(0));
     Ok(stream.map(move |body| {
@@ -807,11 +848,8 @@ async fn download_items(
     items: Vec<RemoteItem>,
     dest_dir: PathBuf,
 ) -> Result<()> {
-    tokio::fs::create_dir_all(&dest_dir)
-        .await
-        .map_err(|e| Error::local(&format!("Could not create {}", dest_dir.display()), &e))?;
+    tokio::fs::create_dir_all(&dest_dir).await.map_err(|e| Error::io("create", &dest_dir, &e))?;
 
-    // Resolve every target first so totals are known and names are unique.
     let mut files = Vec::new();
     let mut taken = HashSet::new();
     for item in &items {
@@ -821,22 +859,13 @@ async fn download_items(
             files.push(DownloadFile { key: item.key.clone(), size: item.size, path: root });
             continue;
         }
-        tokio::fs::create_dir_all(&root)
-            .await
-            .map_err(|e| Error::local(&format!("Could not create {}", root.display()), &e))?;
-        session
-            .list_keys(&bucket, &item.key, |page| {
-                job.check_cancelled()?;
-                for (key, size) in page {
-                    if let Some(relative) = safe_relative_path(&key[item.key.len()..]) {
-                        files.push(DownloadFile { path: root.join(relative), key, size });
-                    }
-                }
-                Ok(())
-            })
-            .await?;
+        tokio::fs::create_dir_all(&root).await.map_err(|e| Error::io("create", &root, &e))?;
+        for (key, size) in keys_below(&session, &job, &bucket, &item.key).await? {
+            if let Some(relative) = safe_relative_path(&key[item.key.len()..]) {
+                files.push(DownloadFile { path: root.join(relative), key, size });
+            }
+        }
     }
-    // Where to point the user afterwards: the file, or the folder it all went to.
     let output = match (items.as_slice(), files.as_slice()) {
         ([only], [file]) if !only.is_folder() => file.path.clone(),
         _ => dest_dir.clone(),
@@ -845,73 +874,39 @@ async fn download_items(
     job.items_total.store(files.len() as u64, Relaxed);
     job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
 
-    let mut tasks = JoinSet::new();
-    for file in files {
-        let permit = tokio::select! {
-            permit = slots.clone().acquire_owned() => permit.expect("semaphore is never closed"),
-            () = job.cancel.cancelled() => break,
-        };
-        let (session, job, bucket) = (session.clone(), job.clone(), bucket.clone());
-        tasks.spawn(async move {
-            let result = download_file(&session, &job, &bucket, &file).await;
-            drop(permit);
-            match result {
-                Ok(()) => {
-                    job.items_done.fetch_add(1, Relaxed);
-                }
-                Err(e) if e.is_cancelled() => {}
-                Err(e) => job.fail_item(&file.key, &e),
-            }
-        });
-        while tasks.try_join_next().is_some() {}
-    }
-    while tasks.join_next().await.is_some() {}
-    job.check_cancelled()
+    run_each(
+        &job,
+        slots,
+        files,
+        |file| file.key.clone(),
+        |file| {
+            let (session, job, bucket) = (session.clone(), job.clone(), bucket.clone());
+            async move { download_file(&session, &job, &bucket, &file).await }
+        },
+    )
+    .await
 }
 
 async fn download_file(session: &Session, job: &Job, bucket: &str, file: &DownloadFile) -> Result<()> {
     job.check_cancelled()?;
-    if file.key.ends_with('/') {
-        // A folder placeholder: the folder itself is all there is to create.
-        return tokio::fs::create_dir_all(&file.path)
-            .await
-            .map_err(|e| Error::local(&format!("Could not create {}", file.path.display()), &e));
+    if is_placeholder(&file.key, file.size) {
+        return tokio::fs::create_dir_all(&file.path).await.map_err(|e| Error::io("create", &file.path, &e));
     }
     if let Some(parent) = file.path.parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|e| Error::local(&format!("Could not create {}", parent.display()), &e))?;
+        tokio::fs::create_dir_all(parent).await.map_err(|e| Error::io("create", parent, &e))?;
     }
-    let output = session
-        .with_bucket(bucket, |client| {
-            let request = client.get_object().bucket(bucket).key(&file.key);
-            async move { Ok(request.send().await?) }
-        })
-        .await?;
+    let mut body = session.get(bucket, &file.key).await?;
     let partial = partial_path(&file.path);
     let result = async {
-        let handle = tokio::fs::File::create(&partial)
-            .await
-            .map_err(|e| Error::local(&format!("Could not write {}", partial.display()), &e))?;
+        let handle = tokio::fs::File::create(&partial).await.map_err(|e| Error::io("write", &partial, &e))?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, handle);
-        let mut body = output.body;
-        loop {
-            let chunk = tokio::select! {
-                chunk = body.next() => chunk,
-                () = job.cancel.cancelled() => return Err(Error::cancelled()),
-            };
-            let Some(chunk) = chunk else { break };
+        while let Some(chunk) = job.until_cancelled(async { Ok(body.next().await) }).await? {
             let chunk = chunk.map_err(|e| Error::new(ErrorKind::Network, format!("The download broke off: {e}")))?;
-            writer
-                .write_all(&chunk)
-                .await
-                .map_err(|e| Error::local(&format!("Could not write {}", partial.display()), &e))?;
+            writer.write_all(&chunk).await.map_err(|e| Error::io("write", &partial, &e))?;
             job.bytes_done.fetch_add(chunk.len() as u64, Relaxed);
         }
-        writer.flush().await.map_err(|e| Error::local(&format!("Could not write {}", partial.display()), &e))?;
-        tokio::fs::rename(&partial, &file.path)
-            .await
-            .map_err(|e| Error::local(&format!("Could not save {}", file.path.display()), &e))
+        writer.flush().await.map_err(|e| Error::io("write", &partial, &e))?;
+        tokio::fs::rename(&partial, &file.path).await.map_err(|e| Error::io("save", &file.path, &e))
     }
     .await;
     if result.is_err() {
@@ -1024,9 +1019,31 @@ mod tests {
     }
 
     #[test]
-    fn key_labels() {
-        assert_eq!(key_label("a/b/c.txt"), "c.txt");
-        assert_eq!(key_label("a/b/"), "b");
-        assert_eq!(key_label("top"), "top");
+    fn renamed_and_moved_keys_keep_the_folder_slash() {
+        let folder = RemoteItem { key: "a/b/".into(), size: 0 };
+        let file = RemoteItem { key: "a/x.txt".into(), size: 1 };
+        assert_eq!(folder.renamed("c/"), "a/c/");
+        assert_eq!(file.renamed("sub/y.txt"), "a/sub/y.txt");
+        assert_eq!(folder.moved_into("z/"), "z/b/");
+        assert_eq!(file.moved_into(""), "x.txt");
+    }
+
+    #[test]
+    fn scopes_touch_listings_of_the_changed_folders() {
+        let scope = JobScope {
+            connection_id: "c".into(),
+            bucket: "b".into(),
+            prefixes: vec!["a/x/".into()],
+            trees: vec!["t/gone/".into()],
+        };
+        assert!(scope.touches("c", "b", "a/x/", false));
+        assert!(!scope.touches("c", "b", "a/", false), "a folder listing shows only its own level");
+        assert!(scope.touches("c", "b", "a/", true), "a search below a/ shows a/x/");
+        assert!(!scope.touches("c", "b", "a/x/y/", true));
+        assert!(scope.touches("c", "b", "t/gone/deep/", false), "a listing inside a changed tree");
+        assert!(scope.touches("c", "b", "t/", true), "a search covering a changed tree");
+        assert!(!scope.touches("c", "b", "t/", false));
+        assert!(!scope.touches("c", "other", "a/x/", false));
+        assert!(!scope.touches("d", "b", "a/x/", false));
     }
 }

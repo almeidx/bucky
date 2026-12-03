@@ -5,9 +5,11 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::{Error, Result};
 use crate::paths::{self, AppPaths};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,7 +28,7 @@ impl fmt::Debug for Credentials {
 
 impl Credentials {
     /// The first and last four characters, enough to tell keys apart.
-    pub fn masked_access_key(&self) -> String {
+    fn masked_access_key(&self) -> String {
         let key = &self.access_key_id;
         if key.chars().count() <= 8 {
             return "••••".to_owned();
@@ -63,11 +65,6 @@ impl Credentials {
     }
 }
 
-/// The keyring entry name for a connection.
-pub fn keyring_url(connection_id: &str) -> String {
-    format!("bucky://connection/{connection_id}")
-}
-
 /// `credentials.toml`: keys for connections whose owner chose not to use the
 /// keyring, readable only by the user.
 pub struct PlaintextStore {
@@ -85,40 +82,48 @@ impl PlaintextStore {
         Self { path: paths.credentials_file() }
     }
 
-    fn read(&self) -> io::Result<PlaintextFile> {
-        match paths::read_optional(&self.path)? {
-            Some(text) => toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e)),
+    fn read(&self) -> Result<PlaintextFile> {
+        match paths::read_optional(&self.path).map_err(|e| Error::io("read", &self.path, e))? {
+            Some(text) => toml::from_str(&text).map_err(|e| Error::io("read", &self.path, e)),
             None => Ok(PlaintextFile::default()),
         }
     }
 
-    fn write(&self, file: &PlaintextFile) -> io::Result<()> {
-        if file.connections.is_empty() {
-            return match std::fs::remove_file(&self.path) {
+    fn write(&self, file: &PlaintextFile) -> Result<()> {
+        let written = if file.connections.is_empty() {
+            match std::fs::remove_file(&self.path) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
                 _ => Ok(()),
-            };
-        }
-        let text = toml::to_string(file).map_err(io::Error::other)?;
-        paths::write_private(&self.path, text.as_bytes())
+            }
+        } else {
+            let text = toml::to_string(file).map_err(|e| Error::io("write", &self.path, e))?;
+            paths::write_private(&self.path, text.as_bytes())
+        };
+        written.map_err(|e| Error::io("write", &self.path, e))
     }
 
-    pub fn load(&self, connection_id: &str) -> io::Result<Option<Credentials>> {
+    pub fn load(&self, connection_id: &str) -> Result<Option<Credentials>> {
         Ok(self.read()?.connections.remove(connection_id))
     }
 
-    pub fn store(&self, connection_id: &str, credentials: &Credentials) -> io::Result<()> {
-        let mut file = self.read()?;
-        file.connections.insert(connection_id.to_owned(), credentials.clone());
-        self.write(&file)
+    pub fn store(&self, connection_id: &str, credentials: &Credentials) -> Result<()> {
+        self.edit(|file| {
+            file.connections.insert(connection_id.to_owned(), credentials.clone());
+            true
+        })
     }
 
-    pub fn delete(&self, connection_id: &str) -> io::Result<()> {
+    pub fn delete(&self, connection_id: &str) -> Result<()> {
+        self.edit(|file| file.connections.remove(connection_id).is_some())
+    }
+
+    /// Read, change and write back the file, one change at a time; `change`
+    /// says whether it changed anything.
+    fn edit(&self, change: impl FnOnce(&mut PlaintextFile) -> bool) -> Result<()> {
+        static EDITS: Mutex<()> = Mutex::new(());
+        let _one_at_a_time = EDITS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut file = self.read()?;
-        if file.connections.remove(connection_id).is_some() {
-            self.write(&file)?;
-        }
-        Ok(())
+        if change(&mut file) { self.write(&file) } else { Ok(()) }
     }
 }
 
@@ -146,12 +151,13 @@ mod tests {
     }
 
     #[test]
-    fn masks_and_hides_secret_from_debug() {
-        let c = creds(None);
-        assert_eq!(c.masked_access_key(), "AKIA…1234");
-        assert!(!format!("{c:?}").contains("secret"));
+    fn debug_output_masks_the_key_and_hides_the_secret() {
+        let c = creds(Some("token"));
+        let shown = format!("{c:?}");
+        assert!(shown.contains("AKIA…1234"), "{shown}");
+        assert!(!shown.contains("secret") && !shown.contains("token") && !shown.contains("EXAMPLE"), "{shown}");
         let short = Credentials { access_key_id: "abc".into(), ..c };
-        assert_eq!(short.masked_access_key(), "••••");
+        assert!(format!("{short:?}").contains("••••"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +25,6 @@ pub enum Provider {
 }
 
 pub struct ProviderPreset {
-    pub provider: Provider,
     pub name: &'static str,
     /// Shown as the endpoint placeholder; empty means the provider's default.
     pub endpoint_hint: &'static str,
@@ -33,68 +32,70 @@ pub struct ProviderPreset {
     pub path_style: bool,
 }
 
-pub const PROVIDERS: &[ProviderPreset] = &[
-    ProviderPreset {
-        provider: Provider::Aws,
-        name: "Amazon S3",
-        endpoint_hint: "Leave empty for AWS",
-        region: "us-east-1",
-        path_style: false,
-    },
-    ProviderPreset {
-        provider: Provider::CloudflareR2,
-        name: "Cloudflare R2",
-        endpoint_hint: "https://<account-id>.r2.cloudflarestorage.com",
-        region: "auto",
-        path_style: true,
-    },
-    ProviderPreset {
-        provider: Provider::BackblazeB2,
-        name: "Backblaze B2",
-        endpoint_hint: "https://s3.<region>.backblazeb2.com",
-        region: "us-west-004",
-        path_style: false,
-    },
-    ProviderPreset {
-        provider: Provider::Wasabi,
-        name: "Wasabi",
-        endpoint_hint: "https://s3.<region>.wasabisys.com",
-        region: "us-east-1",
-        path_style: false,
-    },
-    ProviderPreset {
-        provider: Provider::DigitaloceanSpaces,
-        name: "DigitalOcean Spaces",
-        endpoint_hint: "https://<region>.digitaloceanspaces.com",
-        region: "nyc3",
-        path_style: false,
-    },
-    ProviderPreset {
-        provider: Provider::Tigris,
-        name: "Tigris",
-        endpoint_hint: "https://t3.storage.dev",
-        region: "auto",
-        path_style: false,
-    },
-    ProviderPreset {
-        provider: Provider::Minio,
-        name: "MinIO",
-        endpoint_hint: "http://localhost:9000",
-        region: "us-east-1",
-        path_style: true,
-    },
-    ProviderPreset {
-        provider: Provider::Custom,
-        name: "Other S3-compatible",
-        endpoint_hint: "https://s3.example.com",
-        region: "us-east-1",
-        path_style: true,
-    },
-];
-
 impl Provider {
+    /// Every provider, in the order the connection form offers them.
+    pub const ALL: [Self; 8] = [
+        Self::Aws,
+        Self::CloudflareR2,
+        Self::BackblazeB2,
+        Self::Wasabi,
+        Self::DigitaloceanSpaces,
+        Self::Tigris,
+        Self::Minio,
+        Self::Custom,
+    ];
+
     pub fn preset(self) -> &'static ProviderPreset {
-        PROVIDERS.iter().find(|preset| preset.provider == self).unwrap_or(&PROVIDERS[0])
+        match self {
+            Self::Aws => &ProviderPreset {
+                name: "Amazon S3",
+                endpoint_hint: "Leave empty for AWS",
+                region: "us-east-1",
+                path_style: false,
+            },
+            Self::CloudflareR2 => &ProviderPreset {
+                name: "Cloudflare R2",
+                endpoint_hint: "https://<account-id>.r2.cloudflarestorage.com",
+                region: "auto",
+                path_style: true,
+            },
+            Self::BackblazeB2 => &ProviderPreset {
+                name: "Backblaze B2",
+                endpoint_hint: "https://s3.<region>.backblazeb2.com",
+                region: "us-west-004",
+                path_style: false,
+            },
+            Self::Wasabi => &ProviderPreset {
+                name: "Wasabi",
+                endpoint_hint: "https://s3.<region>.wasabisys.com",
+                region: "us-east-1",
+                path_style: false,
+            },
+            Self::DigitaloceanSpaces => &ProviderPreset {
+                name: "DigitalOcean Spaces",
+                endpoint_hint: "https://<region>.digitaloceanspaces.com",
+                region: "nyc3",
+                path_style: false,
+            },
+            Self::Tigris => &ProviderPreset {
+                name: "Tigris",
+                endpoint_hint: "https://t3.storage.dev",
+                region: "auto",
+                path_style: false,
+            },
+            Self::Minio => &ProviderPreset {
+                name: "MinIO",
+                endpoint_hint: "http://localhost:9000",
+                region: "us-east-1",
+                path_style: true,
+            },
+            Self::Custom => &ProviderPreset {
+                name: "Other S3-compatible",
+                endpoint_hint: "https://s3.example.com",
+                region: "us-east-1",
+                path_style: true,
+            },
+        }
     }
 }
 
@@ -108,6 +109,8 @@ pub struct Connection {
     /// Empty for AWS, which derives the endpoint from the region.
     #[serde(default)]
     pub endpoint: String,
+    /// Empty for the provider preset's region; see [`Connection::effective_region`].
+    #[serde(default)]
     pub region: String,
     #[serde(default)]
     pub path_style: bool,
@@ -124,29 +127,49 @@ pub struct Connection {
 
 impl Connection {
     pub fn new(name: impl Into<String>, provider: Provider) -> Self {
-        let preset = provider.preset();
         Self {
             id: uuid::Uuid::new_v4().to_string(),
             name: name.into(),
             provider,
             endpoint: String::new(),
-            region: preset.region.to_owned(),
-            path_style: preset.path_style,
+            region: String::new(),
+            path_style: provider.preset().path_style,
             ca_bundle: None,
             pinned_buckets: Vec::new(),
             bucket_regions: BTreeMap::new(),
         }
     }
 
-    pub fn region_for(&self, bucket: &str) -> &str {
-        self.bucket_regions.get(bucket).map_or(self.region.as_str(), String::as_str)
+    /// Add `bucket` to the buckets opened by name; `false` if it was there.
+    pub fn pin(&mut self, bucket: String) -> bool {
+        if self.pinned_buckets.contains(&bucket) {
+            return false;
+        }
+        self.pinned_buckets.push(bucket);
+        self.pinned_buckets.sort();
+        true
+    }
+
+    /// Drop `bucket` from the buckets opened by name; `false` if it wasn't there.
+    pub fn unpin(&mut self, bucket: &str) -> bool {
+        let before = self.pinned_buckets.len();
+        self.pinned_buckets.retain(|b| b != bucket);
+        self.pinned_buckets.len() != before
+    }
+
+    /// The region requests are signed for when a bucket's own is not known.
+    pub fn effective_region(&self) -> &str {
+        match self.region.trim() {
+            "" => self.provider.preset().region,
+            region => region,
+        }
     }
 
     /// The endpoint host, for labels; the name of the provider for AWS.
     pub fn endpoint_label(&self) -> String {
         let endpoint = self.endpoint.trim();
         if endpoint.is_empty() {
-            return format!("{} · {}", self.provider.preset().name, self.region);
+            return format!("{} · {}", self.provider.preset().name, self.effective_region());
         }
         let without_scheme = endpoint.split_once("://").map_or(endpoint, |(_, rest)| rest);
         without_scheme.trim_end_matches('/').to_owned()
@@ -168,7 +191,7 @@ pub struct Settings {
     pub theme: ThemeMode,
     /// Where downloads go without asking. `None` asks every time.
     pub download_dir: Option<PathBuf>,
-    /// Files transferred at once, across all transfers.
+    /// Files uploaded or downloaded at once, across all transfers.
     pub parallel_transfers: usize,
 }
 
@@ -225,21 +248,19 @@ impl Config {
         }
         if let Some(text) = paths::read_optional(&paths.legacy_config_file())? {
             let connections = import_legacy(&text);
-            let count = connections.len();
-            let config = Self { connections, ..Self::default() };
-            config.save(paths)?;
-            return Ok((config, LoadOutcome::ImportedLegacy(count)));
+            if !connections.is_empty() {
+                let count = connections.len();
+                let config = Self { connections, ..Self::default() };
+                config.save(paths)?;
+                return Ok((config, LoadOutcome::ImportedLegacy(count)));
+            }
         }
         Ok((Self::default(), LoadOutcome::Fresh))
     }
 
     pub fn save(&self, paths: &AppPaths) -> io::Result<()> {
-        self.save_to(&paths.config_file())
-    }
-
-    pub fn save_to(&self, path: &Path) -> io::Result<()> {
         let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
-        paths::write_private(path, text.as_bytes())
+        paths::write_private(&paths.config_file(), text.as_bytes())
     }
 
     pub fn connection(&self, id: &str) -> Option<&Connection> {
@@ -321,11 +342,7 @@ fn import_legacy(text: &str) -> Vec<Connection> {
                 name: old.display_name,
                 provider,
                 endpoint,
-                region: if old.region.trim().is_empty() {
-                    provider.preset().region.to_owned()
-                } else {
-                    old.region.trim().to_owned()
-                },
+                region: old.region.trim().to_owned(),
                 path_style: old.addressing == "path",
                 ca_bundle: old.custom_ca_bundle_path,
                 pinned_buckets: old.pinned_buckets,
@@ -365,8 +382,6 @@ mod tests {
         let (loaded, outcome) = Config::load(&paths).unwrap();
         assert_eq!(outcome, LoadOutcome::Loaded);
         assert_eq!(loaded, config);
-        assert_eq!(loaded.connection(&connection.id).unwrap().region_for("logs"), "eu-west-1");
-        assert_eq!(loaded.connection(&connection.id).unwrap().region_for("photos"), "auto");
     }
 
     #[test]
@@ -414,7 +429,6 @@ displayName = "Broken, no id"
         assert_eq!(aws.endpoint, "");
         assert!(!aws.path_style);
 
-        // The import wrote the new file, so the next start loads it directly.
         let (_, outcome) = Config::load(&paths).unwrap();
         assert_eq!(outcome, LoadOutcome::Loaded);
     }
@@ -424,5 +438,15 @@ displayName = "Broken, no id"
         let (_dir, paths) = temp_paths();
         paths::write_private(&paths.config_file(), b"schema_version = 99\n").unwrap();
         assert!(Config::load(&paths).is_err());
+    }
+
+    #[test]
+    fn blank_region_means_the_presets() {
+        let mut connection = Connection::new("Archive", Provider::CloudflareR2);
+        connection.region = " ".into();
+        assert_eq!(connection.effective_region(), "auto");
+        assert_eq!(connection.endpoint_label(), "Cloudflare R2 · auto");
+        connection.region = "eu-west-1".into();
+        assert_eq!(connection.effective_region(), "eu-west-1");
     }
 }

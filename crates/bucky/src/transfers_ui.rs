@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bucky_core::format;
+use bucky_core::session::Session;
 use bucky_core::transfers::{JobId, JobKind, JobSnapshot, JobStatus, Transfers};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -16,6 +17,9 @@ use gpui_kit::{
     App, AppContext, Context, Entity, EventEmitter, Global, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Styled, Task, Window, div,
 };
+
+use crate::app_state;
+use crate::dialogs;
 
 const TICK: Duration = Duration::from_millis(100);
 
@@ -44,10 +48,9 @@ impl Global for GlobalTransfers {}
 impl EventEmitter<TransfersEvent> for TransfersModel {}
 
 impl TransfersModel {
-    pub fn init(transfers: Arc<Transfers>, cx: &mut App) -> Entity<Self> {
+    pub fn init(transfers: Arc<Transfers>, cx: &mut App) {
         let entity = cx.new(|_| Self { transfers, rows: Vec::new(), samples: HashMap::new(), poll: None });
-        cx.set_global(GlobalTransfers(entity.clone()));
-        entity
+        cx.set_global(GlobalTransfers(entity));
     }
 
     pub fn global(cx: &App) -> Entity<Self> {
@@ -59,12 +62,11 @@ impl TransfersModel {
     }
 
     /// Start a job on the engine and follow its progress.
-    pub fn start(&mut self, start: impl FnOnce(&Arc<Transfers>) -> JobId, cx: &mut Context<Self>) -> JobId {
-        let id = start(&self.transfers);
+    fn start(&mut self, start: impl FnOnce(&Arc<Transfers>) -> JobId, cx: &mut Context<Self>) {
+        start(&self.transfers);
         self.sample();
         self.ensure_polling(cx);
         cx.notify();
-        id
     }
 
     fn ensure_polling(&mut self, cx: &mut Context<Self>) {
@@ -150,6 +152,29 @@ impl TransfersModel {
             .fold((0u64, 0u64), |(d, t), r| (d + r.snapshot.bytes_done, t + r.snapshot.bytes_total));
         (total > 0).then(|| (done as f64 / total as f64).min(1.0) as f32)
     }
+}
+
+/// Start a job once the connection's session is ready; when there is no
+/// session (no keys, say), tell the user why.
+pub fn start_job(
+    connection_id: &str,
+    start: impl FnOnce(&Arc<Transfers>, Arc<Session>) -> JobId + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let session = app_state::session(connection_id, cx);
+    window
+        .spawn(cx, async move |cx| {
+            let result = session.await;
+            cx.update(|window, cx| match result {
+                Ok(session) => {
+                    TransfersModel::global(cx).update(cx, |model, cx| model.start(|t| start(t, session), cx))
+                }
+                Err(error) => dialogs::notify_error(window, cx, &error),
+            })
+            .ok();
+        })
+        .detach();
 }
 
 /// One line of detail under a job's title.

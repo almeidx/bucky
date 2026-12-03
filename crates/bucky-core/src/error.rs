@@ -2,6 +2,7 @@ use std::error::Error as StdError;
 use std::fmt;
 
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
+use aws_smithy_runtime_api::http::Response as HttpResponse;
 
 /// What went wrong, in the terms the user can act on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,8 +49,9 @@ impl Error {
         Self::new(ErrorKind::Invalid, message)
     }
 
-    pub fn local(context: &str, error: &std::io::Error) -> Self {
-        Self::new(ErrorKind::Local, format!("{context}: {error}"))
+    /// "Could not {action} {path}: {error}", for a local file or folder.
+    pub fn io(action: &str, path: &std::path::Path, error: impl fmt::Display) -> Self {
+        Self::new(ErrorKind::Local, format!("Could not {action} {}: {error}", path.display()))
     }
 
     pub fn kind(&self) -> ErrorKind {
@@ -60,7 +62,7 @@ impl Error {
         &self.message
     }
 
-    pub fn region_hint(&self) -> Option<&str> {
+    pub(crate) fn region_hint(&self) -> Option<&str> {
         self.region_hint.as_deref()
     }
 
@@ -77,14 +79,21 @@ impl fmt::Display for Error {
 
 impl StdError for Error {}
 
-impl<E, R> From<SdkError<E, R>> for Error
+/// A task on the I/O runtime panicked or was cancelled.
+impl From<tokio::task::JoinError> for Error {
+    fn from(error: tokio::task::JoinError) -> Self {
+        Self::new(ErrorKind::Service, error.to_string())
+    }
+}
+
+impl<E> From<SdkError<E, HttpResponse>> for Error
 where
     E: ProvideErrorMetadata + StdError + 'static,
-    R: fmt::Debug + RawHeaders,
 {
-    fn from(error: SdkError<E, R>) -> Self {
-        let region_hint = error.raw_response().and_then(|raw| raw.header("x-amz-bucket-region"));
-        let status = error.raw_response().map(RawHeaders::status);
+    fn from(error: SdkError<E, HttpResponse>) -> Self {
+        let region_hint =
+            error.raw_response().and_then(|raw| raw.headers().get("x-amz-bucket-region")).map(str::to_owned);
+        let status = error.raw_response().map(|raw| raw.status().as_u16());
         match &error {
             SdkError::DispatchFailure(failure) => {
                 let detail = source_chain(failure.as_connector_error().map(|e| e as &dyn StdError));
@@ -108,23 +117,6 @@ where
         let kind = classify(&code, status);
         let message = describe(kind, &code, &provider_message, status);
         Self { kind, message, region_hint }
-    }
-}
-
-/// The parts of a raw HTTP response the error conversion reads. Implemented for
-/// the SDK's response type; a trait so the conversion stays generic over it.
-pub trait RawHeaders {
-    fn header(&self, name: &str) -> Option<String>;
-    fn status(&self) -> u16;
-}
-
-impl RawHeaders for aws_smithy_runtime_api::http::Response {
-    fn header(&self, name: &str) -> Option<String> {
-        self.headers().get(name).map(str::to_owned)
-    }
-
-    fn status(&self) -> u16 {
-        self.status().as_u16()
     }
 }
 

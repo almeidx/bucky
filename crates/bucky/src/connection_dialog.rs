@@ -3,10 +3,11 @@
 
 use std::path::PathBuf;
 
-use bucky_core::config::{Connection, PROVIDERS, Provider};
+use bucky_core::config::{Connection, Provider};
 use bucky_core::credentials::Credentials;
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::s3::normalize_endpoint;
+use bucky_core::session::Session;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
@@ -20,7 +21,7 @@ use gpui_kit::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Task, Window, div, px,
 };
 
-use crate::app_state::{AppState, KeyStore};
+use crate::app_state::{AppState, KeyStore, SaveError};
 
 #[derive(Clone, PartialEq)]
 enum Phase {
@@ -35,7 +36,7 @@ pub struct ConnectionForm {
     /// The connection being edited, or a fresh one.
     connection: Connection,
     is_new: bool,
-    /// Keys in use now, when editing; empty key fields keep them.
+    /// Keys in use now, once loaded when editing; empty key fields keep them.
     existing_keys: Option<Credentials>,
     name: Entity<InputState>,
     endpoint: Entity<InputState>,
@@ -58,8 +59,6 @@ impl ConnectionForm {
     fn new(connection: Option<Connection>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let is_new = connection.is_none();
         let connection = connection.unwrap_or_else(|| Connection::new("", Provider::Aws));
-        let app = AppState::global(cx);
-        let existing_keys = app.read(cx).saved_keys(&connection.id);
         let field = |value: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
             let (value, placeholder) = (value.to_owned(), placeholder.to_owned());
             cx.new(|cx| InputState::new(window, cx).default_value(value).placeholder(placeholder))
@@ -68,23 +67,10 @@ impl ConnectionForm {
         let name = field(&connection.name, "My storage", window, cx);
         let endpoint = field(&connection.endpoint, preset.endpoint_hint, window, cx);
         let region = field(&connection.region, preset.region, window, cx);
-        let keep = if is_new { "" } else { "Leave empty to keep the saved key" };
-        let access_key = field(
-            existing_keys.as_ref().map_or("", |k| k.access_key_id.as_str()),
-            if is_new { "Access key ID" } else { keep },
-            window,
-            cx,
-        );
-        let secret_key = cx.new(|cx| {
-            InputState::new(window, cx).masked(true).placeholder(if is_new { "Secret access key" } else { keep })
-        });
+        let access_key = field("", "Access key ID", window, cx);
+        let secret_key = cx.new(|cx| InputState::new(window, cx).masked(true).placeholder("Secret access key"));
         let session_token = field("", "Only for temporary credentials", window, cx);
-        let bucket = field(
-            connection.pinned_buckets.first().map_or("", String::as_str),
-            "Optional, for keys that can't list buckets",
-            window,
-            cx,
-        );
+        let bucket = field("", "Optional, for keys that can't list buckets", window, cx);
         let ca_bundle = field(
             &connection.ca_bundle.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
             "/path/to/ca.pem",
@@ -92,12 +78,26 @@ impl ConnectionForm {
             cx,
         );
         name.update(cx, |state, cx| state.focus(window, cx));
+        let load_keys = (!is_new).then(|| {
+            let keys = AppState::global(cx).update(cx, |app, cx| app.load_keys(&connection, cx));
+            cx.spawn_in(window, async move |this, cx| {
+                let loaded = keys.await;
+                let _ = this.update_in(cx, |this, window, cx| match loaded {
+                    Ok(Some(keys)) => this.keys_loaded(keys, window, cx),
+                    Ok(None) => {}
+                    Err(error) => {
+                        this.error = Some(error.message().to_owned().into());
+                        cx.notify();
+                    }
+                });
+            })
+        });
         let show_advanced = connection.ca_bundle.is_some();
         Self {
             path_style: connection.path_style,
             connection,
             is_new,
-            existing_keys,
+            existing_keys: None,
             name,
             endpoint,
             region,
@@ -111,8 +111,22 @@ impl ConnectionForm {
             keyring_failed: false,
             phase: Phase::Editing,
             error: None,
-            _task: None,
+            _task: load_keys,
         }
+    }
+
+    /// Show the saved access key; from now on, empty key fields keep the saved keys.
+    fn keys_loaded(&mut self, keys: Credentials, window: &mut Window, cx: &mut Context<Self>) {
+        let keep = "Leave empty to keep the saved key";
+        self.access_key.update(cx, |state, cx| {
+            if state.value().is_empty() {
+                state.set_value(keys.access_key_id.clone(), window, cx);
+            }
+            state.set_placeholder(keep, window, cx);
+        });
+        self.secret_key.update(cx, |state, cx| state.set_placeholder(keep, window, cx));
+        self.existing_keys = Some(keys);
+        cx.notify();
     }
 
     fn value(input: &Entity<InputState>, cx: &App) -> String {
@@ -120,19 +134,23 @@ impl ConnectionForm {
     }
 
     fn set_provider(&mut self, provider: Provider, window: &mut Window, cx: &mut Context<Self>) {
-        let preset = provider.preset();
+        let (old, preset) = (self.connection.provider.preset(), provider.preset());
         self.connection.provider = provider;
         self.path_style = preset.path_style;
         self.endpoint.update(cx, |s, cx| s.set_placeholder(preset.endpoint_hint, window, cx));
-        let region = Self::value(&self.region, cx);
-        if region.is_empty() || PROVIDERS.iter().any(|p| p.region == region) {
-            self.region.update(cx, |s, cx| s.set_value(preset.region, window, cx));
-        }
+        self.region.update(cx, |s, cx| {
+            s.set_placeholder(preset.region, window, cx);
+            // Connections saved by older builds carry their preset's region.
+            if s.value().trim() == old.region {
+                s.set_value("", window, cx);
+            }
+        });
         cx.notify();
     }
 
-    /// Read the fields into a connection and keys, or explain what is missing.
-    fn collect(&self, cx: &App) -> Result<(Connection, Option<Credentials>), String> {
+    /// Read the fields into a connection, its keys (`None` keeps the saved
+    /// ones) and the bucket to check them against, or explain what is missing.
+    fn collect(&self, cx: &App) -> Result<(Connection, Option<Credentials>, Option<String>), String> {
         let mut connection = self.connection.clone();
         connection.name = Self::value(&self.name, cx);
         connection.endpoint = Self::value(&self.endpoint, cx);
@@ -140,23 +158,24 @@ impl ConnectionForm {
         connection.path_style = self.path_style;
         let ca = Self::value(&self.ca_bundle, cx);
         connection.ca_bundle = (!ca.is_empty()).then(|| PathBuf::from(ca));
-        let bucket = Self::value(&self.bucket, cx);
-        if !bucket.is_empty() && !connection.pinned_buckets.contains(&bucket) {
-            connection.pinned_buckets.insert(0, bucket);
-        }
+        let typed = Self::value(&self.bucket, cx);
+        let probe = if typed.is_empty() {
+            connection.pinned_buckets.first().cloned()
+        } else {
+            connection.pin(typed.clone());
+            Some(typed)
+        };
         if connection.name.is_empty() {
-            connection.name = match normalize_endpoint(&connection.endpoint) {
-                Ok(Some(url)) => url.split_once("://").map_or(url.clone(), |(_, host)| host.to_owned()),
-                _ => connection.provider.preset().name.to_owned(),
+            connection.name = if connection.endpoint.is_empty() {
+                connection.provider.preset().name.to_owned()
+            } else {
+                connection.endpoint_label()
             };
         }
         if connection.provider != Provider::Aws && connection.endpoint.is_empty() {
             return Err("Enter the endpoint URL your provider gave you.".into());
         }
         normalize_endpoint(&connection.endpoint).map_err(|e| e.message().to_owned())?;
-        if connection.region.is_empty() {
-            connection.region = connection.provider.preset().region.to_owned();
-        }
         let access = Self::value(&self.access_key, cx);
         let secret = Self::value(&self.secret_key, cx);
         let token = Self::value(&self.session_token, cx);
@@ -174,7 +193,7 @@ impl ConnectionForm {
         if keys.is_none() && self.existing_keys.is_none() {
             return Err("Enter the access keys.".into());
         }
-        Ok((connection, keys))
+        Ok((connection, keys, probe))
     }
 
     /// Enter in any field: the same as Save, unless a check or save is running.
@@ -185,7 +204,7 @@ impl ConnectionForm {
     }
 
     fn submit(&mut self, skip_check: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let (connection, keys) = match self.collect(cx) {
+        let (connection, keys, probe) = match self.collect(cx) {
             Ok(collected) => collected,
             Err(message) => {
                 self.error = Some(message.into());
@@ -194,12 +213,15 @@ impl ConnectionForm {
             }
         };
         self.error = None;
-        let app = AppState::global(cx);
         let check_keys = keys.clone().or_else(|| self.existing_keys.clone());
         let check = match (skip_check, check_keys) {
-            (false, Some(keys)) => Some(app.update(cx, |app, cx| app.verify(&connection, keys, cx))),
+            (false, Some(keys)) => {
+                let connection = connection.clone();
+                Some(bucky_core::spawn(async move { Session::new(&connection, keys)?.verify(probe.as_deref()).await }))
+            }
             _ => None,
         };
+        let app = AppState::global(cx);
         self.phase = if check.is_some() { Phase::Checking } else { Phase::Saving };
         cx.notify();
         let store = if self.use_file_store { KeyStore::File } else { KeyStore::Keyring };
@@ -225,9 +247,13 @@ impl ConnectionForm {
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(()) => window.close_dialog(cx),
                 Err(error) => {
-                    if error.kind() == ErrorKind::Local && store == KeyStore::Keyring {
-                        this.keyring_failed = true;
-                    }
+                    let error = match error {
+                        SaveError::Keyring(error) => {
+                            this.keyring_failed = true;
+                            error
+                        }
+                        SaveError::Other(error) => error,
+                    };
                     this.phase = Phase::Editing;
                     this.error = Some(error.message().to_owned().into());
                     cx.notify();
@@ -263,21 +289,21 @@ impl Render for ConnectionForm {
         let provider = self.connection.provider;
         let busy = matches!(self.phase, Phase::Checking | Phase::Saving);
         let this = cx.entity().downgrade();
-        let provider_button =
-            Button::new("provider").label(provider.preset().name).dropdown_caret(true).w_full().dropdown_menu(
-                move |mut menu, _, _| {
-                    for preset in PROVIDERS {
-                        let this = this.clone();
-                        let choice = preset.provider;
-                        menu = menu.item(PopupMenuItem::new(preset.name).checked(choice == provider).on_click(
-                            move |_, window, cx| {
-                                let _ = this.update(cx, |form, cx| form.set_provider(choice, window, cx));
-                            },
-                        ));
-                    }
-                    menu
-                },
-            );
+        let provider_button = Button::new("provider")
+            .label(provider.preset().name)
+            .dropdown_caret(true)
+            .w_full()
+            .dropdown_menu(move |mut menu, _, _| {
+                for choice in Provider::ALL {
+                    let this = this.clone();
+                    menu = menu.item(PopupMenuItem::new(choice.preset().name).checked(choice == provider).on_click(
+                        move |_, window, cx| {
+                            let _ = this.update(cx, |form, cx| form.set_provider(choice, window, cx));
+                        },
+                    ));
+                }
+                menu
+            });
 
         v_flex()
             .gap_3()

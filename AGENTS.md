@@ -20,17 +20,20 @@ provider supports every operation.
 
 Two crates, built with stable Rust (edition 2024):
 
-- **`crates/bucky-core`** — no UI dependency. Connection settings (`config.rs`), the
-  plaintext-credentials fallback (`credentials.rs`), S3 clients (`s3.rs`) and the operations the
-  app performs on them (`session.rs`), listing sort/filter (`listing.rs`), row selection
-  (`selection.rs`), the transfer engine (`transfers.rs`), user-facing error classification
-  (`error.rs`), and text formatting (`format.rs`). It owns a small Tokio runtime;
-  `bucky_core::spawn` runs I/O there and returns a handle any executor can await.
+- **`crates/bucky-core`** — no UI dependency. Connection settings (`config.rs`), app
+  directories and private atomic writes (`paths.rs`), the plaintext-credentials fallback
+  (`credentials.rs`), S3 clients (`s3.rs`) and every S3 request
+  the app makes (`session.rs`), listing sort/filter and key-path helpers (`listing.rs`), row
+  selection (`selection.rs`), the transfer engine (`transfers.rs`, which also reports the folders
+  each job changed), user-facing error classification (`error.rs`), and text formatting
+  (`format.rs`). It owns a small Tokio runtime; `bucky_core::spawn` starts work there and returns
+  a future, awaitable from any executor, that yields its `Result`.
 - **`crates/bucky`** — the GPUI application on GPUI Kit: `workspace.rs` (window, tabs, status
   bar), `sidebar.rs` (connections, buckets, bucket create/delete), `browser.rs` (one tab:
   listing, selection, commands, drag-to-move), `properties.rs` (object info and metadata/tag
-  editing), `connection_dialog.rs`, `dialogs.rs`, `transfers_ui.rs`, `app_state.rs` (connections,
-  sessions), `keyring.rs` (system keyring entries), `actions.rs` (every command and its key binding).
+  editing), `connection_dialog.rs`, `dialogs.rs`, `transfers_ui.rs` (the transfer list and
+  `start_job`), `app_state.rs` (connections, sessions), `keyring.rs` (system
+  keyring entries), `actions.rs` (every command and its key binding).
 
 ## Verification
 
@@ -47,8 +50,9 @@ and `cargo test --workspace`. Know what it does **not** cover:
 
 - `bucky-core` never depends on GPUI or the UI crate. Logic that can be tested without a window
   (sorting, selection, naming, transfer behavior) belongs there, with unit tests.
-- Never block the UI thread on the network or disk: start the work with `bucky_core::spawn`
-  and await the handle from a GPUI task (`cx.spawn` / `cx.spawn_in`).
+- Never block the UI thread on the network or disk: run session work through
+  `app_state::with_session` (or `bucky_core::spawn`) and await it from a GPUI task
+  (`cx.spawn` / `cx.spawn_in`); start transfers with `transfers_ui::start_job`.
 - GPUI Kit is pre-1.0 and changes often. Read the real signature in the pinned sources
   (`~/.cargo/registry/src/*/gpui-component-<version>`, `gpui-base-*`, `gpui-pre-*`) before using
   an API; do not translate React, older GPUI, or Zed code by analogy. Depend on `gpui-kit` only.

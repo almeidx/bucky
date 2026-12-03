@@ -27,6 +27,31 @@ pub fn notify_error(window: &mut Window, cx: &mut App, error: &Error) {
     window.push_notification(Notification::error(error.message().to_owned()).title(title), cx);
 }
 
+/// Ask before something destructive; `ok` labels the button that does it.
+pub fn confirm_danger(
+    title: String,
+    description: String,
+    ok: &'static str,
+    on_confirm: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let on_confirm = Rc::new(on_confirm);
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        let on_confirm = on_confirm.clone();
+        alert
+            .title(title.clone())
+            .description(description.clone())
+            .confirm()
+            .ok_text(ok)
+            .ok_variant(ButtonVariant::Danger)
+            .on_ok(move |_, window, cx| {
+                on_confirm(window, cx);
+                true
+            })
+    });
+}
+
 /// Ask before uploads overwrite objects or folders of the same name.
 pub fn confirm_replace(
     names: Vec<String>,
@@ -34,7 +59,6 @@ pub fn confirm_replace(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let on_confirm = Rc::new(on_confirm);
     let title = match names.as_slice() {
         [one] => format!("Replace “{one}”?"),
         many => format!("Replace {} items?", many.len()),
@@ -45,19 +69,7 @@ pub fn confirm_replace(
         if names.len() == 1 { "s" } else { "" },
         if names.len() == 1 { "it" } else { "them" }
     );
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let on_confirm = on_confirm.clone();
-        alert
-            .title(title.clone())
-            .description(description.clone())
-            .confirm()
-            .ok_text("Replace")
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, window, cx| {
-                on_confirm(window, cx);
-                true
-            })
-    });
+    confirm_danger(title, description, "Replace", on_confirm, window, cx);
 }
 
 /// Ask before deleting. `folders` says whether any of `names` is a folder,
@@ -69,7 +81,6 @@ pub fn confirm_delete(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let on_confirm = Rc::new(on_confirm);
     let title = match names.as_slice() {
         [one] => format!("Delete “{one}”?"),
         many => format!("Delete {} items?", many.len()),
@@ -81,43 +92,7 @@ pub fn confirm_delete(
     };
     let description =
         if names.len() == 1 { consequence.to_owned() } else { format!("{}. {consequence}", name_list(&names)) };
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let on_confirm = on_confirm.clone();
-        alert
-            .title(title.clone())
-            .description(description.clone())
-            .confirm()
-            .ok_text("Delete")
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, window, cx| {
-                on_confirm(window, cx);
-                true
-            })
-    });
-}
-
-/// Ask before deleting an empty bucket.
-pub fn confirm_delete_empty_bucket(
-    bucket: String,
-    on_confirm: impl Fn(&mut Window, &mut App) + 'static,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let on_confirm = Rc::new(on_confirm);
-    let title = format!("Delete bucket “{bucket}”?");
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let on_confirm = on_confirm.clone();
-        alert
-            .title(title.clone())
-            .description("The bucket is empty. Its name may be taken by someone else once it's gone.")
-            .confirm()
-            .ok_text("Delete")
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, window, cx| {
-                on_confirm(window, cx);
-                true
-            })
-    });
+    confirm_danger(title, description, "Delete", on_confirm, window, cx);
 }
 
 type Confirm = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -234,7 +209,7 @@ pub enum NameRules {
 impl NameRules {
     fn check(self, name: &str) -> Result<(), &'static str> {
         match self {
-            Self::Path => listing::validate_name(name, true),
+            Self::Path => listing::validate_name(name),
             Self::Bucket => listing::validate_bucket_name(name),
         }
     }

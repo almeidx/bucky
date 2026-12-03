@@ -17,7 +17,6 @@ pub fn size(bytes: u64) -> String {
         value /= 1024.0;
         unit += 1;
     }
-    // Round first so 1023.96 KiB prints as 1.0 MiB rather than 1024 KiB.
     if value >= 999.5 && unit < UNITS.len() - 1 {
         value /= 1024.0;
         unit += 1;
@@ -54,7 +53,7 @@ pub fn datetime(epoch_seconds: i64) -> String {
     datetime_in(epoch_seconds, &TimeZone::system())
 }
 
-pub fn datetime_in(epoch_seconds: i64, zone: &TimeZone) -> String {
+fn datetime_in(epoch_seconds: i64, zone: &TimeZone) -> String {
     match Timestamp::from_second(epoch_seconds) {
         Ok(ts) => ts.to_zoned_datetime(zone.clone()).strftime("%Y-%m-%d %H:%M").to_string(),
         Err(_) => String::new(),

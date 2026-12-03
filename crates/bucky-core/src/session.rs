@@ -2,11 +2,13 @@
 //! the app performs, named after what the user does rather than the API.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::ops::RangeInclusive;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use aws_sdk_s3::config::SharedHttpClient;
 use aws_sdk_s3::presigning::PresigningConfig;
+use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::{
     BucketLocationConstraint, CompletedMultipartUpload, CompletedPart, CreateBucketConfiguration, Delete,
     MetadataDirective, ObjectIdentifier, Tag, Tagging,
@@ -15,21 +17,14 @@ use aws_sdk_s3::types::{
 use crate::config::Connection;
 use crate::credentials::Credentials;
 use crate::error::{Error, ErrorKind, Result};
-use crate::listing::Entry;
+use crate::listing::{self, Entry};
 use crate::s3::{self, Endpoint};
 
 /// The largest object a single CopyObject request may copy.
-pub const MAX_SINGLE_COPY: u64 = 5 * 1024 * 1024 * 1024;
+const MAX_SINGLE_COPY: u64 = 5 * 1024 * 1024 * 1024;
 const COPY_PART_SIZE: u64 = 512 * 1024 * 1024;
 /// DeleteObjects accepts at most this many keys per request.
-pub const DELETE_BATCH: usize = 1000;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Bucket {
-    pub name: String,
-    /// Seconds since the epoch, when the provider reports it.
-    pub created: Option<i64>,
-}
+pub(crate) const DELETE_BATCH: usize = 1000;
 
 /// One page of a listing.
 #[derive(Debug, Default)]
@@ -64,6 +59,21 @@ impl ObjectMetadata {
     fn custom_map(&self) -> Option<HashMap<String, String>> {
         (!self.custom.is_empty()).then(|| self.custom.iter().cloned().collect())
     }
+}
+
+/// Set `metadata`'s headers and custom metadata on a request that writes an
+/// object (CopyObject, CreateMultipartUpload).
+macro_rules! with_metadata {
+    ($request:expr, $metadata:expr) => {{
+        let m: &ObjectMetadata = $metadata;
+        $request
+            .set_content_type(m.content_type.clone())
+            .set_cache_control(m.cache_control.clone())
+            .set_content_disposition(m.content_disposition.clone())
+            .set_content_encoding(m.content_encoding.clone())
+            .set_content_language(m.content_language.clone())
+            .set_metadata(m.custom_map())
+    }};
 }
 
 /// S3's limit on custom metadata: names and values together, in bytes.
@@ -134,7 +144,7 @@ fn tagging_query(tags: &[(String, String)]) -> String {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeleteFailure {
+pub(crate) struct DeleteFailure {
     pub key: String,
     pub message: String,
 }
@@ -142,46 +152,48 @@ pub struct DeleteFailure {
 type RegionListener = Box<dyn Fn(&str, &str) + Send + Sync>;
 
 pub struct Session {
+    connection_id: String,
     endpoint: Endpoint,
     default_region: String,
     credentials: Credentials,
     http_client: Option<SharedHttpClient>,
     bucket_regions: Mutex<HashMap<String, String>>,
     clients: Mutex<HashMap<String, aws_sdk_s3::Client>>,
-    on_region_learned: Mutex<Option<RegionListener>>,
+    on_region_learned: Option<RegionListener>,
 }
 
 impl Session {
-    pub fn new(connection: &Connection, credentials: Credentials) -> Result<Arc<Self>> {
+    /// Reads the connection's CA bundle, if it has one.
+    pub fn new(connection: &Connection, credentials: Credentials) -> Result<Self> {
         let endpoint = Endpoint::of(connection)?;
         let http_client = match &connection.ca_bundle {
             Some(path) => {
-                let pem =
-                    std::fs::read(path).map_err(|e| Error::local(&format!("Could not read {}", path.display()), &e))?;
+                let pem = std::fs::read(path).map_err(|e| Error::io("read", path, &e))?;
                 Some(s3::http_client_with_ca(pem)?)
             }
             None => None,
         };
-        let region = connection.region.trim();
-        Ok(Arc::new(Self {
+        Ok(Self {
+            connection_id: connection.id.clone(),
             endpoint,
-            default_region: if region.is_empty() { "us-east-1".to_owned() } else { region.to_owned() },
+            default_region: connection.effective_region().to_owned(),
             credentials,
             http_client,
             bucket_regions: Mutex::new(connection.bucket_regions.clone().into_iter().collect()),
             clients: Mutex::new(HashMap::new()),
-            on_region_learned: Mutex::new(None),
-        }))
+            on_region_learned: None,
+        })
     }
 
-    /// Called with `(bucket, region)` when a redirect reveals a bucket's region,
-    /// so the owner can remember it across restarts.
-    pub fn on_region_learned(&self, listener: impl Fn(&str, &str) + Send + Sync + 'static) {
-        *self.on_region_learned.lock().unwrap() = Some(Box::new(listener));
+    /// Call `listener` with `(bucket, region)` when a redirect reveals a
+    /// bucket's region, so the owner can remember it across restarts.
+    pub fn on_region_learned(mut self, listener: impl Fn(&str, &str) + Send + Sync + 'static) -> Self {
+        self.on_region_learned = Some(Box::new(listener));
+        self
     }
 
-    pub fn credentials(&self) -> &Credentials {
-        &self.credentials
+    pub fn connection_id(&self) -> &str {
+        &self.connection_id
     }
 
     fn client(&self, region: &str) -> aws_sdk_s3::Client {
@@ -192,14 +204,14 @@ impl Session {
             .clone()
     }
 
-    pub fn client_for(&self, bucket: &str) -> aws_sdk_s3::Client {
+    fn client_for(&self, bucket: &str) -> aws_sdk_s3::Client {
         let region = self.bucket_regions.lock().unwrap().get(bucket).cloned();
         self.client(region.as_deref().unwrap_or(&self.default_region))
     }
 
     /// Run `op` against the bucket's client. When the provider answers that
     /// the bucket lives elsewhere, remember the region it names and retry once.
-    pub async fn with_bucket<T, F, Fut>(&self, bucket: &str, op: F) -> Result<T>
+    async fn with_bucket<T, F, Fut>(&self, bucket: &str, op: F) -> Result<T>
     where
         F: Fn(aws_sdk_s3::Client) -> Fut,
         Fut: Future<Output = Result<T>>,
@@ -213,7 +225,7 @@ impl Session {
                 if previous.as_deref() == Some(region.as_str()) {
                     return Err(error);
                 }
-                if let Some(listener) = self.on_region_learned.lock().unwrap().as_ref() {
+                if let Some(listener) = &self.on_region_learned {
                     listener(bucket, &region);
                 }
                 op(self.client(&region)).await
@@ -222,22 +234,21 @@ impl Session {
         }
     }
 
-    pub async fn list_buckets(&self) -> Result<Vec<Bucket>> {
+    /// The names of the buckets the credentials can list, sorted.
+    pub async fn list_buckets(&self) -> Result<Vec<String>> {
         let client = self.client(&self.default_region);
-        let mut buckets = Vec::new();
+        let mut names = Vec::new();
         let mut token: Option<String> = None;
         loop {
             let output = client.list_buckets().set_continuation_token(token.take()).send().await?;
-            buckets.extend(output.buckets().iter().filter_map(|bucket| {
-                Some(Bucket { name: bucket.name()?.to_owned(), created: bucket.creation_date().map(|d| d.secs()) })
-            }));
+            names.extend(output.buckets().iter().filter_map(|bucket| bucket.name()).map(str::to_owned));
             match output.continuation_token() {
                 Some(next) if !next.is_empty() => token = Some(next.to_owned()),
                 _ => break,
             }
         }
-        buckets.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(buckets)
+        names.sort();
+        Ok(names)
     }
 
     /// One page under `prefix`. With `recursive`, every object below the
@@ -274,8 +285,7 @@ impl Session {
             }
             let size = object.size().unwrap_or(0).max(0) as u64;
             let modified = object.last_modified().map_or(0, |d| d.secs());
-            if name.ends_with('/') && size == 0 {
-                // A zero-byte "folder/" object: a folder placeholder.
+            if listing::is_placeholder(name, size) {
                 if !recursive {
                     entries.push(Entry::folder(name));
                 }
@@ -292,7 +302,7 @@ impl Session {
 
     /// Every object key at or below `prefix`, page by page, including folder
     /// placeholders, for deleting, renaming or downloading a whole folder.
-    pub async fn list_keys(
+    pub(crate) async fn list_keys(
         &self,
         bucket: &str,
         prefix: &str,
@@ -327,7 +337,7 @@ impl Session {
         let (mut count, mut bytes) = (0u64, 0u64);
         self.list_keys(bucket, prefix, |page| {
             for (key, size) in page {
-                if !key.ends_with('/') {
+                if !listing::is_placeholder(&key, size) {
                     count += 1;
                     bytes += size;
                 }
@@ -366,11 +376,8 @@ impl Session {
 
     /// Delete up to [`DELETE_BATCH`] keys. Returns the keys the provider
     /// refused, with its reason.
-    pub async fn delete_batch(&self, bucket: &str, keys: &[String]) -> Result<Vec<DeleteFailure>> {
+    pub(crate) async fn delete_batch(&self, bucket: &str, keys: &[String]) -> Result<Vec<DeleteFailure>> {
         debug_assert!(keys.len() <= DELETE_BATCH);
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
         let objects: Vec<ObjectIdentifier> =
             keys.iter().map(|key| ObjectIdentifier::builder().key(key).build().expect("key is set")).collect();
         let delete = Delete::builder().set_objects(Some(objects)).quiet(true).build().expect("objects are set");
@@ -392,7 +399,7 @@ impl Session {
 
     /// Server-side copy within `bucket`, in parts when the object is too large
     /// for one request. The copy keeps the original's metadata and tags.
-    pub async fn copy(&self, bucket: &str, from: &str, to: &str, size: u64) -> Result<()> {
+    pub(crate) async fn copy(&self, bucket: &str, from: &str, to: &str, size: u64) -> Result<()> {
         self.copy_object(bucket, from, to, size, None).await
     }
 
@@ -412,25 +419,18 @@ impl Session {
     ) -> Result<()> {
         let source = s3::encode_copy_source(bucket, from);
         if size <= MAX_SINGLE_COPY {
-            self.with_bucket(bucket, |client| {
-                let mut request = client.copy_object().bucket(bucket).key(to).copy_source(&source);
-                if let Some(m) = replace {
-                    request = request
-                        .metadata_directive(MetadataDirective::Replace)
-                        .set_content_type(m.content_type.clone())
-                        .set_cache_control(m.cache_control.clone())
-                        .set_content_disposition(m.content_disposition.clone())
-                        .set_content_encoding(m.content_encoding.clone())
-                        .set_content_language(m.content_language.clone())
-                        .set_metadata(m.custom_map());
-                }
-                async move {
-                    request.send().await?;
-                    Ok(())
-                }
-            })
-            .await?;
-            return Ok(());
+            return self
+                .with_bucket(bucket, |client| {
+                    let mut request = client.copy_object().bucket(bucket).key(to).copy_source(&source);
+                    if let Some(m) = replace {
+                        request = with_metadata!(request.metadata_directive(MetadataDirective::Replace), m);
+                    }
+                    async move {
+                        request.send().await?;
+                        Ok(())
+                    }
+                })
+                .await;
         }
 
         // A multipart copy starts a new object, so carry the metadata and tags over by hand.
@@ -443,62 +443,21 @@ impl Session {
             Err(e) if e.kind() == ErrorKind::Unsupported => Vec::new(),
             Err(e) => return Err(e),
         };
-        let client = self.client_for(bucket);
-        let upload = client
-            .create_multipart_upload()
-            .bucket(bucket)
-            .key(to)
-            .set_content_type(metadata.content_type.clone())
-            .set_cache_control(metadata.cache_control.clone())
-            .set_content_disposition(metadata.content_disposition.clone())
-            .set_content_encoding(metadata.content_encoding.clone())
-            .set_content_language(metadata.content_language.clone())
-            .set_metadata(metadata.custom_map())
-            .set_tagging((!tags.is_empty()).then(|| tagging_query(&tags)))
-            .send()
-            .await?;
-        let upload_id = upload.upload_id().ok_or_else(|| Error::invalid("No upload id returned"))?.to_owned();
-        let result: Result<Vec<CompletedPart>> = async {
+        let upload = self.start_multipart(bucket, to, &metadata, &tags).await?;
+        let parts = async {
             let mut parts = Vec::new();
             let mut offset = 0u64;
             let mut number = 1;
             while offset < size {
                 let end = (offset + COPY_PART_SIZE).min(size) - 1;
-                let output = client
-                    .upload_part_copy()
-                    .bucket(bucket)
-                    .key(to)
-                    .upload_id(&upload_id)
-                    .part_number(number)
-                    .copy_source(&source)
-                    .copy_source_range(format!("bytes={offset}-{end}"))
-                    .send()
-                    .await?;
-                let etag = output.copy_part_result().and_then(|r| r.e_tag()).map(str::to_owned);
-                parts.push(CompletedPart::builder().set_e_tag(etag).part_number(number).build());
+                parts.push(upload.copy_part(number, &source, offset..=end).await?);
                 offset = end + 1;
                 number += 1;
             }
             Ok(parts)
         }
         .await;
-        match result {
-            Ok(parts) => {
-                client
-                    .complete_multipart_upload()
-                    .bucket(bucket)
-                    .key(to)
-                    .upload_id(&upload_id)
-                    .multipart_upload(CompletedMultipartUpload::builder().set_parts(Some(parts)).build())
-                    .send()
-                    .await?;
-                Ok(())
-            }
-            Err(error) => {
-                let _ = client.abort_multipart_upload().bucket(bucket).key(to).upload_id(&upload_id).send().await;
-                Err(error)
-            }
-        }
+        upload.finish(parts).await
     }
 
     /// An object's tags, sorted by name.
@@ -570,11 +529,11 @@ impl Session {
         .await
     }
 
-    /// Whether the bucket holds any object at all.
-    pub async fn has_objects(&self, bucket: &str) -> Result<bool> {
+    /// Whether any object exists at or below `prefix` (`""` for the whole bucket).
+    pub async fn has_objects(&self, bucket: &str, prefix: &str) -> Result<bool> {
         let page = self
             .with_bucket(bucket, |client| {
-                let request = client.list_objects_v2().bucket(bucket).max_keys(1);
+                let request = client.list_objects_v2().bucket(bucket).prefix(prefix).max_keys(1);
                 async move { Ok(request.send().await?) }
             })
             .await?;
@@ -597,13 +556,7 @@ impl Session {
     /// Whether anything exists at `key`, or below it when it ends in `/`.
     pub async fn exists(&self, bucket: &str, key: &str) -> Result<bool> {
         if key.ends_with('/') {
-            let page = self
-                .with_bucket(bucket, |client| {
-                    let request = client.list_objects_v2().bucket(bucket).prefix(key).max_keys(1);
-                    async move { Ok(request.send().await?) }
-                })
-                .await?;
-            return Ok(!page.contents().is_empty());
+            return self.has_objects(bucket, key).await;
         }
         match self.head(bucket, key).await {
             Ok(_) => Ok(true),
@@ -619,33 +572,140 @@ impl Session {
         Ok(request.uri().to_owned())
     }
 
-    /// Check that the credentials work: list buckets, or when the key may
-    /// not do that, list one key of `bucket`.
-    pub async fn verify(&self, bucket: Option<&str>) -> Result<()> {
-        match bucket {
-            Some(bucket) => {
-                self.with_bucket(bucket, |client| {
-                    let request = client.list_objects_v2().bucket(bucket).max_keys(1);
-                    async move {
-                        request.send().await?;
-                        Ok(())
-                    }
-                })
-                .await
+    /// Check that the credentials work by listing buckets. Keys limited to
+    /// some buckets may not do that; then listing `probe` is enough.
+    pub async fn verify(&self, probe: Option<&str>) -> Result<()> {
+        match (self.list_buckets().await, probe) {
+            (Err(e), Some(bucket)) if e.kind() == ErrorKind::AccessDenied => {
+                self.has_objects(bucket, "").await.map(drop)
             }
-            None => self.list_buckets().await.map(drop),
+            (result, _) => result.map(drop),
         }
     }
 
-    /// Start a multipart upload, returning its id.
-    pub(crate) async fn start_multipart(&self, bucket: &str, key: &str, content_type: &str) -> Result<String> {
+    /// Upload `body` as `key` in one request. `body` must be re-readable:
+    /// each attempt sends a fresh copy.
+    pub(crate) async fn put(
+        &self,
+        bucket: &str,
+        key: &str,
+        content_type: &str,
+        body: ByteStream,
+        length: u64,
+    ) -> Result<()> {
+        let body = body.into_inner();
+        self.with_bucket(bucket, |client| {
+            let attempt = body.try_clone();
+            let request =
+                client.put_object().bucket(bucket).key(key).content_type(content_type).content_length(length as i64);
+            async move {
+                let attempt = attempt.ok_or_else(|| Error::invalid("The file can't be read again"))?;
+                request.body(ByteStream::new(attempt)).send().await?;
+                Ok(())
+            }
+        })
+        .await
+    }
+
+    /// The contents of `key`, as they arrive.
+    pub(crate) async fn get(&self, bucket: &str, key: &str) -> Result<ByteStream> {
         let output = self
             .with_bucket(bucket, |client| {
-                let request = client.create_multipart_upload().bucket(bucket).key(key).content_type(content_type);
+                let request = client.get_object().bucket(bucket).key(key);
                 async move { Ok(request.send().await?) }
             })
             .await?;
-        output.upload_id().map(str::to_owned).ok_or_else(|| Error::invalid("No upload id returned"))
+        Ok(output.body)
+    }
+
+    /// Start a multipart upload of `key` with these headers and tags.
+    pub(crate) async fn start_multipart(
+        &self,
+        bucket: &str,
+        key: &str,
+        metadata: &ObjectMetadata,
+        tags: &[(String, String)],
+    ) -> Result<Multipart> {
+        let output = self
+            .with_bucket(bucket, |client| {
+                let request = with_metadata!(client.create_multipart_upload().bucket(bucket).key(key), metadata)
+                    .set_tagging((!tags.is_empty()).then(|| tagging_query(tags)));
+                async move { Ok(request.send().await?) }
+            })
+            .await?;
+        let upload_id = output.upload_id().ok_or_else(|| Error::invalid("No upload id returned"))?.to_owned();
+        Ok(Multipart { client: self.client_for(bucket), bucket: bucket.to_owned(), key: key.to_owned(), upload_id })
+    }
+}
+
+/// A multipart upload in progress: parts go up with [`Multipart::upload_part`]
+/// or [`Multipart::copy_part`], then [`Multipart::finish`] ends it.
+#[derive(Clone)]
+pub(crate) struct Multipart {
+    client: aws_sdk_s3::Client,
+    bucket: String,
+    key: String,
+    upload_id: String,
+}
+
+impl Multipart {
+    pub(crate) async fn upload_part(&self, number: i32, body: ByteStream, length: u64) -> Result<CompletedPart> {
+        let output = self
+            .client
+            .upload_part()
+            .bucket(&self.bucket)
+            .key(&self.key)
+            .upload_id(&self.upload_id)
+            .part_number(number)
+            .content_length(length as i64)
+            .body(body)
+            .send()
+            .await?;
+        Ok(CompletedPart::builder().set_e_tag(output.e_tag().map(str::to_owned)).part_number(number).build())
+    }
+
+    async fn copy_part(&self, number: i32, source: &str, bytes: RangeInclusive<u64>) -> Result<CompletedPart> {
+        let output = self
+            .client
+            .upload_part_copy()
+            .bucket(&self.bucket)
+            .key(&self.key)
+            .upload_id(&self.upload_id)
+            .part_number(number)
+            .copy_source(source)
+            .copy_source_range(format!("bytes={}-{}", bytes.start(), bytes.end()))
+            .send()
+            .await?;
+        let etag = output.copy_part_result().and_then(|r| r.e_tag()).map(str::to_owned);
+        Ok(CompletedPart::builder().set_e_tag(etag).part_number(number).build())
+    }
+
+    /// Complete the upload from `parts`, or abort it when they failed.
+    pub(crate) async fn finish(self, parts: Result<Vec<CompletedPart>>) -> Result<()> {
+        let mut parts = match parts {
+            Ok(parts) => parts,
+            Err(error) => {
+                let _ = self
+                    .client
+                    .abort_multipart_upload()
+                    .bucket(&self.bucket)
+                    .key(&self.key)
+                    .upload_id(&self.upload_id)
+                    .send()
+                    .await;
+                return Err(error);
+            }
+        };
+        parts.sort_by_key(|p| p.part_number());
+        self.client
+            .complete_multipart_upload()
+            .bucket(&self.bucket)
+            .key(&self.key)
+            .upload_id(&self.upload_id)
+            .multipart_upload(CompletedMultipartUpload::builder().set_parts(Some(parts)).build())
+            .send()
+            .await?;
+        Ok(())
     }
 }
 

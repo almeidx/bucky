@@ -16,11 +16,12 @@ pub mod transfers;
 use std::sync::LazyLock;
 
 use tokio::runtime::Runtime;
-use tokio::task::JoinHandle;
+
+use crate::error::Result;
 
 /// The process-wide I/O runtime. Two worker threads are enough to keep many
 /// network transfers busy; the UI runs on its own executor and only awaits the
-/// handles returned by [`spawn`].
+/// futures returned by [`spawn`].
 static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -35,11 +36,12 @@ pub fn runtime() -> &'static Runtime {
     &RUNTIME
 }
 
-/// Run `future` on the I/O runtime. The handle can be awaited from any executor.
-pub fn spawn<F>(future: F) -> JoinHandle<F::Output>
-where
-    F: Future + Send + 'static,
-    F::Output: Send + 'static,
-{
-    RUNTIME.spawn(future)
+/// Start `work` on the I/O runtime now; the returned future, awaitable from
+/// any executor, yields its result. The work keeps running if that future is
+/// dropped.
+pub fn spawn<T: Send + 'static>(
+    work: impl Future<Output = Result<T>> + Send + 'static,
+) -> impl Future<Output = Result<T>> + Send + 'static {
+    let handle = RUNTIME.spawn(work);
+    async move { handle.await? }
 }

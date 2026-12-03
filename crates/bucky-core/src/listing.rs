@@ -41,8 +41,7 @@ impl Entry {
 
     /// The last path segment, for search results that span folders.
     pub fn base_name(&self) -> &str {
-        let name = self.display_name();
-        name.rsplit_once('/').map_or(name, |(_, last)| last)
+        key_label(&self.name)
     }
 
     /// The full object key (or folder prefix) under `prefix`.
@@ -71,7 +70,7 @@ pub struct Sort {
 /// How two entries order under `sort`. Folders always come before files,
 /// whichever way the column is sorted; names break ties so the order is
 /// stable across refreshes.
-pub fn compare(a: &Entry, b: &Entry, sort: Sort) -> Ordering {
+fn compare(a: &Entry, b: &Entry, sort: Sort) -> Ordering {
     a.kind.cmp(&b.kind).then_with(|| {
         let ordering = match sort.key {
             SortKey::Name => natural_cmp(&a.name, &b.name),
@@ -116,10 +115,9 @@ pub fn merge_sorted(entries: &[Entry], view: &mut Vec<u32>, mut added: Vec<u32>,
     view.extend_from_slice(&added[j..]);
 }
 
-/// Indices of entries whose name contains `query`, ignoring case.
-pub fn filter_indices(entries: &[Entry], query: &str) -> Vec<u32> {
-    let needle = Needle::new(query);
-    entries.iter().enumerate().filter(|(_, entry)| needle.matches(&entry.name)).map(|(ix, _)| ix as u32).collect()
+/// Indices of entries `needle` matches.
+pub fn filter_indices(entries: &[Entry], needle: &Needle) -> Vec<u32> {
+    entries.iter().enumerate().filter(|(_, entry)| needle.matches_entry(entry)).map(|(ix, _)| ix as u32).collect()
 }
 
 /// A case-insensitive substring query, lowered once.
@@ -139,7 +137,13 @@ impl Needle {
         self.lower.is_empty()
     }
 
-    pub fn matches(&self, haystack: &str) -> bool {
+    /// Whether the entry's own name (its last segment, without a folder's
+    /// slash) contains the query.
+    pub fn matches_entry(&self, entry: &Entry) -> bool {
+        self.matches(entry.base_name())
+    }
+
+    fn matches(&self, haystack: &str) -> bool {
         if self.lower.is_empty() {
             return true;
         }
@@ -152,7 +156,7 @@ impl Needle {
 }
 
 /// Case-insensitive "natural" order: `file2` before `file10`.
-pub fn natural_cmp(a: &str, b: &str) -> Ordering {
+fn natural_cmp(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
     loop {
         match (a.first(), b.first()) {
@@ -189,10 +193,17 @@ fn trim_zeros(digits: &[u8]) -> &[u8] {
     &digits[zeros.min(digits.len().saturating_sub(1))..]
 }
 
-/// A key's name within its folder, as a listing shows it: `a/b.txt` →
-/// `b.txt`, `a/c/` → `c/`.
-pub fn key_name(key: &str) -> &str {
-    &key[parent_prefix(key).len()..]
+/// The last segment of a key, without a folder's trailing slash: `a/b.txt` →
+/// `b.txt`, `a/c/` → `c`.
+pub fn key_label(key: &str) -> &str {
+    let trimmed = key.strip_suffix('/').unwrap_or(key);
+    trimmed.rsplit_once('/').map_or(trimmed, |(_, last)| last)
+}
+
+/// Whether `key` is a folder placeholder: the zero-byte `folder/` object
+/// tools create so that an empty folder shows.
+pub fn is_placeholder(key: &str, size: u64) -> bool {
+    key.ends_with('/') && size == 0
 }
 
 /// The prefix one level up: `a/b/` → `a/`, `a/` → ``.
@@ -216,14 +227,11 @@ pub fn breadcrumbs(prefix: &str) -> Vec<(&str, &str)> {
     crumbs
 }
 
-/// Why `name` cannot be used for a new object or folder, if it cannot.
-/// `allow_slash` permits nested paths (renaming into a subfolder).
-pub fn validate_name(name: &str, allow_slash: bool) -> Result<(), &'static str> {
+/// Why `name` cannot be used for a new object or folder, if it cannot. A
+/// `/` puts it in a subfolder.
+pub fn validate_name(name: &str) -> Result<(), &'static str> {
     if name.trim().is_empty() {
         return Err("Enter a name");
-    }
-    if !allow_slash && name.contains('/') {
-        return Err("Names can't contain “/”");
     }
     if name.starts_with('/') || name.contains("//") {
         return Err("Folder names can't be empty");
@@ -357,10 +365,11 @@ mod tests {
     fn filters_case_insensitively_including_unicode() {
         let entries =
             vec![Entry::file("Report-2024.PDF", 1, 1), Entry::file("photo.jpg", 1, 1), Entry::file("Ärger.txt", 1, 1)];
-        assert_eq!(filter_indices(&entries, "pdf"), [0]);
-        assert_eq!(filter_indices(&entries, "  "), [0, 1, 2]);
-        assert_eq!(filter_indices(&entries, "ärg"), [2]);
-        assert_eq!(filter_indices(&entries, "missing"), Vec::<u32>::new());
+        let find = |query: &str| filter_indices(&entries, &Needle::new(query));
+        assert_eq!(find("pdf"), [0]);
+        assert_eq!(find("  "), [0, 1, 2]);
+        assert_eq!(find("ärg"), [2]);
+        assert_eq!(find("missing"), Vec::<u32>::new());
     }
 
     #[test]
@@ -368,9 +377,9 @@ mod tests {
         assert_eq!(parent_prefix("a/b/"), "a/");
         assert_eq!(parent_prefix("a/"), "");
         assert_eq!(parent_prefix(""), "");
-        assert_eq!(key_name("a/b.txt"), "b.txt");
-        assert_eq!(key_name("a/c/"), "c/");
-        assert_eq!(key_name("top"), "top");
+        assert_eq!(key_label("a/b/c.txt"), "c.txt");
+        assert_eq!(key_label("a/b/"), "b");
+        assert_eq!(key_label("top"), "top");
         assert_eq!(breadcrumbs("a/b/"), [("a", "a/"), ("b", "a/b/")]);
         assert!(breadcrumbs("").is_empty());
         let e = Entry::file("x/y.txt", 0, 0);
@@ -381,12 +390,11 @@ mod tests {
 
     #[test]
     fn validates_names() {
-        assert!(validate_name("ok.txt", false).is_ok());
-        assert!(validate_name("a/b.txt", false).is_err());
-        assert!(validate_name("a/b.txt", true).is_ok());
-        assert!(validate_name(" ", false).is_err());
-        assert!(validate_name("a//b", true).is_err());
-        assert!(validate_name("../x", true).is_err());
-        assert!(validate_name("bad\nname", false).is_err());
+        assert!(validate_name("ok.txt").is_ok());
+        assert!(validate_name("a/b.txt").is_ok());
+        assert!(validate_name(" ").is_err());
+        assert!(validate_name("a//b").is_err());
+        assert!(validate_name("../x").is_err());
+        assert!(validate_name("bad\nname").is_err());
     }
 }

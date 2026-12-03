@@ -1,7 +1,9 @@
 //! Every command the user can run, and its keyboard shortcut. Toolbar
 //! buttons, menus and keys dispatch the same action.
 
-use gpui_kit::{App, KeyBinding, actions};
+use std::rc::Rc;
+
+use gpui_kit::{Action, App, InteractiveElement, KeyBinding, Window, actions};
 
 /// Key context of the file list (and its toolbar), where object commands apply.
 pub const FILE_LIST: &str = "FileList";
@@ -104,4 +106,22 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", FocusList, Some("Filter > Input")),
         KeyBinding::new("escape", FocusList, filter),
     ]);
+}
+
+/// The file-list commands bound window-wide above. While focus is outside
+/// the file list, `forward` hands them to the active tab.
+pub fn forward_tab_commands<E: InteractiveElement>(
+    element: E,
+    forward: impl Fn(&dyn Action, &mut Window, &mut App) + 'static,
+) -> E {
+    let forward = Rc::new(forward);
+    macro_rules! forwarding {
+        ($($action:ty),*) => {
+            element$(.on_action({
+                let forward = forward.clone();
+                move |action: &$action, window: &mut Window, cx: &mut App| forward(action, window, cx)
+            }))*
+        };
+    }
+    forwarding!(FocusFilter, Refresh, GoBack, GoForward, GoUp, UploadFiles, NewFolder)
 }

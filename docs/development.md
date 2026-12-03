@@ -28,7 +28,7 @@ Dependencies are compiled with optimizations even in debug builds, so `cargo run
 
 The UI is built with [GPUI Kit](https://gpui-kit.com) (`gpui-kit` crate). Network and disk work
 runs on a small Tokio runtime owned by `bucky-core` (`bucky_core::spawn`); views await its
-handles from GPUI tasks.
+results from GPUI tasks.
 
 ## Checks
 

@@ -1,12 +1,11 @@
 //! The Properties dialog: what an object or folder is, and for objects, the
 //! headers, custom metadata and tags people can edit.
 
-use std::sync::Arc;
-
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::format;
-use bucky_core::listing::Entry;
-use bucky_core::session::{self, ObjectInfo, ObjectMetadata, Session};
+use bucky_core::listing::key_label;
+use bucky_core::session::{self, ObjectInfo, ObjectMetadata};
+use bucky_core::transfers::RemoteItem;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
@@ -19,7 +18,7 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, Task, Window, div, px,
 };
 
-use crate::browser::Location;
+use crate::app_state;
 
 type Pairs = Vec<(String, String)>;
 
@@ -77,12 +76,11 @@ const HEADERS: [Header; 5] = [
 ];
 
 pub struct PropertiesView {
-    location: Location,
-    key: String,
-    entry: Entry,
+    connection_id: String,
+    bucket: String,
+    item: RemoteItem,
     details: Details,
     tags: Tags,
-    session: Option<Arc<Session>>,
     headers: Vec<Entity<InputState>>,
     custom: Vec<Pair>,
     tag_rows: Vec<Pair>,
@@ -93,10 +91,6 @@ pub struct PropertiesView {
 }
 
 impl PropertiesView {
-    fn editable(&self) -> bool {
-        matches!(self.details, Details::Object(_)) && !self.saving
-    }
-
     fn loaded(&mut self, info: ObjectInfo, window: &mut Window, cx: &mut Context<Self>) {
         let mut current = info.metadata.clone();
         self.headers = HEADERS
@@ -138,7 +132,7 @@ impl PropertiesView {
         if self.saving {
             return;
         }
-        let (Details::Object(info), Some(session)) = (&self.details, self.session.clone()) else { return };
+        let Details::Object(info) = &self.details else { return };
         let (metadata, tags) = self.form(cx);
         let old_tags = match &self.tags {
             Tags::Ready(old) => Some(old.clone()),
@@ -160,18 +154,22 @@ impl PropertiesView {
         self.saving = true;
         self.error = None;
         cx.notify();
-        let (bucket, key, size) = (self.location.bucket.clone(), self.key.clone(), info.size);
-        let work = bucky_core::spawn(async move {
-            if metadata_changed {
-                session.set_metadata(&bucket, &key, size, &metadata).await?;
-            }
-            if tags_changed {
-                session.set_tags(&bucket, &key, &tags).await?;
-            }
-            Ok::<_, Error>(())
-        });
+        let (bucket, key, size) = (self.bucket.clone(), self.item.key.clone(), info.size);
+        let work = app_state::with_session(
+            &self.connection_id,
+            move |session| async move {
+                if metadata_changed {
+                    session.set_metadata(&bucket, &key, size, &metadata).await?;
+                }
+                if tags_changed {
+                    session.set_tags(&bucket, &key, &tags).await?;
+                }
+                Ok(())
+            },
+            cx,
+        );
         self._task = cx.spawn_in(window, async move |this, cx| {
-            let result = work.await.unwrap_or_else(|e| Err(Error::new(ErrorKind::Service, e.to_string())));
+            let result = work.await;
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(()) => {
                     (this.on_saved)(cx);
@@ -255,9 +253,9 @@ impl PropertiesView {
 impl Render for PropertiesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let uri = format!("s3://{}/{}", self.location.bucket, self.key);
+        let uri = format!("s3://{}/{}", self.bucket, self.item.key);
         let mut body = v_flex()
-            .child(Self::row("Name", self.entry.base_name().to_owned(), cx))
+            .child(Self::row("Name", key_label(&self.item.key).to_owned(), cx))
             .child(Self::row("Location", uri, cx));
         let exact = |bytes: u64| format!("{} ({} bytes)", format::size(bytes), format::count(bytes));
         let muted = |text: SharedString| div().py_1().text_sm().text_color(theme.muted_foreground).child(text);
@@ -270,7 +268,7 @@ impl Render for PropertiesView {
                         .text_sm()
                         .text_color(theme.muted_foreground)
                         .child(Spinner::new().small())
-                        .child(if self.entry.is_folder() { "Counting objects…" } else { "Loading…" }),
+                        .child(if self.item.is_folder() { "Counting objects…" } else { "Loading…" }),
                 );
             }
             Details::Failed(error) => {
@@ -338,48 +336,38 @@ impl Render for PropertiesView {
 /// Show an object's or folder's properties. `on_saved` runs after edits are
 /// saved, to refresh views of the folder.
 pub fn show(
-    location: Location,
-    key: String,
-    entry: Entry,
-    session: Task<Result<Arc<Session>, Error>>,
+    connection_id: String,
+    bucket: String,
+    item: RemoteItem,
     on_saved: impl Fn(&mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let bucket = location.bucket.clone();
-    let is_folder = entry.is_folder();
-    let view = cx.new(|cx| {
-        let lookup_key = key.clone();
-        let task = cx.spawn_in(window, async move |this, cx| {
-            let session = match session.await {
-                Ok(session) => session,
-                Err(error) => {
-                    let _ = this.update(cx, |this: &mut PropertiesView, cx| {
-                        this.details = Details::Failed(error);
-                        cx.notify();
-                    });
-                    return;
-                }
-            };
-            let _ = this.update(cx, |this: &mut PropertiesView, _| this.session = Some(session.clone()));
-            let found = bucky_core::spawn(async move {
+    let is_folder = item.is_folder();
+    let found = {
+        let (bucket, key) = (bucket.clone(), item.key.clone());
+        app_state::with_session(
+            &connection_id,
+            move |session| async move {
                 if is_folder {
-                    let usage = session.usage(&bucket, &lookup_key).await;
-                    (usage.map(|(objects, bytes)| Details::Folder { objects, bytes }), None)
-                } else {
-                    let (head, tags) =
-                        futures::join!(session.head(&bucket, &lookup_key), session.tags(&bucket, &lookup_key));
-                    let tags = match tags {
-                        Ok(pairs) => Tags::Ready(pairs),
-                        Err(e) if e.kind() == ErrorKind::Unsupported => Tags::Unsupported,
-                        Err(e) => Tags::Failed(e.message().to_owned()),
-                    };
-                    (head.map(Details::Object), Some(tags))
+                    let usage = session.usage(&bucket, &key).await;
+                    return Ok((usage.map(|(objects, bytes)| Details::Folder { objects, bytes }), None));
                 }
-            })
-            .await;
-            let (details, tags) = found.unwrap_or_else(|e| (Err(Error::new(ErrorKind::Service, e.to_string())), None));
-            let _ = this.update_in(cx, |this, window, cx| {
+                let (head, tags) = futures::join!(session.head(&bucket, &key), session.tags(&bucket, &key));
+                let tags = match tags {
+                    Ok(pairs) => Tags::Ready(pairs),
+                    Err(e) if e.kind() == ErrorKind::Unsupported => Tags::Unsupported,
+                    Err(e) => Tags::Failed(e.message().to_owned()),
+                };
+                Ok((head.map(Details::Object), Some(tags)))
+            },
+            cx,
+        )
+    };
+    let view = cx.new(|cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
+            let (details, tags) = found.await.unwrap_or_else(|error| (Err(error), None));
+            let _ = this.update_in(cx, |this: &mut PropertiesView, window, cx| {
                 match details {
                     Ok(Details::Object(info)) => this.loaded(info, window, cx),
                     Ok(details) => this.details = details,
@@ -392,12 +380,11 @@ pub fn show(
             });
         });
         PropertiesView {
-            location,
-            key,
-            entry,
+            connection_id,
+            bucket,
+            item,
             details: Details::Loading,
             tags: Tags::Loading,
-            session: None,
             headers: Vec::new(),
             custom: Vec::new(),
             tag_rows: Vec::new(),
@@ -409,8 +396,8 @@ pub fn show(
     });
     window.open_dialog(cx, move |dialog, _, cx| {
         let state = view.read(cx);
-        let (editable, saving, is_object) =
-            (state.editable(), state.saving, matches!(state.details, Details::Object(_)));
+        let saving = state.saving;
+        let editable = matches!(state.details, Details::Object(_)) && !saving;
         let save_view = view.clone();
         let footer = if is_folder {
             h_flex()
@@ -426,7 +413,7 @@ pub fn show(
                         .primary()
                         .label(if saving { "Saving…" } else { "Save" })
                         .loading(saving)
-                        .disabled(!editable || !is_object)
+                        .disabled(!editable)
                         .on_click(move |_, window, cx| save_view.update(cx, |view, cx| view.save(window, cx))),
                 )
         };
