@@ -88,7 +88,7 @@ jobs:
         run: scripts/verify-package.sh
 
       # Signs the packages where they are, so the checksums and the release below are of the files the
-      # repository serves. The rpm is not built on Fedora, so it names no release of it.
+      # repository serves.
       - name: Publish to the package repository
         uses: almeidx/publish-package-repo@v1
         with:
@@ -101,7 +101,6 @@ jobs:
           access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
           secret-access-key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           gpg-private-key: ${{ secrets.REPO_GPG_KEY }}
-          fedora-releases: 45
 
       - name: Generate checksums
         run: |

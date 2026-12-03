@@ -23,8 +23,8 @@ across as many storage accounts as you like. Currently in alpha, available for L
 
 ## Get Bucky
 
-On Arch Linux, CachyOS and Fedora 45, Bucky comes from a package repository and updates with
-the rest of the system.
+On Arch Linux, CachyOS and Fedora, Bucky comes from a package repository and updates with the
+rest of the system.
 
 ```sh
 # Arch Linux, CachyOS
@@ -36,10 +36,10 @@ sudo pacman -Sy bucky
 
 ```sh
 # Fedora
-sudo tee /etc/yum.repos.d/almeidx.repo << 'EOF'
-[almeidx]
+sudo tee /etc/yum.repos.d/almeidx-rpm.repo << 'EOF'
+[almeidx-rpm]
 name=almeidx
-baseurl=https://pkgs.almeidx.dev/fedora/$releasever/$basearch
+baseurl=https://pkgs.almeidx.dev/rpm/$basearch
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=https://pkgs.almeidx.dev/key.asc
