@@ -55,7 +55,7 @@ jobs:
     name: Publish
     needs: version
     # The oldest supported glibc; see scripts/verify-package.sh.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
