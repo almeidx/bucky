@@ -11,8 +11,8 @@ fail() {
 }
 
 version="$(scripts/release-version.sh print)"
-# Fedora 41 and Ubuntu 24.04 ship glibc 2.40 and 2.39.
-max_glibc=2.39
+# Fedora 45, the oldest supported distribution, ships glibc 2.44; Arch and CachyOS roll ahead of it.
+max_glibc=2.44
 shopt -s nullglob
 rpms=(release/*.rpm)
 pkgs=(release/*.pkg.tar.zst)
@@ -44,7 +44,7 @@ check_binary() {
   reported="$("$tmp/bucky" --version)"
   [[ "$reported" == "bucky $version" ]] || fail "$package: binary reports '$reported', expected 'bucky $version'"
   # Packages must run on the oldest supported distribution, so the binary must be built
-  # against an old enough glibc (CI builds on Ubuntu 24.04).
+  # against an old enough glibc (CI builds on Ubuntu 26.04, glibc 2.43).
   local glibc
   glibc="$(grep -ao 'GLIBC_2\.[0-9]*' "$tmp/bucky" | sed 's/GLIBC_//' | sort -uV | tail -1)"
   [[ "$(printf '%s\n' "$glibc" "$max_glibc" | sort -V | tail -1)" == "$max_glibc" ]] ||
