@@ -8,7 +8,8 @@ across as many storage accounts as you like. Currently in alpha, available for L
 ## What you can do
 
 - **Browse** buckets and folders in tabs, with several buckets and accounts open at once.
-  Sort by name, size or date; lists of tens of thousands of objects stay quick.
+  Sort by name, size or date; lists of tens of thousands of objects stay quick. Big folders
+  open a page at a time: scroll for more, or **Load all** to sort and filter the whole folder.
 - **Search**: type to filter the current folder, press Enter to search every folder below it.
 - **Upload** by dragging files and folders from your file manager onto the window, or with
   **Upload**. Large files are sent in parts, several at a time.

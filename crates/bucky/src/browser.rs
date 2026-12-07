@@ -74,6 +74,8 @@ impl Render for DragPreview {
 const PAGE_ROWS: isize = 20;
 /// Search results stop growing here; refine the query to see more.
 const SEARCH_LIMIT: usize = 20_000;
+/// The next page of a folder is fetched once the list is scrolled this close to its end.
+const LOAD_AHEAD: usize = 50;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Location {
@@ -114,11 +116,13 @@ struct Listing {
     entries: Vec<Entry>,
     view: Vec<u32>,
     status: Status,
+    /// Where the provider continues when the listing stopped before its end.
+    more: Option<String>,
 }
 
 impl Listing {
     fn new() -> Self {
-        Self { entries: Vec::new(), view: Vec::new(), status: Status::Loading }
+        Self { entries: Vec::new(), view: Vec::new(), status: Status::Loading, more: None }
     }
 }
 
@@ -223,9 +227,9 @@ impl BrowserTab {
 
     // ----- Loading ---------------------------------------------------------------------------
 
-    /// List the current folder again, and repeat the search when one is
-    /// shown, keeping the selection by name (or selecting the name set with
-    /// [`Self::select_after_reload`]).
+    /// List the current folder again, as far as it was listed before, and
+    /// repeat the search when one is shown, keeping the selection by name (or
+    /// selecting the name set with [`Self::select_after_reload`]).
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         let keep: HashSet<Box<str>> = match self.select_after_reload.take() {
             Some(name) => HashSet::from([name]),
@@ -240,24 +244,29 @@ impl BrowserTab {
         };
         self.selection.clear();
         self.folder_sizes.clear();
+        let want = self.folder.entries.len().max(1);
         self.folder = Listing::new();
         match self.search.as_ref().map(|s| s.query.clone()) {
             Some(query) => {
-                self._load = Some(self.load(Target::Folder, None, HashSet::new(), cx));
+                self._load = Some(self.load(Target::Folder, None, HashSet::new(), None, want, cx));
                 self.start_search(query, keep, cx);
             }
-            None => self._load = Some(self.load(Target::Folder, None, keep, cx)),
+            None => self._load = Some(self.load(Target::Folder, None, keep, None, want, cx)),
         }
         cx.notify();
     }
 
-    /// Fill `target` page by page. A search lists every folder below this one
-    /// and keeps names containing `needle`; rows named in `keep` are selected.
+    /// Fill `target` page by page, starting at the page `from` names. A folder
+    /// stops once it holds `want` rows and keeps the rest for
+    /// [`Self::load_more`]. A search lists every folder below this one and
+    /// keeps names containing `needle`; rows named in `keep` are selected.
     fn load(
         &mut self,
         target: Target,
         needle: Option<String>,
         keep: HashSet<Box<str>>,
+        from: Option<String>,
+        want: usize,
         cx: &mut Context<Self>,
     ) -> Task<()> {
         let session = app_state::session(&self.location.connection_id, cx);
@@ -272,7 +281,7 @@ impl BrowserTab {
                     return;
                 }
             };
-            let mut token = None;
+            let mut token = from;
             let mut scanned = 0u64;
             loop {
                 let (session, bucket, prefix, needle) =
@@ -293,9 +302,10 @@ impl BrowserTab {
                     }
                 };
                 scanned += listed;
-                let more = this.update(cx, |this, cx| this.append(target, page.entries, scanned, &keep, cx));
-                match (more, page.next) {
-                    (Ok(true), Some(next)) => token = Some(next),
+                let next =
+                    this.update(cx, |this, cx| this.append(target, page.entries, page.next, scanned, want, &keep, cx));
+                match next {
+                    Ok(Some(next)) => token = Some(next),
                     _ => break,
                 }
             }
@@ -303,27 +313,33 @@ impl BrowserTab {
         })
     }
 
-    /// Add a page to `target`, `scanned` objects into the listing; whether
-    /// more pages are wanted.
+    /// Add a page to `target`, `scanned` objects into the listing; the page
+    /// to fetch next, if one is wanted now.
+    #[allow(clippy::too_many_arguments)]
     fn append(
         &mut self,
         target: Target,
         entries: Vec<Entry>,
+        mut next: Option<String>,
         scanned: u64,
+        want: usize,
         keep: &HashSet<Box<str>>,
         cx: &mut Context<Self>,
-    ) -> bool {
+    ) -> Option<String> {
         let sort = self.sort;
         // Rows of a listing not on show (a folder still loading under a search) aren't selectable.
         let shown = target == Target::Search || self.search.is_none();
-        let (listing, needle, room, more) = match target {
-            Target::Folder => (&mut self.folder, Some(&self.needle), usize::MAX, true),
+        let (listing, needle, room) = match target {
+            Target::Folder => (&mut self.folder, Some(&self.needle), usize::MAX),
             Target::Search => {
-                let Some(search) = self.search.as_mut() else { return false };
+                let search = self.search.as_mut()?;
                 search.scanned = scanned;
                 search.truncated |= search.listing.entries.len() + entries.len() > SEARCH_LIMIT;
+                if search.truncated {
+                    next = None;
+                }
                 let room = SEARCH_LIMIT.saturating_sub(search.listing.entries.len());
-                (&mut search.listing, None, room, !search.truncated)
+                (&mut search.listing, None, room)
             }
         };
         let start = listing.entries.len() as u32;
@@ -339,8 +355,21 @@ impl BrowserTab {
             listing.entries.push(entry);
         }
         listing::merge_sorted(&listing.entries, &mut listing.view, added, sort);
+        if target == Target::Folder && listing.entries.len() >= want {
+            listing.more = next.take();
+        }
         cx.notify();
-        more
+        next
+    }
+
+    /// Continue a folder listing that stopped early: one more page, or with
+    /// `all` every page left.
+    fn load_more(&mut self, all: bool, cx: &mut Context<Self>) {
+        let Some(from) = self.folder.more.take() else { return };
+        self.folder.status = Status::Loading;
+        let want = if all { usize::MAX } else { self.folder.entries.len() + 1 };
+        self._load = Some(self.load(Target::Folder, None, HashSet::new(), Some(from), want, cx));
+        cx.notify();
     }
 
     fn listing_failed(&mut self, target: Target, error: Error, cx: &mut Context<Self>) {
@@ -391,6 +420,7 @@ impl BrowserTab {
         self.filter.update(cx, |f, cx| f.set_value("", window, cx));
         self.needle = Needle::new("");
         self.show_search(None);
+        self.folder = Listing::new();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.reload(cx);
         cx.emit(TabEvent::Changed);
@@ -456,7 +486,7 @@ impl BrowserTab {
     }
 
     fn start_search(&mut self, query: String, keep: HashSet<Box<str>>, cx: &mut Context<Self>) {
-        let task = self.load(Target::Search, Some(query.clone()), keep, cx);
+        let task = self.load(Target::Search, Some(query.clone()), keep, None, usize::MAX, cx);
         self.show_search(Some(Search { query, listing: Listing::new(), scanned: 0, truncated: false, _task: task }));
     }
 
@@ -747,11 +777,60 @@ impl BrowserTab {
             return;
         }
         let existing: HashSet<&str> = self.folder.entries.iter().map(|e| e.display_name()).collect();
-        let clashes: Vec<String> = paths
+        let (clashes, unlisted): (Vec<String>, Vec<String>) = paths
             .iter()
             .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-            .filter(|name| existing.contains(name.as_str()))
-            .collect();
+            .partition(|name| existing.contains(name.as_str()));
+        if self.folder.more.is_none() || unlisted.is_empty() {
+            self.confirm_upload(paths, clashes, window, cx);
+            return;
+        }
+        // Part of the folder isn't listed, so ask the provider about the other names.
+        let location = self.location.clone();
+        let (bucket, prefix) = (location.bucket.clone(), location.prefix.clone());
+        let found = app_state::with_session(
+            &location.connection_id,
+            move |session| async move {
+                let mut checks = futures::stream::iter(unlisted)
+                    .map(|name| {
+                        let (session, bucket, key) = (session.clone(), bucket.clone(), format!("{prefix}{name}"));
+                        async move {
+                            let taken = session.exists(&bucket, &key).await?
+                                || session.exists(&bucket, &format!("{key}/")).await?;
+                            Ok::<_, Error>(taken.then_some(name))
+                        }
+                    })
+                    .buffer_unordered(8);
+                let mut found = Vec::new();
+                while let Some(name) = checks.next().await {
+                    found.extend(name?);
+                }
+                Ok(found)
+            },
+            cx,
+        );
+        cx.spawn_in(window, async move |this, cx| {
+            let result = found.await;
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(_) if this.location != location => {}
+                Ok(found) => {
+                    let mut clashes = clashes;
+                    clashes.extend(found);
+                    this.confirm_upload(paths, clashes, window, cx);
+                }
+                Err(error) => dialogs::notify_error(window, cx, &error),
+            });
+        })
+        .detach();
+    }
+
+    fn confirm_upload(
+        &mut self,
+        paths: Vec<PathBuf>,
+        clashes: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if clashes.is_empty() {
             self.start_upload(paths, window, cx);
             return;
@@ -1016,8 +1095,12 @@ impl BrowserTab {
         if bytes > 0 {
             summary.push_str(&format!(" · {}", format::size(bytes)));
         }
+        let partial = self.search.is_none() && self.folder.more.is_some();
         if self.search.is_none() && !self.needle.is_empty() {
-            summary.push_str(&format!(" (of {})", format::count(listing.entries.len() as u64)));
+            let loaded = if partial { " loaded, more not loaded" } else { "" };
+            summary.push_str(&format!(" (of {}{loaded})", format::count(listing.entries.len() as u64)));
+        } else if partial {
+            summary.push_str(" · more not loaded");
         }
         let selection = self.selected_entries();
         let selected = (!selection.is_empty()).then(|| {
@@ -1288,6 +1371,18 @@ impl BrowserTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<gpui_kit::AnyElement> {
+        // Scrolling near the end of a partly listed folder fetches its next page. A filter or
+        // search shortens the list, so reaching its end says nothing about the folder's.
+        if self.folder.more.is_some()
+            && self.search.is_none()
+            && self.needle.is_empty()
+            && range.end + LOAD_AHEAD >= self.folder.view.len()
+        {
+            let this = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                let _ = this.update(cx, |this, cx| this.load_more(false, cx));
+            });
+        }
         let theme = cx.theme().clone();
         let in_search = self.search.is_some();
         let focus = self.focus.clone();
@@ -1444,6 +1539,20 @@ impl BrowserTab {
                     Some("Nothing below this folder has that in its name.".to_owned()),
                 )
                 .into_any_element(),
+                Status::Ready if !self.needle.is_empty() && listing.more.is_some() => message(
+                    IconName::SearchX,
+                    format!(
+                        "No matches in the first {}",
+                        format::plural(listing.entries.len() as u64, "item", "items")
+                    ),
+                    Some("The rest of this folder isn't loaded, so the filter hasn't looked there.".to_owned()),
+                )
+                .child(
+                    Button::new("load-all")
+                        .label("Load all and filter")
+                        .on_click(cx.listener(|this, _, _, cx| this.load_more(true, cx))),
+                )
+                .into_any_element(),
                 Status::Ready if !self.needle.is_empty() => message(
                     IconName::SearchX,
                     "No matches in this folder".to_owned(),
@@ -1462,6 +1571,9 @@ impl BrowserTab {
             Status::Failed(error) => Some(error.message().to_owned()),
             _ => None,
         };
+        let partial =
+            (self.search.is_none() && listing.more.is_some()).then(|| format::count(listing.entries.len() as u64));
+        let filtering = !self.needle.is_empty();
         v_flex()
             .size_full()
             .child(self.render_header(cx))
@@ -1489,6 +1601,32 @@ impl BrowserTab {
                         .text_xs()
                         .text_color(theme.danger)
                         .child(format!("The listing stopped early: {error}")),
+                )
+            })
+            .when_some(partial, |this, loaded| {
+                this.child(
+                    h_flex()
+                        .px_3()
+                        .py_1()
+                        .gap_2()
+                        .flex_shrink_0()
+                        .border_t_1()
+                        .border_color(theme.border)
+                        .text_xs()
+                        .text_color(if filtering { theme.warning } else { theme.muted_foreground })
+                        .child(if filtering {
+                            format!("Only the first {loaded} items are filtered. The rest isn't loaded.")
+                        } else {
+                            format!("The first {loaded} are listed. Scroll down for more.")
+                        })
+                        .child(
+                            Button::new("load-all")
+                                .xsmall()
+                                .when(!filtering, |this| this.ghost())
+                                .label(if filtering { "Load all and filter" } else { "Load all" })
+                                .tooltip("List the whole folder, so sorting and the filter cover all of it")
+                                .on_click(cx.listener(|this, _, _, cx| this.load_more(true, cx))),
+                        ),
                 )
             })
             .into_any_element()
