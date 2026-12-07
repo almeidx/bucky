@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 
 
+## [1.0.0] - 2026-12-07
+
+- feat: drag objects out of the window to download them
+- feat: copy and paste objects and folders
+- feat: choose how long a copied link works
+- feat: copy an object's ETag and location from Properties
+- feat: edit object permissions (ACLs)
+- feat: list big folders a page at a time
+- deps: Update dependency ubuntu to v26 (#258)
+- deps: Update Rust crate dirs to v7 (#259)
+- deps: Lock file maintenance (#260)
+- deps: Update patch/minor dependencies (#257)
+- refactor: untangle core and UI, fix stale tabs and lost selection
+- build: publish the rpm to the repository for any distribution
+
+
 ## [0.1.0] - 2026-12-02
 
 - build: publish the rpm for Fedora 45 only
