@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::paths::{self, AppPaths};
+use crate::session::LinkExpiry;
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -193,11 +194,13 @@ pub struct Settings {
     pub download_dir: Option<PathBuf>,
     /// Files uploaded or downloaded at once, across all transfers.
     pub parallel_transfers: usize,
+    /// How long the last copied link works; the Copy link dialog opens with it.
+    pub link_expiry: LinkExpiry,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeMode::System, download_dir: None, parallel_transfers: 4 }
+        Self { theme: ThemeMode::System, download_dir: None, parallel_transfers: 4, link_expiry: LinkExpiry::default() }
     }
 }
 
@@ -360,6 +363,7 @@ fn is_default_aws_endpoint(endpoint: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::LinkUnit;
 
     fn temp_paths() -> (tempfile::TempDir, AppPaths) {
         let dir = tempfile::tempdir().unwrap();
@@ -376,6 +380,7 @@ mod tests {
         connection.endpoint = "https://acct.r2.cloudflarestorage.com".into();
         connection.pinned_buckets.push("photos".into());
         connection.bucket_regions.insert("logs".into(), "eu-west-1".into());
+        config.settings.link_expiry = LinkExpiry { amount: 90, unit: LinkUnit::Minutes };
         config.upsert(connection.clone());
         config.save(&paths).unwrap();
 
@@ -438,6 +443,17 @@ displayName = "Broken, no id"
         let (_dir, paths) = temp_paths();
         paths::write_private(&paths.config_file(), b"schema_version = 99\n").unwrap();
         assert!(Config::load(&paths).is_err());
+    }
+
+    #[test]
+    fn settings_saved_before_link_expiry_still_load() {
+        let (_dir, paths) = temp_paths();
+        let old = "schema_version = 1\nconnections = []\n\n[settings]\ntheme = \"dark\"\nparallel_transfers = 2\n";
+        paths::write_private(&paths.config_file(), old.as_bytes()).unwrap();
+        let (config, outcome) = Config::load(&paths).unwrap();
+        assert_eq!(outcome, LoadOutcome::Loaded);
+        assert_eq!(config.settings.parallel_transfers, 2);
+        assert_eq!(config.settings.link_expiry, LinkExpiry { amount: 1, unit: LinkUnit::Hours });
     }
 
     #[test]

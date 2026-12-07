@@ -54,9 +54,7 @@ actions!(
         Properties,
         CalculateSize,
         CopyUri,
-        CopyLinkHour,
-        CopyLinkDay,
-        CopyLinkWeek,
+        CopyLink,
     ]
 );
 
@@ -101,6 +99,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-s", Download, list),
         KeyBinding::new("ctrl-shift-s", DownloadTo, list),
         KeyBinding::new("ctrl-shift-c", CopyUri, list),
+        KeyBinding::new("ctrl-shift-l", CopyLink, list),
         // Filter field. The text input consumes Down itself, so bind it on the input
         // (bound after GPUI Kit's keymap, this wins); Escape falls through to here.
         KeyBinding::new("down", FocusList, Some("Filter > Input")),

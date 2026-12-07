@@ -19,7 +19,8 @@ across as many storage accounts as you like. Currently in alpha, available for L
 - **Edit properties**: change an object's content type and other headers, its custom metadata,
   its tags, and who may access it, where the provider supports them.
 - **Check sizes**: see each object's size, and the total size and object count of any folder.
-- **Share** objects with expiring links, or copy their `s3://` addresses.
+- **Share** objects with links that expire after a time you choose, up to 7 days, or copy their
+  `s3://` addresses.
 - **Follow transfers** in one panel, with progress, speed, cancel and per-file errors.
 
 ## Get Bucky
@@ -75,6 +76,7 @@ offers to keep them in a file only you can read. See [Local data and credentials
 | Ctrl+S, Ctrl+Shift+S        | Download, download to…       |
 | Ctrl+U, Ctrl+Shift+N        | Upload files, new folder     |
 | Alt+Enter                   | Properties (view and edit)   |
+| Ctrl+Shift+L                | Copy link…                   |
 | Ctrl+T, Ctrl+W, Ctrl+Tab    | New, close, next tab         |
 | Alt+Left, Alt+Right, F5     | Back, forward, refresh       |
 | Mouse back, forward buttons | Back, forward                |

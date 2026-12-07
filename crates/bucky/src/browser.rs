@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::format;
@@ -1044,7 +1043,7 @@ impl BrowserTab {
         cx.write_to_clipboard(ClipboardItem::new_string(uris.join("\n")));
     }
 
-    fn copy_link(&mut self, expires: Duration, label: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    fn copy_link(&mut self, _: &CopyLink, window: &mut Window, cx: &mut Context<Self>) {
         let selection = self.selected_entries();
         let [entry] = selection.as_slice() else {
             return;
@@ -1053,24 +1052,8 @@ impl BrowserTab {
             return;
         }
         let key = entry.key(&self.location.prefix);
-        let bucket = self.location.bucket.clone();
-        let link = app_state::with_session(
-            &self.location.connection_id,
-            move |session| async move { session.presign(&bucket, &key, expires).await },
-            cx,
-        );
-        cx.spawn_in(window, async move |_, cx| {
-            let result = link.await;
-            cx.update(|window, cx| match result {
-                Ok(url) => {
-                    cx.write_to_clipboard(ClipboardItem::new_string(url));
-                    window.push_notification(format!("Link copied. It works for {label}."), cx);
-                }
-                Err(error) => dialogs::notify_error(window, cx, &error),
-            })
-            .ok();
-        })
-        .detach();
+        let (connection_id, bucket) = (self.location.connection_id.clone(), self.location.bucket.clone());
+        dialogs::copy_link(connection_id, bucket, key, window, cx);
     }
 
     // ----- Text for the status bar -----------------------------------------------------------
@@ -1225,14 +1208,7 @@ impl BrowserTab {
                 let focus = focus.clone();
                 move |menu, _, _| {
                     menu.action_context(focus.clone())
-                        .menu_with_icon_and_disabled(
-                            "Copy link, 1 hour",
-                            IconName::Link,
-                            Box::new(CopyLinkHour),
-                            !single_file,
-                        )
-                        .menu_with_disabled("Copy link, 1 day", Box::new(CopyLinkDay), !single_file)
-                        .menu_with_disabled("Copy link, 7 days", Box::new(CopyLinkWeek), !single_file)
+                        .menu_with_icon_and_disabled("Copy link…", IconName::Link, Box::new(CopyLink), !single_file)
                         .menu_with_icon("Copy S3 URI", IconName::Copy, Box::new(CopyUri))
                         .separator()
                         .menu_with_icon("Calculate folder sizes", IconName::Calculator, Box::new(CalculateSize))
@@ -1664,10 +1640,7 @@ fn row_menu(menu: PopupMenu, focus: FocusHandle, picked: Picked) -> PopupMenu {
         .menu_with_icon("Download", IconName::Download, Box::new(Download))
         .menu_with_icon("Download to…", IconName::FolderDown, Box::new(DownloadTo))
         .separator()
-        .when(single_file, |m| {
-            m.menu_with_icon("Copy link, 1 hour", IconName::Link, Box::new(CopyLinkHour))
-                .menu("Copy link, 7 days", Box::new(CopyLinkWeek))
-        })
+        .when(single_file, |m| m.menu_with_icon("Copy link…", IconName::Link, Box::new(CopyLink)))
         .menu_with_icon("Copy S3 URI", IconName::Copy, Box::new(CopyUri))
         .separator()
         .when(single, |m| m.menu_with_icon("Rename…", IconName::Pencil, Box::new(Rename)))
@@ -1749,15 +1722,7 @@ impl Render for BrowserTab {
             .on_action(cx.listener(Self::properties))
             .on_action(cx.listener(Self::calculate_size))
             .on_action(cx.listener(Self::copy_uri))
-            .on_action(cx.listener(|this, _: &CopyLinkHour, window, cx| {
-                this.copy_link(Duration::from_secs(3600), "1 hour", window, cx)
-            }))
-            .on_action(cx.listener(|this, _: &CopyLinkDay, window, cx| {
-                this.copy_link(Duration::from_secs(86_400), "1 day", window, cx)
-            }))
-            .on_action(cx.listener(|this, _: &CopyLinkWeek, window, cx| {
-                this.copy_link(Duration::from_secs(7 * 86_400), "7 days", window, cx)
-            }))
+            .on_action(cx.listener(Self::copy_link))
             .child(self.render_toolbar(cx))
             .child(
                 div()

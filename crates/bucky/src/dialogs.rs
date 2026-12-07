@@ -1,19 +1,22 @@
-//! Small dialogs: confirmations, name prompts, and error toasts.
+//! Small dialogs: confirmations, name prompts, link sharing, and error toasts.
 
 use std::collections::HashSet;
 use std::rc::Rc;
 
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::listing;
-use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use bucky_core::session::{LinkExpiry, LinkUnit};
+use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariant, ButtonVariants};
+use gpui_kit::component::input::{Input, InputEvent, InputState, NumberInput};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{ActiveTheme, Disableable, WindowExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, Selectable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Subscription, Window,
-    div, px,
+    App, AppContext, ClipboardItem, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
+    Subscription, Task, Window, div, px,
 };
+
+use crate::app_state::{self, AppState};
 
 pub fn notify_error(window: &mut Window, cx: &mut App, error: &Error) {
     let title = match error.kind() {
@@ -349,6 +352,186 @@ pub fn prompt_name(
                         submit_form.update(cx, |form, cx| form.try_submit(window, cx));
                     })),
             )
+    });
+}
+
+struct LinkForm {
+    connection_id: String,
+    bucket: String,
+    key: String,
+    name: SharedString,
+    /// With `unit`, the one statement of how long the link works: presets
+    /// fill both in, and are shown as chosen while both match.
+    amount: Entity<InputState>,
+    unit: LinkUnit,
+    /// A link is being made. Enter reaches the form twice (the input's own
+    /// event and the dialog's confirm action); only the first makes one.
+    busy: bool,
+    error: Option<SharedString>,
+    _subscription: Subscription,
+    _task: Task<()>,
+}
+
+impl LinkForm {
+    fn expiry(&self, cx: &App) -> Result<LinkExpiry, &'static str> {
+        LinkExpiry::parse(&self.amount.read(cx).value(), self.unit)
+    }
+
+    fn choose(&mut self, preset: LinkExpiry, window: &mut Window, cx: &mut Context<Self>) {
+        self.amount.update(cx, |state, cx| state.set_value(preset.amount.to_string(), window, cx));
+        self.set_unit(preset.unit, cx);
+    }
+
+    fn set_unit(&mut self, unit: LinkUnit, cx: &mut Context<Self>) {
+        self.unit = unit;
+        self.error = None;
+        cx.notify();
+    }
+
+    fn try_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        // The form already shows what is wrong with the duration.
+        let Ok(expiry) = self.expiry(cx) else {
+            return;
+        };
+        self.busy = true;
+        self.error = None;
+        cx.notify();
+        let (bucket, key) = (self.bucket.clone(), self.key.clone());
+        let link = app_state::with_session(
+            &self.connection_id,
+            move |session| async move { session.presign(&bucket, &key, expiry.duration()).await },
+            cx,
+        );
+        self._task = cx.spawn_in(window, async move |this, cx| {
+            let result = link.await;
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(url) => {
+                    cx.write_to_clipboard(ClipboardItem::new_string(url));
+                    AppState::global(cx).update(cx, |app, _| {
+                        if app.config.settings.link_expiry != expiry {
+                            app.config.settings.link_expiry = expiry;
+                            app.save_config();
+                        }
+                    });
+                    window.close_dialog(cx);
+                    window.push_notification(format!("Link copied. It works for {}.", expiry.label()), cx);
+                }
+                Err(error) => {
+                    this.busy = false;
+                    this.error = Some(error.message().to_owned().into());
+                    cx.notify();
+                }
+            });
+        });
+    }
+}
+
+impl Render for LinkForm {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let expiry = self.expiry(cx);
+        let (busy, chosen_unit) = (self.busy, self.unit);
+        // Each button has its own handler: a group's handler misses keyboard presses.
+        let presets = ButtonGroup::new("link-presets").disabled(busy).children(
+            LinkExpiry::PRESETS.iter().enumerate().map(|(ix, &preset)| {
+                Button::new(("link-preset", ix))
+                    .label(preset.label())
+                    .selected(expiry == Ok(preset))
+                    .on_click(cx.listener(move |this, _, window, cx| this.choose(preset, window, cx)))
+            }),
+        );
+        let units = ButtonGroup::new("link-units").disabled(busy).children(LinkUnit::ALL.map(|unit| {
+            Button::new(unit.label())
+                .label(unit.label())
+                .selected(unit == chosen_unit)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_unit(unit, cx)))
+        }));
+        let theme = cx.theme();
+        let (status, color): (SharedString, _) = match (&self.error, expiry) {
+            (Some(error), _) => (error.clone(), theme.danger),
+            (None, Ok(expiry)) => (format!("Expires {}", expiry.expires()).into(), theme.muted_foreground),
+            (None, Err(problem)) => (problem.into(), theme.danger),
+        };
+        v_flex()
+            .gap_3()
+            .child(div().text_sm().text_color(theme.muted_foreground).truncate().child(self.name.clone()))
+            .child(presets)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(div().w_24().child(NumberInput::new(&self.amount).stepper(false).disabled(busy)))
+                    .child(units),
+            )
+            .child(div().text_sm().text_color(color).child(status))
+    }
+}
+
+/// Ask how long a link to the object at `key` should work, then copy one.
+/// The dialog opens with the duration used last time.
+pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mut Window, cx: &mut App) {
+    let last = AppState::global(cx).read(cx).config.settings.link_expiry;
+    let form = cx.new(|cx| {
+        // Up and Down step the amount; it stops at 1 rather than going to 0.
+        let amount = cx.new(|cx| InputState::new(window, cx).default_value(last.amount.to_string()).min(1.));
+        let subscription =
+            cx.subscribe_in(&amount, window, |this: &mut LinkForm, _, event: &InputEvent, window, cx| match event {
+                InputEvent::PressEnter { .. } => this.try_submit(window, cx),
+                // Redraw the presets, the expiry line and the dialog's button.
+                InputEvent::Change => {
+                    this.error = None;
+                    cx.notify();
+                }
+                _ => {}
+            });
+        LinkForm {
+            connection_id,
+            bucket,
+            name: listing::key_label(&key).to_owned().into(),
+            key,
+            amount,
+            unit: last.unit,
+            busy: false,
+            error: None,
+            _subscription: subscription,
+            _task: Task::ready(()),
+        }
+    });
+    let amount = form.read(cx).amount.clone();
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let (busy, ready) = {
+            let form = form.read(cx);
+            (form.busy, form.expiry(cx).is_ok())
+        };
+        let (enter_form, click_form) = (form.clone(), form.clone());
+        dialog
+            .title("Copy link")
+            .w(px(440.))
+            // Enter: copy when the duration is valid; never close on a bad one.
+            .on_ok(move |_, window, cx| {
+                enter_form.update(cx, |form, cx| form.try_submit(window, cx));
+                false
+            })
+            .child(form.clone())
+            .footer(
+                h_flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(Button::new("cancel").label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                    .child(Button::new("ok").primary().label("Copy link").loading(busy).disabled(!ready).on_click(
+                        move |_, window, cx| {
+                            click_form.update(cx, |form, cx| form.try_submit(window, cx));
+                        },
+                    )),
+            )
+    });
+    // After opening, not before: opening moves focus to the dialog itself, and
+    // a dialog still holding it after its first frame hands it to its first
+    // tab stop, which here is a preset button rather than the amount.
+    amount.update(cx, |state, cx| {
+        state.focus(window, cx);
+        state.select_all(window, cx);
     });
 }
 

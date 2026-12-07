@@ -14,11 +14,14 @@ use aws_sdk_s3::types::{
     BucketLocationConstraint, CompletedMultipartUpload, CompletedPart, CreateBucketConfiguration, Delete,
     MetadataDirective, ObjectIdentifier, Tag, Tagging,
 };
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use crate::acl::{Acl, Grant};
 use crate::config::Connection;
 use crate::credentials::Credentials;
 use crate::error::{Error, ErrorKind, Result};
+use crate::format;
 use crate::listing::{self, Entry};
 use crate::s3::{self, Endpoint};
 
@@ -143,6 +146,106 @@ fn tagging_query(tags: &[(String, String)]) -> String {
         })
         .collect::<Vec<_>>()
         .join("&")
+}
+
+/// The longest a presigned link can work: the SigV4 limit, which
+/// S3-compatible services enforce.
+const MAX_LINK_SECONDS: u64 = 7 * 86_400;
+const LINK_NOT_A_COUNT: &str = "Enter a whole number above 0";
+const LINK_TOO_LONG: &str = "Links can work for at most 7 days";
+
+/// The unit a link's lifetime is entered in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LinkUnit {
+    Minutes,
+    Hours,
+    Days,
+}
+
+impl LinkUnit {
+    /// Every unit, in the order the Copy link dialog offers them.
+    pub const ALL: [Self; 3] = [Self::Minutes, Self::Hours, Self::Days];
+
+    /// Singular and plural.
+    fn names(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Minutes => ("minute", "minutes"),
+            Self::Hours => ("hour", "hours"),
+            Self::Days => ("day", "days"),
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        self.names().1
+    }
+
+    fn seconds(self) -> u64 {
+        match self {
+            Self::Minutes => 60,
+            Self::Hours => 3600,
+            Self::Days => 86_400,
+        }
+    }
+}
+
+/// How long a shared link works, in the unit the user chose. Only
+/// [`LinkExpiry::parse`] checks it: a value read from settings may be out of
+/// range, and goes through `parse` again before it is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkExpiry {
+    pub amount: u32,
+    pub unit: LinkUnit,
+}
+
+impl Default for LinkExpiry {
+    fn default() -> Self {
+        Self::PRESETS[0]
+    }
+}
+
+impl LinkExpiry {
+    /// The durations offered with one click.
+    pub const PRESETS: [Self; 3] = [
+        Self { amount: 1, unit: LinkUnit::Hours },
+        Self { amount: 1, unit: LinkUnit::Days },
+        Self { amount: 7, unit: LinkUnit::Days },
+    ];
+
+    /// Read an amount as typed: a whole number above zero that, in `unit`,
+    /// stays within what a presigned link can last.
+    pub fn parse(amount: &str, unit: LinkUnit) -> Result<Self, &'static str> {
+        let digits = amount.trim();
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(LINK_NOT_A_COUNT);
+        }
+        // All digits, so parsing only fails on a number beyond `u32`.
+        let expiry = Self { amount: digits.parse().map_err(|_| LINK_TOO_LONG)?, unit };
+        match expiry.seconds() {
+            0 => Err(LINK_NOT_A_COUNT),
+            1..=MAX_LINK_SECONDS => Ok(expiry),
+            _ => Err(LINK_TOO_LONG),
+        }
+    }
+
+    fn seconds(self) -> u64 {
+        u64::from(self.amount) * self.unit.seconds()
+    }
+
+    pub fn duration(self) -> Duration {
+        Duration::from_secs(self.seconds())
+    }
+
+    /// `90 minutes`, `1 hour`, `3 days`.
+    pub fn label(self) -> String {
+        let (one, many) = self.unit.names();
+        format::plural(u64::from(self.amount), one, many)
+    }
+
+    /// When a link made now stops working, in local time.
+    pub fn expires(self) -> String {
+        format::datetime(Timestamp::now().as_second().saturating_add_unsigned(self.seconds()))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -809,5 +912,44 @@ mod tests {
     #[test]
     fn tagging_query_escapes() {
         assert_eq!(tagging_query(&pairs(&[("a b", "c&d"), ("e", "f")])), "a%20b=c%26d&e=f");
+    }
+
+    #[test]
+    fn link_expiry_rules() {
+        use LinkUnit::{Days, Hours, Minutes};
+        let parsed = |amount, unit| Ok(LinkExpiry { amount, unit });
+        assert_eq!(LinkExpiry::parse(" 90 ", Minutes), parsed(90, Minutes));
+        assert_eq!(LinkExpiry::parse("007", Days), parsed(7, Days));
+        assert_eq!(LinkExpiry::parse("168", Hours), parsed(168, Hours));
+        assert_eq!(LinkExpiry::parse("10080", Minutes), parsed(10080, Minutes));
+        assert_eq!(LinkExpiry::parse("7", Days).unwrap().duration(), Duration::from_secs(604_800));
+        assert_eq!(LinkExpiry::parse("90", Minutes).unwrap().duration(), Duration::from_secs(5400));
+        for not_a_count in ["", " ", "0", "000", "-1", "+5", "1.5", "1e3", "abc", "2h"] {
+            assert_eq!(LinkExpiry::parse(not_a_count, Hours), Err(LINK_NOT_A_COUNT), "{not_a_count:?}");
+        }
+        // One minute past seven days, in every unit, and numbers beyond `u32` and `u64`.
+        for (too_long, unit) in [
+            ("10081", Minutes),
+            ("169", Hours),
+            ("8", Days),
+            ("4294967295", Days),
+            ("4294967296", Minutes),
+            ("99999999999999999999999999", Minutes),
+        ] {
+            assert_eq!(LinkExpiry::parse(too_long, unit), Err(LINK_TOO_LONG), "{too_long} {unit:?}");
+        }
+        for preset in LinkExpiry::PRESETS {
+            assert_eq!(LinkExpiry::parse(&preset.amount.to_string(), preset.unit), Ok(preset));
+        }
+    }
+
+    #[test]
+    fn link_expiry_labels() {
+        let label = |amount, unit| LinkExpiry { amount, unit }.label();
+        assert_eq!(label(1, LinkUnit::Minutes), "1 minute");
+        assert_eq!(label(90, LinkUnit::Minutes), "90 minutes");
+        assert_eq!(label(1, LinkUnit::Hours), "1 hour");
+        assert_eq!(label(1, LinkUnit::Days), "1 day");
+        assert_eq!(label(3, LinkUnit::Days), "3 days");
     }
 }

@@ -39,6 +39,7 @@ empties it the next time it starts.
 | `theme`              | `"system"`, `"light"` or `"dark"`                          | `"system"`         |
 | `download_dir`       | Where **Download** saves files                             | your Downloads     |
 | `parallel_transfers` | Files uploaded or downloaded at once, across all transfers | `4`                |
+| `link_expiry`        | What **Copy link** opens with: the duration you last used  | 1 hour             |
 
 Each `[[connections]]` entry holds the endpoint, region, path-style setting, an optional
 `ca_bundle` (a PEM file with extra certificates to trust), buckets added by name, and regions
