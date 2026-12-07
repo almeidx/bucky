@@ -133,7 +133,7 @@ fn classify(code: &str, status: Option<u16>) -> ErrorKind {
         "PermanentRedirect" | "AuthorizationHeaderMalformed" | "IllegalLocationConstraintException" => {
             ErrorKind::WrongRegion
         }
-        "NotImplemented" => ErrorKind::Unsupported,
+        "NotImplemented" | "AccessControlListNotSupported" => ErrorKind::Unsupported,
         "BucketAlreadyExists"
         | "BucketAlreadyOwnedByYou"
         | "BucketNotEmpty"

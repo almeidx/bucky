@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use bucky_core::acl::{Grant, Grantee, Permission};
 use bucky_core::config::{Connection, Provider};
 use bucky_core::credentials::Credentials;
 use bucky_core::error::ErrorKind;
@@ -189,15 +190,44 @@ async fn run(t: Target) {
         Err(e) => assert_eq!(e.kind(), ErrorKind::Unsupported, "{e}"),
     }
 
-    // Move a file and a folder into another folder; the metadata travels with the file.
+    // Permissions, where the provider has them (Garage doesn't).
+    let everyone = Grant { grantee: Grantee::Everyone, permission: Permission::Read };
+    let shared = match session.acl(&bucket, &note).await {
+        Ok(mut acl) => {
+            acl.grants.push(everyone.clone());
+            match session.set_acl(&bucket, &note, &acl).await {
+                Ok(()) => {
+                    let now = session.acl(&bucket, &note).await.unwrap();
+                    assert!(acl.grants.iter().all(|g| now.grants.contains(g)), "{now:?}");
+                    // Rewriting the metadata keeps the grants.
+                    session.set_metadata(&bucket, &note, 5, &metadata).await.unwrap();
+                    assert!(session.acl(&bucket, &note).await.unwrap().grants.contains(&everyone));
+                    true
+                }
+                Err(e) => {
+                    assert_eq!(e.kind(), ErrorKind::Unsupported, "{e}");
+                    false
+                }
+            }
+        }
+        Err(e) => {
+            assert_eq!(e.kind(), ErrorKind::Unsupported, "{e}");
+            false
+        }
+    };
+
+    // Move a file and a folder into another folder; the metadata and grants travel with the file.
     session.create_folder(&bucket, &format!("{root}inbox/")).await.unwrap();
     let items = vec![RemoteItem { key: note.clone(), size: 5 }, RemoteItem { key: format!("{root}moved/"), size: 0 }];
     let id = transfers.move_items(session.clone(), bucket.clone(), items, format!("{root}inbox/"));
     let snap = wait(&transfers, id).await;
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
     assert!(!session.exists(&bucket, &note).await.unwrap());
-    let info = session.head(&bucket, &format!("{root}inbox/renamed+ü.txt")).await.unwrap();
-    assert_eq!(info.metadata, metadata);
+    let moved = format!("{root}inbox/renamed+ü.txt");
+    assert_eq!(session.head(&bucket, &moved).await.unwrap().metadata, metadata);
+    if shared {
+        assert!(session.acl(&bucket, &moved).await.unwrap().grants.contains(&everyone));
+    }
     assert!(session.exists(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap());
     assert!(!session.exists(&bucket, &format!("{root}moved/")).await.unwrap());
 

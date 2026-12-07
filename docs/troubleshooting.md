@@ -29,6 +29,14 @@ requests go straight there.
 Object tags are an optional part of S3. Garage and some other providers don't implement them;
 Properties says so instead of showing the tag list. Headers and custom metadata still work.
 
+## Permissions can't be shown or saved
+
+Per-object permissions (ACLs) are an optional part of S3. Garage, Cloudflare R2 and some other
+providers don't implement them, and Properties says so. On AWS, buckets created since April 2023
+have ACLs turned off: Properties shows only the owner, and saving a change fails until ACLs are
+enabled in the bucket's Object Ownership setting. Removing the owner's own grant can lock you out
+of the object's permissions.
+
 ## A bucket can't be deleted
 
 Bucky deletes every object in the bucket first, then the bucket. If the provider keeps old

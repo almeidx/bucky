@@ -17,7 +17,7 @@ across as many storage accounts as you like. Currently in alpha, available for L
 - **Organize**: create folders, rename objects and folders, drag them onto another folder (or a
   folder in the path bar) to move them, and delete them. Create and delete buckets.
 - **Edit properties**: change an object's content type and other headers, its custom metadata,
-  and its tags, where the provider supports them.
+  its tags, and who may access it, where the provider supports them.
 - **Check sizes**: see each object's size, and the total size and object count of any folder.
 - **Share** objects with expiring links, or copy their `s3://` addresses.
 - **Follow transfers** in one panel, with progress, speed, cancel and per-file errors.

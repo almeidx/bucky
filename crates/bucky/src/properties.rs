@@ -1,6 +1,7 @@
 //! The Properties dialog: what an object or folder is, and for objects, the
-//! headers, custom metadata and tags people can edit.
+//! headers, custom metadata, tags and permissions people can edit.
 
+use bucky_core::acl::{self, Acl, Grant, Grantee, Owner, Permission};
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::format;
 use bucky_core::listing::key_label;
@@ -9,6 +10,7 @@ use bucky_core::transfers::RemoteItem;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, WindowExt, h_flex, v_flex};
@@ -29,12 +31,113 @@ enum Details {
     Failed(Error),
 }
 
-/// Tags load separately: providers without them still get the rest.
-enum Tags {
+/// A part that loads separately: providers without it still get the rest.
+enum Loaded<T> {
     Loading,
-    Ready(Pairs),
+    Ready(T),
     Unsupported,
     Failed(String),
+}
+
+impl<T> Loaded<T> {
+    fn ready(&self) -> Option<&T> {
+        match self {
+            Self::Ready(value) => Some(value),
+            _ => None,
+        }
+    }
+}
+
+impl<T> From<Result<T, Error>> for Loaded<T> {
+    fn from(result: Result<T, Error>) -> Self {
+        match result {
+            Ok(value) => Self::Ready(value),
+            Err(e) if e.kind() == ErrorKind::Unsupported => Self::Unsupported,
+            Err(e) => Self::Failed(e.message().to_owned()),
+        }
+    }
+}
+
+/// The kinds of grantee a grant row can be switched between.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GranteeKind {
+    Everyone,
+    AuthenticatedUsers,
+    Account,
+    Email,
+    Group,
+}
+
+impl GranteeKind {
+    const ALL: [Self; 5] = [Self::Everyone, Self::AuthenticatedUsers, Self::Account, Self::Email, Self::Group];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Everyone => "Everyone",
+            Self::AuthenticatedUsers => "Any signed-in user",
+            Self::Account => "Account",
+            Self::Email => "Email",
+            Self::Group => "Group",
+        }
+    }
+
+    /// What to type for this kind; `None` when the kind says it all.
+    fn hint(self) -> Option<&'static str> {
+        match self {
+            Self::Everyone | Self::AuthenticatedUsers => None,
+            Self::Account => Some("Canonical ID"),
+            Self::Email => Some("Email address"),
+            Self::Group => Some("Group URI"),
+        }
+    }
+}
+
+fn permission_label(permission: Permission) -> &'static str {
+    match permission {
+        Permission::Read => "Read",
+        Permission::Write => "Write",
+        Permission::ReadAcl => "Read permissions",
+        Permission::WriteAcl => "Change permissions",
+        Permission::FullControl => "Full control",
+    }
+}
+
+/// One grant: who, by which name where the kind needs one, and what they may do.
+struct GrantRow {
+    kind: GranteeKind,
+    value: Entity<InputState>,
+    permission: Permission,
+}
+
+impl GrantRow {
+    fn new(kind: GranteeKind, value: &str, permission: Permission, window: &mut Window, cx: &mut App) -> Self {
+        let hint = kind.hint().unwrap_or_default();
+        let value = cx.new(|cx| InputState::new(window, cx).default_value(value.to_owned()).placeholder(hint));
+        Self { kind, value, permission }
+    }
+
+    fn of(grant: &Grant, window: &mut Window, cx: &mut App) -> Self {
+        let (kind, value) = match &grant.grantee {
+            Grantee::Everyone => (GranteeKind::Everyone, ""),
+            Grantee::AuthenticatedUsers => (GranteeKind::AuthenticatedUsers, ""),
+            Grantee::Account(id) => (GranteeKind::Account, id.as_str()),
+            Grantee::Email(email) => (GranteeKind::Email, email.as_str()),
+            Grantee::Group(uri) => (GranteeKind::Group, uri.as_str()),
+        };
+        Self::new(kind, value, grant.permission, window, cx)
+    }
+
+    fn read(&self, cx: &App) -> Grant {
+        let value = self.value.read(cx).value().trim().to_owned();
+        let grantee = match self.kind {
+            GranteeKind::Everyone => Grantee::Everyone,
+            GranteeKind::AuthenticatedUsers => Grantee::AuthenticatedUsers,
+            GranteeKind::Account => Grantee::Account(value),
+            GranteeKind::Email => Grantee::Email(value),
+            GranteeKind::Group => Grantee::Group(value),
+        };
+        Grant { grantee, permission: self.permission }
+    }
 }
 
 /// A name and value input on one row.
@@ -80,10 +183,12 @@ pub struct PropertiesView {
     bucket: String,
     item: RemoteItem,
     details: Details,
-    tags: Tags,
+    tags: Loaded<Pairs>,
+    acl: Loaded<Acl>,
     headers: Vec<Entity<InputState>>,
     custom: Vec<Pair>,
     tag_rows: Vec<Pair>,
+    grant_rows: Vec<GrantRow>,
     saving: bool,
     error: Option<SharedString>,
     on_saved: Box<dyn Fn(&mut App)>,
@@ -104,15 +209,22 @@ impl PropertiesView {
         self.details = Details::Object(info);
     }
 
-    fn tags_loaded(&mut self, tags: Tags, window: &mut Window, cx: &mut Context<Self>) {
-        if let Tags::Ready(pairs) = &tags {
+    fn tags_loaded(&mut self, tags: Loaded<Pairs>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Loaded::Ready(pairs) = &tags {
             self.tag_rows = pairs.iter().map(|(n, v)| Pair::new(n, v, "Name", window, cx)).collect();
         }
         self.tags = tags;
     }
 
-    /// The form's values; rows left entirely empty are ignored.
-    fn form(&self, cx: &App) -> (ObjectMetadata, Pairs) {
+    fn acl_loaded(&mut self, acl: Loaded<Acl>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Loaded::Ready(acl) = &acl {
+            self.grant_rows = acl.grants.iter().map(|grant| GrantRow::of(grant, window, cx)).collect();
+        }
+        self.acl = acl;
+    }
+
+    /// The form's values; name and value rows left entirely empty are ignored.
+    fn form(&self, cx: &App) -> (ObjectMetadata, Pairs, Vec<Grant>) {
         let mut metadata = ObjectMetadata::default();
         for (header, input) in HEADERS.iter().zip(&self.headers) {
             let value = input.read(cx).value().trim().to_owned();
@@ -125,7 +237,7 @@ impl PropertiesView {
             out
         };
         metadata.custom = pairs(&self.custom);
-        (metadata, pairs(&self.tag_rows))
+        (metadata, pairs(&self.tag_rows), self.grant_rows.iter().map(|row| row.read(cx)).collect())
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -133,24 +245,25 @@ impl PropertiesView {
             return;
         }
         let Details::Object(info) = &self.details else { return };
-        let (metadata, tags) = self.form(cx);
-        let old_tags = match &self.tags {
-            Tags::Ready(old) => Some(old.clone()),
-            _ => None,
-        };
+        let (metadata, tags, grants) = self.form(cx);
+        let old_tags = self.tags.ready();
+        let old_acl = self.acl.ready();
         let check = session::validate_custom_metadata(&metadata.custom)
-            .and_then(|()| if old_tags.is_some() { session::validate_tags(&tags) } else { Ok(()) });
+            .and_then(|()| if old_tags.is_some() { session::validate_tags(&tags) } else { Ok(()) })
+            .and_then(|()| if old_acl.is_some() { acl::validate_grants(&grants) } else { Ok(()) });
         if let Err(problem) = check {
             self.error = Some(problem.into());
             cx.notify();
             return;
         }
         let metadata_changed = metadata != info.metadata;
-        let tags_changed = old_tags.as_ref().is_some_and(|old| *old != tags);
-        if !metadata_changed && !tags_changed {
+        let tags_changed = old_tags.is_some_and(|old| *old != tags);
+        let acl_changed = old_acl.is_some_and(|old| old.grants != grants);
+        if !metadata_changed && !tags_changed && !acl_changed {
             window.close_dialog(cx);
             return;
         }
+        let acl = old_acl.filter(|_| acl_changed).map(|old| Acl { owner: old.owner.clone(), grants });
         self.saving = true;
         self.error = None;
         cx.notify();
@@ -163,6 +276,9 @@ impl PropertiesView {
                 }
                 if tags_changed {
                     session.set_tags(&bucket, &key, &tags).await?;
+                }
+                if let Some(acl) = acl {
+                    session.set_acl(&bucket, &key, &acl).await?;
                 }
                 Ok(())
             },
@@ -192,6 +308,21 @@ impl PropertiesView {
             .py_1()
             .child(div().w_40().flex_shrink_0().text_sm().text_color(cx.theme().muted_foreground).child(label))
             .child(div().flex_1().min_w_0().text_sm().child(value.into()))
+    }
+
+    /// What stands in for a part that is not there to edit.
+    fn unavailable<T>(part: &Loaded<T>, what: &str, cx: &App) -> Option<AnyElement> {
+        let muted = cx.theme().muted_foreground;
+        let text = match part {
+            Loaded::Ready(_) => return None,
+            Loaded::Loading => {
+                let loading = h_flex().gap_2().text_sm().text_color(muted).child(Spinner::new().xsmall());
+                return Some(loading.child(format!("Loading {what}…")).into_any_element());
+            }
+            Loaded::Unsupported => format!("This provider doesn't support {what}."),
+            Loaded::Failed(message) => format!("Couldn't load {what}: {message}"),
+        };
+        Some(div().py_1().text_sm().text_color(muted).child(text).into_any_element())
     }
 
     fn heading(text: &'static str, cx: &App) -> impl IntoElement {
@@ -248,6 +379,108 @@ impl PropertiesView {
         )
         .into_any_element()
     }
+
+    fn grant_rows(&self, owner: Option<&Owner>, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity().downgrade();
+        let mut list = v_flex().gap_1p5();
+        if let Some(owner) = owner {
+            list = list.child(Self::row("Owner", owner.name.clone().unwrap_or_else(|| owner.id.clone()), cx));
+        }
+        for (ix, row) in self.grant_rows.iter().enumerate() {
+            let (kind, permission) = (row.kind, row.permission);
+            let kind_button = Button::new(("grant-kind", ix))
+                .small()
+                .label(kind.label())
+                .dropdown_caret(true)
+                .w_full()
+                .disabled(self.saving)
+                .dropdown_menu({
+                    let this = this.clone();
+                    move |mut menu, _, _| {
+                        for choice in GranteeKind::ALL {
+                            let this = this.clone();
+                            menu = menu.item(PopupMenuItem::new(choice.label()).checked(choice == kind).on_click(
+                                move |_, window, cx| {
+                                    let _ = this.update(cx, |view, cx| {
+                                        if let Some(row) = view.grant_rows.get_mut(ix).filter(|row| row.kind != choice)
+                                        {
+                                            *row = GrantRow::new(choice, "", row.permission, window, cx);
+                                            cx.notify();
+                                        }
+                                    });
+                                },
+                            ));
+                        }
+                        menu
+                    }
+                });
+            let permission_button = Button::new(("grant-permission", ix))
+                .small()
+                .label(permission_label(permission))
+                .dropdown_caret(true)
+                .w_full()
+                .disabled(self.saving)
+                .dropdown_menu({
+                    let this = this.clone();
+                    move |mut menu, _, _| {
+                        for choice in Permission::OBJECT {
+                            let this = this.clone();
+                            menu = menu.item(
+                                PopupMenuItem::new(permission_label(choice)).checked(choice == permission).on_click(
+                                    move |_, _, cx| {
+                                        let _ = this.update(cx, |view, cx| {
+                                            if let Some(row) = view.grant_rows.get_mut(ix) {
+                                                row.permission = choice;
+                                                cx.notify();
+                                            }
+                                        });
+                                    },
+                                ),
+                            );
+                        }
+                        menu
+                    }
+                });
+            list = list.child(
+                h_flex()
+                    .gap_1p5()
+                    .child(div().w_40().child(kind_button))
+                    .child(div().flex_1().min_w_0().when(kind.hint().is_some(), |this| {
+                        this.child(Input::new(&row.value).small().disabled(self.saving))
+                    }))
+                    .child(div().w_40().child(permission_button))
+                    .child(
+                        Button::new(("grant-remove", ix))
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::X)
+                            .tooltip("Remove")
+                            .disabled(self.saving)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if ix < this.grant_rows.len() {
+                                    this.grant_rows.remove(ix);
+                                }
+                                cx.notify();
+                            })),
+                    ),
+            );
+        }
+        list.child(
+            h_flex().child(
+                Button::new("grant-add")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Plus)
+                    .label("Add grant")
+                    .disabled(self.saving || self.grant_rows.len() >= acl::MAX_GRANTS)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.grant_rows.push(GrantRow::new(GranteeKind::Everyone, "", Permission::Read, window, cx));
+                        cx.notify();
+                    })),
+            ),
+        )
+        .into_any_element()
+    }
 }
 
 impl Render for PropertiesView {
@@ -258,7 +491,6 @@ impl Render for PropertiesView {
             .child(Self::row("Name", key_label(&self.item.key).to_owned(), cx))
             .child(Self::row("Location", uri, cx));
         let exact = |bytes: u64| format!("{} ({} bytes)", format::size(bytes), format::count(bytes));
-        let muted = |text: SharedString| div().py_1().text_sm().text_color(theme.muted_foreground).child(text);
         match &self.details {
             Details::Loading => {
                 body = body.child(
@@ -309,19 +541,14 @@ impl Render for PropertiesView {
                 }
                 body = body.child(Self::heading("CUSTOM METADATA", cx)).child(self.pair_rows(false, cx));
                 body = body.child(Self::heading("TAGS", cx));
-                body = match &self.tags {
-                    Tags::Loading => body.child(
-                        h_flex()
-                            .gap_2()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(Spinner::new().xsmall())
-                            .child("Loading tags…"),
-                    ),
-                    Tags::Unsupported => body.child(muted("This provider doesn't support tags.".into())),
-                    Tags::Failed(message) => body.child(muted(format!("Tags couldn't be loaded: {message}").into())),
-                    Tags::Ready(_) => body.child(self.pair_rows(true, cx)),
-                };
+                body =
+                    body.child(Self::unavailable(&self.tags, "tags", cx).unwrap_or_else(|| self.pair_rows(true, cx)));
+                body = body.child(Self::heading("PERMISSIONS", cx));
+                let owner = self.acl.ready().and_then(|acl| acl.owner.as_ref());
+                body = body.child(
+                    Self::unavailable(&self.acl, "object permissions", cx)
+                        .unwrap_or_else(|| self.grant_rows(owner, cx)),
+                );
             }
         }
         v_flex()
@@ -353,28 +580,28 @@ pub fn show(
                     let usage = session.usage(&bucket, &key).await;
                     return Ok((usage.map(|(objects, bytes)| Details::Folder { objects, bytes }), None));
                 }
-                let (head, tags) = futures::join!(session.head(&bucket, &key), session.tags(&bucket, &key));
-                let tags = match tags {
-                    Ok(pairs) => Tags::Ready(pairs),
-                    Err(e) if e.kind() == ErrorKind::Unsupported => Tags::Unsupported,
-                    Err(e) => Tags::Failed(e.message().to_owned()),
-                };
-                Ok((head.map(Details::Object), Some(tags)))
+                let (head, tags, acl) = futures::join!(
+                    session.head(&bucket, &key),
+                    session.tags(&bucket, &key),
+                    session.acl(&bucket, &key)
+                );
+                Ok((head.map(Details::Object), Some((Loaded::from(tags), Loaded::from(acl)))))
             },
             cx,
         )
     };
     let view = cx.new(|cx| {
         let task = cx.spawn_in(window, async move |this, cx| {
-            let (details, tags) = found.await.unwrap_or_else(|error| (Err(error), None));
+            let (details, parts) = found.await.unwrap_or_else(|error| (Err(error), None));
             let _ = this.update_in(cx, |this: &mut PropertiesView, window, cx| {
                 match details {
                     Ok(Details::Object(info)) => this.loaded(info, window, cx),
                     Ok(details) => this.details = details,
                     Err(error) => this.details = Details::Failed(error),
                 }
-                if let Some(tags) = tags {
+                if let Some((tags, acl)) = parts {
                     this.tags_loaded(tags, window, cx);
+                    this.acl_loaded(acl, window, cx);
                 }
                 cx.notify();
             });
@@ -384,10 +611,12 @@ pub fn show(
             bucket,
             item,
             details: Details::Loading,
-            tags: Tags::Loading,
+            tags: Loaded::Loading,
+            acl: Loaded::Loading,
             headers: Vec::new(),
             custom: Vec::new(),
             tag_rows: Vec::new(),
+            grant_rows: Vec::new(),
             saving: false,
             error: None,
             on_saved: Box::new(on_saved),

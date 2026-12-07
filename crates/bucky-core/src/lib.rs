@@ -2,6 +2,7 @@
 //! the S3 client, listing helpers and the transfer engine. Nothing here depends
 //! on the UI toolkit, so it is tested on its own.
 
+pub mod acl;
 pub mod config;
 pub mod credentials;
 pub mod error;

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use aws_sdk_s3::config::SharedHttpClient;
@@ -14,6 +15,7 @@ use aws_sdk_s3::types::{
     MetadataDirective, ObjectIdentifier, Tag, Tagging,
 };
 
+use crate::acl::{Acl, Grant};
 use crate::config::Connection;
 use crate::credentials::Credentials;
 use crate::error::{Error, ErrorKind, Result};
@@ -160,6 +162,8 @@ pub struct Session {
     bucket_regions: Mutex<HashMap<String, String>>,
     clients: Mutex<HashMap<String, aws_sdk_s3::Client>>,
     on_region_learned: Option<RegionListener>,
+    /// Set once the provider says it has no ACLs, to stop asking on every copy.
+    acls_unsupported: AtomicBool,
 }
 
 impl Session {
@@ -182,6 +186,7 @@ impl Session {
             bucket_regions: Mutex::new(connection.bucket_regions.clone().into_iter().collect()),
             clients: Mutex::new(HashMap::new()),
             on_region_learned: None,
+            acls_unsupported: AtomicBool::new(false),
         })
     }
 
@@ -398,18 +403,57 @@ impl Session {
     }
 
     /// Server-side copy within `bucket`, in parts when the object is too large
-    /// for one request. The copy keeps the original's metadata and tags.
+    /// for one request. The copy keeps the original's metadata, tags and grants.
     pub(crate) async fn copy(&self, bucket: &str, from: &str, to: &str, size: u64) -> Result<()> {
         self.copy_object(bucket, from, to, size, None).await
     }
 
     /// Replace an object's headers and custom metadata. S3 can only do this by
-    /// copying the object onto itself; its contents and tags stay.
+    /// copying the object onto itself; its contents, tags and grants stay.
     pub async fn set_metadata(&self, bucket: &str, key: &str, size: u64, metadata: &ObjectMetadata) -> Result<()> {
         self.copy_object(bucket, key, key, size, Some(metadata)).await
     }
 
     async fn copy_object(
+        &self,
+        bucket: &str,
+        from: &str,
+        to: &str,
+        size: u64,
+        replace: Option<&ObjectMetadata>,
+    ) -> Result<()> {
+        // A copy is written private, so its grants are read first and put back after.
+        let grants = self.shared_grants(bucket, from).await?;
+        self.copy_contents(bucket, from, to, size, replace).await?;
+        let Some(grants) = grants else { return Ok(()) };
+        // The copy belongs to whoever made it; keep that owner and their access.
+        let mut acl = self.acl(bucket, to).await?;
+        for grant in grants {
+            if !acl.grants.contains(&grant) {
+                acl.grants.push(grant);
+            }
+        }
+        self.set_acl(bucket, to, &acl).await
+    }
+
+    /// An object's grants when anyone but its owner has access. `None` too
+    /// when the provider has no ACLs or the key may not read them.
+    async fn shared_grants(&self, bucket: &str, key: &str) -> Result<Option<Vec<Grant>>> {
+        if self.acls_unsupported.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+        match self.acl(bucket, key).await {
+            Ok(acl) => Ok((!acl.is_private()).then_some(acl.grants)),
+            Err(e) if e.kind() == ErrorKind::Unsupported => {
+                self.acls_unsupported.store(true, Ordering::Relaxed);
+                Ok(None)
+            }
+            Err(e) if e.kind() == ErrorKind::AccessDenied => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn copy_contents(
         &self,
         bucket: &str,
         from: &str,
@@ -495,6 +539,31 @@ impl Session {
             Tagging::builder().set_tag_set(Some(tag_set)).build().map_err(|e| Error::invalid(e.to_string()))?;
         self.with_bucket(bucket, |client| {
             let request = client.put_object_tagging().bucket(bucket).key(key).tagging(tagging.clone());
+            async move {
+                request.send().await?;
+                Ok(())
+            }
+        })
+        .await
+    }
+
+    /// Who owns an object and who has been granted access to it.
+    pub async fn acl(&self, bucket: &str, key: &str) -> Result<Acl> {
+        let output = self
+            .with_bucket(bucket, |client| {
+                let request = client.get_object_acl().bucket(bucket).key(key);
+                async move { Ok(request.send().await?) }
+            })
+            .await?;
+        Acl::from_sdk(output.owner(), output.grants())
+    }
+
+    /// Replace an object's grants. Whoever is left out, the owner included,
+    /// loses that access.
+    pub async fn set_acl(&self, bucket: &str, key: &str, acl: &Acl) -> Result<()> {
+        let policy = acl.to_sdk()?;
+        self.with_bucket(bucket, |client| {
+            let request = client.put_object_acl().bucket(bucket).key(key).access_control_policy(policy.clone());
             async move {
                 request.send().await?;
                 Ok(())
