@@ -9,6 +9,7 @@ use bucky_core::session::{self, ObjectInfo, ObjectMetadata};
 use bucky_core::transfers::RemoteItem;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
@@ -16,8 +17,8 @@ use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Task, Window, div, px,
+    AnyElement, App, AppContext, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Task, Window, div, px,
 };
 
 use crate::app_state;
@@ -301,13 +302,21 @@ impl PropertiesView {
         });
     }
 
-    fn row(label: &'static str, value: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+    fn row(label: &'static str, value: impl Into<SharedString>, cx: &App) -> Div {
         h_flex()
             .items_start()
             .gap_4()
             .py_1()
             .child(div().w_40().flex_shrink_0().text_sm().text_color(cx.theme().muted_foreground).child(label))
             .child(div().flex_1().min_w_0().text_sm().child(value.into()))
+    }
+
+    /// A row whose value is worth pasting elsewhere. The value wraps in the
+    /// space the button leaves, so a long one never pushes the button out.
+    fn copyable_row(label: &'static str, value: impl Into<SharedString>, tooltip: &'static str, cx: &App) -> Div {
+        let value = value.into();
+        Self::row(label, value.clone(), cx)
+            .child(div().flex_shrink_0().child(Clipboard::new(label).value(value).tooltip(tooltip)))
     }
 
     /// What stands in for a part that is not there to edit.
@@ -489,7 +498,7 @@ impl Render for PropertiesView {
         let uri = format!("s3://{}/{}", self.bucket, self.item.key);
         let mut body = v_flex()
             .child(Self::row("Name", key_label(&self.item.key).to_owned(), cx))
-            .child(Self::row("Location", uri, cx));
+            .child(Self::copyable_row("Location", uri, "Copy location", cx));
         let exact = |bytes: u64| format!("{} ({} bytes)", format::size(bytes), format::count(bytes));
         match &self.details {
             Details::Loading => {
@@ -520,7 +529,7 @@ impl Render for PropertiesView {
                     body = body.child(Self::row("Storage class", class.clone(), cx));
                 }
                 if let Some(etag) = &info.etag {
-                    body = body.child(Self::row("ETag", etag.clone(), cx));
+                    body = body.child(Self::copyable_row("ETag", etag.clone(), "Copy ETag", cx));
                 }
                 body = body.child(Self::heading("HEADERS", cx));
                 for (header, input) in HEADERS.iter().zip(&self.headers) {
