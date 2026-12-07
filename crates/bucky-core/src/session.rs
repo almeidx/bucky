@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use aws_sdk_s3::config::SharedHttpClient;
+use aws_sdk_s3::operation::get_object::GetObjectOutput;
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::{
@@ -67,7 +68,7 @@ impl ObjectMetadata {
 }
 
 /// Set `metadata`'s headers and custom metadata on a request that writes an
-/// object (CopyObject, CreateMultipartUpload).
+/// object (PutObject, CopyObject, CreateMultipartUpload).
 macro_rules! with_metadata {
     ($request:expr, $metadata:expr) => {{
         let m: &ObjectMetadata = $metadata;
@@ -78,6 +79,25 @@ macro_rules! with_metadata {
             .set_content_encoding(m.content_encoding.clone())
             .set_content_language(m.content_language.clone())
             .set_metadata(m.custom_map())
+    }};
+}
+
+/// The headers and custom metadata a HeadObject or GetObject response
+/// carries.
+macro_rules! metadata_of {
+    ($output:expr) => {{
+        let output = &$output;
+        let mut custom: Vec<(String, String)> =
+            output.metadata().map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+        custom.sort();
+        ObjectMetadata {
+            content_type: output.content_type().map(str::to_owned),
+            cache_control: output.cache_control().map(str::to_owned),
+            content_disposition: output.content_disposition().map(str::to_owned),
+            content_encoding: output.content_encoding().map(str::to_owned),
+            content_language: output.content_language().map(str::to_owned),
+            custom,
+        }
     }};
 }
 
@@ -463,22 +483,12 @@ impl Session {
                 async move { Ok(request.send().await?) }
             })
             .await?;
-        let mut custom: Vec<(String, String)> =
-            output.metadata().map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
-        custom.sort();
         Ok(ObjectInfo {
             size: output.content_length().unwrap_or(0).max(0) as u64,
             modified: output.last_modified().map(|d| d.secs()),
             etag: output.e_tag().map(|e| e.trim_matches('"').to_owned()),
             storage_class: output.storage_class().map(|s| s.as_str().to_owned()),
-            metadata: ObjectMetadata {
-                content_type: output.content_type().map(str::to_owned),
-                cache_control: output.cache_control().map(str::to_owned),
-                content_disposition: output.content_disposition().map(str::to_owned),
-                content_encoding: output.content_encoding().map(str::to_owned),
-                content_language: output.content_language().map(str::to_owned),
-                custom,
-            },
+            metadata: metadata_of!(output),
         })
     }
 
@@ -505,29 +515,31 @@ impl Session {
             .collect())
     }
 
-    /// Server-side copy within `bucket`, in parts when the object is too large
-    /// for one request. The copy keeps the original's metadata, tags and grants.
-    pub(crate) async fn copy(&self, bucket: &str, from: &str, to: &str, size: u64) -> Result<()> {
-        self.copy_object(bucket, from, to, size, None).await
+    /// Server-side copy of `from` in `from_bucket` to `to` in `bucket`, in
+    /// parts when the object is too large for one request. The copy keeps the
+    /// original's metadata, tags and grants.
+    pub(crate) async fn copy(&self, from_bucket: &str, from: &str, bucket: &str, to: &str, size: u64) -> Result<()> {
+        self.copy_object(from_bucket, from, bucket, to, size, None).await
     }
 
     /// Replace an object's headers and custom metadata. S3 can only do this by
     /// copying the object onto itself; its contents, tags and grants stay.
     pub async fn set_metadata(&self, bucket: &str, key: &str, size: u64, metadata: &ObjectMetadata) -> Result<()> {
-        self.copy_object(bucket, key, key, size, Some(metadata)).await
+        self.copy_object(bucket, key, bucket, key, size, Some(metadata)).await
     }
 
     async fn copy_object(
         &self,
-        bucket: &str,
+        from_bucket: &str,
         from: &str,
+        bucket: &str,
         to: &str,
         size: u64,
         replace: Option<&ObjectMetadata>,
     ) -> Result<()> {
         // A copy is written private, so its grants are read first and put back after.
-        let grants = self.shared_grants(bucket, from).await?;
-        self.copy_contents(bucket, from, to, size, replace).await?;
+        let grants = self.shared_grants(from_bucket, from).await?;
+        self.copy_contents(from_bucket, from, bucket, to, size, replace).await?;
         let Some(grants) = grants else { return Ok(()) };
         // The copy belongs to whoever made it; keep that owner and their access.
         let mut acl = self.acl(bucket, to).await?;
@@ -556,15 +568,18 @@ impl Session {
         }
     }
 
+    /// The request goes to the bucket written to, which fetches the original
+    /// from its own bucket.
     async fn copy_contents(
         &self,
-        bucket: &str,
+        from_bucket: &str,
         from: &str,
+        bucket: &str,
         to: &str,
         size: u64,
         replace: Option<&ObjectMetadata>,
     ) -> Result<()> {
-        let source = s3::encode_copy_source(bucket, from);
+        let source = s3::encode_copy_source(from_bucket, from);
         if size <= MAX_SINGLE_COPY {
             return self
                 .with_bucket(bucket, |client| {
@@ -583,9 +598,9 @@ impl Session {
         // A multipart copy starts a new object, so carry the metadata and tags over by hand.
         let metadata = match replace {
             Some(m) => m.clone(),
-            None => self.head(bucket, from).await?.metadata,
+            None => self.head(from_bucket, from).await?.metadata,
         };
-        let tags = match self.tags(bucket, from).await {
+        let tags = match self.tags(from_bucket, from).await {
             Ok(tags) => tags,
             Err(e) if e.kind() == ErrorKind::Unsupported => Vec::new(),
             Err(e) => return Err(e),
@@ -755,13 +770,13 @@ impl Session {
         }
     }
 
-    /// Upload `body` as `key` in one request. `body` must be re-readable:
-    /// each attempt sends a fresh copy.
+    /// Upload `body` as `key` in one request, with these headers and custom
+    /// metadata. `body` must be re-readable: each attempt sends a fresh copy.
     pub(crate) async fn put(
         &self,
         bucket: &str,
         key: &str,
-        content_type: &str,
+        metadata: &ObjectMetadata,
         body: ByteStream,
         length: u64,
     ) -> Result<()> {
@@ -769,7 +784,7 @@ impl Session {
         self.with_bucket(bucket, |client| {
             let attempt = body.try_clone();
             let request =
-                client.put_object().bucket(bucket).key(key).content_type(content_type).content_length(length as i64);
+                with_metadata!(client.put_object().bucket(bucket).key(key), metadata).content_length(length as i64);
             async move {
                 let attempt = attempt.ok_or_else(|| Error::invalid("The file can't be read again"))?;
                 request.body(ByteStream::new(attempt)).send().await?;
@@ -781,13 +796,23 @@ impl Session {
 
     /// The contents of `key`, as they arrive.
     pub(crate) async fn get(&self, bucket: &str, key: &str) -> Result<ByteStream> {
-        let output = self
-            .with_bucket(bucket, |client| {
-                let request = client.get_object().bucket(bucket).key(key);
-                async move { Ok(request.send().await?) }
-            })
-            .await?;
-        Ok(output.body)
+        Ok(self.get_object(bucket, key).await?.body)
+    }
+
+    /// The contents of `key` as they arrive, with the headers and custom
+    /// metadata it is served with.
+    pub(crate) async fn get_with_metadata(&self, bucket: &str, key: &str) -> Result<(ByteStream, ObjectMetadata)> {
+        let output = self.get_object(bucket, key).await?;
+        let metadata = metadata_of!(output);
+        Ok((output.body, metadata))
+    }
+
+    async fn get_object(&self, bucket: &str, key: &str) -> Result<GetObjectOutput> {
+        self.with_bucket(bucket, |client| {
+            let request = client.get_object().bucket(bucket).key(key);
+            async move { Ok(request.send().await?) }
+        })
+        .await
     }
 
     /// Start a multipart upload of `key` with these headers and tags.

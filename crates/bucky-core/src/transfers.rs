@@ -1,6 +1,7 @@
 //! Long-running work the user starts and watches: uploads, downloads,
-//! deletes, renames and moves. Each is a [`Job`] with live counters the UI
-//! samples; uploads and downloads share one limit on files in flight.
+//! deletes, renames, moves and copies. Each is a [`Job`] with live counters
+//! the UI samples; uploads, downloads and copies between connections share
+//! one limit on files in flight.
 
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use aws_sdk_s3::primitives::{ByteStream, Length};
 use aws_smithy_types::body::SdkBody;
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use http_body::{Body, Frame, SizeHint};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -20,7 +21,7 @@ use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{Error, ErrorKind, Result};
-use crate::listing::{is_placeholder, key_label, parent_prefix};
+use crate::listing::{copy_name, is_placeholder, key_label, parent_prefix, split_extension};
 use crate::session::{DELETE_BATCH, ObjectMetadata, Session};
 
 /// Files up to this size go up in one request.
@@ -30,7 +31,7 @@ const MIN_PART_SIZE: u64 = 16 * 1024 * 1024;
 const MAX_PARTS: u64 = 9_000;
 /// Parts of one file uploaded at once.
 const PART_CONCURRENCY: usize = 4;
-/// Server-side copies in flight while moving a folder. Copies move no bytes
+/// Server-side copies in flight in one move or copy. They move no bytes
 /// through this machine, so they don't take the shared transfer slots.
 const COPY_CONCURRENCY: usize = 8;
 const READ_BUFFER: usize = 128 * 1024;
@@ -50,6 +51,9 @@ pub enum JobKind {
     Rename,
     /// Move objects and folders into another folder of the same bucket.
     Move,
+    /// Copy objects and folders into a folder of any bucket, on any
+    /// connection. The originals stay.
+    Copy,
     /// Empty a bucket, then delete it.
     DeleteBucket,
     /// Download to a private cache, then hand the file to another application.
@@ -79,8 +83,8 @@ pub struct JobScope {
     pub bucket: String,
     /// Folders whose own listing the job changed.
     pub prefixes: Vec<String>,
-    /// Folders the job changed everything inside of (deleted, moved away or
-    /// moved in).
+    /// Folders the job changed everything inside of (deleted, moved away,
+    /// moved in or copied in).
     pub trees: Vec<String>,
 }
 
@@ -147,7 +151,7 @@ impl RemoteItem {
         self.key_in(parent_prefix(&self.key), name.trim_end_matches('/'))
     }
 
-    /// The key this item gets when moved into the folder `dest`.
+    /// The key this item gets when moved or copied into the folder `dest`.
     fn moved_into(&self, dest: &str) -> String {
         self.key_in(dest, key_label(&self.key))
     }
@@ -161,6 +165,13 @@ impl RemoteItem {
     fn tree(&self) -> Option<String> {
         self.is_folder().then(|| self.key.clone())
     }
+}
+
+/// What a copy takes: objects and folders of one bucket.
+pub struct CopySource {
+    pub session: Arc<Session>,
+    pub bucket: String,
+    pub items: Vec<RemoteItem>,
 }
 
 struct Job {
@@ -506,6 +517,49 @@ impl Transfers {
         })
     }
 
+    /// Copy objects and folders into `folder` of `bucket` on `dest` (`""`
+    /// for the bucket's top level), keeping their names and everything below
+    /// a folder. The originals stay. Within one connection the provider makes
+    /// the copies, across buckets too; between connections the objects pass
+    /// through this machine. An item already in `folder` is duplicated under
+    /// a "(copy)" name. A name `folder` already has is refused, unless
+    /// `replace` allows overwriting objects and merging into folders.
+    pub fn copy_items(
+        self: &Arc<Self>,
+        source: CopySource,
+        dest: Arc<Session>,
+        bucket: String,
+        folder: String,
+        replace: bool,
+    ) -> JobId {
+        let CopySource { session, bucket: source_bucket, items } = source;
+        let into = if folder.is_empty() { bucket.as_str() } else { key_label(&folder) };
+        let title =
+            format!("{} to {into}", title("Copy", items.len(), items.first().map_or("", |i| key_label(&i.key))));
+        let route = Arc::new(CopyRoute { source: session, source_bucket, dest, bucket });
+        // A copied folder may merge into one already there. A duplicate's name is new.
+        let merged =
+            items.iter().filter(|i| i.is_folder() && !route.duplicates(i, &folder)).map(|i| i.moved_into(&folder));
+        let scope = JobScope::new(&route.dest, &route.bucket, [folder.clone()], merged);
+        self.start(JobKind::Copy, title, scope, move |job, slots| async move {
+            let (files, refused) = plan_copy(&job, &route, &items, &folder, replace).await?;
+            job.items_total.store(files.len() as u64 + refused, Relaxed);
+            job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
+            let gate = if route.server_side() { Arc::new(Semaphore::new(COPY_CONCURRENCY)) } else { slots };
+            run_each(
+                &job,
+                gate,
+                files,
+                |file| file.from.clone(),
+                |file| {
+                    let (route, job) = (route.clone(), job.clone());
+                    async move { copy_file(&route, &job, &file).await }
+                },
+            )
+            .await
+        })
+    }
+
     /// Delete everything in a bucket, then the bucket. When any object can't
     /// be deleted, the bucket is kept.
     pub fn delete_bucket(self: &Arc<Self>, session: Arc<Session>, bucket: String) -> JobId {
@@ -607,7 +661,7 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
     if !from.is_folder() {
         job.items_total.fetch_add(1, Relaxed);
         job.bytes_total.fetch_add(from.size, Relaxed);
-        session.copy(bucket, &from.key, to_key, from.size).await?;
+        session.copy(bucket, &from.key, bucket, to_key, from.size).await?;
         job.bytes_done.fetch_add(from.size, Relaxed);
         job.check_cancelled()?;
         let failures = session.delete_batch(bucket, std::slice::from_ref(&from.key)).await?;
@@ -635,7 +689,7 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
             let target = format!("{to_key}{}", &key[from.key.len()..]);
             let (session, job, bucket) = (session.clone(), job.clone(), bucket.to_owned());
             async move {
-                session.copy(&bucket, &key, &target, size).await?;
+                session.copy(&bucket, &key, &bucket, &target, size).await?;
                 job.bytes_done.fetch_add(size, Relaxed);
                 Ok(())
             }
@@ -655,6 +709,212 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
         }
     }
     Ok(())
+}
+
+/// Where a copy reads and where it writes.
+struct CopyRoute {
+    source: Arc<Session>,
+    source_bucket: String,
+    dest: Arc<Session>,
+    bucket: String,
+}
+
+impl CopyRoute {
+    /// Whether the provider can make the copies itself, both ends being on
+    /// one connection. Otherwise the objects pass through this machine.
+    fn server_side(&self) -> bool {
+        self.source.connection_id() == self.dest.connection_id()
+    }
+
+    fn same_bucket(&self) -> bool {
+        self.server_side() && self.source_bucket == self.bucket
+    }
+
+    /// Whether `item` already sits in `folder` of the bucket written to, so
+    /// that copying it there makes a duplicate beside it.
+    fn duplicates(&self, item: &RemoteItem, folder: &str) -> bool {
+        self.same_bucket() && item.is_in(folder)
+    }
+}
+
+/// One object to copy: its key, and the key of the copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct CopyFile {
+    from: String,
+    to: String,
+    size: u64,
+}
+
+/// The objects a copy of `items` into `folder` is made of, and how many
+/// items can't be copied; each of those is recorded as one failure.
+async fn plan_copy(
+    job: &Job,
+    route: &CopyRoute,
+    items: &[RemoteItem],
+    folder: &str,
+    replace: bool,
+) -> Result<(Vec<CopyFile>, u64)> {
+    let mut files = Vec::new();
+    // Keys the items planned so far are copied to.
+    let mut claimed = HashSet::new();
+    let mut refused = 0;
+    for item in items {
+        job.check_cancelled()?;
+        let planned: Result<String> = async {
+            let to = copy_target(route, item, folder, replace, &claimed).await?;
+            if !item.is_folder() {
+                files.push(CopyFile { from: item.key.clone(), to: to.clone(), size: item.size });
+                return Ok(to);
+            }
+            let keys = keys_below(&route.source, job, &route.source_bucket, &item.key).await?;
+            if keys.is_empty() {
+                return Err(Error::new(ErrorKind::NotFound, "The folder no longer exists"));
+            }
+            files.extend(keys.into_iter().map(|(key, size)| CopyFile {
+                to: format!("{to}{}", &key[item.key.len()..]),
+                from: key,
+                size,
+            }));
+            Ok(to)
+        }
+        .await;
+        match planned {
+            Ok(to) => {
+                claimed.insert(to);
+            }
+            Err(e) if e.is_cancelled() => return Err(e),
+            Err(e) => {
+                refused += 1;
+                job.fail_item(key_label(&item.key), &e);
+            }
+        }
+    }
+    Ok((files, refused))
+}
+
+/// The key `item` is copied to in `folder`: its own name there, or a free
+/// "(copy)" name when that is where it already is. `claimed` holds the keys
+/// other items of the job are copied to.
+async fn copy_target(
+    route: &CopyRoute,
+    item: &RemoteItem,
+    folder: &str,
+    replace: bool,
+    claimed: &HashSet<String>,
+) -> Result<String> {
+    let name = key_label(&item.key);
+    if route.duplicates(item, folder) {
+        let mut taken = HashSet::new();
+        loop {
+            let candidate = copy_name(name, item.is_folder(), &taken);
+            let key = item.key_in(folder, &candidate);
+            if !claimed.contains(&key) && !route.dest.exists(&route.bucket, &key).await? {
+                return Ok(key);
+            }
+            taken.insert(candidate);
+        }
+    }
+    let to = item.moved_into(folder);
+    if route.same_bucket() && item.contains(&to) {
+        return Err(Error::invalid("A folder can't be copied into itself"));
+    }
+    // Merging into a folder the original lies in would overwrite what is still being read.
+    if route.same_bucket() && item.is_folder() && item.key.starts_with(&to) {
+        return Err(Error::invalid("A folder can't be copied over a folder it is in"));
+    }
+    if claimed.contains(&to) || (!replace && route.dest.exists(&route.bucket, &to).await?) {
+        return Err(Error::invalid(format!("“{name}” already exists")));
+    }
+    Ok(to)
+}
+
+/// Copy one object along `route`, counting its bytes into the job. Between
+/// connections it is read from one and uploaded to the other with its headers
+/// and custom metadata; tags and grants, which the provider keeps when it
+/// copies, don't cross. An object that fits in one part goes up in one
+/// request, a larger one part by part, so that no more than two parts are
+/// held in memory.
+async fn copy_file(route: &CopyRoute, job: &Arc<Job>, file: &CopyFile) -> Result<()> {
+    job.check_cancelled()?;
+    let (dest, bucket) = (&route.dest, route.bucket.as_str());
+    if route.server_side() {
+        dest.copy(&route.source_bucket, &file.from, bucket, &file.to, file.size).await?;
+        job.bytes_done.fetch_add(file.size, Relaxed);
+        return Ok(());
+    }
+    if is_placeholder(&file.from, file.size) {
+        return dest.create_folder(bucket, &file.to).await;
+    }
+    let (body, metadata) =
+        job.until_cancelled(route.source.get_with_metadata(&route.source_bucket, &file.from)).await?;
+    let mut reader = PartReader::new(body, file.size);
+    let part = part_size(file.size) as usize;
+    let first = job.until_cancelled(reader.next(part)).await?;
+    if first.len() < part {
+        let length = first.len() as u64;
+        let body = counted(ByteStream::from(first), job);
+        return job.until_cancelled(dest.put(bucket, &file.to, &metadata, body, length)).await;
+    }
+
+    let upload = dest.start_multipart(bucket, &file.to, &metadata, &[]).await?;
+    let parts = async {
+        let mut parts = Vec::new();
+        let mut data = first;
+        while !data.is_empty() {
+            let number = parts.len() as i32 + 1;
+            let length = data.len() as u64;
+            let body = counted(ByteStream::from(data), job);
+            // The next part is read while this one is sent.
+            let both = async { tokio::try_join!(upload.upload_part(number, body, length), reader.next(part)) };
+            let (sent, next) = job.until_cancelled(both).await?;
+            parts.push(sent);
+            data = next;
+        }
+        Ok(parts)
+    }
+    .await;
+    upload.finish(parts).await
+}
+
+/// An object's contents as they arrive, cut into pieces of a set size.
+struct PartReader {
+    body: ByteStream,
+    /// Read from `body` and not handed out yet.
+    rest: Bytes,
+    /// How much is still to come, going by the size the object was listed with.
+    expected: u64,
+    ended: bool,
+}
+
+impl PartReader {
+    fn new(body: ByteStream, size: u64) -> Self {
+        Self { body, rest: Bytes::new(), expected: size, ended: false }
+    }
+
+    /// The next `limit` bytes; fewer, or none, when the object ends first.
+    async fn next(&mut self, limit: usize) -> Result<Bytes> {
+        let mut part = BytesMut::with_capacity(self.expected.min(limit as u64) as usize);
+        while part.len() < limit {
+            if self.rest.is_empty() {
+                if self.ended {
+                    break;
+                }
+                match self.body.next().await {
+                    Some(chunk) => {
+                        self.rest = chunk.map_err(|e| {
+                            Error::new(ErrorKind::Network, format!("Reading the original broke off: {e}"))
+                        })?;
+                    }
+                    None => self.ended = true,
+                }
+                continue;
+            }
+            let take = self.rest.len().min(limit - part.len());
+            part.extend_from_slice(&self.rest.split_to(take));
+        }
+        self.expected = self.expected.saturating_sub(part.len() as u64);
+        Ok(part.freeze())
+    }
 }
 
 fn snapshot(job: &Job) -> JobSnapshot {
@@ -745,12 +1005,12 @@ async fn upload_file(session: &Session, job: &Arc<Job>, bucket: &str, file: &Upl
         return session.create_folder(bucket, &file.key).await;
     }
     let content_type = mime_guess::from_path(&file.path).first_or_octet_stream().essence_str().to_owned();
+    let metadata = ObjectMetadata { content_type: Some(content_type), ..ObjectMetadata::default() };
     if file.size <= SINGLE_PUT_LIMIT {
         let body = file_body(&file.path, 0, file.size, job).await?;
-        return job.until_cancelled(session.put(bucket, &file.key, &content_type, body, file.size)).await;
+        return job.until_cancelled(session.put(bucket, &file.key, &metadata, body, file.size)).await;
     }
 
-    let metadata = ObjectMetadata { content_type: Some(content_type), ..ObjectMetadata::default() };
     let upload = session.start_multipart(bucket, &file.key, &metadata, &[]).await?;
     let parts = async {
         let part = part_size(file.size);
@@ -791,14 +1051,19 @@ async fn file_body(path: &Path, offset: u64, length: u64, job: &Arc<Job>) -> Res
         .build()
         .await
         .map_err(|e| Error::io("read", path, e))?;
+    Ok(counted(stream, job))
+}
+
+/// `stream`, counting what is sent of it into the job's progress.
+fn counted(stream: ByteStream, job: &Arc<Job>) -> ByteStream {
     let job = job.clone();
     let sent = Arc::new(AtomicU64::new(0));
-    Ok(stream.map(move |body| {
+    stream.map(move |body| {
         // A retry starts the body over; take back what the failed attempt counted.
         let previous = sent.swap(0, Relaxed);
         job.bytes_done.fetch_sub(previous, Relaxed);
         SdkBody::from_body_1_x(Counted { inner: body, job: job.clone(), sent: sent.clone() })
-    }))
+    })
 }
 
 struct Counted {
@@ -929,10 +1194,7 @@ fn unique_path(dir: &Path, name: &str, taken: &mut HashSet<PathBuf>) -> PathBuf 
     if !candidate.exists() && taken.insert(candidate.clone()) {
         return candidate;
     }
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => (stem.to_owned(), format!(".{ext}")),
-        _ => (name.clone(), String::new()),
-    };
+    let (stem, ext) = split_extension(&name);
     for n in 1.. {
         let candidate = dir.join(format!("{stem} ({n}){ext}"));
         if !candidate.exists() && taken.insert(candidate.clone()) {
@@ -1026,6 +1288,86 @@ mod tests {
         assert_eq!(file.renamed("sub/y.txt"), "a/sub/y.txt");
         assert_eq!(folder.moved_into("z/"), "z/b/");
         assert_eq!(file.moved_into(""), "x.txt");
+    }
+
+    /// A body that arrives in the given pieces.
+    struct Chunks(std::collections::VecDeque<Bytes>);
+
+    impl Body for Chunks {
+        type Data = Bytes;
+        type Error = aws_smithy_types::body::Error;
+
+        fn poll_frame(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+        ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+            Poll::Ready(self.0.pop_front().map(|chunk| Ok(Frame::data(chunk))))
+        }
+    }
+
+    #[test]
+    fn parts_are_cut_to_size_however_the_contents_arrive() {
+        let data: Vec<u8> = (0..=255u8).cycle().take(1010).collect();
+        let mut rest = Bytes::from(data.clone());
+        let mut chunks: std::collections::VecDeque<Bytes> =
+            [1, 300, 0, 249, 251].into_iter().map(|len| rest.split_to(len)).collect();
+        chunks.push_back(rest);
+        // The listed size is only a hint: this object grew since.
+        let mut reader = PartReader::new(ByteStream::new(SdkBody::from_body_1_x(Chunks(chunks))), 10);
+        let parts = crate::runtime().block_on(async {
+            let mut parts = Vec::new();
+            for _ in 0..6 {
+                parts.push(reader.next(250).await.unwrap());
+            }
+            parts
+        });
+        assert_eq!(parts.iter().map(Bytes::len).collect::<Vec<_>>(), [250, 250, 250, 250, 10, 0]);
+        assert_eq!(parts.concat(), data);
+    }
+
+    #[test]
+    fn copies_are_refused_where_they_would_overwrite_their_source() {
+        use crate::config::{Connection, Provider};
+        use crate::credentials::Credentials;
+
+        let session = |connection: &Connection| {
+            let credentials =
+                Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
+            Arc::new(Session::new(connection, credentials).unwrap())
+        };
+        let here = session(&Connection::new("here", Provider::Custom));
+        let route = |dest: &Arc<Session>, bucket: &str| CopyRoute {
+            source: here.clone(),
+            source_bucket: "b".into(),
+            dest: dest.clone(),
+            bucket: bucket.into(),
+        };
+        // Allowed to replace, a copy asks the provider nothing about these targets.
+        let target = |route: &CopyRoute, item: &RemoteItem, folder: &str, claimed: &HashSet<String>| {
+            crate::runtime()
+                .block_on(copy_target(route, item, folder, true, claimed))
+                .map_err(|e| e.message().to_owned())
+        };
+        let none = HashSet::new();
+        let same = route(&here, "b");
+        let folder = RemoteItem { key: "a/b/".into(), size: 0 };
+        assert_eq!(target(&same, &folder, "x/", &none), Ok("x/b/".into()));
+        assert!(target(&same, &folder, "a/b/", &none).is_err(), "into itself");
+        assert!(target(&same, &folder, "a/b/c/", &none).is_err(), "into a folder of its own");
+        let inner = RemoteItem { key: "a/a/".into(), size: 0 };
+        assert!(target(&same, &inner, "", &none).is_err(), "over the folder it is in");
+        // An object named like the folder it is in is no such case.
+        let file = RemoteItem { key: "ab/ab".into(), size: 1 };
+        assert_eq!(target(&same, &file, "", &none), Ok("ab".into()));
+
+        // In another bucket or on another connection, the same keys are other objects.
+        assert_eq!(target(&route(&here, "other"), &folder, "a/b/", &none), Ok("a/b/b/".into()));
+        let there = session(&Connection::new("there", Provider::Custom));
+        assert_eq!(target(&route(&there, "b"), &folder, "a/b/", &none), Ok("a/b/b/".into()));
+
+        // Two items of one name can't both land in the folder.
+        let claimed = HashSet::from(["x/b/".to_owned()]);
+        assert!(target(&same, &folder, "x/", &claimed).is_err());
     }
 
     #[test]

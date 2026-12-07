@@ -1,6 +1,6 @@
-//! Application-wide state: saved connections, and their live sessions and
-//! bucket lists. One entity, reachable from every view through
-//! [`AppState::global`].
+//! Application-wide state: saved connections, their live sessions and bucket
+//! lists, and the objects picked with Copy. One entity, reachable from every
+//! view through [`AppState::global`].
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -10,6 +10,7 @@ use bucky_core::credentials::{Credentials, PlaintextStore};
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::paths::AppPaths;
 use bucky_core::session::Session;
+use bucky_core::transfers::RemoteItem;
 use futures::FutureExt;
 use futures::StreamExt;
 use futures::channel::mpsc;
@@ -81,6 +82,14 @@ pub enum AppEvent {
 /// `(connection id, bucket, region)`.
 type LearnedRegion = (String, String, String);
 
+/// Objects and folders of one bucket, picked with Copy.
+#[derive(Debug, Clone)]
+pub struct Copied {
+    pub connection_id: String,
+    pub bucket: String,
+    pub items: Vec<RemoteItem>,
+}
+
 pub struct AppState {
     pub paths: AppPaths,
     pub config: Config,
@@ -88,6 +97,8 @@ pub struct AppState {
     generations: u64,
     /// Told to the user once, after the window opens.
     pub startup_notice: Option<String>,
+    /// What Copy picked last, for Paste in any tab.
+    pub clipboard: Option<Copied>,
     region_tx: mpsc::UnboundedSender<LearnedRegion>,
     config_tx: mpsc::UnboundedSender<Config>,
     config_writer: Option<Task<()>>,
@@ -155,6 +166,7 @@ impl AppState {
                 runtimes: HashMap::new(),
                 generations: 0,
                 startup_notice,
+                clipboard: None,
                 region_tx,
                 config_tx,
                 config_writer: Some(config_writer),
@@ -396,6 +408,9 @@ impl AppState {
         }
         self.save_config();
         self.runtimes.remove(connection_id);
+        if self.clipboard.as_ref().is_some_and(|copied| copied.connection_id == connection_id) {
+            self.clipboard = None;
+        }
         let plaintext = PlaintextStore::new(&self.paths);
         let id = connection_id.to_owned();
         let file_delete = bucky_core::spawn(async move { plaintext.delete(&id) });

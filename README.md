@@ -15,7 +15,9 @@ across as many storage accounts as you like. Currently in alpha, available for L
   **Upload**. Large files are sent in parts, several at a time.
 - **Download** objects and whole folders, or open a file straight in its usual application.
 - **Organize**: create folders, rename objects and folders, drag them onto another folder (or a
-  folder in the path bar) to move them, and delete them. Create and delete buckets.
+  folder in the path bar) to move them, and delete them. Copy objects and folders and paste them
+  into another folder, bucket or connection; pasting where they already are makes duplicates.
+  Create and delete buckets.
 - **Edit properties**: change an object's content type and other headers, its custom metadata,
   its tags, and who may access it, where the provider supports them.
 - **Check sizes**: see each object's size, and the total size and object count of any folder.
@@ -73,6 +75,7 @@ offers to keep them in a file only you can read. See [Local data and credentials
 | Enter, Backspace            | Open, go to the parent       |
 | Ctrl+F                      | Filter; Enter searches below |
 | F2, Delete                  | Rename, delete               |
+| Ctrl+C, Ctrl+V              | Copy, paste                  |
 | Ctrl+S, Ctrl+Shift+S        | Download, download to…       |
 | Ctrl+U, Ctrl+Shift+N        | Upload files, new folder     |
 | Alt+Enter                   | Properties (view and edit)   |

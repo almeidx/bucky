@@ -22,6 +22,7 @@ icon_assets!(
         CircleAlert,
         CircleCheck,
         CircleX,
+        ClipboardPaste,
         Close,
         Copy,
         Database,

@@ -1,6 +1,7 @@
 //! Rows of a folder listing, and the sort and filter applied to them.
 
 use std::cmp::Ordering;
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EntryKind {
@@ -215,6 +216,33 @@ pub fn parent_prefix(prefix: &str) -> &str {
     }
 }
 
+/// A file name and its extension, dot included: `a.tar.gz` → `a.tar` and
+/// `.gz`. A leading dot starts a name, not an extension: `.env` has none.
+pub(crate) fn split_extension(name: &str) -> (&str, &str) {
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => name.split_at(dot),
+        _ => (name, ""),
+    }
+}
+
+/// A name for a copy of `name` kept beside it, the first that isn't in
+/// `taken`: `report.pdf` → `report (copy).pdf`, then `report (copy 2).pdf`.
+/// A folder's name has no extension: `v1.2` → `v1.2 (copy)`.
+pub fn copy_name(name: &str, folder: bool, taken: &HashSet<String>) -> String {
+    let (stem, extension) = if folder { (name, "") } else { split_extension(name) };
+    let mut number = 1u32;
+    loop {
+        let candidate = match number {
+            1 => format!("{stem} (copy){extension}"),
+            _ => format!("{stem} (copy {number}){extension}"),
+        };
+        if !taken.contains(&candidate) {
+            return candidate;
+        }
+        number += 1;
+    }
+}
+
 /// `(label, prefix)` for each folder from the bucket root down to `prefix`.
 pub fn breadcrumbs(prefix: &str) -> Vec<(&str, &str)> {
     let mut crumbs = Vec::new();
@@ -396,5 +424,29 @@ mod tests {
         assert!(validate_name("a//b").is_err());
         assert!(validate_name("../x").is_err());
         assert!(validate_name("bad\nname").is_err());
+    }
+
+    #[test]
+    fn copy_names_go_before_the_extension_and_skip_taken_ones() {
+        let mut taken = HashSet::new();
+        for expected in ["report (copy).pdf", "report (copy 2).pdf", "report (copy 3).pdf"] {
+            let name = copy_name("report.pdf", false, &taken);
+            assert_eq!(name, expected);
+            taken.insert(name);
+        }
+        // A gap left by a deleted copy is filled again.
+        taken.remove("report (copy 2).pdf");
+        assert_eq!(copy_name("report.pdf", false, &taken), "report (copy 2).pdf");
+        // Other names in the folder don't matter, the original's included.
+        let taken = HashSet::from(["notes".to_owned(), "notes (copy).txt".to_owned()]);
+        assert_eq!(copy_name("notes", false, &taken), "notes (copy)");
+
+        let none = HashSet::new();
+        assert_eq!(copy_name("a.tar.gz", false, &none), "a.tar (copy).gz");
+        assert_eq!(copy_name(".env", false, &none), ".env (copy)");
+        assert_eq!(copy_name(".config.json", false, &none), ".config (copy).json");
+        assert_eq!(copy_name("über.txt", false, &none), "über (copy).txt");
+        assert_eq!(copy_name("v1.2", true, &none), "v1.2 (copy)");
+        assert_eq!(copy_name("photos", true, &HashSet::from(["photos (copy)".to_owned()])), "photos (copy 2)");
     }
 }

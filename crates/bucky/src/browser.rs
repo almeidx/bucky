@@ -10,7 +10,7 @@ use bucky_core::format;
 use bucky_core::listing::{self, Entry, Needle, Sort, SortKey};
 use bucky_core::selection::{Click, Selection};
 use bucky_core::session::Session;
-use bucky_core::transfers::{JobId, JobScope, RemoteItem, Transfers};
+use bucky_core::transfers::{CopySource, JobId, JobScope, RemoteItem, Transfers};
 use futures::StreamExt;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -29,7 +29,7 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 
 use crate::actions::*;
-use crate::app_state::{self, AppState};
+use crate::app_state::{self, AppState, Copied};
 use crate::transfers_ui::start_job;
 use crate::{dialogs, properties};
 
@@ -775,13 +775,29 @@ impl BrowserTab {
         if paths.is_empty() {
             return;
         }
+        let names = paths.iter().filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
+        self.find_clashes(
+            names,
+            move |this, clashes, window, cx| this.confirm_upload(paths, clashes, window, cx),
+            window,
+            cx,
+        );
+    }
+
+    /// Hand `then` those of `names` the current folder already has. Where
+    /// part of the folder isn't listed, the provider is asked about the rest.
+    fn find_clashes(
+        &mut self,
+        names: Vec<String>,
+        then: impl FnOnce(&mut Self, Vec<String>, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let existing: HashSet<&str> = self.folder.entries.iter().map(|e| e.display_name()).collect();
-        let (clashes, unlisted): (Vec<String>, Vec<String>) = paths
-            .iter()
-            .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-            .partition(|name| existing.contains(name.as_str()));
+        let (clashes, unlisted): (Vec<String>, Vec<String>) =
+            names.into_iter().partition(|name| existing.contains(name.as_str()));
         if self.folder.more.is_none() || unlisted.is_empty() {
-            self.confirm_upload(paths, clashes, window, cx);
+            then(self, clashes, window, cx);
             return;
         }
         // Part of the folder isn't listed, so ask the provider about the other names.
@@ -815,7 +831,7 @@ impl BrowserTab {
                 Ok(found) => {
                     let mut clashes = clashes;
                     clashes.extend(found);
-                    this.confirm_upload(paths, clashes, window, cx);
+                    then(this, clashes, window, cx);
                 }
                 Err(error) => dialogs::notify_error(window, cx, &error),
             });
@@ -837,6 +853,7 @@ impl BrowserTab {
         let this = cx.entity().downgrade();
         dialogs::confirm_replace(
             clashes,
+            "Uploading",
             move |window, cx| {
                 let paths = paths.clone();
                 let _ = this.update(cx, |this, cx| this.start_upload(paths, window, cx));
@@ -849,6 +866,88 @@ impl BrowserTab {
     fn start_upload(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let prefix = self.location.prefix.clone();
         self.run_job(move |t, session, bucket| t.upload(session, bucket, prefix, paths), window, cx);
+    }
+
+    /// Remember the selection for Paste, in this tab or any other.
+    fn copy_items(&mut self, _: &CopyItems, window: &mut Window, cx: &mut Context<Self>) {
+        let items = self.selected_items();
+        if items.is_empty() {
+            return;
+        }
+        let count = items.len() as u64;
+        let copied =
+            Copied { connection_id: self.location.connection_id.clone(), bucket: self.location.bucket.clone(), items };
+        AppState::global(cx).update(cx, |app, _| app.clipboard = Some(copied));
+        let them = if count == 1 { "it" } else { "them" };
+        window.push_notification(
+            format!("{} copied. Paste {them} in any folder.", format::plural(count, "item", "items")),
+            cx,
+        );
+    }
+
+    /// Copy what Copy picked into the current folder. Items that are in this
+    /// folder already are duplicated; before any other replaces an object or
+    /// folder of the same name, ask.
+    fn paste_items(&mut self, _: &PasteItems, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(copied) = AppState::global(cx).read(cx).clipboard.clone() else {
+            return;
+        };
+        let here = &self.location;
+        let same_bucket = copied.connection_id == here.connection_id && copied.bucket == here.bucket;
+        let names = copied
+            .items
+            .iter()
+            .filter(|item| !(same_bucket && item.is_in(&here.prefix)))
+            .map(|item| listing::key_label(&item.key).to_owned())
+            .collect();
+        self.find_clashes(
+            names,
+            move |this, clashes, window, cx| this.confirm_paste(copied, clashes, window, cx),
+            window,
+            cx,
+        );
+    }
+
+    fn confirm_paste(&mut self, copied: Copied, clashes: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
+        if clashes.is_empty() {
+            self.start_paste(copied, false, window, cx);
+            return;
+        }
+        let this = cx.entity().downgrade();
+        dialogs::confirm_replace(
+            clashes,
+            "Pasting",
+            move |window, cx| {
+                let copied = copied.clone();
+                let _ = this.update(cx, |this, cx| this.start_paste(copied, true, window, cx));
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Copy `copied` into the current folder, once the connection it comes
+    /// from is ready. `replace` allows overwriting what the folder has.
+    fn start_paste(&mut self, copied: Copied, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Location { connection_id, bucket, prefix } = self.location.clone();
+        let source = app_state::session(&copied.connection_id, cx);
+        cx.spawn_in(window, async move |_, cx| {
+            let source = source.await;
+            cx.update(|window, cx| match source {
+                Ok(session) => {
+                    let source = CopySource { session, bucket: copied.bucket, items: copied.items };
+                    start_job(
+                        &connection_id,
+                        move |t, dest| t.copy_items(source, dest, bucket, prefix, replace),
+                        window,
+                        cx,
+                    );
+                }
+                Err(error) => dialogs::notify_error(window, cx, &error),
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn new_folder(&mut self, _: &NewFolder, window: &mut Window, cx: &mut Context<Self>) {
@@ -1206,8 +1305,17 @@ impl BrowserTab {
         let more =
             Button::new("more").ghost().small().icon(IconName::Ellipsis).tooltip("More actions").dropdown_menu({
                 let focus = focus.clone();
-                move |menu, _, _| {
+                move |menu, _, cx| {
+                    let can_paste = AppState::global(cx).read(cx).clipboard.is_some();
                     menu.action_context(focus.clone())
+                        .menu_with_icon_and_disabled("Copy", IconName::Copy, Box::new(CopyItems), !has_selection)
+                        .menu_with_icon_and_disabled(
+                            "Paste",
+                            IconName::ClipboardPaste,
+                            Box::new(PasteItems),
+                            !can_paste,
+                        )
+                        .separator()
                         .menu_with_icon_and_disabled("Copy link…", IconName::Link, Box::new(CopyLink), !single_file)
                         .menu_with_icon("Copy S3 URI", IconName::Copy, Box::new(CopyUri))
                         .separator()
@@ -1463,7 +1571,8 @@ impl BrowserTab {
                         let tab = cx.entity().downgrade();
                         move |menu, _, cx| {
                             let picked = tab.upgrade().map_or(Picked::default(), |t| t.read(cx).picked());
-                            row_menu(menu, focus.clone(), picked)
+                            let can_paste = AppState::global(cx).read(cx).clipboard.is_some();
+                            row_menu(menu, focus.clone(), picked, can_paste)
                         }
                     })
                     .into_any_element()
@@ -1631,7 +1740,8 @@ impl Picked {
 }
 
 /// The commands for the rows under the pointer, fitted to the selection.
-fn row_menu(menu: PopupMenu, focus: FocusHandle, picked: Picked) -> PopupMenu {
+/// Paste needs something copied first.
+fn row_menu(menu: PopupMenu, focus: FocusHandle, picked: Picked, can_paste: bool) -> PopupMenu {
     let (single, single_file, folders) = (picked.single(), picked.single_file(), picked.folders);
     menu.action_context(focus)
         .when(single || folders > 0, |m| m.menu_with_icon("Open", IconName::ExternalLink, Box::new(Open)))
@@ -1639,6 +1749,9 @@ fn row_menu(menu: PopupMenu, focus: FocusHandle, picked: Picked) -> PopupMenu {
         .separator()
         .menu_with_icon("Download", IconName::Download, Box::new(Download))
         .menu_with_icon("Download to…", IconName::FolderDown, Box::new(DownloadTo))
+        .separator()
+        .menu_with_icon("Copy", IconName::Copy, Box::new(CopyItems))
+        .menu_with_icon_and_disabled("Paste", IconName::ClipboardPaste, Box::new(PasteItems), !can_paste)
         .separator()
         .when(single_file, |m| m.menu_with_icon("Copy link…", IconName::Link, Box::new(CopyLink)))
         .menu_with_icon("Copy S3 URI", IconName::Copy, Box::new(CopyUri))
@@ -1722,6 +1835,8 @@ impl Render for BrowserTab {
             .on_action(cx.listener(Self::properties))
             .on_action(cx.listener(Self::calculate_size))
             .on_action(cx.listener(Self::copy_uri))
+            .on_action(cx.listener(Self::copy_items))
+            .on_action(cx.listener(Self::paste_items))
             .on_action(cx.listener(Self::copy_link))
             .child(self.render_toolbar(cx))
             .child(

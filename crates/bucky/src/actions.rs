@@ -53,6 +53,8 @@ actions!(
         Delete,
         Properties,
         CalculateSize,
+        CopyItems,
+        PasteItems,
         CopyUri,
         CopyLink,
     ]
@@ -98,6 +100,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-enter", Properties, list),
         KeyBinding::new("ctrl-s", Download, list),
         KeyBinding::new("ctrl-shift-s", DownloadTo, list),
+        KeyBinding::new("ctrl-c", CopyItems, list),
+        KeyBinding::new("ctrl-v", PasteItems, list),
         KeyBinding::new("ctrl-shift-c", CopyUri, list),
         KeyBinding::new("ctrl-shift-l", CopyLink, list),
         // Filter field. The text input consumes Down itself, so bind it on the input

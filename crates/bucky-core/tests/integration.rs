@@ -12,10 +12,13 @@ use bucky_core::credentials::Credentials;
 use bucky_core::error::ErrorKind;
 use bucky_core::listing::EntryKind;
 use bucky_core::session::{ObjectMetadata, Session};
-use bucky_core::transfers::{JobStatus, RemoteItem, Transfers};
+use bucky_core::transfers::{CopySource, JobStatus, RemoteItem, Transfers};
 
 struct Target {
     session: Arc<Session>,
+    /// The same storage as another connection, so copies between the two
+    /// can't be left to the provider.
+    other: Arc<Session>,
     bucket: String,
     /// A unique prefix per test run, removed at the end.
     root: String,
@@ -24,14 +27,17 @@ struct Target {
 fn target() -> Option<Target> {
     let var = |name: &str| std::env::var(format!("BUCKY_TEST_S3_{name}")).ok().filter(|v| !v.is_empty());
     let (endpoint, access, secret, bucket) = (var("ENDPOINT")?, var("ACCESS_KEY")?, var("SECRET_KEY")?, var("BUCKET")?);
-    let mut connection = Connection::new("test", Provider::Custom);
-    connection.endpoint = endpoint;
-    connection.region = var("REGION").unwrap_or_default();
-    connection.ca_bundle = var("CUSTOM_CA_BUNDLE").map(Into::into);
-    let credentials = Credentials { access_key_id: access, secret_access_key: secret, session_token: None };
-    let session = Arc::new(Session::new(&connection, credentials).expect("session"));
+    let connect = || {
+        let mut connection = Connection::new("test", Provider::Custom);
+        connection.endpoint = endpoint.clone();
+        connection.region = var("REGION").unwrap_or_default();
+        connection.ca_bundle = var("CUSTOM_CA_BUNDLE").map(Into::into);
+        let credentials =
+            Credentials { access_key_id: access.clone(), secret_access_key: secret.clone(), session_token: None };
+        Arc::new(Session::new(&connection, credentials).expect("session"))
+    };
     let root = format!("bucky-it-{}/", uuid::Uuid::new_v4());
-    Some(Target { session, bucket, root })
+    Some(Target { session: connect(), other: connect(), bucket, root })
 }
 
 async fn wait(transfers: &Transfers, id: u64) -> bucky_core::transfers::JobSnapshot {
@@ -44,9 +50,13 @@ async fn wait(transfers: &Transfers, id: u64) -> bucky_core::transfers::JobSnaps
     }
 }
 
+/// `len` bytes that repeat too irregularly for a missing or misplaced piece to go unseen.
+fn pattern(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i * 31 % 251) as u8).collect()
+}
+
 fn write_file(path: &Path, len: usize) {
-    let data: Vec<u8> = (0..len).map(|i| (i * 31 % 251) as u8).collect();
-    std::fs::write(path, data).unwrap();
+    std::fs::write(path, pattern(len)).unwrap();
 }
 
 /// Every path below `dir`.
@@ -248,6 +258,80 @@ async fn run(t: Target) {
     assert_eq!(snap.status, JobStatus::Partial, "{:?}", snap.failures);
     assert_eq!((snap.items_done, snap.items_failed), (1, 1));
     assert!(session.exists(&bucket, &format!("{root}inbox/fresh/")).await.unwrap());
+
+    // Copy a file and a folder into another folder: contents, metadata and grants come along,
+    // and the originals stay.
+    let note = RemoteItem { key: moved.clone(), size: 5 };
+    let tree = RemoteItem { key: format!("{root}inbox/moved/"), size: 0 };
+    let from = |items: &[&RemoteItem]| CopySource {
+        session: session.clone(),
+        bucket: bucket.clone(),
+        items: items.iter().copied().cloned().collect(),
+    };
+    let copies = format!("{root}copies/");
+    let id = transfers.copy_items(from(&[&note, &tree]), session.clone(), bucket.clone(), copies.clone(), false);
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert_eq!((snap.items_done, snap.bytes_done), (3, snap.bytes_total));
+    let copied = format!("{copies}renamed+ü.txt");
+    assert_eq!(session.head(&bucket, &copied).await.unwrap().metadata, metadata);
+    if shared {
+        assert!(session.acl(&bucket, &copied).await.unwrap().grants.contains(&everyone));
+    }
+    let info = session.head(&bucket, &format!("{copies}moved/nested/big.bin")).await.unwrap();
+    assert_eq!(info.size, 40 * 1024 * 1024 + 123);
+    assert!(session.exists(&bucket, &moved).await.unwrap());
+    assert!(session.exists(&bucket, &format!("{root}inbox/moved/small.bin")).await.unwrap());
+
+    // Names the folder already has are refused, unless replacing them is allowed.
+    let id = transfers.copy_items(from(&[&note, &tree]), session.clone(), bucket.clone(), copies.clone(), false);
+    let snap = wait(&transfers, id).await;
+    assert!(matches!(snap.status, JobStatus::Failed(_)), "{:?}", snap.status);
+    assert_eq!((snap.items_done, snap.items_failed), (0, 2));
+    let id = transfers.copy_items(from(&[&note]), session.clone(), bucket.clone(), copies.clone(), true);
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert_eq!(snap.items_done, 1);
+
+    // Copying into the folder they are in makes duplicates, numbered from the second on.
+    let fresh = RemoteItem { key: format!("{root}inbox/fresh/"), size: 0 };
+    for (file, folder) in [("renamed+ü (copy).txt", "fresh (copy)/"), ("renamed+ü (copy 2).txt", "fresh (copy 2)/")] {
+        let source = from(&[&note, &fresh]);
+        let id = transfers.copy_items(source, session.clone(), bucket.clone(), format!("{root}inbox/"), false);
+        let snap = wait(&transfers, id).await;
+        assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+        assert_eq!(session.head(&bucket, &format!("{root}inbox/{file}")).await.unwrap().metadata, metadata);
+        assert!(session.exists(&bucket, &format!("{root}inbox/{folder}")).await.unwrap());
+    }
+    assert!(session.exists(&bucket, &moved).await.unwrap());
+
+    // A folder can't be copied into itself.
+    let inside = format!("{root}inbox/moved/nested/");
+    let id = transfers.copy_items(from(&[&tree]), session.clone(), bucket.clone(), inside, false);
+    assert!(matches!(wait(&transfers, id).await.status, JobStatus::Failed(_)));
+    assert!(!session.exists(&bucket, &format!("{root}inbox/moved/nested/moved/")).await.unwrap());
+
+    // Between two connections the objects pass through this machine: a small one in one
+    // request, a big one in parts, an empty folder as its placeholder.
+    let streamed = format!("{root}streamed/");
+    let source = from(&[&note, &tree, &fresh]);
+    let id = transfers.copy_items(source, t.other.clone(), bucket.clone(), streamed.clone(), false);
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert_eq!((snap.items_done, snap.bytes_done), (4, snap.bytes_total));
+    assert_eq!(session.head(&bucket, &format!("{streamed}renamed+ü.txt")).await.unwrap().metadata, metadata);
+    let original = session.head(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap();
+    let big = session.head(&bucket, &format!("{streamed}moved/nested/big.bin")).await.unwrap();
+    assert_eq!((big.size, &big.metadata), (original.size, &original.metadata));
+    let inside = session.list_page(&bucket, &streamed, false, None).await.unwrap();
+    assert!(inside.entries.iter().any(|e| &*e.name == "fresh/" && e.is_folder()));
+    let dest = tempfile::tempdir().unwrap();
+    let items = vec![RemoteItem { key: format!("{streamed}moved/"), size: 0 }];
+    let id = transfers.download(session.clone(), bucket.clone(), items, dest.path().into());
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+    let arrived = std::fs::read(dest.path().join("moved/nested/big.bin")).unwrap();
+    assert!(arrived == pattern(40 * 1024 * 1024 + 123), "the parts arrived whole and in order");
+    assert!(std::fs::read(dest.path().join("moved/small.bin")).unwrap() == pattern(1000));
 
     // Delete everything under the test prefix.
     let id = transfers.delete(session.clone(), bucket.clone(), vec![RemoteItem { key: root.clone(), size: 0 }]);
