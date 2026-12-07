@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "bucky"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "bucky-core",
  "dirs 7.0.0",
@@ -1151,7 +1151,7 @@ dependencies = [
 
 [[package]]
 name = "bucky-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "aws-credential-types",
  "aws-sdk-s3",
