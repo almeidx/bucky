@@ -19,6 +19,22 @@ Upload and **Download to…** use your desktop's file dialog through xdg-desktop
 `xdg-desktop-portal` and the portal for your desktop (`xdg-desktop-portal-kde` on KDE). Dragging
 files onto the window works without it.
 
+## Dragging objects out of the window drops nothing
+
+Another application can only take files that are already on disk when the pointer leaves
+Bucky's window, so Bucky downloads what you drag before handing it over:
+
+- Up to 16 objects of 32 MiB together start downloading as soon as you drag them, and are
+  usually complete by the time they leave the window. They then drop like any other files.
+- Anything else (larger selections, folders, or a download that was still running) is not
+  handed over on the first try. Bucky says so and shows the download in Transfers; when it is
+  done, drag the same selection out again within 15 minutes.
+- More than 1,000 files or 1 GiB can't be dragged out. Use **Download** instead.
+- Dragging out needs Wayland. Under X11 a drag stays inside the window; use **Download**.
+
+If your file manager asks what to do with the drop, choose to copy or move: a link would point
+into Bucky's cache, which keeps dropped files for 15 minutes only.
+
 ## A bucket in another AWS region fails at first
 
 Bucky follows AWS's redirect to the bucket's region the first time and remembers it, so later

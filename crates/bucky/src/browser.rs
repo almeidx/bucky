@@ -31,10 +31,11 @@ use serde::{Deserialize, Serialize};
 use crate::actions::*;
 use crate::app_state::{self, AppState, Copied};
 use crate::transfers_ui::start_job;
-use crate::{dialogs, properties};
+use crate::{dialogs, drag_out, properties};
 
-/// Rows being dragged to another folder: the row the drag started on, and
-/// through it the selection, resolved when they are dropped.
+/// Rows being dragged to another folder, or out of the window: the row the
+/// drag started on, and through it the selection, resolved when they are
+/// dropped.
 pub struct DraggedRows {
     tab: WeakEntity<BrowserTab>,
     entry: u32,
@@ -66,6 +67,15 @@ impl Render for DragPreview {
                     .text_color(theme.muted_foreground),
             )
             .child(self.label.clone())
+    }
+}
+
+/// What the preview of a drag shows for `items`: one's name and whether it is a folder, or
+/// their number.
+fn drag_label(items: &[RemoteItem]) -> (SharedString, bool) {
+    match items {
+        [one] => (listing::key_label(&one.key).to_owned().into(), one.is_folder()),
+        many => (format!("{} items", format::count(many.len() as u64)).into(), false),
     }
 }
 
@@ -559,14 +569,6 @@ impl BrowserTab {
             return self.selected_items();
         }
         self.listing().entries.get(entry as usize).map(|e| vec![self.item(e)]).unwrap_or_default()
-    }
-
-    fn drag_label(&self, entry: u32) -> (SharedString, bool) {
-        let items = self.dragged_items(entry);
-        match items.as_slice() {
-            [one] => (listing::key_label(&one.key).to_owned().into(), one.is_folder()),
-            many => (format!("{} items", format::count(many.len() as u64)).into(), false),
-        }
     }
 
     /// Move dragged rows into the folder `dest` (`""` for the bucket's top level).
@@ -1533,10 +1535,23 @@ impl BrowserTab {
                         cx.listener(move |this, event: &ClickEvent, window, cx| this.click_row(ix, event, window, cx)),
                     )
                     .on_drag(DraggedRows { tab: tab.clone(), entry: ix }, |rows, _, _, cx| {
+                        let dragged = rows.tab.upgrade().map(|tab| {
+                            let tab = tab.read(cx);
+                            let (connection, bucket) = (&tab.location.connection_id, &tab.location.bucket);
+                            (connection.clone(), bucket.clone(), tab.dragged_items(rows.entry))
+                        });
                         let (label, folder) =
-                            rows.tab.upgrade().map(|t| t.read(cx).drag_label(rows.entry)).unwrap_or_default();
-                        cx.new(|_| DragPreview { label, folder })
+                            dragged.as_ref().map(|(_, _, items)| drag_label(items)).unwrap_or_default();
+                        if let Some((connection, bucket, items)) = dragged {
+                            drag_out::started(connection, bucket, items, cx);
+                        }
+                        cx.new(|cx| {
+                            // Released however the drag ends: dropped, let go, or finished elsewhere.
+                            cx.on_release(|_, cx| drag_out::ended(cx)).detach();
+                            DragPreview { label, folder }
+                        })
                     })
+                    .external_drag_payload(|_: &DraggedRows, window, cx| drag_out::leaving(window, cx))
                     .when_some(folder_key, |row, dest| {
                         row.drag_over::<DraggedRows>(move |s, _, _, _| s.bg(drop_bg)).on_drop(cx.listener(
                             move |this, rows: &DraggedRows, window, cx| this.drop_rows(rows, dest.clone(), window, cx),

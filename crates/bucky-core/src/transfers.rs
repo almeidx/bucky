@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
@@ -20,6 +20,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
+use crate::drag_out::{self, DragState, Folders};
 use crate::error::{Error, ErrorKind, Result};
 use crate::listing::{copy_name, is_placeholder, key_label, parent_prefix, split_extension};
 use crate::session::{DELETE_BATCH, ObjectMetadata, Session};
@@ -58,6 +59,8 @@ pub enum JobKind {
     DeleteBucket,
     /// Download to a private cache, then hand the file to another application.
     Open,
+    /// Download to a private cache, for dragging the files to another application.
+    DragOut,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,6 +196,8 @@ struct Job {
     /// The downloaded file, or the folder several downloads went into; set
     /// once the files are known, before they arrive.
     output_path: Mutex<Option<PathBuf>>,
+    /// Left off the list: a drag-out download, until its drag leaves the window.
+    hidden: AtomicBool,
 }
 
 impl Job {
@@ -260,6 +265,8 @@ pub struct Transfers {
     slots: Arc<Semaphore>,
     /// Jobs that finished since the last [`Transfers::take_finished`].
     finished: Mutex<Vec<JobId>>,
+    /// What drag-out jobs downloaded and may hand to other applications.
+    drag_folders: Folders,
 }
 
 impl Transfers {
@@ -269,15 +276,19 @@ impl Transfers {
             next_id: AtomicU64::new(1),
             slots: Arc::new(Semaphore::new(parallel_files.clamp(1, 32))),
             finished: Mutex::new(Vec::new()),
+            drag_folders: Folders::default(),
         })
     }
 
+    /// The jobs on the list.
     pub fn snapshots(&self) -> Vec<JobSnapshot> {
-        self.jobs.lock().unwrap().iter().map(|job| snapshot(job)).collect()
+        self.jobs.lock().unwrap().iter().filter(|job| !job.hidden.load(Relaxed)).map(|job| snapshot(job)).collect()
     }
 
+    /// Job `id`, when it is on the list.
     pub fn snapshot(&self, id: JobId) -> Option<JobSnapshot> {
-        self.jobs.lock().unwrap().iter().find(|j| j.id == id).map(|job| snapshot(job))
+        let jobs = self.jobs.lock().unwrap();
+        jobs.iter().find(|j| j.id == id && !j.hidden.load(Relaxed)).map(|job| snapshot(job))
     }
 
     pub fn has_running(&self) -> bool {
@@ -310,6 +321,46 @@ impl Transfers {
         self.jobs.lock().unwrap().retain(|j| j.id != id || !j.status.lock().unwrap().is_finished());
     }
 
+    /// Put a drag-out job on the list.
+    pub fn reveal(&self, id: JobId) {
+        if let Some(job) = self.jobs.lock().unwrap().iter().find(|j| j.id == id) {
+            job.hidden.store(false, Relaxed);
+        }
+    }
+
+    /// What the drag-out job `id` has to offer.
+    pub fn drag_state(&self, id: JobId) -> DragState {
+        // Read before the folder, so that a job ending in between is seen complete rather than gone.
+        let jobs = self.jobs.lock().unwrap();
+        let running = jobs.iter().any(|j| j.id == id && !j.status.lock().unwrap().is_finished());
+        match self.drag_folders.ready(id) {
+            Some(items) => DragState::Ready(items),
+            None if running => DragState::Downloading,
+            None => DragState::Gone,
+        }
+    }
+
+    /// Delete what the drag-out job `id` downloaded, stopping it first if it
+    /// still runs. A job that was never on the list is forgotten.
+    pub fn discard(&self, id: JobId) {
+        {
+            let mut jobs = self.jobs.lock().unwrap();
+            if let Some(at) = jobs.iter().position(|j| j.id == id) {
+                jobs[at].cancel.cancel();
+                if jobs[at].hidden.load(Relaxed) {
+                    jobs.remove(at);
+                }
+            }
+        }
+        // Jobs end under this lock. One that has ended left a complete folder
+        // to delete here; one that has not sees the cancellation and gives
+        // its folder up itself.
+        let _ending = self.finished.lock().unwrap();
+        if let Some(dir) = self.drag_folders.discard(id) {
+            remove_dir(dir);
+        }
+    }
+
     fn start<F, Fut>(self: &Arc<Self>, kind: JobKind, title: String, scope: JobScope, work: F) -> JobId
     where
         F: FnOnce(Arc<Job>, Arc<Semaphore>) -> Fut + Send + 'static,
@@ -331,6 +382,7 @@ impl Transfers {
             started: Instant::now(),
             finished: Mutex::new(None),
             output_path: Mutex::new(None),
+            hidden: AtomicBool::new(kind == JobKind::DragOut),
         });
         let id = job.id;
         {
@@ -369,6 +421,12 @@ impl Transfers {
             // Publish under the `finished` lock: whoever sees the final status
             // and then calls `take_finished` also gets this id.
             let mut finished = this.finished.lock().unwrap();
+            // A drag-out folder outlives its job only complete, and only if
+            // nobody discarded it meanwhile.
+            let complete = status == JobStatus::Done && !job.cancel.is_cancelled();
+            if let Some(dir) = this.drag_folders.end(job.id, complete) {
+                remove_dir(dir);
+            }
             *job.status.lock().unwrap() = status;
             finished.push(job.id);
         });
@@ -439,6 +497,32 @@ impl Transfers {
             let dir = cache_dir.join(job.id.to_string());
             crate::paths::create_private_dir(&dir).map_err(|e| Error::io("create", &dir, &e))?;
             download_items(session, job, slots, bucket, vec![item], dir).await
+        })
+    }
+
+    /// Download objects and folders into a private folder of their own, for
+    /// dragging to another application: [`Transfers::drag_state`] names them
+    /// once every file has arrived, until [`Transfers::discard`]. The job
+    /// stays off the list until [`Transfers::reveal`], so that a drag which
+    /// never leaves the window shows nothing.
+    pub fn drag_out(
+        self: &Arc<Self>,
+        session: Arc<Session>,
+        bucket: String,
+        items: Vec<RemoteItem>,
+        cache_dir: PathBuf,
+    ) -> JobId {
+        let title = title("Drag out", items.len(), items.first().map_or("", |i| key_label(&i.key)));
+        let scope = JobScope::new(&session, &bucket, [], []);
+        let this = Arc::clone(self);
+        self.start(JobKind::DragOut, title, scope, move |job, slots| async move {
+            let dir = cache_dir.join(job.id.to_string());
+            crate::paths::create_private_dir(&dir).map_err(|e| Error::io("create", &dir, &e))?;
+            this.drag_folders.begin(job.id, dir.clone());
+            let (roots, files) = plan_downloads(&session, &job, &bucket, &items, &dir, drag_out::check_size).await?;
+            let folders = items.iter().map(RemoteItem::is_folder);
+            this.drag_folders.set_items(job.id, roots.into_iter().zip(folders).collect());
+            fetch_files(session, job, slots, bucket, files).await
         })
     }
 
@@ -936,6 +1020,13 @@ fn snapshot(job: &Job) -> JobSnapshot {
     }
 }
 
+/// Delete a drag-out folder without holding up the caller.
+fn remove_dir(dir: PathBuf) {
+    crate::runtime().spawn_blocking(move || {
+        let _ = std::fs::remove_dir_all(dir);
+    });
+}
+
 fn file_label(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
@@ -1113,32 +1204,69 @@ async fn download_items(
     items: Vec<RemoteItem>,
     dest_dir: PathBuf,
 ) -> Result<()> {
-    tokio::fs::create_dir_all(&dest_dir).await.map_err(|e| Error::io("create", &dest_dir, &e))?;
-
-    let mut files = Vec::new();
-    let mut taken = HashSet::new();
-    for item in &items {
-        job.check_cancelled()?;
-        let root = unique_path(&dest_dir, key_label(&item.key), &mut taken);
-        if !item.is_folder() {
-            files.push(DownloadFile { key: item.key.clone(), size: item.size, path: root });
-            continue;
-        }
-        tokio::fs::create_dir_all(&root).await.map_err(|e| Error::io("create", &root, &e))?;
-        for (key, size) in keys_below(&session, &job, &bucket, &item.key).await? {
-            if let Some(relative) = safe_relative_path(&key[item.key.len()..]) {
-                files.push(DownloadFile { path: root.join(relative), key, size });
-            }
-        }
-    }
+    let (_, files) = plan_downloads(&session, &job, &bucket, &items, &dest_dir, |_, _| Ok(())).await?;
     let output = match (items.as_slice(), files.as_slice()) {
         ([only], [file]) if !only.is_folder() => file.path.clone(),
-        _ => dest_dir.clone(),
+        _ => dest_dir,
     };
     *job.output_path.lock().unwrap() = Some(output);
+    fetch_files(session, job, slots, bucket, files).await
+}
+
+/// Where each of `items` goes under `dest_dir`, in their order, and every
+/// file to fetch for them. `admit` is told the files and bytes found so far
+/// and can refuse to go on.
+async fn plan_downloads(
+    session: &Session,
+    job: &Job,
+    bucket: &str,
+    items: &[RemoteItem],
+    dest_dir: &Path,
+    admit: fn(u64, u64) -> Result<()>,
+) -> Result<(Vec<PathBuf>, Vec<DownloadFile>)> {
+    tokio::fs::create_dir_all(dest_dir).await.map_err(|e| Error::io("create", dest_dir, &e))?;
+
+    let mut roots = Vec::with_capacity(items.len());
+    let mut files = Vec::new();
+    let mut bytes = 0u64;
+    let mut taken = HashSet::new();
+    for item in items {
+        job.check_cancelled()?;
+        let root = unique_path(dest_dir, key_label(&item.key), &mut taken);
+        if item.is_folder() {
+            tokio::fs::create_dir_all(&root).await.map_err(|e| Error::io("create", &root, &e))?;
+            session
+                .list_keys(bucket, &item.key, |page| {
+                    job.check_cancelled()?;
+                    for (key, size) in page {
+                        if let Some(relative) = safe_relative_path(&key[item.key.len()..]) {
+                            bytes += size;
+                            files.push(DownloadFile { path: root.join(relative), key, size });
+                        }
+                    }
+                    admit(files.len() as u64, bytes)
+                })
+                .await?;
+        } else {
+            bytes += item.size;
+            files.push(DownloadFile { key: item.key.clone(), size: item.size, path: root.clone() });
+            admit(files.len() as u64, bytes)?;
+        }
+        roots.push(root);
+    }
+    Ok((roots, files))
+}
+
+/// Download `files` as the job's work, counting them into it.
+async fn fetch_files(
+    session: Arc<Session>,
+    job: Arc<Job>,
+    slots: Arc<Semaphore>,
+    bucket: String,
+    files: Vec<DownloadFile>,
+) -> Result<()> {
     job.items_total.store(files.len() as u64, Relaxed);
     job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
-
     run_each(
         &job,
         slots,
@@ -1229,6 +1357,8 @@ fn safe_relative_path(relative: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{Connection, Provider};
+    use crate::credentials::Credentials;
 
     #[test]
     fn part_sizes_stay_within_limits() {
@@ -1387,5 +1517,26 @@ mod tests {
         assert!(!scope.touches("c", "b", "t/", false));
         assert!(!scope.touches("c", "other", "a/x/", false));
         assert!(!scope.touches("d", "b", "a/x/", false));
+    }
+
+    #[test]
+    fn a_drag_out_over_the_limit_offers_nothing_and_deletes_its_folder() {
+        let credentials =
+            Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
+        let session = Arc::new(Session::new(&Connection::new("test", Provider::Custom), credentials).unwrap());
+        let cache = tempfile::tempdir().unwrap();
+        let items = (0..=drag_out::MAX_FILES).map(|n| RemoteItem { key: format!("{n}.txt"), size: 1 }).collect();
+        let transfers = Transfers::new(1);
+        // Refused while its files are counted, before anything is asked of the endpoint.
+        let id = transfers.drag_out(session, "bucket".into(), items, cache.path().into());
+        let dir = cache.path().join(id.to_string());
+        for _ in 0..500 {
+            if transfers.drag_state(id) == DragState::Gone && !dir.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(transfers.drag_state(id), DragState::Gone);
+        assert!(!dir.exists(), "the refused download's folder is left behind");
     }
 }

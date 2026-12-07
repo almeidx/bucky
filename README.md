@@ -13,7 +13,8 @@ across as many storage accounts as you like. Currently in alpha, available for L
 - **Search**: type to filter the current folder, press Enter to search every folder below it.
 - **Upload** by dragging files and folders from your file manager onto the window, or with
   **Upload**. Large files are sent in parts, several at a time.
-- **Download** objects and whole folders, or open a file straight in its usual application.
+- **Download** objects and whole folders, or open a file straight in its usual application. On
+  Wayland, drag them out of the window to drop copies into your file manager, once downloaded.
 - **Organize**: create folders, rename objects and folders, drag them onto another folder (or a
   folder in the path bar) to move them, and delete them. Copy objects and folders and paste them
   into another folder, bucket or connection; pasting where they already are makes duplicates.

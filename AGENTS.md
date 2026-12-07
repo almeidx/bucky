@@ -25,15 +25,17 @@ Two crates, built with stable Rust (edition 2024):
   (`credentials.rs`), S3 clients (`s3.rs`), object permissions (`acl.rs`) and every S3 request
   the app makes (`session.rs`), listing sort/filter and key-path helpers (`listing.rs`), row
   selection (`selection.rs`), the transfer engine (`transfers.rs`, which also reports the folders
-  each job changed), user-facing error classification (`error.rs`), and text formatting
+  each job changed), what a drag out of the window may hand to other applications
+  (`drag_out.rs`), user-facing error classification (`error.rs`), and text formatting
   (`format.rs`). It owns a small Tokio runtime; `bucky_core::spawn` starts work there and returns
   a future, awaitable from any executor, that yields its `Result`.
 - **`crates/bucky`** — the GPUI application on GPUI Kit: `workspace.rs` (window, tabs, status
   bar), `sidebar.rs` (connections, buckets, bucket create/delete), `browser.rs` (one tab:
-  listing, selection, commands, drag-to-move), `properties.rs` (object info and metadata/tag
-  editing), `connection_dialog.rs`, `dialogs.rs`, `transfers_ui.rs` (the transfer list and
-  `start_job`), `app_state.rs` (connections, sessions), `keyring.rs` (system
-  keyring entries), `actions.rs` (every command and its key binding).
+  listing, selection, commands, drag-to-move), `drag_out.rs` (dragging rows out of the window:
+  the cache downloads behind it), `properties.rs` (object info and metadata/tag editing),
+  `connection_dialog.rs`, `dialogs.rs`, `transfers_ui.rs` (the transfer list and `start_job`),
+  `app_state.rs` (connections, sessions), `keyring.rs` (system keyring entries), `actions.rs`
+  (every command and its key binding).
 
 ## Verification
 

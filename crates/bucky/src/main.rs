@@ -4,6 +4,7 @@ mod assets;
 mod browser;
 mod connection_dialog;
 mod dialogs;
+mod drag_out;
 mod keyring;
 mod properties;
 mod sidebar;
@@ -37,8 +38,10 @@ fn main() {
             std::process::exit(1);
         }
     };
-    // Files opened from a previous run are no longer in use.
-    let _ = std::fs::remove_dir_all(paths.open_cache_dir());
+    // Files opened or dragged out in a previous run are no longer in use.
+    for dir in [paths.open_cache_dir(), paths.drag_cache_dir()] {
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     gpui_kit::application().with_assets(assets::BuckyAssets).run(move |cx| {
         gpui_kit::init(cx);

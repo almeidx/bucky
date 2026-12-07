@@ -5,6 +5,7 @@
 pub mod acl;
 pub mod config;
 pub mod credentials;
+pub mod drag_out;
 pub mod error;
 pub mod format;
 pub mod listing;

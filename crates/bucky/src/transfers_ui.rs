@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bucky_core::drag_out::DragState;
 use bucky_core::format;
 use bucky_core::session::Session;
 use bucky_core::transfers::{JobId, JobKind, JobSnapshot, JobStatus, Transfers};
@@ -62,11 +63,12 @@ impl TransfersModel {
     }
 
     /// Start a job on the engine and follow its progress.
-    fn start(&mut self, start: impl FnOnce(&Arc<Transfers>) -> JobId, cx: &mut Context<Self>) {
-        start(&self.transfers);
+    fn start(&mut self, start: impl FnOnce(&Arc<Transfers>) -> JobId, cx: &mut Context<Self>) -> JobId {
+        let id = start(&self.transfers);
         self.sample();
         self.ensure_polling(cx);
         cx.notify();
+        id
     }
 
     fn ensure_polling(&mut self, cx: &mut Context<Self>) {
@@ -135,6 +137,25 @@ impl TransfersModel {
         cx.notify();
     }
 
+    /// What the drag-out job `id` has to offer.
+    pub fn drag_state(&self, id: JobId) -> DragState {
+        self.transfers.drag_state(id)
+    }
+
+    /// List a drag-out job, which starts out hidden.
+    pub fn reveal(&mut self, id: JobId, cx: &mut Context<Self>) {
+        self.transfers.reveal(id);
+        self.sample();
+        cx.notify();
+    }
+
+    /// Delete what a drag-out job downloaded, stopping it first if it still runs.
+    pub fn discard(&mut self, id: JobId, cx: &mut Context<Self>) {
+        self.transfers.discard(id);
+        self.sample();
+        cx.notify();
+    }
+
     pub fn running_count(&self) -> usize {
         self.rows.iter().filter(|r| !r.snapshot.status.is_finished()).count()
     }
@@ -168,13 +189,25 @@ pub fn start_job(
             let result = session.await;
             cx.update(|window, cx| match result {
                 Ok(session) => {
-                    TransfersModel::global(cx).update(cx, |model, cx| model.start(|t| start(t, session), cx))
+                    TransfersModel::global(cx).update(cx, |model, cx| model.start(|t| start(t, session), cx));
                 }
                 Err(error) => dialogs::notify_error(window, cx, &error),
             })
             .ok();
         })
         .detach();
+}
+
+/// [`start_job`] for a caller that needs the job's id: the job starts at once when the
+/// connection's session is already open, as it is while its objects are listed, and not at all
+/// otherwise.
+pub fn start_job_now(
+    connection_id: &str,
+    start: impl FnOnce(&Arc<Transfers>, Arc<Session>) -> JobId,
+    cx: &mut App,
+) -> Option<JobId> {
+    let session = app_state::session(connection_id, cx).peek()?.as_ref().ok()?.clone();
+    Some(TransfersModel::global(cx).update(cx, |model, cx| model.start(|t| start(t, session), cx)))
 }
 
 /// One line of detail under a job's title.
@@ -208,7 +241,7 @@ pub fn job_detail(row: &JobRow) -> String {
                 JobKind::Copy => format!("Copied {}", format::plural(s.items_done, "object", "objects")),
                 JobKind::DeleteBucket => "Deleted the bucket".to_owned(),
                 JobKind::Open => "Opened".to_owned(),
-                JobKind::Upload | JobKind::Download => {
+                JobKind::Upload | JobKind::Download | JobKind::DragOut => {
                     format!("{} · {}", format::plural(s.items_done, "file", "files"), format::size(s.bytes_done))
                 }
             };
@@ -226,7 +259,7 @@ pub fn job_detail(row: &JobRow) -> String {
 fn kind_icon(kind: JobKind) -> IconName {
     match kind {
         JobKind::Upload => IconName::ArrowUp,
-        JobKind::Download | JobKind::Open => IconName::ArrowDown,
+        JobKind::Download | JobKind::Open | JobKind::DragOut => IconName::ArrowDown,
         JobKind::Delete | JobKind::DeleteBucket => IconName::Trash,
         JobKind::Rename => IconName::Replace,
         JobKind::Move => IconName::FolderInput,

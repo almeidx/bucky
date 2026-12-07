@@ -22,13 +22,15 @@ Removing a connection deletes its keys from both places.
 | Keys kept outside the keyring       | `$XDG_CONFIG_HOME/bucky/credentials.toml`   |
 | Open tabs and panels                | `$XDG_STATE_HOME/bucky/session.json`        |
 | Files downloaded to open them       | `$XDG_CACHE_HOME/bucky/open/`               |
+| Files downloaded to drag them out   | `$XDG_CACHE_HOME/bucky/drag/`               |
 
 Unset XDG variables fall back to `~/.config`, `~/.local/state` and `~/.cache`. Directories are
 created with mode `0700` and files with `0600`; files are replaced atomically, so a crash never
 leaves half a file behind.
 
-The `open/` cache holds the files you opened from a bucket with another application. Bucky
-empties it the next time it starts.
+The `open/` cache holds the files you opened from a bucket with another application, and the
+`drag/` cache those you dragged out of the window, which are removed 15 minutes after they
+were dropped. Bucky empties both the next time it starts.
 
 ### Settings
 

@@ -9,6 +9,7 @@ use std::time::Duration;
 use bucky_core::acl::{Grant, Grantee, Permission};
 use bucky_core::config::{Connection, Provider};
 use bucky_core::credentials::Credentials;
+use bucky_core::drag_out::DragState;
 use bucky_core::error::ErrorKind;
 use bucky_core::listing::EntryKind;
 use bucky_core::session::{ObjectMetadata, Session};
@@ -165,6 +166,41 @@ async fn run(t: Target) {
     assert_eq!(wait(&transfers, id).await.status, JobStatus::Cancelled);
     let leftovers: Vec<_> = walk(dest.path()).into_iter().filter(|p| p.is_file()).collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
+
+    // Dragging out downloads into a folder of its own, offered only once it is complete.
+    let cache = tempfile::tempdir().unwrap();
+    let items = vec![
+        RemoteItem { key: format!("{root}moved/"), size: 0 },
+        RemoteItem { key: format!("{root}renamed+ü.txt"), size: 5 },
+    ];
+    let id = transfers.drag_out(session.clone(), bucket.clone(), items.clone(), cache.path().into());
+    assert!(transfers.snapshot(id).is_none(), "off the list until its drag leaves the window");
+    transfers.reveal(id);
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    let complete = cache.path().join(id.to_string());
+    assert_eq!(
+        transfers.drag_state(id),
+        DragState::Ready(vec![(complete.join("moved"), true), (complete.join("renamed+ü.txt"), false)])
+    );
+    assert_eq!(std::fs::read(complete.join("moved/nested/big.bin")).unwrap().len(), 40 * 1024 * 1024 + 123);
+    transfers.discard(id);
+    assert_eq!(transfers.drag_state(id), DragState::Gone);
+
+    // One that does not complete offers nothing. Either way the folder is deleted.
+    let id = transfers.drag_out(session.clone(), bucket.clone(), items, cache.path().into());
+    transfers.reveal(id);
+    transfers.cancel(id);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Cancelled);
+    assert_eq!(transfers.drag_state(id), DragState::Gone);
+    let cancelled = cache.path().join(id.to_string());
+    for _ in 0..100 {
+        if !complete.exists() && !cancelled.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(!complete.exists() && !cancelled.exists(), "drag-out folders are left behind");
 
     // Presigned links are full URLs.
     let url = session.presign(&bucket, &format!("{root}renamed+ü.txt"), Duration::from_secs(60)).await.unwrap();

@@ -21,7 +21,7 @@ use crate::actions::*;
 use crate::app_state::{AppEvent, AppState};
 use crate::browser::{BrowserTab, Location, TabEvent};
 use crate::transfers_ui::{TransfersEvent, TransfersIndicator, TransfersModel, TransfersPanel};
-use crate::{connection_dialog, sidebar, theme};
+use crate::{connection_dialog, drag_out, sidebar, theme};
 
 /// What is restored on the next start.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -267,6 +267,9 @@ impl Workspace {
     }
 
     fn job_finished(&mut self, job: &JobSnapshot, window: &mut Window, cx: &mut Context<Self>) {
+        if job.kind == JobKind::DragOut {
+            drag_out::finished(job, window, cx);
+        }
         match (&job.status, job.kind) {
             (JobStatus::Done, JobKind::DeleteBucket) => {
                 self.close_tabs_where(window, cx, |l| {

@@ -11,7 +11,7 @@ pub struct AppPaths {
     pub config_dir: PathBuf,
     /// Window session (`session.json`).
     pub state_dir: PathBuf,
-    /// Files downloaded only to be opened with another application.
+    /// Files downloaded only to be opened with, or dragged to, another application.
     pub cache_dir: PathBuf,
 }
 
@@ -48,6 +48,10 @@ impl AppPaths {
 
     pub fn open_cache_dir(&self) -> PathBuf {
         self.cache_dir.join("open")
+    }
+
+    pub fn drag_cache_dir(&self) -> PathBuf {
+        self.cache_dir.join("drag")
     }
 }
 
