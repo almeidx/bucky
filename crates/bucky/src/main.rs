@@ -62,11 +62,13 @@ fn main() {
             theme::apply(Some(window), cx);
             cx.new(|cx| Workspace::new(window, cx))
         });
-        if let Err(error) = opened {
-            eprintln!("bucky: could not open a window: {error}");
-            cx.quit();
-            return;
-        }
+        cx.spawn(async move |cx| {
+            if let Err(error) = opened.await {
+                eprintln!("bucky: could not open a window: {error}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
         cx.on_window_closed(move |cx, _| {
             if cx.windows().is_empty() {
                 engine.cancel_all();
