@@ -74,5 +74,6 @@ the NVIDIA driver on Arch), and run `bucky` from a terminal to see the error.
 ## Report a problem
 
 [Open an issue](https://github.com/almeidx/bucky/issues) with your Bucky version
-(`bucky --version`), storage provider, and steps to reproduce the problem. Remove credentials and
-private object names from any screenshots or logs you share.
+(the **About Bucky** button at the bottom of the sidebar, or `bucky --version`), storage provider,
+and steps to reproduce the problem. Remove credentials and private object names from any
+screenshots or logs you share.
