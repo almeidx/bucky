@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 
 
+## [1.0.1] - 2026-12-12
+
+- feat: show the version in an About dialog (#266)
+- deps: Update Rust crate gpui-kit to 0.13.0 (#263)
+- deps: Lock file maintenance (#265)
+- deps: Update patch/minor dependencies (#262)
+- deps: Lock file maintenance (#264)
+
+
 ## [1.0.0] - 2026-12-07
 
 - feat: drag objects out of the window to download them
