@@ -14,7 +14,7 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div, px,
 };
 
-use crate::actions::AddConnection;
+use crate::actions::{About, AddConnection};
 use crate::app_state::{self, AppState, Loadable};
 use crate::browser::Location;
 use crate::transfers_ui::start_job;
@@ -387,29 +387,41 @@ fn bucket_rows(
 fn footer(cx: &mut Context<Workspace>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let theme_mode = AppState::global(cx).read(cx).config.settings.theme;
-    bottom_bar(&theme).px_2().gap_1().child(div().flex_1()).child(
-        Button::new("theme")
-            .ghost()
-            .xsmall()
-            .icon(match theme_mode {
-                ThemeMode::System => IconName::SunMoon,
-                ThemeMode::Light => IconName::Sun,
-                ThemeMode::Dark => IconName::Moon,
-            })
-            .tooltip("Appearance")
-            .dropdown_menu(move |mut menu, _, _| {
-                for (mode, label) in
-                    [(ThemeMode::System, "Match system"), (ThemeMode::Light, "Light"), (ThemeMode::Dark, "Dark")]
-                {
-                    menu = menu.item(
-                        PopupMenuItem::new(label)
-                            .checked(mode == theme_mode)
-                            .on_click(move |_, window, cx| crate::theme::set_mode(mode, window, cx)),
-                    );
-                }
-                menu
-            }),
-    )
+    bottom_bar(&theme)
+        .px_2()
+        .gap_1()
+        .child(div().flex_1())
+        .child(
+            Button::new("about")
+                .ghost()
+                .xsmall()
+                .icon(IconName::Info)
+                .tooltip("About Bucky")
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(About), cx)),
+        )
+        .child(
+            Button::new("theme")
+                .ghost()
+                .xsmall()
+                .icon(match theme_mode {
+                    ThemeMode::System => IconName::SunMoon,
+                    ThemeMode::Light => IconName::Sun,
+                    ThemeMode::Dark => IconName::Moon,
+                })
+                .tooltip("Appearance")
+                .dropdown_menu(move |mut menu, _, _| {
+                    for (mode, label) in
+                        [(ThemeMode::System, "Match system"), (ThemeMode::Light, "Light"), (ThemeMode::Dark, "Dark")]
+                    {
+                        menu = menu.item(
+                            PopupMenuItem::new(label)
+                                .checked(mode == theme_mode)
+                                .on_click(move |_, window, cx| crate::theme::set_mode(mode, window, cx)),
+                        );
+                    }
+                    menu
+                }),
+        )
 }
 
 fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, window: &mut Window, cx: &mut App) {

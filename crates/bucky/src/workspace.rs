@@ -21,7 +21,7 @@ use crate::actions::*;
 use crate::app_state::{AppEvent, AppState};
 use crate::browser::{BrowserTab, Location, TabEvent};
 use crate::transfers_ui::{TransfersEvent, TransfersIndicator, TransfersModel, TransfersPanel};
-use crate::{connection_dialog, drag_out, sidebar, theme};
+use crate::{connection_dialog, dialogs, drag_out, sidebar, theme};
 
 /// What is restored on the next start.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -501,6 +501,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::toggle_transfers))
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(|_, _: &AddConnection, window, cx| connection_dialog::open(None, window, cx)))
+            .on_action(cx.listener(|_, _: &About, window, cx| dialogs::about(window, cx)))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()));
         forward_tab_commands(root, forward)
             .when(self.show_sidebar, |this| this.child(sidebar::render(self, cx)))

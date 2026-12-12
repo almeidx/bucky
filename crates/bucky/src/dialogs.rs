@@ -8,6 +8,7 @@ use bucky_core::listing;
 use bucky_core::session::{LinkExpiry, LinkUnit};
 use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariant, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState, NumberInput};
+use gpui_kit::component::link::Link;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme, Disableable, Selectable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
@@ -28,6 +29,19 @@ pub fn notify_error(window: &mut Window, cx: &mut App, error: &Error) {
         _ => "Something went wrong",
     };
     window.push_notification(Notification::error(error.message().to_owned()).title(title), cx);
+}
+
+/// Which Bucky this is and where it comes from.
+pub fn about(window: &mut Window, cx: &mut App) {
+    window.open_alert_dialog(cx, |alert, _, _| {
+        alert.title("Bucky").description(concat!("Version ", env!("CARGO_PKG_VERSION"))).child(
+            h_flex().text_sm().child(
+                Link::new("about-repository")
+                    .href("https://github.com/almeidx/bucky")
+                    .child("github.com/almeidx/bucky"),
+            ),
+        )
+    });
 }
 
 /// Ask before something destructive; `ok` labels the button that does it.

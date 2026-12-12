@@ -21,6 +21,7 @@ actions!(
         AddConnection,
         ToggleTransfers,
         ToggleSidebar,
+        About,
         Quit,
         // Navigation
         GoBack,
