@@ -75,6 +75,7 @@ jobs:
           components: rustfmt, clippy
 
       - run: scripts/install-nfpm.sh
+      - run: scripts/install-cargo-about.sh
 
       - name: Static checks
         run: |

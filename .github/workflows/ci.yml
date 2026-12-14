@@ -39,6 +39,7 @@ jobs:
               - "scripts/package.sh"
               - "scripts/verify-package.sh"
               - "scripts/install-nfpm.sh"
+              - "scripts/install-cargo-about.sh"
               - "scripts/release-version.sh"
               - ".github/workflows/ci.yml"
 
@@ -84,6 +85,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: scripts/install-nfpm.sh
+      - run: scripts/install-cargo-about.sh
       - name: Build packages
         run: scripts/package.sh
       - name: Verify packages

@@ -1,0 +1,40 @@
+# What `cargo about` collects into THIRD-PARTY-LICENSES.txt (scripts/package.sh). A crate offering
+# a choice is listed under the first license here that it allows; one whose license is not here
+# fails the build.
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-3-Clause",
+    "BSD-2-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "0BSD",
+]
+targets = ["x86_64-unknown-linux-gnu"]
+# Only what ends up in the binary.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Bucky's own crates are under LICENSE.
+private = { ignore = true }
+
+# The icons are Lucide's, which the crate's license field leaves out. The checksums are of the two
+# licenses in LICENSE-LUCIDE: when a GPUI Kit update changes that file, read it again and update
+# them, or scripts/verify-package.sh fails.
+[gpui-kit-assets.clarify]
+license = "Apache-2.0 AND ISC AND MIT"
+
+[[gpui-kit-assets.clarify.files]]
+path = "LICENSE-LUCIDE"
+license = "ISC"
+checksum = "bb4e713d5d93acd16e464fedb99d294f779e6b1bc984357aac96d9524aedcb8c"
+end = "PERFORMANCE OF THIS SOFTWARE."
+
+[[gpui-kit-assets.clarify.files]]
+path = "LICENSE-LUCIDE"
+license = "MIT"
+checksum = "2baa89d487e9bf66f61e4da6b4dc5962e1bb74cf2b717e49c0e4be9ac95962a8"
+start = "Copyright (c) 2013-present Cole Bemis"

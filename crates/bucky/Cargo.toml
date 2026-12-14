@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Browser for S3-compatible object storage"
+publish.workspace = true
 
 [dependencies]
 bucky-core = { path = "../bucky-core" }

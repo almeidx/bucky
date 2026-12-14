@@ -3,6 +3,7 @@ name = "bucky-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish.workspace = true
 
 [dependencies]
 aws-sdk-s3 = { version = "1.165.0", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client", "http-1x"] }

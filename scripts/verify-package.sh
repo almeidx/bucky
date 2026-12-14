@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check release/: exactly one rpm and one Arch package, each holding the binary,
-# desktop entry, icons and license, with a binary that reports the release
+# desktop entry, icons and licenses, with a binary that reports the release
 # version. Needs bsdtar (libarchive).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +25,7 @@ required=(
   usr/share/icons/hicolor/512x512/apps/dev.almeidx.bucky.png
   usr/share/icons/hicolor/scalable/apps/dev.almeidx.bucky.svg
   usr/share/licenses/bucky/LICENSE
+  usr/share/licenses/bucky/THIRD-PARTY-LICENSES.txt
 )
 
 check_contents() {
@@ -54,9 +55,19 @@ check_binary() {
   [[ -z "$missing" ]] || fail "$package: unresolved libraries: $missing"
 }
 
+# The icons' license is not in their crate's metadata; packaging/about.toml adds it by checksum,
+# and cargo-about leaves it out once the checksum is stale.
+check_licenses() {
+  local package="$1" member="$2"
+  # Not grep -q: it stops reading at the first match, which fails bsdtar under pipefail.
+  bsdtar -xOf "$package" "$member" | grep 'Lucide Icons and Contributors' >/dev/null ||
+    fail "$package: THIRD-PARTY-LICENSES.txt lacks the Lucide license; update the checksums in packaging/about.toml"
+}
+
 rpm_listing="$(bsdtar -tf "${rpms[0]}")"
 check_contents "${rpms[0]}" "$rpm_listing"
 check_binary "${rpms[0]}" ./usr/bin/bucky
+check_licenses "${rpms[0]}" ./usr/share/licenses/bucky/THIRD-PARTY-LICENSES.txt
 
 pkg_listing="$(bsdtar -tf "${pkgs[0]}")"
 check_contents "${pkgs[0]}" "$pkg_listing"
@@ -65,6 +76,7 @@ pkgver="$(bsdtar -xOf "${pkgs[0]}" .PKGINFO | sed -n 's/^pkgver = //p')"
 [[ "$pkgver" == "${version/-/}-1" ]] || fail "${pkgs[0]} declares pkgver $pkgver, expected ${version/-/}-1"
 [[ "${rpms[0]}" == "release/bucky-${version/-/\~}-1.x86_64.rpm" ]] || fail "unexpected rpm name ${rpms[0]}"
 check_binary "${pkgs[0]}" usr/bin/bucky
+check_licenses "${pkgs[0]}" usr/share/licenses/bucky/THIRD-PARTY-LICENSES.txt
 
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate packaging/dev.almeidx.bucky.desktop

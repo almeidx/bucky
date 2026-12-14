@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Build the release binary, then the rpm (Fedora) and Arch packages into release/.
-# Needs nfpm (https://nfpm.goreleaser.com).
+# Needs nfpm (https://nfpm.goreleaser.com) and cargo-about
+# (https://github.com/EmbarkStudios/cargo-about).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="$(scripts/release-version.sh print)"
 
 cargo build --release --locked -p bucky
+# The binary holds every crate it depends on, and their licenses ask for their text to come with it.
+cargo about generate --locked --fail --manifest-path crates/bucky/Cargo.toml --config packaging/about.toml \
+  --output-file target/release/THIRD-PARTY-LICENSES.txt packaging/third-party-licenses.hbs
 rm -rf release
 mkdir -p release
 # Both formats sort a prerelease before its release only when it is spelled their way:

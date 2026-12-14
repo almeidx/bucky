@@ -39,7 +39,7 @@ results from GPUI tasks.
 | `cargo test --workspace`                      | Unit tests; the S3 integration test skips itself     | —                                 |
 | `scripts/garage-podman.sh test`               | Starts [Garage](https://garagehq.deuxfleurs.fr) in Podman and runs the S3 integration test against it | `podman`, `openssl`, `curl` |
 | `scripts/garage-podman.sh test-tls`           | The same over HTTPS with a private CA (Caddy terminates TLS) | `podman`, `openssl`, `curl` |
-| `scripts/package.sh`                          | Release build, then rpm and Arch packages in `release/` | [`nfpm`](https://nfpm.goreleaser.com) |
+| `scripts/package.sh`                          | Release build, then rpm and Arch packages in `release/`, with the licenses of the crates in the binary | [`nfpm`](https://nfpm.goreleaser.com), [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) |
 | `scripts/verify-package.sh`                   | Checks the packages' contents and packaged binary    | `bsdtar`                          |
 
 CI runs all of them. `scripts/garage-podman.sh up` keeps a Garage server running for manual testing

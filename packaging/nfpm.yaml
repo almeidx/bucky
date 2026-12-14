@@ -26,6 +26,8 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/dev.almeidx.bucky.svg
   - src: LICENSE
     dst: /usr/share/licenses/bucky/LICENSE
+  - src: target/release/THIRD-PARTY-LICENSES.txt
+    dst: /usr/share/licenses/bucky/THIRD-PARTY-LICENSES.txt
 
 overrides:
   rpm:
