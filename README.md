@@ -3,7 +3,7 @@
 Browser for S3-compatible object storage.
 
 Browse your buckets, upload and download files, and keep an eye on how much space things take,
-across as many storage accounts as you like. Currently in alpha, available for Linux (x86_64).
+across as many storage accounts as you like. Available for Linux (x86_64).
 
 ## What you can do
 
