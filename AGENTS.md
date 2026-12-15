@@ -10,8 +10,8 @@ Instructions for coding agents working in this repository.
 ## Product documentation
 
 Describe Bucky as a **browser for S3-compatible object storage**. Lead with what users can
-do: browse, search, upload, download, organize, check sizes, and share objects. Keep alpha status
-and current Linux support brief. Put Rust, GPUI, build, packaging, and platform internals in
+do: browse, search, upload, download, organize, check sizes, and share objects. Keep current
+Linux support brief. Put Rust, GPUI, build, packaging, and platform internals in
 technical documentation when relevant. Keep the README concise and link to detailed guides.
 Verify feature claims against the implementation; provider presets do not guarantee every
 provider supports every operation.
