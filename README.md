@@ -5,6 +5,12 @@ Browser for S3-compatible object storage.
 Browse your buckets, upload and download files, and keep an eye on how much space things take,
 across as many storage accounts as you like. Available for Linux (x86_64).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshot-light.png">
+  <img src="assets/screenshot-light.png" alt="Bucky showing the folders and files of a bucket" width="1040">
+</picture>
+
 ## What you can do
 
 - **Browse** buckets and folders in tabs, with several buckets and accounts open at once.
