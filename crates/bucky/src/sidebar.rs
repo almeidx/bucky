@@ -177,7 +177,7 @@ fn badge(connection: &Connection, selected: bool, theme: &gpui_kit::component::T
         .bg(color.opacity(if selected { 0.9 } else { 0.25 }))
         .text_color(if selected { theme.background } else { theme.foreground })
         .when(selected, |this| this.border_2().border_color(theme.ring))
-        .child(initials(connection))
+        .child(initials(&connection.name))
 }
 
 /// The small version of a connection's badge, for tabs.
@@ -193,7 +193,7 @@ pub fn tab_badge(connection: &Connection, theme: &gpui_kit::component::Theme) ->
         .font_bold()
         .bg(badge_color(connection, theme).opacity(0.3))
         .text_color(theme.foreground)
-        .child(initials(connection))
+        .child(initials(&connection.name))
 }
 
 /// A colour that stays the same for a connection, from its id.
@@ -203,9 +203,13 @@ fn badge_color(connection: &Connection, theme: &gpui_kit::component::Theme) -> H
     palette[hash % palette.len()]
 }
 
-/// Up to two initials of the connection's name.
-fn initials(connection: &Connection) -> String {
-    connection.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).flat_map(char::to_uppercase).collect()
+/// Two letters for a connection's name: the initials of its first two words, or the first two
+/// letters when it is a single word.
+fn initials(name: &str) -> String {
+    let mut words = name.split_whitespace();
+    let mut first = words.next().unwrap_or_default().chars();
+    let second = words.next().and_then(|w| w.chars().next());
+    first.next().into_iter().chain(second.or_else(|| first.next())).flat_map(char::to_uppercase).collect()
 }
 
 fn problem_dot(color: Hsla) -> Div {
@@ -540,4 +544,25 @@ fn confirm_remove(connection: Connection, window: &mut Window, cx: &mut App) {
         window,
         cx,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initials;
+
+    #[test]
+    fn initials_use_two_letters_of_a_single_word() {
+        for (name, expected) in
+            [("S3", "S3"), ("r2", "R2"), ("OS", "OS"), ("B2", "B2"), ("Backblaze", "BA"), ("x", "X")]
+        {
+            assert_eq!(initials(name), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn initials_use_the_first_two_words() {
+        for (name, expected) in [("Cloudflare R2", "CR"), ("  my work bucket ", "MW"), ("", "")] {
+            assert_eq!(initials(name), expected, "{name}");
+        }
+    }
 }
