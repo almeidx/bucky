@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 
 
+## [1.0.2] - 2026-12-16
+
+- docs: add light and dark screenshots to the README
+- feat: show two letters on the badge of a single-word connection name (#270)
+- docs: drop the alpha status (#269)
+
+
 ## [1.0.1] - 2026-12-12
 
 - feat: show the version in an About dialog (#266)
