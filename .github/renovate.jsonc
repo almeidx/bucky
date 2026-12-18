@@ -17,10 +17,17 @@
 			"matchUpdateTypes": ["patch", "minor"],
 		},
 		{
-			// GPUI and GPUI Kit move together and pin each other exactly; update them as one.
+			// GPUI Kit gets its own PR, apart from the other dependencies.
 			"groupName": "GPUI Kit",
 			"groupSlug": "gpui-kit",
-			"matchPackageNames": ["gpui-kit", "gpui-pre*", "gpui-component", "gpui-base"],
+			"matchPackageNames": ["gpui-kit"],
+		},
+		{
+			// A GPUI Kit minor release may upgrade GPUI, which can change behavior CI does not
+			// cover. Those wait for a review; patch releases still merge on their own.
+			"automerge": false,
+			"matchPackageNames": ["gpui-kit"],
+			"matchUpdateTypes": ["minor"],
 		},
 		{
 			"matchUpdateTypes": ["lockFileMaintenance"],
