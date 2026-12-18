@@ -96,9 +96,14 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
                         ),
                     )
                     .child(
-                        Button::new("connection-menu").ghost().xsmall().icon(IconName::Ellipsis).dropdown_menu(
-                            move |menu, _, _| connection_menu(menu, &connection_for_menu, &menu_workspace),
-                        ),
+                        Button::new("connection-menu")
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::Ellipsis)
+                            .tooltip("Connection actions")
+                            .dropdown_menu(move |menu, _, _| {
+                                connection_menu(menu, &connection_for_menu, &menu_workspace)
+                            }),
                     ),
             )
             .children(bucket_rows(connection, &state, active.as_ref(), cx))
