@@ -5,14 +5,14 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-aws-sdk-s3 = { version = "1.165.0", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client", "http-1x"] }
-aws-smithy-http-client = { version = "1.6.0", features = ["rustls-aws-lc"] }
+aws-sdk-s3 = { version = "1.166.0", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client", "http-1x"] }
+aws-smithy-http-client = { version = "1.6.1", features = ["rustls-aws-lc"] }
 aws-smithy-types = { version = "1.10.0", features = ["http-body-1-x", "rt-tokio"] }
-aws-smithy-runtime-api = { version = "1.22.3", features = ["http-1x"] }
-aws-credential-types = "1.3.2"
+aws-smithy-runtime-api = { version = "1.23.0", features = ["http-1x"] }
+aws-credential-types = "1.4.0"
 bytes = "1.12.2"
 http-body = "1.1.0"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "fs", "io-util", "sync", "time", "macros"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "fs", "io-util", "sync", "time", "macros"] }
 tokio-util = "0.7.20"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
