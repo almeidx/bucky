@@ -1,6 +1,7 @@
-# Linux packages (rpm for Fedora, archlinux for Arch/CachyOS). Built by
-# scripts/package.sh, which builds target/release/bucky first and sets
-# PACKAGE_VERSION to the release version spelled for each package format.
+# Linux packages (archlinux for Arch/CachyOS, rpm for RHEL, deb for Debian and
+# Ubuntu), all around one binary. Built by scripts/package.sh, which builds
+# target/release/bucky first and sets PACKAGE_VERSION to the release version
+# spelled for each package format.
 name: bucky
 arch: amd64
 platform: linux
@@ -27,14 +28,28 @@ contents:
   - src: LICENSE
     dst: /usr/share/licenses/bucky/LICENSE
 
+# The glibc floor is the one scripts/verify-package.sh holds the binary to, so
+# dnf and apt refuse the package where it could not start.
 overrides:
   rpm:
     depends:
+      - glibc >= 2.39
       - libxcb
       - libxkbcommon
       - libxkbcommon-x11
       - libwayland-client
       - vulkan-loader
+    recommends:
+      - mesa-vulkan-drivers
+      - xdg-desktop-portal
+  deb:
+    depends:
+      - libc6 (>= 2.39)
+      - libxcb1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libvulkan1
     recommends:
       - mesa-vulkan-drivers
       - xdg-desktop-portal

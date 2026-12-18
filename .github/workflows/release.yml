@@ -55,7 +55,7 @@ jobs:
     name: Publish
     needs: version
     # The oldest supported glibc; see scripts/verify-package.sh.
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -96,6 +96,7 @@ jobs:
           packages: |
             release/*.pkg.tar.zst
             release/*.rpm
+            release/*.deb
           bucket: pkgs
           endpoint: ${{ secrets.R2_ENDPOINT }}
           access-key-id: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -105,7 +106,7 @@ jobs:
       - name: Generate checksums
         run: |
           cd release
-          sha256sum *.rpm *.pkg.tar.zst > SHA256SUMS
+          sha256sum *.rpm *.deb *.pkg.tar.zst > SHA256SUMS
 
       - name: Extract changelog for this version
         run: |
