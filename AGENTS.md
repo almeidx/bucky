@@ -57,9 +57,11 @@ and `cargo test --workspace`. Know what it does **not** cover:
 - Never block the UI thread on the network or disk: run session work through
   `app_state::with_session` (or `bucky_core::spawn`) and await it from a GPUI task
   (`cx.spawn` / `cx.spawn_in`); start transfers with `transfers_ui::start_job`.
-- GPUI Kit is pre-1.0 and changes often. Read the real signature in the pinned sources
-  (`~/.cargo/registry/src/*/gpui-component-<version>`, `gpui-base-*`, `gpui-pre-*`) before using
-  an API; do not translate React, older GPUI, or Zed code by analogy. Depend on `gpui-kit` only.
+- GPUI Kit keeps its own API stable across 1.x, but the GPUI it re-exports is still 0.x and
+  moves with Kit minor releases. Read the real signature in the pinned sources
+  (`~/.cargo/registry/src/*/gpui-component-<version>`, `gpui-base-*`, `gpui-0.*`,
+  `gpui_platform_linux-*`) before using an API; do not translate React, older GPUI, or Zed code
+  by analogy. Depend on `gpui-kit` only.
 - Icons are embedded selectively: an `IconName` you use must be listed in `icon_assets!` in
   `crates/bucky/src/assets.rs`, or it renders as nothing.
 - A command is an action in `actions.rs` with its key binding; toolbar buttons, menus and keys
