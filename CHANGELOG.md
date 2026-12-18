@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 
+## [1.0.3] - 2026-12-18
+
+- chore: add a driver feature for scripted UI checks (#277)
+- feat: add a tooltip to the connection menu button (#276)
+- chore: hold GPUI Kit minor updates for review (#275)
+- deps: Update Rust crate gpui-kit to v1 (#273)
+- deps: Lock file maintenance (#274)
+- deps: Update patch/minor dependencies (#272)
+
+
 ## [1.0.2] - 2026-12-16
 
 - docs: add light and dark screenshots to the README
