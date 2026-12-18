@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "Browser for S3-compatible object storage"
 
+[features]
+# Lets a script drive the window of a debug build; see docs/development.md.
+driver = ["gpui-kit/driver"]
+
 [dependencies]
 bucky-core = { path = "../bucky-core" }
 gpui-kit = "1.0.0"
