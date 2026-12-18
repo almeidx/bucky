@@ -68,8 +68,8 @@ objects that failed. Renaming onto a name that already exists is refused.
 ## The window stays blank or Bucky does not start
 
 Bucky draws with the GPU, through Vulkan or, when no Vulkan driver is found, OpenGL ES. Make sure
-a Vulkan driver is installed (`mesa-vulkan-drivers` on Fedora; `vulkan-radeon`, `vulkan-intel` or
-the NVIDIA driver on Arch), and run `bucky` from a terminal to see the error.
+a Vulkan driver is installed (`mesa-vulkan-drivers` on RHEL, Debian and Ubuntu; `vulkan-radeon`,
+`vulkan-intel` or the NVIDIA driver on Arch), and run `bucky` from a terminal to see the error.
 
 ## Report a problem
 

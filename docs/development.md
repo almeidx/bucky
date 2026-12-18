@@ -9,7 +9,8 @@ needs the development files for the libraries GPUI uses:
 
 ```sh
 sudo pacman -S --needed base-devel cmake clang libxkbcommon libxkbcommon-x11 libxcb wayland vulkan-icd-loader fontconfig   # Arch, CachyOS
-sudo dnf install gcc cmake clang libxkbcommon-devel libxkbcommon-x11-devel libxcb-devel wayland-devel vulkan-loader-devel fontconfig-devel   # Fedora
+sudo dnf install gcc cmake clang libxkbcommon-devel libxkbcommon-x11-devel libxcb-devel wayland-devel vulkan-loader-devel fontconfig-devel   # RHEL
+sudo apt install build-essential pkg-config cmake clang libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libvulkan-dev libfontconfig-dev   # Debian, Ubuntu
 ```
 
 ```sh
@@ -39,7 +40,7 @@ results from GPUI tasks.
 | `cargo test --workspace`                      | Unit tests; the S3 integration test skips itself     | —                                 |
 | `scripts/garage-podman.sh test`               | Starts [Garage](https://garagehq.deuxfleurs.fr) in Podman and runs the S3 integration test against it | `podman`, `openssl`, `curl` |
 | `scripts/garage-podman.sh test-tls`           | The same over HTTPS with a private CA (Caddy terminates TLS) | `podman`, `openssl`, `curl` |
-| `scripts/package.sh`                          | Release build, then rpm and Arch packages in `release/` | [`nfpm`](https://nfpm.goreleaser.com) |
+| `scripts/package.sh`                          | Release build, then rpm, deb and Arch packages in `release/` | [`nfpm`](https://nfpm.goreleaser.com) |
 | `scripts/verify-package.sh`                   | Checks the packages' contents and packaged binary    | `bsdtar`                          |
 
 CI runs all of them. `scripts/garage-podman.sh up` keeps a Garage server running for manual testing
@@ -100,5 +101,5 @@ A selector is `label:` (a button's text or tooltip, an input's placeholder), `ro
 The version is `[workspace.package].version` in `Cargo.toml`; `scripts/release-version.sh` prints,
 checks, bumps and writes it. The **Prepare Release** workflow bumps it, updates `CHANGELOG.md`
 and opens a release PR; merging that PR runs **Publish Release**, which builds and verifies the
-packages, signs them and adds them to the pacman and dnf repository at `pkgs.almeidx.dev`, then
+packages, signs them and adds them to the pacman, dnf and apt repositories at `pkgs.almeidx.dev`, then
 publishes the GitHub release with `scripts/publish-release.sh`.

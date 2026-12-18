@@ -34,8 +34,8 @@ across as many storage accounts as you like. Available for Linux (x86_64).
 
 ## Get Bucky
 
-On Arch Linux, CachyOS and Fedora, Bucky comes from a package repository and updates with the
-rest of the system.
+On Arch Linux, CachyOS, RHEL 10, Debian 13 and Ubuntu 24.04 or newer, Bucky comes from a package
+repository and updates with the rest of the system.
 
 ```sh
 # Arch Linux, CachyOS
@@ -46,7 +46,7 @@ sudo pacman -Sy bucky
 ```
 
 ```sh
-# Fedora
+# RHEL 10, AlmaLinux 10, Rocky Linux 10
 sudo tee /etc/yum.repos.d/almeidx-rpm.repo << 'EOF'
 [almeidx-rpm]
 name=almeidx
@@ -56,6 +56,15 @@ repo_gpgcheck=1
 gpgkey=https://pkgs.almeidx.dev/key.asc
 EOF
 sudo dnf install bucky
+```
+
+```sh
+# Debian 13, Ubuntu 24.04
+sudo install -d /etc/apt/keyrings
+sudo curl -fsSL https://pkgs.almeidx.dev/key.asc -o /etc/apt/keyrings/almeidx.asc
+echo "deb [signed-by=/etc/apt/keyrings/almeidx.asc] https://pkgs.almeidx.dev/apt stable main" |
+  sudo tee /etc/apt/sources.list.d/almeidx.list
+sudo apt update && sudo apt install bucky
 ```
 
 Bucky then appears in your application launcher, and as `bucky` in a terminal.
