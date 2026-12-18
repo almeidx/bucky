@@ -60,6 +60,41 @@ endpoint you point it at:
 
 It works under a unique prefix and deletes it at the end.
 
+## Driving the UI
+
+None of the checks open a window. To check a UI change, build with the `driver` feature: a debug
+build then takes clicks and keys from a script and reports what is on screen (GPUI Kit's
+`gpui_kit::driver`). Each line is one command and gets one line of JSON back:
+
+```sh
+printf '%s\n' 'click label:"Add a connection" nth=0' 'click label:"My storage"' 'type Demo' 'find label:"My storage"' \
+  | GPUI_KIT_DRIVER=stdin cargo run -p bucky --features driver
+```
+
+Bucky quits when the script ends. With `GPUI_KIT_DRIVER=socket:<path>` it serves a Unix socket
+until `quit` instead. The driver stays off in release builds and when the variable is unset.
+
+| Command                                    | What it does                                                   |
+| ------------------------------------------ | -------------------------------------------------------------- |
+| `find <selector>`                          | Lists the matching elements: role, label, value, bounds, state |
+| `click`, `move` `<target>`                 | Pointer input on an element or at window coordinates (`x y`)   |
+| `drag <target> <target>`                   | Presses on the first target and releases on the second         |
+| `key <keystroke>`, `type <text>`           | Keyboard input to the focused element                          |
+| `wait <ms>`, `resize <width> <height>`     | Pauses the script; resizes the window                          |
+| `quit`                                     | Closes Bucky                                                   |
+
+A selector is `label:` (a button's text or tooltip, an input's placeholder), `role:` (`button`,
+`textinput`, `menuitem`) or `id:`; `nth=0` picks the first when several elements match.
+
+- Only GPUI Kit components are found: buttons, inputs, menu items. File-list rows are not, so
+  point at them with coordinates.
+- `screenshot` and `record` do not work on Linux. Capture the compositor's output instead, for
+  example with `grim`.
+- It is the real application, with your connections and keyring. Set `XDG_CONFIG_HOME`,
+  `XDG_STATE_HOME` and `XDG_CACHE_HOME` to scratch directories to start empty.
+- Without a desktop session, a headless compositor works if it provides a seat:
+  `WLR_BACKENDS=headless WLR_RENDERER=pixman sway` does, Weston's headless backend does not.
+
 ## Releases
 
 The version is `[workspace.package].version` in `Cargo.toml`; `scripts/release-version.sh` prints,

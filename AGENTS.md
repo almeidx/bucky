@@ -45,8 +45,10 @@ and `cargo test --workspace`. Know what it does **not** cover:
 - The S3 integration test skips itself without the `BUCKY_TEST_S3_*` variables. Run
   `scripts/garage-podman.sh test` (and `test-tls`) for real S3 coverage.
 - Packaging is separate: `scripts/package.sh` (needs `nfpm`) then `scripts/verify-package.sh`.
-- Nothing drives the UI automatically. Check UI changes by running the app; on KDE, use a
-  nested KWin session so tests do not touch the desktop you are working in.
+- No test drives the UI. Check UI changes by running the app: a debug build with
+  `--features driver` takes clicks and keys from a script and answers queries about what is on
+  screen (see [Driving the UI](docs/development.md#driving-the-ui)). On KDE, use a nested KWin
+  session so tests do not touch the desktop you are working in.
 
 ## Rules
 
