@@ -76,7 +76,7 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'push' || needs.changes.outputs.packaging == 'true' }}
     # The oldest supported glibc; see scripts/verify-package.sh.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
