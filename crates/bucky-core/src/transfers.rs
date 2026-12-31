@@ -428,9 +428,17 @@ impl Transfers {
         }
     }
 
-    pub fn cancel_all(&self) {
+    /// Cancel every job and wait for them to end, but no longer than `limit`:
+    /// one that was uploading in parts still has to abort that on the server.
+    /// For quitting, once nothing starts jobs any more. It blocks the calling
+    /// thread, so don't call it from the I/O runtime.
+    pub fn shut_down(&self, limit: Duration) {
         for job in self.jobs.lock().unwrap().iter() {
             job.stop();
+        }
+        let deadline = Instant::now() + limit;
+        while self.has_running() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
         }
     }
 
@@ -1983,6 +1991,32 @@ mod tests {
             assert_eq!(end_of(&transfers, id), JobStatus::Cancelled);
             assert!(!server.is_open(), "{work}");
         }
+    }
+
+    #[test]
+    fn shutting_down_waits_for_the_abort_but_not_for_a_dead_network() {
+        let dir = tempfile::tempdir().unwrap();
+        let (one, two) = (MultipartServer::start(holds_part_2), MultipartServer::start(holds_part_2));
+        let transfers = Transfers::new(1);
+        one.upload(&transfers, dir.path());
+        two.copy(&transfers);
+        one.wait_for_held();
+        two.wait_for_held();
+        // Not on the list, and waiting for the upload to give up its slot.
+        let item = RemoteItem { key: "a.txt".into(), size: 1 };
+        transfers.drag_out(one.session.clone(), "bucket".into(), vec![item], dir.path().join("cache"));
+        transfers.shut_down(Duration::from_secs(20));
+        assert!(!one.is_open() && !two.is_open());
+        assert!(transfers.jobs.lock().unwrap().iter().all(|job| snapshot(job).status == JobStatus::Cancelled));
+
+        let dead = MultipartServer::start(|request| match request {
+            _ if request.starts_with("DELETE") => Treat::Hold,
+            _ => holds_part_2(request),
+        });
+        dead.upload(&transfers, dir.path());
+        dead.wait_for_held();
+        transfers.shut_down(Duration::from_millis(100));
+        assert!(transfers.has_running(), "it gave up at its limit");
     }
 
     #[test]

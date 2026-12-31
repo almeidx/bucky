@@ -12,6 +12,10 @@ mod theme;
 mod transfers_ui;
 mod workspace;
 
+use std::cell::OnceCell;
+use std::rc::Rc;
+use std::time::Duration;
+
 use bucky_core::paths::AppPaths;
 use bucky_core::transfers::Transfers;
 use gpui_kit::{AppContext, Bounds, Size, WindowBounds, WindowOptions, px, size};
@@ -19,6 +23,10 @@ use gpui_kit::{AppContext, Bounds, Size, WindowBounds, WindowOptions, px, size};
 use crate::app_state::AppState;
 use crate::transfers_ui::TransfersModel;
 use crate::workspace::Workspace;
+
+/// How long quitting waits for jobs to stop, so that the uploads among them
+/// can be aborted on the server.
+const QUIT_LIMIT: Duration = Duration::from_secs(3);
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--version") {
@@ -43,12 +51,15 @@ fn main() {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    let transfers = Rc::new(OnceCell::new());
+    let started = transfers.clone();
     gpui_kit::application().with_assets(assets::BuckyAssets).run(move |cx| {
         gpui_kit::init(cx);
         actions::bind_keys(cx);
         let app = AppState::init(paths, cx);
         let engine = Transfers::new(app.read(cx).config.settings.parallel_transfers);
         TransfersModel::init(engine.clone(), cx);
+        let _ = started.set(engine);
         theme::apply(None, cx);
 
         let options = WindowOptions {
@@ -69,12 +80,16 @@ fn main() {
             }
         })
         .detach();
-        cx.on_window_closed(move |cx, _| {
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
-                engine.cancel_all();
                 cx.quit();
             }
         })
         .detach();
     });
+    // The windows are gone by now, however Bucky was quit. `on_app_quit` is no
+    // place for this wait: GPUI ends it after 200 ms.
+    if let Some(transfers) = transfers.get() {
+        transfers.shut_down(QUIT_LIMIT);
+    }
 }
