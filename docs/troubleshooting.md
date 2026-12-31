@@ -40,6 +40,16 @@ into Bucky's cache, which keeps dropped files for 15 minutes only.
 Bucky follows AWS's redirect to the bucket's region the first time and remembers it, so later
 requests go straight there.
 
+## "The endpoint did not respond in time"
+
+The provider took a request and then went silent, or the connection was lost without notice, for
+example with a VPN.
+Bucky gives up on a listing or a download after 2 minutes without any response, on an upload that no
+longer moves after 5 minutes, or 15 while others still do (it is then sent again, up to three times),
+and on copying, deleting or completing a large upload after 15 minutes. A slow upload or download is
+never cut off as long as it moves. After a copy, a delete or an upload that ended this way, refresh
+the folder before you try again: the provider may have finished it after all.
+
 ## "This provider doesn't support tags"
 
 Object tags are an optional part of S3. Garage and some other providers don't implement them;

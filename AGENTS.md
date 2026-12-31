@@ -29,8 +29,9 @@ Two crates, built with stable Rust (edition 2024):
   selection (`selection.rs`), the transfer engine (`transfers.rs`, which also reports the folders
   each job changed), what a drag out of the window may hand to other applications
   (`drag_out.rs`), user-facing error classification (`error.rs`), and text formatting
-  (`format.rs`). It owns a small Tokio runtime; `bucky_core::spawn` starts work there and returns
-  a future, awaitable from any executor, that yields its `Result`.
+  (`format.rs`). When to give up on a silent server is in `timeouts.rs`. The crate owns a small
+  Tokio runtime; `bucky_core::spawn` starts work there and returns a future, awaitable from any
+  executor, that yields its `Result`.
 - **`crates/bucky`** — the GPUI application on GPUI Kit: `workspace.rs` (window, tabs, status
   bar), `sidebar.rs` (connections, buckets, bucket create/delete), `browser.rs` (one tab:
   listing, selection, commands, drag-to-move), `drag_out.rs` (dragging rows out of the window:
