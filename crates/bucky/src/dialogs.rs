@@ -114,14 +114,14 @@ pub fn confirm_delete(
     confirm_danger(title, description, "Delete", on_confirm, window, cx);
 }
 
-type Confirm = Rc<dyn Fn(&mut Window, &mut App)>;
+type Confirm = Box<dyn Fn(&mut Window, &mut App)>;
 
 struct TypedConfirm {
     input: Entity<InputState>,
     expected: String,
-    confirm: Confirm,
-    /// Enter can arrive both as the input's event and the dialog's action.
-    done: bool,
+    /// Taken when it runs: Enter can arrive both as the input's event and the
+    /// dialog's action.
+    confirm: Option<Confirm>,
     _subscription: Subscription,
 }
 
@@ -131,12 +131,14 @@ impl TypedConfirm {
     }
 
     fn try_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.done || !self.matches(cx) {
+        if !self.matches(cx) {
             return;
         }
-        self.done = true;
+        let Some(confirm) = self.confirm.take() else {
+            return;
+        };
         window.close_dialog(cx);
-        (self.confirm)(window, cx);
+        confirm(window, cx);
     }
 }
 
@@ -167,7 +169,7 @@ pub fn confirm_typed(
                 InputEvent::Change => cx.notify(),
                 _ => {}
             });
-        TypedConfirm { input, expected, confirm: Rc::new(on_confirm), done: false, _subscription: subscription }
+        TypedConfirm { input, expected, confirm: Some(Box::new(on_confirm)), _subscription: subscription }
     });
     form.read(cx).input.clone().update(cx, |state, cx| state.focus(window, cx));
     window.open_dialog(cx, move |dialog, _, cx| {
@@ -255,22 +257,27 @@ pub struct NamePrompt {
 
 type Submit = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
+enum NamePhase {
+    /// `problem` is what was wrong with the name when it was last submitted.
+    Editing { problem: Option<SharedString> },
+    /// Enter reaches the form twice (the input's own event and the dialog's
+    /// confirm action); only the first submits.
+    Submitted,
+}
+
 struct NameForm {
     input: Entity<InputState>,
-    error: Option<SharedString>,
+    phase: NamePhase,
     initial: String,
     rules: NameRules,
     taken: HashSet<String>,
     submit: Submit,
-    /// Enter reaches the form twice (the input's own event and the dialog's
-    /// confirm action); only the first submits.
-    submitted: bool,
     _subscription: Subscription,
 }
 
 impl NameForm {
     fn try_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.submitted {
+        if matches!(self.phase, NamePhase::Submitted) {
             return;
         }
         let name = self.input.read(cx).value().trim().to_owned();
@@ -278,12 +285,12 @@ impl NameForm {
             (name != self.initial && self.taken.contains(name.trim_end_matches('/')))
                 .then(|| SharedString::from(format!("“{name}” already exists here")))
         });
-        if let Some(problem) = problem {
-            self.error = Some(problem);
+        if problem.is_some() {
+            self.phase = NamePhase::Editing { problem };
             cx.notify();
             return;
         }
-        self.submitted = true;
+        self.phase = NamePhase::Submitted;
         window.close_dialog(cx);
         if name != self.initial {
             (self.submit)(name, window, cx);
@@ -293,11 +300,15 @@ impl NameForm {
 
 impl Render for NameForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let problem = match &self.phase {
+            NamePhase::Editing { problem } => problem.clone(),
+            NamePhase::Submitted => None,
+        };
         v_flex()
             .gap_2()
             .child(Input::new(&self.input))
-            .when_some(self.error.clone(), |this, error| {
-                this.child(div().text_sm().text_color(cx.theme().danger).child(error))
+            .when_some(problem, |this, problem| {
+                this.child(div().text_sm().text_color(cx.theme().danger).child(problem))
             })
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child(self.rules.hint()))
     }
@@ -315,19 +326,22 @@ pub fn prompt_name(
         let subscription =
             cx.subscribe_in(&input, window, |this: &mut NameForm, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => this.try_submit(window, cx),
-                InputEvent::Change if this.error.take().is_some() => {
-                    cx.notify();
+                InputEvent::Change => {
+                    if let NamePhase::Editing { problem } = &mut this.phase
+                        && problem.take().is_some()
+                    {
+                        cx.notify();
+                    }
                 }
                 _ => {}
             });
         NameForm {
             input,
-            error: None,
+            phase: NamePhase::Editing { problem: None },
             initial: prompt.initial.clone(),
             rules: prompt.rules,
             taken: prompt.taken,
             submit: Rc::new(submit),
-            submitted: false,
             _subscription: subscription,
         }
     });
