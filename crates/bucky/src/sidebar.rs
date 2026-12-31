@@ -8,7 +8,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, Div, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement,
@@ -411,6 +411,9 @@ fn footer(cx: &mut Context<Workspace>) -> impl IntoElement {
         )
 }
 
+/// Ask for a name, create the bucket and open it. Creating takes a while: the
+/// bucket only takes the front tab when that still shows what it did when the
+/// user asked, and no dialog is open that may be about it.
 fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, window: &mut Window, cx: &mut App) {
     let taken = {
         let app = AppState::global(cx).read(cx);
@@ -427,6 +430,7 @@ fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, wi
             taken,
         },
         move |name, window, cx| {
+            let asked_at = workspace.upgrade().and_then(|w| w.read(cx).active_location(cx));
             let created =
                 AppState::global(cx).update(cx, |app, cx| app.create_bucket(&connection_id, name.clone(), cx));
             let (id, workspace) = (connection_id.clone(), workspace.clone());
@@ -436,7 +440,16 @@ fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, wi
                     cx.update(|window, cx| match result {
                         Ok(()) => {
                             let location = Location::root(id, name);
-                            let _ = workspace.update(cx, |w, cx| w.open_location(location, false, window, cx));
+                            let dialog_open = window.has_active_dialog(cx);
+                            let focused = window.focused(cx).filter(|_| dialog_open);
+                            let _ = workspace.update(cx, |w, cx| {
+                                let new_tab = dialog_open || w.active_location(cx) != asked_at;
+                                w.open_location(location, new_tab, window, cx);
+                            });
+                            // The new tab took the focus; an open dialog keeps it.
+                            if let Some(focused) = focused {
+                                window.focus(&focused, cx);
+                            }
                         }
                         Err(error) => dialogs::notify_error(window, cx, &error),
                     })
