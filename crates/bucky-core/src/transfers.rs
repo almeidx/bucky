@@ -1362,6 +1362,7 @@ fn safe_relative_path(relative: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::sync::atomic::AtomicU16;
 
     use super::*;
     use crate::config::{Connection, Provider};
@@ -1431,6 +1432,8 @@ mod tests {
     struct Server {
         endpoint: String,
         objects: Arc<Mutex<BTreeMap<String, String>>>,
+        /// What listing and reading is answered with; anything but 200 refuses it.
+        reading: Arc<AtomicU16>,
     }
 
     impl Server {
@@ -1439,14 +1442,15 @@ mod tests {
             let endpoint = format!("http://{}", listener.local_addr().unwrap());
             let objects = objects.iter().map(|(key, contents)| (key.to_string(), contents.to_string())).collect();
             let objects = Arc::new(Mutex::new(objects));
-            let held = objects.clone();
+            let reading = Arc::new(AtomicU16::new(200));
+            let (held, read) = (objects.clone(), reading.clone());
             std::thread::spawn(move || {
                 for client in listener.incoming() {
-                    let held = held.clone();
-                    std::thread::spawn(move || Self::serve(client.unwrap(), &held));
+                    let (held, read) = (held.clone(), read.clone());
+                    std::thread::spawn(move || Self::serve(client.unwrap(), &held, read.load(Relaxed)));
                 }
             });
-            Self { endpoint, objects }
+            Self { endpoint, objects, reading }
         }
 
         fn session(&self, connection_id: &str) -> Arc<Session> {
@@ -1459,7 +1463,7 @@ mod tests {
             Arc::new(Session::new(&connection, credentials).unwrap())
         }
 
-        fn serve(mut client: std::net::TcpStream, objects: &Mutex<BTreeMap<String, String>>) {
+        fn serve(mut client: std::net::TcpStream, objects: &Mutex<BTreeMap<String, String>>, reading: u16) {
             use std::io::{BufRead, Read, Write};
 
             let mut reader = std::io::BufReader::new(client.try_clone().unwrap());
@@ -1473,8 +1477,11 @@ mod tests {
             let mut body = vec![0; header("content-length").map_or(0, |length| length.parse().unwrap())];
             reader.read_exact(&mut body).unwrap();
             let request = head.lines().next().unwrap();
-            let (status, answer) =
-                Self::answer(request, header("x-amz-copy-source"), std::str::from_utf8(&body).unwrap(), objects);
+            let (status, answer) = if reading != 200 && (request.starts_with("GET") || request.starts_with("HEAD")) {
+                (reading, String::new())
+            } else {
+                Self::answer(request, header("x-amz-copy-source"), std::str::from_utf8(&body).unwrap(), objects)
+            };
             let length = answer.len();
             let answer = if request.starts_with("HEAD") { "" } else { &answer };
             let _ =
@@ -1612,6 +1619,46 @@ mod tests {
         };
         assert_eq!(downloaded(&file), [Some("object".into()), None]);
         assert_eq!(downloaded(&folder), [None, Some("1".into())]);
+    }
+
+    #[test]
+    fn creating_a_folder_keeps_the_contents_of_an_object_with_its_key() {
+        let server = Server::holding(&[("a/photos/", "object"), ("b/1.jpg", "1"), ("empty/photos/", "")]);
+        let held = |key: &str| server.objects.lock().unwrap().get(key).cloned();
+        let session = server.session("here");
+        let create = |prefix: &str| crate::runtime().block_on(session.create_folder("bucket", prefix));
+        for prefix in ["a/photos/", "a/photos/new/", "b/"] {
+            create(prefix).unwrap();
+        }
+        assert_eq!(held("a/photos/").as_deref(), Some("object"));
+        assert_eq!(held("a/photos/new/").as_deref(), Some(""));
+        assert_eq!(held("b/").as_deref(), Some(""), "a folder that only its files make show gets a placeholder");
+
+        // Uploading an empty folder and copying one from another connection create it too.
+        let local = tempfile::tempdir().unwrap();
+        let empty = local.path().join("photos");
+        std::fs::create_dir(&empty).unwrap();
+        let transfers = Transfers::new(1);
+        let finish = |id| {
+            while transfers.has_running() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(transfers.snapshot(id).unwrap().status, JobStatus::Done);
+            assert_eq!(held("a/photos/").as_deref(), Some("object"));
+        };
+        finish(transfers.upload(session.clone(), "bucket".into(), "a/".into(), vec![empty]));
+        let items = vec![RemoteItem { key: "empty/photos/".into(), size: 0 }];
+        let source = CopySource { session: server.session("there"), bucket: "bucket".into(), items };
+        finish(transfers.copy_items(source, session.clone(), "bucket".into(), "a/".into(), true));
+
+        // A key that may only write can't ask, and still creates folders.
+        server.reading.store(403, Relaxed);
+        create("inbox/").unwrap();
+        assert_eq!(held("inbox/").as_deref(), Some(""));
+        // Without an answer for another reason, there may be contents to lose.
+        server.reading.store(400, Relaxed);
+        assert!(create("a/photos/").is_err());
+        assert_eq!(held("a/photos/").as_deref(), Some("object"));
     }
 
     /// A body that arrives in the given pieces.

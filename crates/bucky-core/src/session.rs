@@ -727,9 +727,18 @@ impl Session {
         Ok(!page.contents().is_empty())
     }
 
-    /// A folder is a zero-byte object whose key ends in `/`.
+    /// A folder is a zero-byte object whose key ends in `/`. An object with
+    /// that key that has contents is left as it is: it makes the folder show
+    /// too, and writing the placeholder would erase it.
     pub async fn create_folder(&self, bucket: &str, prefix: &str) -> Result<()> {
         debug_assert!(prefix.ends_with('/'));
+        match self.head(bucket, prefix).await {
+            Ok(object) if object.size > 0 => return Ok(()),
+            Ok(_) => {}
+            // A key that may write but not read can still create folders.
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::AccessDenied) => {}
+            Err(e) => return Err(e),
+        }
         self.with_bucket(bucket, |client| {
             let request = client.put_object().bucket(bucket).key(prefix).content_length(0);
             async move {
