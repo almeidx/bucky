@@ -1,7 +1,8 @@
 //! Rows of a folder listing, the sort and filter applied to them, and how far a listing has come.
 
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::error::Error;
 
@@ -136,6 +137,13 @@ impl<T> Progress<T> {
             _ => None,
         }
     }
+
+    /// Have a reload select `names` instead of what it was to select again.
+    pub fn restore_only(&mut self, names: HashSet<Box<str>>) {
+        if let Self::Loading { restore: Some(restore), .. } = self {
+            *restore = names;
+        }
+    }
 }
 
 /// How far a search through a folder and those below it has come; `T` as in [`Progress`].
@@ -181,6 +189,65 @@ impl<T> SearchProgress<T> {
         match self {
             Self::Loading { restore, .. } => restore.take(),
             _ => None,
+        }
+    }
+
+    /// See [`Progress::restore_only`].
+    pub fn restore_only(&mut self, names: HashSet<Box<str>>) {
+        if let Self::Loading { restore: Some(restore), .. } = self {
+            *restore = names;
+        }
+    }
+}
+
+/// The size of a folder with everything in it. `R` is a run that counts folders; dropping it
+/// stops it.
+pub enum FolderSize<R> {
+    /// Shared by the folders the run still has to count, so that it ends with the last of them.
+    Counting(Rc<R>),
+    Done {
+        objects: u64,
+        bytes: u64,
+    },
+    Failed,
+}
+
+/// The sizes asked for in a listing, by folder name. They go with the listing, and the runs that
+/// are still counting go with them.
+pub struct FolderSizes<R>(HashMap<Box<str>, FolderSize<R>>);
+
+impl<R> Default for FolderSizes<R> {
+    fn default() -> Self {
+        Self(HashMap::new())
+    }
+}
+
+impl<R> FolderSizes<R> {
+    pub fn get(&self, name: &str) -> Option<&FolderSize<R>> {
+        self.0.get(name)
+    }
+
+    /// Count `names` with the run `begin` starts. Folders another run is counting are left to it,
+    /// so that each has one run that will report it.
+    pub fn count(&mut self, mut names: Vec<Box<str>>, begin: impl FnOnce(Vec<Box<str>>) -> R) {
+        names.retain(|name| !matches!(self.get(name), Some(FolderSize::Counting(_))));
+        if names.is_empty() {
+            return;
+        }
+        let run = Rc::new(begin(names.clone()));
+        self.0.extend(names.into_iter().map(|name| (name, FolderSize::Counting(run.clone()))));
+    }
+
+    /// A run counted `name`: its objects and bytes, or `None` when that failed.
+    pub fn counted(&mut self, name: Box<str>, size: Option<(u64, u64)>) {
+        let size = size.map_or(FolderSize::Failed, |(objects, bytes)| FolderSize::Done { objects, bytes });
+        self.0.insert(name, size);
+    }
+
+    /// A run could not begin: forget the folders it was to count.
+    pub fn give_up(&mut self, names: &[Box<str>]) {
+        for name in names {
+            self.0.remove(name);
         }
     }
 }
@@ -680,5 +747,63 @@ mod tests {
         let mut search = searching();
         search.fail(Error::invalid("no"));
         assert!(matches!(search, SearchProgress::Failed(_)));
+    }
+
+    fn sized(sizes: &FolderSizes<Rc<()>>, name: &str) -> &'static str {
+        match sizes.get(name) {
+            None => "none",
+            Some(FolderSize::Counting(_)) => "counting",
+            Some(FolderSize::Done { .. }) => "done",
+            Some(FolderSize::Failed) => "failed",
+        }
+    }
+
+    #[test]
+    fn a_second_size_run_leaves_folders_being_counted_to_the_first() {
+        let mut sizes = FolderSizes::default();
+        let (first, second) = (Rc::new(()), Rc::new(()));
+        sizes.count(vec!["a/".into(), "b/".into()], |_| first.clone());
+        sizes.counted("a/".into(), Some((1, 10)));
+        sizes.count(vec!["a/".into(), "b/".into(), "c/".into()], |names| {
+            // `a/` is done and can be counted again; `b/` still has a run to report it.
+            assert_eq!(names.join(" "), "a/ c/");
+            second.clone()
+        });
+        assert_eq!(["a/", "b/", "c/"].map(|name| sized(&sizes, name)), ["counting"; 3]);
+        assert_eq!(Rc::strong_count(&first), 2, "the first run was stopped, so b/ would count forever");
+
+        // The second can't begin, which is nothing to the first.
+        sizes.give_up(&["a/".into(), "c/".into()]);
+        assert_eq!(["a/", "b/", "c/"].map(|name| sized(&sizes, name)), ["none", "counting", "none"]);
+        sizes.counted("b/".into(), None);
+        assert_eq!(sized(&sizes, "b/"), "failed");
+        assert_eq!((Rc::strong_count(&first), Rc::strong_count(&second)), (1, 1), "a run outlived its folders");
+    }
+
+    #[test]
+    fn size_runs_stop_with_the_listing_they_count() {
+        let mut sizes = FolderSizes::default();
+        let run = Rc::new(());
+        sizes.count(vec!["a/".into(), "b/".into()], |_| run.clone());
+        sizes.counted("a/".into(), Some((1, 10)));
+        assert_eq!(Rc::strong_count(&run), 2);
+        sizes = FolderSizes::default();
+        assert_eq!(Rc::strong_count(&run), 1);
+        assert_eq!(sized(&sizes, "b/"), "none");
+    }
+
+    #[test]
+    fn a_name_that_arrives_is_selected_instead_of_what_was_selected_before() {
+        let (old, new) = (HashSet::from(["old".into(), "x".into()]), HashSet::from(["new".into()]));
+        let mut progress = Progress::Loading { from: None, want: 1, restore: Some(old), task: () };
+        progress.restore_only(new.clone());
+        assert_eq!(progress.take_restore(), Some(new.clone()));
+        // The selection is the user's by now, or never was the listing's to restore.
+        progress.restore_only(new.clone());
+        assert_eq!(progress.take_restore(), None);
+
+        let mut search = searching();
+        search.restore_only(new.clone());
+        assert_eq!(search.take_restore(), Some(new));
     }
 }
