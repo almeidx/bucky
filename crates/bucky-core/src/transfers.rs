@@ -278,16 +278,13 @@ impl Job {
         matches!(*self.state.lock().unwrap(), JobState::Ended { .. })
     }
 
-    /// Tell the job to stop, unless it was told before or has ended.
+    /// Tell the job to stop, unless it has ended.
     fn stop(&self) {
-        {
-            let mut state = self.state.lock().unwrap();
-            if !matches!(*state, JobState::Running) {
-                return;
-            }
+        self.cancel.cancel();
+        let mut state = self.state.lock().unwrap();
+        if matches!(*state, JobState::Running) {
             *state = JobState::Cancelling;
         }
-        self.cancel.cancel();
     }
 
     fn end(&self, outcome: Outcome) {
