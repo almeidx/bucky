@@ -7,7 +7,7 @@ use bucky_core::acl::{self, Acl, Grant, Grantee, Owner, Permission};
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::format;
 use bucky_core::listing::key_label;
-use bucky_core::session::{self, ObjectInfo, ObjectMetadata};
+use bucky_core::session::{self, ObjectInfo, ObjectMetadata, Session};
 use bucky_core::transfers::RemoteItem;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -35,10 +35,40 @@ enum State {
     Object(Box<ObjectForm>),
 }
 
+/// What the provider has for a part of the object, as far as the dialog knows.
+enum Saved<T> {
+    Known(T),
+    /// A request that may have replaced this value failed, and what came of it
+    /// could not be read.
+    Unsure(T),
+}
+
+impl<T: Default> Saved<T> {
+    fn last_known(&self) -> &T {
+        match self {
+            Self::Known(value) | Self::Unsure(value) => value,
+        }
+    }
+
+    fn doubt(&mut self) {
+        if let Self::Known(value) = self {
+            *self = Self::Unsure(std::mem::take(value));
+        }
+    }
+
+    /// Take over a value just read. A known one stays: the provider may spell
+    /// what was sent differently, such as metadata names in lower case.
+    fn settle(&mut self, read: T) {
+        if let Self::Unsure(_) = self {
+            *self = Self::Known(read);
+        }
+    }
+}
+
 /// A part that not every provider has, or lets everyone read: the rest of the
 /// object can be edited without it.
 enum Part<T, Row> {
-    Ready { saved: T, rows: Vec<Row> },
+    Ready { saved: Saved<T>, rows: Vec<Row> },
     Unsupported,
     Failed(String),
 }
@@ -46,9 +76,23 @@ enum Part<T, Row> {
 impl<T, Row> Part<T, Row> {
     fn new(loaded: Result<T, Error>, rows: impl FnOnce(&T) -> Vec<Row>) -> Self {
         match loaded {
-            Ok(saved) => Self::Ready { rows: rows(&saved), saved },
+            Ok(value) => Self::Ready { rows: rows(&value), saved: Saved::Known(value) },
             Err(e) if e.kind() == ErrorKind::Unsupported => Self::Unsupported,
             Err(e) => Self::Failed(e.message().to_owned()),
+        }
+    }
+
+    fn saved(&self) -> Option<&Saved<T>> {
+        match self {
+            Self::Ready { saved, .. } => Some(saved),
+            Self::Unsupported | Self::Failed(_) => None,
+        }
+    }
+
+    fn saved_mut(&mut self) -> Option<&mut Saved<T>> {
+        match self {
+            Self::Ready { saved, .. } => Some(saved),
+            Self::Unsupported | Self::Failed(_) => None,
         }
     }
 
@@ -187,7 +231,22 @@ const HEADERS: [Header; 5] = [
     Header { label: "Content language", hint: "en", field: |m| &mut m.content_language },
 ];
 
-/// One request a save makes, with the value it stores.
+/// An object as it was read.
+struct Found {
+    info: ObjectInfo,
+    tags: Result<Pairs, Error>,
+    acl: Result<Acl, Error>,
+}
+
+impl Found {
+    async fn read(session: &Session, bucket: &str, key: &str) -> Result<Self, Error> {
+        let (info, tags, acl) =
+            futures::join!(session.head(bucket, key), session.tags(bucket, key), session.acl(bucket, key));
+        Ok(Self { info: info?, tags, acl })
+    }
+}
+
+/// One step of a save, with the value it stores.
 #[derive(Debug, PartialEq)]
 enum Change {
     Metadata(ObjectMetadata),
@@ -195,14 +254,71 @@ enum Change {
     Acl(Acl),
 }
 
+/// A save that stopped at an error.
+struct Failure {
+    stored: Vec<Change>,
+    /// The step that failed; none when there was no connection to send it on.
+    tried: Option<Change>,
+    /// The object after the failure, if it could be read.
+    found: Option<Found>,
+    error: Error,
+}
+
+impl Failure {
+    /// Whether the folder's list may be out of date. Storing metadata copies
+    /// the object and then restores its grants, so it can fail halfway.
+    fn may_have_written(&self) -> bool {
+        !self.stored.is_empty() || matches!(self.tried, Some(Change::Metadata(_)))
+    }
+
+    /// What to tell the user, given the permissions the dialog knew of. A copy
+    /// is written private and may have stopped before others got their access
+    /// back.
+    fn message(&self, known: Option<&Acl>) -> String {
+        let shared = known.filter(|acl| !acl.is_private());
+        let kept = |acl: &Acl| {
+            self.found.as_ref().is_some_and(|found| matches!(&found.acl, Ok(now) if now.grants == acl.grants))
+        };
+        let error = self.error.message();
+        if matches!(self.tried, Some(Change::Metadata(_))) && shared.is_some_and(|acl| !kept(acl)) {
+            format!("{error}. The permissions may have been reset; open Properties again to check them.")
+        } else {
+            error.to_owned()
+        }
+    }
+}
+
+/// Send `changes` in order, up to the first that fails. `send` hands the
+/// change back with its result.
+async fn send_all<Sent>(changes: Vec<Change>, send: impl Fn(Change) -> Sent) -> Result<(), Box<Failure>>
+where
+    Sent: Future<Output = (Change, Result<(), Error>)>,
+{
+    let mut stored = Vec::new();
+    for change in changes {
+        let (change, sent) = send(change).await;
+        if let Err(error) = sent {
+            return Err(Box::new(Failure { stored, tried: Some(change), found: None, error }));
+        }
+        stored.push(change);
+    }
+    Ok(())
+}
+
 enum Phase {
-    Editing { problem: Option<SharedString> },
+    Editing {
+        problem: Option<SharedString>,
+    },
     Saving,
+    /// The dialog was closed during the save, which goes on without it.
+    Closed,
 }
 
 /// A loaded object: each part as the provider has it, next to its inputs.
 struct ObjectForm {
+    /// What can't be edited; the metadata in it is moved to `metadata`.
     info: ObjectInfo,
+    metadata: Saved<ObjectMetadata>,
     headers: Vec<Entity<InputState>>,
     custom: Vec<Pair>,
     tags: Part<Pairs, Pair>,
@@ -211,14 +327,10 @@ struct ObjectForm {
 }
 
 impl ObjectForm {
-    fn new(
-        info: ObjectInfo,
-        tags: Result<Pairs, Error>,
-        acl: Result<Acl, Error>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Self {
-        let mut current = info.metadata.clone();
+    fn new(found: Found, window: &mut Window, cx: &mut App) -> Self {
+        let Found { mut info, tags, acl } = found;
+        let metadata = std::mem::take(&mut info.metadata);
+        let mut current = metadata.clone();
         let headers = HEADERS
             .iter()
             .map(|header| {
@@ -228,14 +340,15 @@ impl ObjectForm {
             .collect();
         let mut pairs =
             |pairs: &Pairs| pairs.iter().map(|(n, v)| Pair::new(n, v, "Name", window, cx)).collect::<Vec<_>>();
-        let custom = pairs(&info.metadata.custom);
+        let custom = pairs(&metadata.custom);
         let tags = Part::new(tags, pairs);
         let acl = Part::new(acl, |acl| acl.grants.iter().map(|grant| GrantRow::of(grant, window, cx)).collect());
-        Self { info, headers, custom, tags, acl, phase: Phase::Editing { problem: None } }
+        let phase = Phase::Editing { problem: None };
+        Self { info, metadata: Saved::Known(metadata), headers, custom, tags, acl, phase }
     }
 
     fn saving(&self) -> bool {
-        matches!(self.phase, Phase::Saving)
+        matches!(self.phase, Phase::Saving | Phase::Closed)
     }
 
     fn pairs_mut(&mut self, tags: bool) -> Option<&mut Vec<Pair>> {
@@ -262,22 +375,23 @@ impl ObjectForm {
 
     /// What a save has to send for the provider to have these values, or what
     /// is wrong with them. Metadata goes first: storing it copies the object.
+    /// A part whose saved value is unsure is sent whatever its value.
     fn changes(&self, metadata: ObjectMetadata, tags: Pairs, grants: Vec<Grant>) -> Result<Vec<Change>, String> {
         let mut changes = Vec::new();
         session::validate_custom_metadata(&metadata.custom)?;
-        if metadata != self.info.metadata {
+        if !matches!(&self.metadata, Saved::Known(saved) if *saved == metadata) {
             changes.push(Change::Metadata(metadata));
         }
         if let Part::Ready { saved, .. } = &self.tags {
             session::validate_tags(&tags)?;
-            if *saved != tags {
+            if !matches!(saved, Saved::Known(saved) if *saved == tags) {
                 changes.push(Change::Tags(tags));
             }
         }
         if let Part::Ready { saved, .. } = &self.acl {
             acl::validate_grants(&grants)?;
-            if saved.grants != grants {
-                changes.push(Change::Acl(Acl { owner: saved.owner.clone(), grants }));
+            if !matches!(saved, Saved::Known(saved) if saved.grants == grants) {
+                changes.push(Change::Acl(Acl { owner: saved.last_known().owner.clone(), grants }));
             }
         }
         Ok(changes)
@@ -286,18 +400,46 @@ impl ObjectForm {
     /// The provider has this change now, so later edits compare with it.
     fn stored(&mut self, change: Change) {
         match change {
-            Change::Metadata(metadata) => self.info.metadata = metadata,
+            Change::Metadata(metadata) => self.metadata = Saved::Known(metadata),
             Change::Tags(tags) => {
-                if let Part::Ready { saved, .. } = &mut self.tags {
-                    *saved = tags;
+                if let Some(saved) = self.tags.saved_mut() {
+                    *saved = Saved::Known(tags);
                 }
             }
             Change::Acl(acl) => {
-                if let Part::Ready { saved, .. } = &mut self.acl {
-                    *saved = acl;
+                if let Some(saved) = self.acl.saved_mut() {
+                    *saved = Saved::Known(acl);
                 }
             }
         }
+    }
+
+    /// Back to editing after a save that failed, with what the user typed.
+    fn save_failed(&mut self, failure: Failure) {
+        let problem = failure.message(self.acl.saved().map(Saved::last_known));
+        let Failure { stored, tried, found, .. } = failure;
+        for change in stored {
+            self.stored(change);
+        }
+        match tried {
+            // The grants may be gone as well, but whether the copy or somebody else took them
+            // away can't be told. They count as unchanged, so only an edit by the user sends them.
+            Some(Change::Metadata(_)) => self.metadata.doubt(),
+            Some(Change::Tags(_)) => self.tags.saved_mut().into_iter().for_each(Saved::doubt),
+            Some(Change::Acl(_)) => self.acl.saved_mut().into_iter().for_each(Saved::doubt),
+            None => {}
+        }
+        if let Some(Found { mut info, tags, acl }) = found {
+            self.metadata.settle(std::mem::take(&mut info.metadata));
+            self.info = info;
+            if let (Some(saved), Ok(tags)) = (self.tags.saved_mut(), tags) {
+                saved.settle(tags);
+            }
+            if let (Some(saved), Ok(acl)) = (self.acl.saved_mut(), acl) {
+                saved.settle(acl);
+            }
+        }
+        self.phase = Phase::Editing { problem: Some(problem.into()) };
     }
 }
 
@@ -315,13 +457,22 @@ impl PropertiesView {
     /// The object's form while its inputs can be changed.
     fn editing(&mut self) -> Option<&mut ObjectForm> {
         match &mut self.state {
-            State::Object(form) if !form.saving() => Some(form),
+            State::Object(form) if matches!(form.phase, Phase::Editing { .. }) => Some(form),
             _ => None,
         }
     }
 
     fn grant_mut(&mut self, ix: usize) -> Option<&mut GrantRow> {
         self.editing()?.acl.rows_mut()?.get_mut(ix)
+    }
+
+    /// The user closed the dialog, by whatever means.
+    fn dismissed(&mut self) {
+        if let State::Object(form) = &mut self.state
+            && matches!(form.phase, Phase::Saving)
+        {
+            form.phase = Phase::Closed;
+        }
     }
 
     /// Close this dialog, and not one that opened over it since.
@@ -349,51 +500,71 @@ impl PropertiesView {
         form.phase = Phase::Saving;
         cx.notify();
         let size = form.info.size;
+        let known_acl = form.acl.saved().map(|saved| saved.last_known().clone());
         let (bucket, key) = (self.bucket.clone(), self.item.key.clone());
         let work = app_state::with_session(
             &self.connection_id,
             move |session| async move {
-                let mut stored = Vec::new();
-                for change in changes {
+                let (session, bucket, key) = (&session, &bucket, &key);
+                let send = |change| async move {
                     let sent = match &change {
-                        Change::Metadata(metadata) => session.set_metadata(&bucket, &key, size, metadata).await,
-                        Change::Tags(tags) => session.set_tags(&bucket, &key, tags).await,
-                        Change::Acl(acl) => session.set_acl(&bucket, &key, acl).await,
+                        Change::Metadata(metadata) => session.set_metadata(bucket, key, size, metadata).await,
+                        Change::Tags(tags) => session.set_tags(bucket, key, tags).await,
+                        Change::Acl(acl) => session.set_acl(bucket, key, acl).await,
                     };
-                    if let Err(error) = sent {
-                        return Ok((stored, Some(error)));
-                    }
-                    stored.push(change);
+                    (change, sent)
+                };
+                let mut ended = send_all(changes, send).await;
+                if let Err(failure) = &mut ended {
+                    failure.found = Found::read(session, bucket, key).await.ok();
                 }
-                Ok((stored, None))
+                Ok(ended)
             },
             cx,
         );
         let on_saved = self.on_saved.clone();
+        let name = key_label(&self.item.key).to_owned();
         // Not held by the view: closing the dialog doesn't stop the requests,
         // and what they change still has to show in the folder.
         cx.spawn_in(window, async move |this, cx| {
-            let (stored, error) = work.await.unwrap_or_else(|error| (Vec::new(), Some(error)));
-            if !stored.is_empty() {
-                let _ = cx.update(|_, cx| on_saved(cx));
-            }
-            let _ = this.update_in(cx, |this, window, cx| this.save_ended(stored, error, window, cx));
+            let ended = work
+                .await
+                .unwrap_or_else(|error| Err(Box::new(Failure { stored: Vec::new(), tried: None, found: None, error })));
+            let _ = cx.update(|window, cx| {
+                if ended.as_ref().err().is_none_or(|failure| failure.may_have_written()) {
+                    on_saved(cx);
+                }
+                // A closed dialog fades out for a moment, so the view may still be there.
+                let open = this.upgrade().filter(|view| match &view.read(cx).state {
+                    State::Object(form) => matches!(form.phase, Phase::Saving),
+                    State::Loading { .. } | State::Failed(_) | State::Folder { .. } => false,
+                });
+                match (open, ended) {
+                    (Some(view), ended) => view.update(cx, |view, cx| view.save_ended(ended, window, cx)),
+                    (None, Ok(())) => {}
+                    (None, Err(failure)) => window.push_notification(
+                        Notification::error(failure.message(known_acl.as_ref()))
+                            .title(format!("Couldn't save all properties of “{name}”")),
+                        cx,
+                    ),
+                }
+            });
         })
         .detach();
     }
 
-    fn save_ended(&mut self, stored: Vec<Change>, error: Option<Error>, window: &mut Window, cx: &mut Context<Self>) {
+    fn save_ended(&mut self, ended: Result<(), Box<Failure>>, window: &mut Window, cx: &mut Context<Self>) {
         let State::Object(form) = &mut self.state else { return };
-        if let Some(error) = error {
-            for change in stored {
-                form.stored(change);
+        match ended {
+            Ok(()) => {
+                // The form stays in `Saving` while the dialog closes, so another Enter sends nothing.
+                self.close(window, cx);
+                window.push_notification(Notification::success("Properties saved").autohide(true), cx);
             }
-            form.phase = Phase::Editing { problem: Some(error.message().to_owned().into()) };
-            cx.notify();
-        } else {
-            // The form stays in `Saving` while the dialog closes, so another Enter sends nothing.
-            self.close(window, cx);
-            window.push_notification(Notification::success("Properties saved").autohide(true), cx);
+            Err(failure) => {
+                form.save_failed(*failure);
+                cx.notify();
+            }
         }
     }
 
@@ -652,10 +823,7 @@ impl Render for PropertiesView {
                         .unwrap_or_else(|| Self::pair_rows(form.tags.rows(), true, saving, cx)),
                 );
                 body = body.child(Self::heading("PERMISSIONS", cx));
-                let owner = match &form.acl {
-                    Part::Ready { saved, .. } => saved.owner.as_ref(),
-                    Part::Unsupported | Part::Failed(_) => None,
-                };
+                let owner = form.acl.saved().and_then(|saved| saved.last_known().owner.as_ref());
                 body = body.child(
                     Self::unavailable(&form.acl, "object permissions", cx)
                         .unwrap_or_else(|| Self::grant_rows(form.acl.rows(), owner, saving, cx)),
@@ -701,18 +869,14 @@ pub fn show(
         } else {
             let found = app_state::with_session(
                 &connection_id,
-                move |session| async move {
-                    let (head, tags, acl) =
-                        futures::join!(session.head(&from, &key), session.tags(&from, &key), session.acl(&from, &key));
-                    Ok((head?, tags, acl))
-                },
+                move |session| async move { Found::read(&session, &from, &key).await },
                 cx,
             );
             cx.spawn_in(window, async move |this, cx| {
                 let found = found.await;
                 let _ = this.update_in(cx, |this, window, cx| {
                     this.state = match found {
-                        Ok((info, tags, acl)) => State::Object(Box::new(ObjectForm::new(info, tags, acl, window, cx))),
+                        Ok(found) => State::Object(Box::new(ObjectForm::new(found, window, cx))),
                         Err(error) => State::Failed(error),
                     };
                     cx.notify();
@@ -734,7 +898,7 @@ pub fn show(
             State::Object(form) => (!form.saving(), form.saving()),
             State::Loading { .. } | State::Failed(_) | State::Folder { .. } => (false, false),
         };
-        let save_view = view.clone();
+        let (save_view, cancel_view, dismissed_view) = (view.clone(), view.clone(), view.clone());
         let footer = if is_folder {
             h_flex()
                 .justify_end()
@@ -743,7 +907,12 @@ pub fn show(
             h_flex()
                 .justify_end()
                 .gap_2()
-                .child(Button::new("cancel").label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                .child(Button::new("cancel").label("Cancel").on_click(move |_, window, cx| {
+                    cancel_view.update(cx, |view, cx| {
+                        view.dismissed();
+                        view.close(window, cx);
+                    })
+                }))
                 .child(
                     Button::new("save")
                         .primary()
@@ -765,6 +934,10 @@ pub fn show(
                 enter_view.update(cx, |view, cx| view.save(window, cx));
                 false
             })
+            .on_cancel(move |_, _, cx| {
+                dismissed_view.update(cx, |view, _| view.dismissed());
+                true
+            })
             .child(view.clone())
             .footer(footer)
     });
@@ -773,6 +946,10 @@ pub fn show(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
+    use futures::executor::block_on;
+
     use super::*;
 
     fn pairs(pairs: &[(&str, &str)]) -> Pairs {
@@ -794,38 +971,118 @@ mod tests {
     /// A plain text object without tags or grants, and no inputs.
     fn form() -> ObjectForm {
         ObjectForm {
-            info: ObjectInfo { metadata: metadata("text/plain"), ..ObjectInfo::default() },
+            info: ObjectInfo::default(),
+            metadata: Saved::Known(metadata("text/plain")),
             headers: Vec::new(),
             custom: Vec::new(),
-            tags: Part::Ready { saved: Vec::new(), rows: Vec::new() },
-            acl: Part::Ready { saved: owned(Vec::new()), rows: Vec::new() },
-            phase: Phase::Editing { problem: None },
+            tags: Part::Ready { saved: Saved::Known(Vec::new()), rows: Vec::new() },
+            acl: Part::Ready { saved: Saved::Known(owned(Vec::new())), rows: Vec::new() },
+            phase: Phase::Saving,
+        }
+    }
+
+    /// Send `changes` to a provider that refuses the one `refuse` picks.
+    /// Returns the steps it saw, too.
+    fn send(changes: Vec<Change>, refuse: fn(&Change) -> bool) -> (Failure, usize) {
+        let seen = Cell::new(0);
+        let sent = send_all(changes, |change| {
+            seen.set(seen.get() + 1);
+            let answer = if refuse(&change) { Err(Error::invalid("Refused")) } else { Ok(()) };
+            std::future::ready((change, answer))
+        });
+        (*block_on(sent).err().unwrap(), seen.get())
+    }
+
+    fn found(metadata: ObjectMetadata, tags: Pairs, grants: Vec<Grant>) -> Option<Found> {
+        Some(Found { info: ObjectInfo { metadata, ..ObjectInfo::default() }, tags: Ok(tags), acl: Ok(owned(grants)) })
+    }
+
+    #[test]
+    fn a_save_after_refused_tags_sends_only_what_is_left() {
+        let mut form = form();
+        assert_eq!(form.changes(metadata("text/plain"), Vec::new(), Vec::new()), Ok(Vec::new()));
+
+        let html = ObjectMetadata { custom: pairs(&[("Owner", "me")]), ..metadata("text/html") };
+        let tags = pairs(&[("team", "a")]);
+        let changes = form.changes(html.clone(), tags.clone(), everyone()).unwrap();
+        let left = [Change::Tags(tags.clone()), Change::Acl(owned(everyone()))];
+        assert_eq!(changes[0], Change::Metadata(html.clone()));
+        assert_eq!(changes[1..], left);
+
+        let (mut failure, seen) = send(changes, |change| matches!(change, Change::Tags(_)));
+        assert_eq!(seen, 2, "nothing is sent after a refusal");
+        assert!(failure.may_have_written());
+        // Read again, the metadata name is in lower case; that is no reason to copy the object again.
+        let lower = ObjectMetadata { custom: pairs(&[("owner", "me")]), ..metadata("text/html") };
+        failure.found = found(lower, Vec::new(), Vec::new());
+        form.save_failed(failure);
+        assert_eq!(form.changes(html, tags, everyone()).unwrap(), left);
+        // Going back to what was loaded is a change by now.
+        let back = form.changes(metadata("text/plain"), Vec::new(), Vec::new());
+        assert_eq!(back, Ok(vec![Change::Metadata(metadata("text/plain"))]));
+    }
+
+    /// A public object whose metadata step failed, and how it was found then.
+    fn metadata_failed(found: Option<Found>) -> ObjectForm {
+        let mut form = form();
+        form.stored(Change::Acl(owned(everyone())));
+        let changes = form.changes(metadata("text/html"), Vec::new(), everyone()).unwrap();
+        let (mut failure, _) = send(changes, |_| true);
+        assert!(failure.may_have_written());
+        failure.found = found;
+        form.save_failed(failure);
+        form
+    }
+
+    fn warns_about_permissions(form: &ObjectForm) -> bool {
+        matches!(&form.phase, Phase::Editing { problem: Some(problem) } if problem.contains("permissions"))
+    }
+
+    #[test]
+    fn a_failed_metadata_step_is_judged_by_reading_the_object_again() {
+        let copied = metadata_failed(found(metadata("text/html"), Vec::new(), everyone()));
+        assert_eq!(copied.changes(metadata("text/html"), Vec::new(), everyone()), Ok(Vec::new()));
+        let refused = metadata_failed(found(metadata("text/plain"), Vec::new(), everyone()));
+        assert_eq!(refused.changes(metadata("text/plain"), Vec::new(), everyone()), Ok(Vec::new()));
+        // Unknown is not unchanged.
+        let back = metadata_failed(None).changes(metadata("text/plain"), Vec::new(), everyone());
+        assert_eq!(back, Ok(vec![Change::Metadata(metadata("text/plain"))]));
+    }
+
+    #[test]
+    fn lost_grants_are_reported_and_only_sent_when_edited() {
+        // Somebody else may have made the object private, so sending what the dialog shows could publish it.
+        let mut unread = found(metadata("text/html"), Vec::new(), everyone()).unwrap();
+        unread.acl = Err(Error::invalid("Refused"));
+        for found in [None, Some(unread), found(metadata("text/html"), Vec::new(), Vec::new())] {
+            let form = metadata_failed(found);
+            assert!(warns_about_permissions(&form));
+            let css = metadata("text/css");
+            let unedited = form.changes(css.clone(), Vec::new(), everyone());
+            assert_eq!(unedited, Ok(vec![Change::Metadata(css.clone())]));
+            let mut grants = everyone();
+            grants[0].permission = Permission::ReadAcl;
+            let edited = form.changes(css.clone(), Vec::new(), grants.clone());
+            assert_eq!(edited, Ok(vec![Change::Metadata(css), Change::Acl(owned(grants))]));
+        }
+        // No warning when the grants are still there, only the tags failed, or there was nothing to lose.
+        let kept = metadata_failed(found(metadata("text/html"), Vec::new(), everyone()));
+        let (mut public, mut private) = (form(), form());
+        public.stored(Change::Acl(owned(everyone())));
+        public.save_failed(send(vec![Change::Tags(Vec::new())], |_| true).0);
+        private.save_failed(send(vec![Change::Metadata(metadata("text/html"))], |_| true).0);
+        for form in [kept, public, private] {
+            assert!(!warns_about_permissions(&form));
         }
     }
 
     #[test]
-    fn a_save_sends_what_differs_from_what_was_stored_last() {
+    fn an_edit_that_may_be_stored_is_never_taken_for_unchanged() {
         let mut form = form();
-        assert_eq!(form.changes(metadata("text/plain"), Vec::new(), Vec::new()), Ok(Vec::new()));
-
-        let tags = pairs(&[("team", "a")]);
-        let mut changes = form.changes(metadata("text/html"), tags.clone(), everyone()).unwrap();
-        let (to_html, to_team_a, to_everyone) =
-            (Change::Metadata(metadata("text/html")), Change::Tags(tags.clone()), Change::Acl(owned(everyone())));
-        assert_eq!(changes, [to_html, to_team_a, to_everyone]);
-
-        // The tags were refused: metadata is not copied again, the rest is.
-        form.stored(changes.remove(0));
-        assert_eq!(form.changes(metadata("text/html"), tags.clone(), everyone()), Ok(changes));
-        // Going back to what was loaded is a change by now.
+        form.save_failed(send(vec![Change::Tags(pairs(&[("team", "a")]))], |_| true).0);
+        form.save_failed(send(vec![Change::Acl(owned(everyone()))], |_| true).0);
         let back = form.changes(metadata("text/plain"), Vec::new(), Vec::new());
-        assert_eq!(back, Ok(vec![Change::Metadata(metadata("text/plain"))]));
-
-        form.stored(Change::Tags(tags.clone()));
-        form.stored(Change::Acl(owned(everyone())));
-        assert_eq!(form.changes(metadata("text/html"), tags, everyone()), Ok(Vec::new()));
-        let cleared = form.changes(metadata("text/html"), Vec::new(), Vec::new());
-        assert_eq!(cleared, Ok(vec![Change::Tags(Vec::new()), Change::Acl(owned(Vec::new()))]));
+        assert_eq!(back, Ok(vec![Change::Tags(Vec::new()), Change::Acl(owned(Vec::new()))]));
     }
 
     #[test]
