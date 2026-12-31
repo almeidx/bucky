@@ -1698,14 +1698,60 @@ mod tests {
         assert_eq!(job.total(), Total::Counted { items: 5, bytes: 100 });
     }
 
+    /// A session on a server that holds nothing: every listing is empty.
+    fn empty_session() -> Arc<Session> {
+        use std::io::{Read, Write};
+
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut connection = Connection::new("empty", Provider::Custom);
+        connection.endpoint = format!("http://{}", server.local_addr().unwrap());
+        connection.path_style = true;
+        std::thread::spawn(move || {
+            for client in server.incoming() {
+                let mut client = client.unwrap();
+                let _ = client.read(&mut [0; 8192]);
+                let _ = client.write_all(
+                    b"HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 19\r\n\r\n<ListBucketResult/>",
+                );
+            }
+        });
+        let credentials =
+            Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
+        Arc::new(Session::new(&connection, credentials).unwrap())
+    }
+
+    #[test]
+    fn a_move_counts_refused_items_but_not_folders_emptied_elsewhere() {
+        let transfers = Transfers::new(1);
+        let session = empty_session();
+        let moved = |folder: &str| {
+            let items = vec![RemoteItem { key: folder.into(), size: 0 }];
+            let id = transfers.move_items(session.clone(), "bucket".into(), items, "a/b/".into());
+            while transfers.has_running() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let job = transfers.snapshot(id).unwrap();
+            (job.status.clone(), job.total)
+        };
+        assert_eq!(moved("gone/"), (JobStatus::Done, Total::Counting));
+        let (status, total) = moved("a/");
+        assert!(matches!(status, JobStatus::Failed(_)), "into itself");
+        assert_eq!(total, Total::Counted { items: 1, bytes: 0 });
+    }
+
     #[test]
     fn whoever_sees_a_job_ended_can_take_it_even_after_clearing_the_list() {
         let transfers = Transfers::new(1);
         let session = offline_session();
-        for clear in [false, true].repeat(100) {
+        for clear in [false, true] {
+            // While finished jobs can't be handed over, none is seen to have ended.
+            let handover = transfers.finished.lock().unwrap();
             let id = transfers.delete(session.clone(), "bucket".into(), Vec::new());
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(transfers.has_running());
+            drop(handover);
             while transfers.has_running() {
-                std::hint::spin_loop();
+                std::thread::sleep(Duration::from_millis(1));
             }
             if clear {
                 transfers.clear_finished();

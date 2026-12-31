@@ -520,4 +520,14 @@ mod tests {
         // A retry takes back what the failed attempt sent.
         assert_eq!(rates(&[1000, 500, 1500]), [Some(1000.0), Some(600.0), Some(760.0)]);
     }
+
+    #[test]
+    fn a_burst_between_two_ticks_is_not_taken_for_the_speed() {
+        let start = Instant::now();
+        let mut meter = Meter::new(start, 0);
+        meter.sample(start + TICK, 1000);
+        assert_eq!(meter.rate, None);
+        meter.sample(start + RATE_SPAN, 1000);
+        assert_eq!(meter.rate, Some(2000.0));
+    }
 }
