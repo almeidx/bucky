@@ -1493,7 +1493,8 @@ impl BrowserTab {
                 } else {
                     format::size(entry.size).into()
                 };
-                let size_tooltip = match self.folder_sizes.get(&entry.name) {
+                // A file found by a search can have the name of a folder that was counted.
+                let size_tooltip = match self.folder_sizes.get(&entry.name).filter(|_| entry.is_folder()) {
                     Some(FolderSize::Done { objects, bytes }) => Some(format!(
                         "{} · {} bytes",
                         format::plural(*objects, "object", "objects"),
