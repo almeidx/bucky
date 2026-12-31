@@ -20,10 +20,22 @@ pub enum Click {
 #[derive(Debug, Clone, Default)]
 pub struct Selection {
     rows: HashSet<u32>,
+    /// `None` until a single row is acted on: selecting all rows leaves it alone.
+    focus: Option<Focus>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Focus {
     /// Where Shift-extension starts.
-    anchor: Option<u32>,
+    anchor: u32,
     /// The row the keyboard acts on.
-    cursor: Option<u32>,
+    cursor: u32,
+}
+
+impl Focus {
+    fn on(row: u32) -> Self {
+        Self { anchor: row, cursor: row }
+    }
 }
 
 impl Selection {
@@ -32,7 +44,7 @@ impl Selection {
     }
 
     pub fn cursor(&self) -> Option<u32> {
-        self.cursor
+        self.focus.map(|focus| focus.cursor)
     }
 
     /// Selected rows in display order; rows hidden by a filter are left out.
@@ -47,25 +59,20 @@ impl Selection {
 
     pub fn clear(&mut self) {
         self.rows.clear();
-        self.anchor = None;
-        self.cursor = None;
+        self.focus = None;
     }
 
     /// Select exactly `row`, with the cursor on it.
     pub fn select_only(&mut self, row: u32) {
         self.rows.clear();
         self.rows.insert(row);
-        self.anchor = Some(row);
-        self.cursor = Some(row);
+        self.focus = Some(Focus::on(row));
     }
 
     /// Add `row` while a listing loads (restoring a previous selection).
     pub fn restore(&mut self, row: u32) {
         self.rows.insert(row);
-        if self.cursor.is_none() {
-            self.cursor = Some(row);
-            self.anchor = Some(row);
-        }
+        self.focus.get_or_insert(Focus::on(row));
     }
 
     pub fn click(&mut self, row: u32, click: Click, view: &[u32]) {
@@ -75,21 +82,18 @@ impl Selection {
                 if !self.rows.remove(&row) {
                     self.rows.insert(row);
                 }
-                self.anchor = Some(row);
-                self.cursor = Some(row);
+                self.focus = Some(Focus::on(row));
             }
-            Click::Extend => {
-                self.extend_to(row, view);
-                self.cursor = Some(row);
-            }
+            Click::Extend => self.extend_to(row, view),
         }
     }
 
     /// A right click: keep a selection that includes `row` (the menu acts on
-    /// all of it), otherwise select just `row`.
+    /// all of it), otherwise select just `row`. A kept selection keeps its
+    /// anchor too; without one, `row` becomes it.
     pub fn point_at(&mut self, row: u32) {
         if self.rows.contains(&row) {
-            self.cursor = Some(row);
+            self.focus.get_or_insert(Focus::on(row)).cursor = row;
         } else {
             self.select_only(row);
         }
@@ -107,32 +111,31 @@ impl Selection {
             return None;
         }
         let last = view.len() - 1;
-        let target = match self.cursor.and_then(|c| view.iter().position(|&r| r == c)) {
+        let target = match self.cursor().and_then(|c| view.iter().position(|&r| r == c)) {
             Some(pos) => pos.saturating_add_signed(delta).min(last),
             None if delta < 0 => last,
             None => 0,
         };
         let row = view[target];
         if extend {
-            if self.anchor.is_none() {
-                self.anchor = self.cursor.or(Some(row));
-            }
             self.extend_to(row, view);
-            self.cursor = Some(row);
         } else {
             self.select_only(row);
         }
         Some(target)
     }
 
+    /// Select from the anchor to `row` and put the cursor there. With no
+    /// anchor, or one that `view` hides, select only `row`.
     fn extend_to(&mut self, row: u32, view: &[u32]) {
-        let anchor = *self.anchor.get_or_insert(row);
+        let anchor = self.focus.map_or(row, |focus| focus.anchor);
         let position = |r: u32| view.iter().position(|&v| v == r);
         let (Some(a), Some(b)) = (position(anchor), position(row)) else {
             self.select_only(row);
             return;
         };
         self.rows = view[a.min(b)..=a.max(b)].iter().copied().collect();
+        self.focus = Some(Focus { anchor, cursor: row });
     }
 }
 
@@ -198,6 +201,73 @@ mod tests {
         s.click(1, Click::Replace, &view);
         s.point_at(3);
         assert_eq!(selected(&s, &view), [3]);
+    }
+
+    #[test]
+    fn shift_extends_from_a_row_right_clicked_after_select_all() {
+        let view = [5, 3, 9, 1, 7];
+        let mut clicked = Selection::default();
+        clicked.select_all(&view);
+        clicked.point_at(3);
+        let mut stepped = clicked.clone();
+        clicked.click(1, Click::Extend, &view);
+        assert_eq!(selected(&clicked, &view), [3, 9, 1]);
+        stepped.step(1, true, &view);
+        stepped.step(1, true, &view);
+        assert_eq!(selected(&stepped, &view), [3, 9, 1]);
+        assert_eq!(clicked.cursor(), stepped.cursor());
+    }
+
+    #[test]
+    fn right_click_in_a_range_moves_the_cursor_but_not_the_anchor() {
+        let view = [0, 1, 2, 3, 4];
+        let mut s = Selection::default();
+        s.click(1, Click::Replace, &view);
+        s.click(4, Click::Extend, &view);
+        s.point_at(2);
+        assert_eq!(selected(&s, &view), [1, 2, 3, 4]);
+        s.step(1, true, &view);
+        assert_eq!(selected(&s, &view), [1, 2, 3]);
+    }
+
+    #[test]
+    fn select_all_keeps_the_anchor_until_an_unselected_row_is_right_clicked() {
+        let view = [5, 3, 9, 1, 7];
+        let mut s = Selection::default();
+        s.click(3, Click::Replace, &view);
+        s.select_all(&view);
+        s.point_at(9);
+        s.click(7, Click::Extend, &view);
+        assert_eq!(selected(&s, &view), [3, 9, 1, 7]);
+        s.point_at(5);
+        s.click(3, Click::Extend, &view);
+        assert_eq!(selected(&s, &view), [5, 3]);
+    }
+
+    #[test]
+    fn extending_after_a_reload_goes_on_from_the_first_restored_row() {
+        let view = [0, 1, 2, 3, 4, 5];
+        let mut s = Selection::default();
+        s.click(0, Click::Replace, &view);
+        s.clear();
+        s.restore(2);
+        s.restore(4);
+        s.step(1, true, &view);
+        assert_eq!(selected(&s, &view), [2, 3]);
+    }
+
+    #[test]
+    fn extending_from_a_row_the_filter_hides_starts_over() {
+        let (view, filtered) = ([0, 1, 2, 3, 4], [2, 3, 4]);
+        let mut s = Selection::default();
+        s.click(0, Click::Replace, &view);
+        let mut stepped = s.clone();
+        s.click(3, Click::Extend, &filtered);
+        assert_eq!(s.rows().collect::<Vec<_>>(), [3]);
+        s.click(4, Click::Extend, &filtered);
+        assert_eq!(selected(&s, &filtered), [3, 4]);
+        assert_eq!(stepped.step(1, true, &filtered), Some(0));
+        assert_eq!(stepped.rows().collect::<Vec<_>>(), [2]);
     }
 
     #[test]
