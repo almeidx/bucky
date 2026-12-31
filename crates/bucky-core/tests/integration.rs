@@ -425,6 +425,10 @@ async fn run_at_once(t: Target) {
 
     // Downloads of two objects with one name: both arrive, and each job knows which file is its own.
     let dest = tempfile::tempdir().unwrap();
+    // What a crash can leave: the part file of a download that was saved and moved elsewhere since.
+    let earlier = local.path().join("earlier.txt");
+    std::fs::write(&earlier, "earlier").unwrap();
+    std::fs::hard_link(&earlier, dest.path().join("report.txt.bucky-part")).unwrap();
     let download = |name| transfers.download(session.clone(), bucket.clone(), vec![item(name)], dest.path().into());
     let ids = ["a/report.txt", "b/report.txt"].map(|name| (name, download(name)));
     for (name, id) in ids {
@@ -435,6 +439,27 @@ async fn run_at_once(t: Target) {
     let mut files: Vec<_> = walk(dest.path()).iter().map(|p| p.file_name().unwrap().to_owned()).collect();
     files.sort();
     assert_eq!(files, ["report (1).txt", "report.txt"]);
+    assert_eq!(std::fs::read_to_string(earlier).unwrap(), "earlier");
+
+    // Two objects of one folder that come to one path on disk: each file is whole.
+    for (folder, prefix, byte) in [("one", "same/", 1), ("two", "same//", 2)] {
+        let path = local.path().join(folder).join("half.bin");
+        std::fs::create_dir(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, vec![byte; 8 * 1024 * 1024]).unwrap();
+        let id = transfers.upload(session.clone(), bucket.clone(), format!("{root}{prefix}"), vec![path]);
+        assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+    }
+    let dest = tempfile::tempdir().unwrap();
+    let same = RemoteItem { key: format!("{root}same/"), size: 0 };
+    let id = transfers.download(session.clone(), bucket.clone(), vec![same.clone()], dest.path().into());
+    let snap = wait(&transfers, id).await;
+    assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    let mut halves =
+        ["half.bin", "half (1).bin"].map(|name| std::fs::read(dest.path().join("same").join(name)).unwrap());
+    halves.sort();
+    assert!(halves == [1, 2].map(|byte| vec![byte; 8 * 1024 * 1024]));
+    let id = transfers.delete(session.clone(), bucket.clone(), vec![same]);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
 
     // Renames to one name, then moves of one name into one folder: one goes
     // through, the others are refused, and nothing is lost.
@@ -505,6 +530,18 @@ async fn run_at_once(t: Target) {
     assert_eq!(wait(&transfers, first).await.status, JobStatus::Done);
     let back = copy("copies/", &session, "");
     assert_eq!(wait(&transfers, back).await.status, JobStatus::Done, "the upload let go of the name");
+
+    // A file that appears on disk during a download is kept, too.
+    let dest = tempfile::tempdir().unwrap();
+    let id = transfers.download(session.clone(), bucket.clone(), vec![big("")], dest.path().into());
+    while transfers.snapshot(id).unwrap().bytes_done == 0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    std::fs::write(dest.path().join("big.bin"), "mine").unwrap();
+    let snap = wait(&transfers, id).await;
+    assert_eq!((snap.status, snap.output_path), (JobStatus::Done, Some(dest.path().join("big (1).bin"))));
+    assert_eq!(std::fs::read_to_string(dest.path().join("big.bin")).unwrap(), "mine");
+    assert!(std::fs::read(dest.path().join("big (1).bin")).unwrap() == pattern(40 * 1024 * 1024));
 
     // A job that failed leaves the name free for the next one.
     let missing = RemoteItem { key: format!("{root}missing.txt"), size: 1 };

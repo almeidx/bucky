@@ -254,7 +254,8 @@ struct Job {
     failures: Mutex<Vec<(String, String)>>,
     started: Instant,
     /// The downloaded file, or the folder several downloads went into; set
-    /// once the files are known, before they arrive.
+    /// once the files are known, before they arrive. A single file's path
+    /// changes when it has to be saved under another name.
     output_path: Mutex<Option<PathBuf>>,
     /// Left off the list: a drag-out download, until its drag leaves the window.
     hidden: AtomicBool,
@@ -1460,6 +1461,9 @@ async fn download_file(session: &Session, job: &Job, claims: &Claims, bucket: &s
     let mut body = session.get(bucket, &file.key).await?;
     let name = format!("{}.bucky-part", file_label(&file.path));
     let (partial, _claimed) = unique_path(claims, folder, &name, |_| false);
+    // One left behind by an earlier run goes. Writing over it instead could
+    // reach a finished download that it is still a link to, see `save_as`.
+    let _ = tokio::fs::remove_file(&partial).await;
     let result = async {
         let handle = tokio::fs::File::create(&partial).await.map_err(|e| Error::io("write", &partial, &e))?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, handle);
@@ -1469,13 +1473,68 @@ async fn download_file(session: &Session, job: &Job, claims: &Claims, bucket: &s
             job.bytes_done.fetch_add(chunk.len() as u64, Relaxed);
         }
         writer.flush().await.map_err(|e| Error::io("write", &partial, &e))?;
-        tokio::fs::rename(&partial, &file.path).await.map_err(|e| Error::io("save", &file.path, &e))
+        let (from, to) = (partial.clone(), file.path.clone());
+        tokio::task::spawn_blocking(move || save_as(&from, &to)).await?.map_err(|e| Error::io("save", &file.path, &e))
     }
     .await;
-    if result.is_err() {
-        let _ = tokio::fs::remove_file(&partial).await;
+    match result {
+        Ok(saved) => {
+            let mut output = job.output_path.lock().unwrap();
+            if saved != file.path && output.as_ref() == Some(&file.path) {
+                *output = Some(saved);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            let _ = tokio::fs::remove_file(&partial).await;
+            Err(e)
+        }
     }
-    result
+}
+
+/// Move the finished file `partial` to `path`, or to the next free name when
+/// something took that one since it was chosen; returns where it went. A
+/// rename would replace what is there, a hard link never does.
+fn save_as(partial: &Path, path: &Path) -> std::io::Result<PathBuf> {
+    let taken = |e: &std::io::Error| e.kind() == std::io::ErrorKind::AlreadyExists;
+    for name in numbered(&file_label(path)) {
+        let target = path.with_file_name(name);
+        let saved = match std::fs::hard_link(partial, &target) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(partial);
+                Ok(())
+            }
+            Err(e) if taken(&e) => Err(e),
+            Err(_) => rename_to_free(partial, &target),
+        };
+        match saved {
+            Ok(()) => return Ok(target),
+            Err(e) if taken(&e) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!("there is always another number")
+}
+
+/// Rename `partial` to `target` unless something is there, on a file system
+/// without hard links. An empty file, which can only be created where there is
+/// nothing, holds the name for it. Where that can't be created or replaced
+/// either, all that is left is to look first.
+fn rename_to_free(partial: &Path, target: &Path) -> std::io::Result<()> {
+    match std::fs::File::create_new(target).map(drop) {
+        Ok(()) => {
+            if std::fs::rename(partial, target).is_ok() {
+                return Ok(());
+            }
+            std::fs::remove_file(target)?;
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(e),
+        Err(_) => {}
+    }
+    if target.symlink_metadata().is_ok() {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    std::fs::rename(partial, target)
 }
 
 /// `dir/name`, or `dir/name (1).ext` and so on when that is `taken` or a
@@ -1570,6 +1629,32 @@ mod tests {
             std::os::unix::fs::symlink(dir.path(), &link).unwrap();
             assert_eq!(unique(&link, "folder"), link.join("folder (2)"), "the same folder by another path");
         }
+    }
+
+    #[test]
+    fn a_finished_download_replaces_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (partial, wanted) = (dir.path().join("a.txt.bucky-part"), dir.path().join("a.txt"));
+        for (contents, name) in [("one", "a.txt"), ("two", "a (1).txt"), ("three", "a (2).txt")] {
+            std::fs::write(&partial, contents).unwrap();
+            assert_eq!(save_as(&partial, &wanted).unwrap(), dir.path().join(name));
+            assert_eq!(std::fs::read_to_string(dir.path().join(name)).unwrap(), contents);
+            assert!(!partial.exists());
+        }
+        assert_eq!(std::fs::read_to_string(wanted).unwrap(), "one");
+        // A download that can't be saved leaves no empty file in its place.
+        let missing = dir.path().join("b.txt");
+        assert!(save_as(&partial, &missing).is_err());
+        assert!(!missing.exists());
+
+        // The same where the file system has no hard links.
+        std::fs::write(&partial, "four").unwrap();
+        let refused = rename_to_free(&partial, &dir.path().join("a.txt")).unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read_to_string(dir.path().join("a.txt")).unwrap(), "one");
+        rename_to_free(&partial, &missing).unwrap();
+        assert_eq!(std::fs::read_to_string(&missing).unwrap(), "four");
+        assert!(!partial.exists());
     }
 
     #[test]
