@@ -748,6 +748,16 @@ impl Session {
         match self.head(bucket, key).await {
             Ok(_) => Ok(true),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+            // Keys that may list but not read. An object of exactly this name comes first.
+            Err(error) if error.kind() == ErrorKind::AccessDenied => {
+                let page = self
+                    .with_bucket(bucket, |client| {
+                        let request = client.list_objects_v2().bucket(bucket).prefix(key).max_keys(1);
+                        async move { Ok(request.send().await?) }
+                    })
+                    .await?;
+                Ok(page.contents().first().and_then(|object| object.key()) == Some(key))
+            }
             Err(error) => Err(error),
         }
     }

@@ -70,9 +70,10 @@ pub fn confirm_danger(
 }
 
 /// Ask before `action` ("Uploading", "Pasting") overwrites objects or folders
-/// of the same name.
+/// of the same name in the folder `place`. The tab in front may show another.
 pub fn confirm_replace(
     names: Vec<String>,
+    place: &str,
     action: &str,
     on_confirm: impl Fn(&mut Window, &mut App) + 'static,
     window: &mut Window,
@@ -83,7 +84,7 @@ pub fn confirm_replace(
         many => format!("Replace {} items?", many.len()),
     };
     let description = format!(
-        "{} already exist{} in this folder. {action} replaces {}.",
+        "{} already exist{} in “{place}”. {action} replaces {}.",
         name_list(&names),
         if names.len() == 1 { "s" } else { "" },
         if names.len() == 1 { "it" } else { "them" }
