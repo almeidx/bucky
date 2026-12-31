@@ -1037,8 +1037,10 @@ async fn copy_file(route: &CopyRoute, job: &Arc<Job>, file: &CopyFile) -> Result
     }
     let (body, metadata) =
         job.until_cancelled(route.source.get_with_metadata(&route.source_bucket, &file.from)).await?;
-    let mut reader = PartReader::new(body, file.size);
-    let part = part_size(file.size) as usize;
+    // The size it was listed with can be old: too small, and the object would need more parts than S3 allows.
+    let size = body.size_hint().1.unwrap_or(file.size);
+    let mut reader = PartReader::new(body, size);
+    let part = part_size(size) as usize;
     let first = job.until_cancelled(reader.next(part)).await?;
     if first.len() < part {
         let length = first.len() as u64;
@@ -1071,7 +1073,7 @@ struct PartReader {
     body: ByteStream,
     /// Read from `body` and not handed out yet.
     rest: Bytes,
-    /// How much is still to come, going by the size the object was listed with.
+    /// How much is still to come, as far as known.
     expected: u64,
     ended: bool,
 }
@@ -2055,6 +2057,8 @@ mod tests {
         copy: Vec<(u32, u64, u64)>,
         /// The headers the last multipart upload was started with.
         headers: std::collections::HashMap<String, String>,
+        /// The length of the last part that was sent rather than copied.
+        part_length: u64,
     }
 
     impl Original {
@@ -2149,6 +2153,8 @@ mod tests {
                     } else if headers.contains_key("x-amz-copy-source") {
                         original.copy = vec![(version, 0, size)];
                         body = "<CopyObjectResult/>";
+                    } else if request.starts_with("PUT") && request.contains("partNumber=") {
+                        original.part_length = length;
                     } else if request.starts_with("POST") && request.contains("?delete") {
                         original.deleted = true;
                         body = "<DeleteResult/>";
@@ -2173,9 +2179,13 @@ mod tests {
                         };
                     } else if request.contains("?tagging") {
                         body = "<Tagging><TagSet><Tag><Key>env</Key><Value>test</Value></Tag></TagSet></Tagging>";
-                    } else if request.starts_with("GET") {
-                        // Grants.
+                    } else if request.contains("?acl") {
                         (status, body) = ("501 Not Implemented", "<Error><Code>NotImplemented</Code></Error>");
+                    } else if request.starts_with("GET") {
+                        write!(&stream, "HTTP/1.1 200 OK\r\ncontent-length: {size}\r\n\r\n")?;
+                        drop(original);
+                        std::io::copy(&mut std::io::repeat(0).take(size), &mut &stream)?;
+                        return Ok(());
                     }
                 }
                 drop(original);
@@ -2405,6 +2415,23 @@ mod tests {
         let from = RemoteItem { key: "big.bin".into(), size: 5 * GIB };
         let id = transfers.rename(server.session.clone(), "bucket".into(), from, "new".into());
         assert_eq!(end_of(&transfers, id), JobStatus::Done);
+    }
+
+    #[test]
+    fn a_copy_between_connections_fits_an_object_that_has_grown_into_the_parts_s3_allows() {
+        let source = MultipartServer::start(|_| Treat::Take);
+        // The length of the first part tells how many there would be.
+        let refuse = |request: &str| if request.contains("partNumber=2") { Treat::Refuse } else { Treat::Take };
+        let dest = MultipartServer::start(refuse);
+        let size = 200 * GIB;
+        source.original.lock().unwrap().replace(size);
+        let transfers = Transfers::new(1);
+        let items = vec![RemoteItem { key: "big.bin".into(), size: 1 }];
+        let from = CopySource { session: source.session.clone(), bucket: "bucket".into(), items };
+        let id = transfers.copy_items(from, dest.session.clone(), "other".into(), String::new(), true);
+        end_of(&transfers, id);
+        let part = dest.original.lock().unwrap().part_length;
+        assert!(part > 0 && size.div_ceil(part) <= 10_000, "{part}");
     }
 
     #[test]
