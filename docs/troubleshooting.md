@@ -53,6 +53,16 @@ have ACLs turned off: Properties shows only the owner, and saving a change fails
 enabled in the bucket's Object Ownership setting. Removing the owner's own grant can lock you out
 of the object's permissions.
 
+## "The file was changed while it was being uploaded"
+
+Bucky uploads a file as it is when its turn comes. If another program writes to it, replaces it or
+deletes it while it is being sent, that upload fails, because the object would be cut short or mix two
+versions of the file. An object that already had that name stays as it was. Try again once the
+other program is done. For a file that is written to all the time, such as a log, upload a copy.
+
+Bucky only notices changes during the upload itself. A file that is still being exported or
+downloaded can go up unfinished without an error, so wait until it is complete.
+
 ## A bucket can't be deleted
 
 Bucky deletes every object in the bucket first, then the bucket. If the provider keeps old

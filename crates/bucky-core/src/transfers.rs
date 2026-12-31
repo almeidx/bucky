@@ -4,20 +4,21 @@
 //! one limit on files in flight.
 
 use std::collections::HashSet;
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Component, Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll};
-use std::time::{Duration, Instant};
+use std::task::{Context, Poll, ready};
+use std::time::{Duration, Instant, SystemTime};
 
-use aws_sdk_s3::primitives::{ByteStream, Length};
+use aws_sdk_s3::primitives::ByteStream;
 use aws_smithy_types::body::SdkBody;
 use bytes::{Bytes, BytesMut};
 use http_body::{Body, Frame, SizeHint};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tokio::task::JoinSet;
+use tokio::task::{JoinHandle, JoinSet};
 use tokio_util::sync::CancellationToken;
 
 use crate::drag_out::{self, DragState, Folders};
@@ -119,7 +120,8 @@ pub enum Total {
     /// finds nothing to move, ends without ever knowing.
     Counting,
     /// What the job found, which may be nothing. A move counts each item when
-    /// it gets to it, so its total grows; for any other job it is final.
+    /// it gets to it, so its total grows. An upload corrects its bytes when it
+    /// gets to a file whose size has changed. For any other job it is final.
     Counted { items: u64, bytes: u64 },
 }
 
@@ -323,6 +325,13 @@ impl Job {
     /// Add what was found to do to the job's total.
     fn count(&self, items: u64, bytes: u64) {
         self.total.lock().unwrap().add(items, bytes);
+    }
+
+    /// An item that was counted with `before` bytes has `now` bytes.
+    fn recount(&self, before: u64, now: u64) {
+        if let Total::Counted { bytes, .. } = &mut *self.total.lock().unwrap() {
+            *bytes = *bytes - before + now;
+        }
     }
 
     fn fail_item(&self, item: &str, error: &Error) {
@@ -1146,6 +1155,7 @@ fn file_label(path: &Path) -> String {
 struct UploadFile {
     path: PathBuf,
     key: String,
+    /// When it was counted. Its turn may come much later.
     size: u64,
 }
 
@@ -1208,26 +1218,27 @@ async fn upload_file(session: &Session, job: &Arc<Job>, bucket: &str, file: &Upl
     }
     let content_type = mime_guess::from_path(&file.path).first_or_octet_stream().essence_str().to_owned();
     let metadata = ObjectMetadata { content_type: Some(content_type), ..ObjectMetadata::default() };
-    if file.size <= SINGLE_PUT_LIMIT {
-        let body = file_body(&file.path, 0, file.size, job).await?;
-        return job.until_cancelled(session.put(bucket, &file.key, &metadata, body, file.size)).await;
+    let source = Arc::new(Source::open(&file.path).await?);
+    let size = source.version.size;
+    job.recount(file.size, size);
+    if size <= SINGLE_PUT_LIMIT {
+        return source.send(0, size, job, |body| session.put(bucket, &file.key, &metadata, body, size)).await;
     }
 
     let upload = Arc::new(session.start_multipart(bucket, &file.key, &metadata, &[]).await?);
     let mut tasks = JoinSet::new();
     let parts = async {
-        let part = part_size(file.size);
-        let count = file.size.div_ceil(part);
+        let part = part_size(size);
+        let count = size.div_ceil(part);
         let gate = Arc::new(Semaphore::new(PART_CONCURRENCY));
         for index in 0..count {
             let permit = job.permit(&gate).await?;
             let offset = index * part;
-            let length = part.min(file.size - offset);
+            let length = part.min(size - offset);
             let number = (index + 1) as i32;
-            let (upload, job, path) = (upload.clone(), job.clone(), file.path.clone());
+            let (upload, job, source) = (upload.clone(), job.clone(), source.clone());
             tasks.spawn(async move {
-                let body = file_body(&path, offset, length, &job).await?;
-                let part = job.until_cancelled(upload.upload_part(number, body, length)).await;
+                let part = source.send(offset, length, &job, |body| upload.upload_part(number, body, length)).await;
                 drop(permit);
                 part
             });
@@ -1246,18 +1257,143 @@ async fn upload_file(session: &Session, job: &Arc<Job>, bucket: &str, file: &Upl
     upload.finish(parts).await
 }
 
-/// A body reading `length` bytes of `path` from `offset`, re-readable for
-/// retries, counting what is sent into the job's progress.
-async fn file_body(path: &Path, offset: u64, length: u64, job: &Arc<Job>) -> Result<ByteStream> {
-    let stream = ByteStream::read_from()
-        .path(path)
-        .offset(offset)
-        .length(Length::Exact(length))
-        .buffer_size(READ_BUFFER)
-        .build()
-        .await
-        .map_err(|e| Error::io("read", path, e))?;
-    Ok(counted(stream, job))
+/// A local file, as it was when its upload started. Everything sent of it is
+/// read through this one handle, whatever takes its path meanwhile.
+struct Source {
+    path: PathBuf,
+    file: std::fs::File,
+    version: Version,
+}
+
+/// What tells that a file is still the same and has the same contents.
+#[derive(Debug, PartialEq, Eq)]
+struct Version {
+    size: u64,
+    modified: Option<SystemTime>,
+    inode: u64,
+}
+
+impl Version {
+    fn of(meta: &std::fs::Metadata) -> Self {
+        Self { size: meta.len(), modified: meta.modified().ok(), inode: meta.ino() }
+    }
+}
+
+impl Source {
+    async fn open(path: &Path) -> Result<Self> {
+        let path = path.to_owned();
+        let open = move || {
+            let error = |e| Error::io("read", &path, &e);
+            // Looked at before it is opened: opening a pipe waits until somebody writes to it.
+            if !std::fs::metadata(&path).map_err(error)?.is_file() {
+                return Err(Error::io("read", &path, "it is no longer a file"));
+            }
+            let file = std::fs::File::open(&path).map_err(error)?;
+            let version = Version::of(&file.metadata().map_err(error)?);
+            Ok(Self { path, file, version })
+        };
+        tokio::task::spawn_blocking(open).await?
+    }
+
+    /// Make `request` with `length` bytes of the file from `offset`, counting
+    /// what is sent into the job's progress. The body is re-readable for
+    /// retries, and breaks off when the file is no longer as it was.
+    async fn send<T, Fut>(
+        self: &Arc<Self>,
+        offset: u64,
+        length: u64,
+        job: &Arc<Job>,
+        request: impl FnOnce(ByteStream) -> Fut,
+    ) -> Result<T>
+    where
+        Fut: Future<Output = Result<T>>,
+    {
+        let failure = Arc::new(Mutex::new(None));
+        let (source, failed) = (self.clone(), failure.clone());
+        let body = SdkBody::retryable(move || {
+            // What broke off an earlier attempt says nothing about this one.
+            *failed.lock().unwrap() = None;
+            let body =
+                SourceBody { source: source.clone(), offset, left: length, piece: None, failure: failed.clone() };
+            SdkBody::from_body_1_x(body)
+        });
+        let sent = async {
+            // A request whose body broke off fails too, but its error may not say why: over HTTP/2 it never does.
+            request(counted(ByteStream::new(body), job))
+                .await
+                .map_err(|error| failure.lock().unwrap().take().unwrap_or(error))
+        };
+        job.until_cancelled(sent).await
+    }
+
+    /// The next bytes from `offset`, where `left` are still to be sent. The
+    /// last piece is only handed out when the file is still as it was, so a
+    /// request only gets complete when all it sent is of one version. In
+    /// parts, the last of these checks comes after everything was read, so it
+    /// covers the whole file.
+    fn piece(&self, offset: u64, left: u64) -> Result<Bytes> {
+        let mut piece = vec![0; left.min(READ_BUFFER as u64) as usize];
+        let read = self.file.read_exact_at(&mut piece, offset);
+        if read.is_err() || piece.len() as u64 == left {
+            self.check()?;
+        }
+        read.map_err(|e| Error::io("read", &self.path, &e))?;
+        Ok(piece.into())
+    }
+
+    /// Fails when the file is no longer as it was.
+    fn check(&self) -> Result<()> {
+        match std::fs::metadata(&self.path) {
+            Ok(now) if Version::of(&now) == self.version => Ok(()),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Error::io("read", &self.path, &e)),
+            _ => Err(Error::new(ErrorKind::Local, "The file was changed while it was being uploaded. Try again")),
+        }
+    }
+}
+
+/// Contents of a [`Source`] on their way out.
+struct SourceBody {
+    source: Arc<Source>,
+    offset: u64,
+    left: u64,
+    /// The next piece, while it is read.
+    piece: Option<JoinHandle<Result<Bytes>>>,
+    /// Where to leave the reason when the contents break off.
+    failure: Arc<Mutex<Option<Error>>>,
+}
+
+impl Body for SourceBody {
+    type Data = Bytes;
+    type Error = Error;
+
+    fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>>>> {
+        let this = &mut *self;
+        if this.left == 0 {
+            return Poll::Ready(None);
+        }
+        let reading = this.piece.get_or_insert_with(|| {
+            let (source, offset, left) = (this.source.clone(), this.offset, this.left);
+            tokio::task::spawn_blocking(move || source.piece(offset, left))
+        });
+        let piece = ready!(Pin::new(reading).poll(cx)).unwrap_or_else(|e| Err(e.into()));
+        this.piece = None;
+        match &piece {
+            Ok(piece) => {
+                this.offset += piece.len() as u64;
+                this.left -= piece.len() as u64;
+            }
+            Err(error) => *this.failure.lock().unwrap() = Some(error.clone()),
+        }
+        Poll::Ready(Some(piece.map(Frame::data)))
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.left == 0
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        SizeHint::with_exact(self.left)
+    }
 }
 
 /// `stream`, counting what is sent of it into the job's progress.
@@ -1525,6 +1661,119 @@ mod tests {
             keys,
             [("up/note.txt", 1), ("up/photos/2024/a.jpg", 3), ("up/photos/b.jpg", 2), ("up/photos/empty/", 0),]
         );
+    }
+
+    fn source_of(path: &Path) -> Result<Arc<Source>> {
+        crate::runtime().block_on(Source::open(path)).map(Arc::new)
+    }
+
+    #[test]
+    fn what_is_sent_of_a_file_that_changes_meanwhile_never_gets_complete() {
+        const SIZE: u64 = 3 * READ_BUFFER as u64;
+        type Change = fn(&Path);
+
+        fn write(path: &Path, size: u64) {
+            std::fs::write(path, vec![1; size as usize]).unwrap();
+        }
+        fn modified(path: &Path) -> SystemTime {
+            std::fs::metadata(path).unwrap().modified().unwrap()
+        }
+        fn set_modified(path: &Path, time: SystemTime) {
+            std::fs::File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
+        }
+
+        let changes: [(&str, Change); 7] = [
+            ("nothing", |_| {}),
+            ("grown, with its old time", |path| {
+                let time = modified(path);
+                write(path, SIZE + 1);
+                set_modified(path, time);
+            }),
+            ("shrunk", |path| write(path, SIZE / 2)),
+            ("rewritten in the same size", |path| {
+                write(path, SIZE);
+                set_modified(path, SystemTime::now() + Duration::from_secs(1));
+            }),
+            ("replaced by one of the same size and time", |path| {
+                let new = path.with_extension("new");
+                write(&new, SIZE);
+                set_modified(&new, modified(path));
+                std::fs::rename(new, path).unwrap();
+            }),
+            ("deleted", |path| std::fs::remove_file(path).unwrap()),
+            ("replaced by a folder", |path| {
+                std::fs::remove_file(path).unwrap();
+                std::fs::create_dir(path).unwrap();
+            }),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        for (n, (name, change)) in changes.into_iter().enumerate() {
+            let path = dir.path().join(n.to_string());
+            write(&path, SIZE);
+            // Uploaded through a symlink, which is followed.
+            let link = path.with_extension("link");
+            std::os::unix::fs::symlink(&path, &link).unwrap();
+            let (source, job) = (source_of(&link).unwrap(), Arc::new(job()));
+            // Like a request over HTTP/2, this one doesn't say what broke off its body.
+            let send = |change: Option<Change>| {
+                let path = path.clone();
+                let request = async move |mut body: ByteStream| {
+                    let (mut sent, mut change) = (0, change);
+                    while let Some(piece) = body.next().await {
+                        sent += piece.map_err(|_| Error::invalid("broken off"))?.len() as u64;
+                        change.take().into_iter().for_each(|change| change(&path));
+                    }
+                    assert_eq!(sent, SIZE, "{name}");
+                    Ok(())
+                };
+                let sent = crate::runtime().block_on(source.send(0, SIZE, &job, request));
+                sent.map_err(|e| e.message().to_owned())
+            };
+            // One that has sent a piece when the file changes, and one that starts after that.
+            let results = [send(Some(change)), send(None)];
+            for result in results {
+                if n == 0 {
+                    assert_eq!(result, Ok(()), "{name}");
+                } else {
+                    assert!(result.unwrap_err().contains("was changed while"), "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_file_whose_path_was_away_meanwhile_is_sent_and_not_what_was_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, away, other) = (dir.path().join("file"), dir.path().join("away"), dir.path().join("other"));
+        let contents = vec![1; 3 * READ_BUFFER];
+        std::fs::write(&path, &contents).unwrap();
+        std::fs::write(&other, vec![2; 3 * READ_BUFFER]).unwrap();
+        let source = source_of(&path).unwrap();
+        let request = async |body: ByteStream| {
+            let body = body.into_inner();
+            std::fs::rename(&path, &away).unwrap();
+            std::fs::rename(&other, &path).unwrap();
+            let attempt = || ByteStream::new(body.try_clone().unwrap());
+            assert!(attempt().collect().await.is_err(), "it ends while the other file is there");
+            let mut second = attempt();
+            let first = second.next().await.unwrap().unwrap();
+            std::fs::rename(&away, &path).unwrap();
+            let rest = second.collect().await.unwrap().into_bytes();
+            assert!([first, rest].concat() == contents);
+            // What broke off the first attempt is not why the second is refused.
+            Err::<(), _>(Error::invalid("refused"))
+        };
+        let failed = crate::runtime().block_on(source.send(0, contents.len() as u64, &Arc::new(job()), request));
+        assert_eq!(failed.unwrap_err().message(), "refused");
+    }
+
+    #[test]
+    fn a_pipe_in_place_of_a_file_is_not_waited_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pipe");
+        assert!(std::process::Command::new("mkfifo").arg(&path).status().unwrap().success());
+        let opened = async { tokio::time::timeout(Duration::from_secs(5), Source::open(&path)).await };
+        assert!(crate::runtime().block_on(opened).expect("an answer at once").is_err());
     }
 
     #[test]
@@ -2212,6 +2461,61 @@ mod tests {
         });
         assert_eq!(run(&server), refused);
         assert!(!server.is_open(), "a part failed");
+    }
+
+    #[test]
+    fn a_file_that_changed_while_it_waited_is_uploaded_as_it_is_now() {
+        // A small file goes first. Once its request arrives, the other one, which was counted already, gets a new size.
+        for (before, now) in [(3, 5), (0, 5), (5, 0), (3, SINGLE_PUT_LIMIT + 1), (SINGLE_PUT_LIMIT + 1, 3)] {
+            let dir = tempfile::tempdir().unwrap();
+            let (first, second) = (dir.path().join("1"), dir.path().join("2"));
+            let resize = |path: &Path, size| std::fs::File::create(path).unwrap().set_len(size).unwrap();
+            resize(&first, 7);
+            resize(&second, before);
+            let (path, sent) = (second.clone(), Arc::new(Mutex::new(Vec::new())));
+            let log = sent.clone();
+            let server = MultipartServer::start(move |request| {
+                if request.contains("/bucket/1?") {
+                    resize(&path, now);
+                }
+                log.lock().unwrap().push(request.to_owned());
+                Treat::Take
+            });
+            let transfers = Transfers::new(1);
+            let id = transfers.upload(server.session.clone(), "bucket".into(), String::new(), vec![first, second]);
+            assert_eq!(end_of(&transfers, id), JobStatus::Done);
+            let job = transfers.snapshot(id).unwrap();
+            assert_eq!((job.total, job.bytes_done), (Total::Counted { items: 2, bytes: 7 + now }, 7 + now));
+            // One request each, or for the large one: start, three parts, complete.
+            let requests = if now > SINGLE_PUT_LIMIT { 1 + 5 } else { 1 + 1 };
+            assert_eq!(sent.lock().unwrap().len(), requests, "from {before} to {now}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_changes_while_it_is_sent_fails_alone_and_is_tried_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (big, small) = (dir.path().join("big"), dir.path().join("small"));
+        std::fs::File::create(&big).unwrap().set_len(SINGLE_PUT_LIMIT + 1).unwrap();
+        std::fs::write(&small, "small").unwrap();
+        let (path, parts) = (big.clone(), Arc::new(AtomicU64::new(0)));
+        let sent = parts.clone();
+        let server = MultipartServer::start(move |request| {
+            if request.contains("?uploads") {
+                std::fs::File::options().append(true).open(&path).unwrap().set_len(SINGLE_PUT_LIMIT + 2).unwrap();
+            }
+            sent.fetch_add(request.contains("partNumber=").into(), Relaxed);
+            Treat::Take
+        });
+        let transfers = Transfers::new(1);
+        let id = transfers.upload(server.session.clone(), "bucket".into(), String::new(), vec![big.clone(), small]);
+        assert_eq!(end_of(&transfers, id), JobStatus::Partial);
+        let job = transfers.snapshot(id).unwrap();
+        let message = "The file was changed while it was being uploaded. Try again";
+        assert_eq!(job.failures, [(big.display().to_string(), message.to_owned())]);
+        assert_eq!(job.items_done, 1);
+        assert!(!server.is_open() && !server.stored.load(Relaxed));
+        assert!(parts.load(Relaxed) <= 3, "no part is sent again");
     }
 
     #[test]
