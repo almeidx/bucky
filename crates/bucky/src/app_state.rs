@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use bucky_core::bucket_list::BucketList;
-use bucky_core::config::{Config, Connection, LoadOutcome};
+use bucky_core::config::{Config, ConfigFile, Connection, NotSaved};
 use bucky_core::credentials::{Credentials, PlaintextStore};
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::paths::AppPaths;
@@ -88,8 +88,13 @@ pub struct AppState {
     pub config: Config,
     runtimes: HashMap<String, ConnectionRuntime>,
     generations: u64,
-    /// Told to the user once, after the window opens.
-    pub startup_notice: Option<String>,
+    /// What to tell the user about their settings; each one replaces the last,
+    /// and `None` withdraws it. The window takes this and shows them.
+    pub settings_notices: Option<mpsc::UnboundedReceiver<Option<String>>>,
+    /// Bucky started without the user's settings, so the tabs of the last run
+    /// could not be restored. They must not be saved over: they are still good
+    /// once the settings are back.
+    pub started_without_settings: bool,
     /// What Copy picked last, for Paste in any tab.
     pub clipboard: Option<Copied>,
     region_tx: mpsc::UnboundedSender<LearnedRegion>,
@@ -106,20 +111,11 @@ impl EventEmitter<AppEvent> for AppState {}
 
 impl AppState {
     pub fn init(paths: AppPaths, cx: &mut App) -> Entity<Self> {
-        let (config, startup_notice) = match Config::load(&paths) {
-            Ok((config, LoadOutcome::ImportedLegacy(n))) => (
-                config,
-                Some(format!(
-                    "Imported {} from the previous version. Enter the access keys again to use them.",
-                    bucky_core::format::plural(n as u64, "connection", "connections")
-                )),
-            ),
-            Ok((config, _)) => (config, None),
-            Err(error) => (
-                Config::default(),
-                Some(format!("Your settings could not be read, so Bucky started without them: {error}")),
-            ),
-        };
+        let (config, mut config_file) = ConfigFile::load(&paths);
+        let started_without_settings = config_file.started_without();
+        let (notice_tx, notice_rx) = mpsc::unbounded();
+        let mut notice = config_file.notice();
+        let _ = notice_tx.unbounded_send(notice.clone());
         let entity = cx.new(|cx: &mut Context<Self>| {
             let (region_tx, mut region_rx) = mpsc::unbounded::<LearnedRegion>();
             // Regions learned on the I/O threads are saved here, on the UI thread.
@@ -137,13 +133,22 @@ impl AppState {
                 }
             });
             let (config_tx, mut config_rx) = mpsc::unbounded::<Config>();
-            let writer_paths = paths.clone();
+            if config_file.is_import() {
+                let _ = config_tx.unbounded_send(config.clone());
+            }
             let config_writer = cx.background_spawn(async move {
                 while let Some(mut config) = config_rx.next().await {
                     while let Ok(newer) = config_rx.try_recv() {
                         config = newer;
                     }
-                    if let Err(error) = config.save(&writer_paths) {
+                    let saved = config_file.save(&config);
+                    let now = config_file.notice();
+                    // A refusal is told each time, as the last notice may have been closed.
+                    if matches!(saved, Err(NotSaved::Refused)) || now != notice {
+                        let _ = notice_tx.unbounded_send(now.clone());
+                        notice = now;
+                    }
+                    if let Err(NotSaved::Write(error)) = saved {
                         eprintln!("bucky: could not save settings: {error}");
                     }
                 }
@@ -158,7 +163,8 @@ impl AppState {
                 config,
                 runtimes: HashMap::new(),
                 generations: 0,
-                startup_notice,
+                settings_notices: Some(notice_rx),
+                started_without_settings,
                 clipboard: None,
                 region_tx,
                 config_tx,

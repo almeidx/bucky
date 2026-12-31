@@ -6,6 +6,7 @@ use std::time::Duration;
 use bucky_core::format;
 use bucky_core::tabs::{SidebarConnection, TabStrip};
 use bucky_core::transfers::{JobKind, JobSnapshot, JobStatus};
+use futures::StreamExt;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::Notification;
@@ -68,6 +69,9 @@ impl Workspace {
             cx.on_focus_lost(window, |this, window, cx| this.focus_front(window, cx)),
             // The debounced save dies with the window; write what it would have.
             cx.on_release(|this, cx| {
+                if AppState::global(cx).read(cx).started_without_settings {
+                    return;
+                }
                 let (path, session) = this.session_snapshot(cx);
                 if let Err(error) = write_session(&path, &session) {
                     eprintln!("bucky: could not save the window session: {error}");
@@ -86,9 +90,24 @@ impl Workspace {
             _subscriptions: subscriptions,
         };
         workspace.restore(window, cx);
-        if let Some(notice) = app.read(cx).startup_notice.clone() {
-            // The window can't show notifications until this view is in it.
-            window.defer(cx, |window, cx| window.push_notification(Notification::info(notice).autohide(false), cx));
+        if let Some(mut notices) = app.update(cx, |app, _| app.settings_notices.take()) {
+            // In a task, because the window can't show any until this view is in it.
+            cx.spawn_in(window, async move |_, cx| {
+                struct SettingsNotice;
+                while let Some(notice) = notices.next().await {
+                    let shown = cx.update(|window, cx| match notice {
+                        Some(notice) => {
+                            let note = Notification::info(notice).id::<SettingsNotice>().autohide(false);
+                            window.push_notification(note, cx);
+                        }
+                        None => window.remove_notification::<SettingsNotice>(cx),
+                    });
+                    if shown.is_err() {
+                        break;
+                    }
+                }
+            })
+            .detach();
         }
         workspace
     }
@@ -123,6 +142,9 @@ impl Workspace {
     }
 
     fn save_session(&mut self, cx: &mut Context<Self>) {
+        if AppState::global(cx).read(cx).started_without_settings {
+            return;
+        }
         // Coalesce bursts of changes into one write.
         self.save_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(400)).await;
