@@ -39,8 +39,9 @@ were dropped. Bucky empties both the next time it starts.
 
 ### Settings
 
-`config.toml` is plain TOML and safe to edit while Bucky is closed. Check the spelling of names:
-Bucky ignores a table or key it doesn't know, and the next save drops it. Under `[settings]`:
+`config.toml` is plain TOML and safe to edit while Bucky is closed. Bucky doesn't use a table or key
+whose name it doesn't know, but keeps it in the file and tells you about it at each start. Saving
+rewrites the file, so your comments and formatting are lost. Under `[settings]`:
 
 | Key                  | Meaning                                                    | Default            |
 | -------------------- | ---------------------------------------------------------- | ------------------ |
