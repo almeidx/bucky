@@ -63,40 +63,53 @@ pub(crate) struct Folders(Mutex<HashMap<JobId, Folder>>);
 
 struct Folder {
     dir: PathBuf,
-    items: Vec<(PathBuf, bool)>,
-    complete: bool,
+    contents: Contents,
+}
+
+/// What is known of a folder's files. The items are the dragged ones: where each is, and
+/// whether it is a folder.
+enum Contents {
+    /// Its job is still finding out what to download.
+    Planning,
+    /// Its job is downloading into these; any of them may still be partial or missing.
+    Downloading(Vec<(PathBuf, bool)>),
+    /// Its job ended with every file in place. Never empty.
+    Ready(Vec<(PathBuf, bool)>),
 }
 
 impl Folders {
     /// Job `id` starts downloading into `dir`.
     pub(crate) fn begin(&self, id: JobId, dir: PathBuf) {
-        self.0.lock().unwrap().insert(id, Folder { dir, items: Vec::new(), complete: false });
+        self.0.lock().unwrap().insert(id, Folder { dir, contents: Contents::Planning });
     }
 
     /// Where each dragged item of job `id` goes, and whether it is a folder.
     pub(crate) fn set_items(&self, id: JobId, items: Vec<(PathBuf, bool)>) {
         if let Some(folder) = self.0.lock().unwrap().get_mut(&id) {
-            folder.items = items;
+            folder.contents = Contents::Downloading(items);
         }
     }
 
-    /// Job `id` ended. Unless it ended `complete`, its folder is forgotten
-    /// and returned to be deleted.
+    /// Job `id` ended. Unless it ended `complete` and with something to
+    /// offer, its folder is forgotten and returned to be deleted.
     pub(crate) fn end(&self, id: JobId, complete: bool) -> Option<PathBuf> {
         let mut folders = self.0.lock().unwrap();
-        if complete {
-            if let Some(folder) = folders.get_mut(&id) {
-                folder.complete = true;
+        let Folder { dir, contents } = folders.remove(&id)?;
+        match contents {
+            Contents::Downloading(items) if complete && !items.is_empty() => {
+                folders.insert(id, Folder { dir, contents: Contents::Ready(items) });
+                None
             }
-            return None;
+            _ => Some(dir),
         }
-        folders.remove(&id).map(|folder| folder.dir)
     }
 
     /// The dragged items of job `id`, once all of them are complete.
     pub(crate) fn ready(&self, id: JobId) -> Option<Vec<(PathBuf, bool)>> {
-        let folders = self.0.lock().unwrap();
-        folders.get(&id).filter(|folder| folder.complete && !folder.items.is_empty()).map(|folder| folder.items.clone())
+        match &self.0.lock().unwrap().get(&id)?.contents {
+            Contents::Ready(items) => Some(items.clone()),
+            Contents::Planning | Contents::Downloading(_) => None,
+        }
     }
 
     /// Stop offering job `id`'s folder: forgotten and returned to be deleted
@@ -104,10 +117,10 @@ impl Folders {
     /// ends, and gives it up then.
     pub(crate) fn discard(&self, id: JobId) -> Option<PathBuf> {
         let mut folders = self.0.lock().unwrap();
-        if !folders.get(&id)?.complete {
-            return None;
+        match folders.get(&id)?.contents {
+            Contents::Ready(_) => folders.remove(&id).map(|folder| folder.dir),
+            Contents::Planning | Contents::Downloading(_) => None,
         }
-        folders.remove(&id).map(|folder| folder.dir)
     }
 }
 
@@ -165,5 +178,16 @@ mod tests {
         assert_eq!(folders.end(3, false), Some(PathBuf::from("/cache/3")));
         assert_eq!(folders.ready(3), None);
         assert_eq!(folders.end(4, false), None, "a job without a folder has nothing to delete");
+    }
+
+    #[test]
+    fn a_job_that_ends_without_an_item_to_offer_leaves_no_folder_behind() {
+        let folders = Folders::default();
+        folders.begin(5, "/cache/5".into());
+        assert_eq!(folders.end(5, true), Some(PathBuf::from("/cache/5")), "its items were never known");
+        folders.begin(6, "/cache/6".into());
+        folders.set_items(6, Vec::new());
+        assert_eq!(folders.end(6, true), Some(PathBuf::from("/cache/6")), "nothing was dragged");
+        assert_eq!(folders.ready(6), None);
     }
 }
