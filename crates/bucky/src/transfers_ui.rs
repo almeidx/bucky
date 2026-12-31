@@ -146,6 +146,7 @@ impl TransfersModel {
 
     pub fn cancel(&mut self, id: JobId, cx: &mut Context<Self>) {
         self.transfers.cancel(id);
+        self.sample();
         cx.notify();
     }
 
@@ -188,7 +189,8 @@ impl TransfersModel {
         self.rows.iter().filter(|r| matches!(r.snapshot.status, JobStatus::Failed(_) | JobStatus::Partial)).count()
     }
 
-    /// Combined progress of running jobs, 0–1, when it can be measured.
+    /// Combined progress of running jobs, 0–1, when it can be measured. One
+    /// being cancelled makes none.
     pub fn overall_fraction(&self) -> Option<f32> {
         let (done, total) = self
             .rows
@@ -260,6 +262,7 @@ pub fn job_detail(row: &JobRow) -> String {
                 text
             }
         },
+        JobStatus::Cancelling => "Cancelling…".to_owned(),
         JobStatus::Done => {
             let what = match s.kind {
                 JobKind::Delete => format!("Deleted {}", format::plural(s.items_done, "item", "items")),
@@ -317,7 +320,6 @@ impl TransfersPanel {
             JobStatus::Done => (theme.muted_foreground, Some((IconName::CircleCheck, theme.success))),
             _ => (theme.muted_foreground, None),
         };
-        let running = !s.status.is_finished();
         let failures = if self.expanded == Some(id) { s.failures.clone() } else { Default::default() };
         let can_expand = !s.failures.is_empty();
         v_flex()
@@ -346,24 +348,31 @@ impl TransfersPanel {
                                 })),
                         )
                     })
-                    .child(if running {
-                        Button::new(("cancel", id)).ghost().xsmall().icon(IconName::Close).tooltip("Cancel").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.model.update(cx, |m, cx| m.cancel(id, cx));
-                            }),
-                        )
-                    } else {
-                        Button::new(("dismiss", id))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Close)
-                            .tooltip("Remove from list")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.update(cx, |m, cx| m.dismiss(id, cx));
-                            }))
+                    .children(match &s.status {
+                        JobStatus::Running => Some(
+                            Button::new(("cancel", id))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .tooltip("Cancel")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.update(cx, |m, cx| m.cancel(id, cx));
+                                })),
+                        ),
+                        JobStatus::Cancelling => None,
+                        _ => Some(
+                            Button::new(("dismiss", id))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .tooltip("Remove from list")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.update(cx, |m, cx| m.dismiss(id, cx));
+                                })),
+                        ),
                     }),
             )
-            .when(running, |this| {
+            .when(s.status == JobStatus::Running, |this| {
                 this.child(
                     Progress::new(("progress", id))
                         .value(s.fraction().map_or(0.0, |f| f * 100.0))

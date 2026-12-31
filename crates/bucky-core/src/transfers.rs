@@ -66,6 +66,8 @@ pub enum JobKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobStatus {
     Running,
+    /// Told to stop, and waiting for a request that can't be broken off.
+    Cancelling,
     Done,
     /// Finished, but some items failed; the count is in `items_failed`.
     Partial,
@@ -75,7 +77,7 @@ pub enum JobStatus {
 
 impl JobStatus {
     pub fn is_finished(&self) -> bool {
-        !matches!(self, Self::Running)
+        !matches!(self, Self::Running | Self::Cancelling)
     }
 }
 
@@ -102,7 +104,12 @@ impl From<Outcome> for JobStatus {
 /// Where a job is in its life. [`JobStatus`] is this flattened, for drawing.
 enum JobState {
     Running,
-    Ended { at: Instant, outcome: Outcome },
+    /// Its work has been told to stop, but may still end any way.
+    Cancelling,
+    Ended {
+        at: Instant,
+        outcome: Outcome,
+    },
 }
 
 /// How much a job has to do.
@@ -232,6 +239,7 @@ struct Job {
     /// Taken while the engine's `jobs` or `finished` is held; take no other
     /// lock while holding it.
     state: Mutex<JobState>,
+    /// How the work hears that the job is `Cancelling`.
     cancel: CancellationToken,
     total: Mutex<Total>,
     bytes_done: AtomicU64,
@@ -268,6 +276,18 @@ impl Job {
 
     fn has_ended(&self) -> bool {
         matches!(*self.state.lock().unwrap(), JobState::Ended { .. })
+    }
+
+    /// Tell the job to stop, unless it was told before or has ended.
+    fn stop(&self) {
+        {
+            let mut state = self.state.lock().unwrap();
+            if !matches!(*state, JobState::Running) {
+                return;
+            }
+            *state = JobState::Cancelling;
+        }
+        self.cancel.cancel();
     }
 
     fn end(&self, outcome: Outcome) {
@@ -407,13 +427,13 @@ impl Transfers {
 
     pub fn cancel(&self, id: JobId) {
         if let Some(job) = self.jobs.lock().unwrap().iter().find(|j| j.id == id) {
-            job.cancel.cancel();
+            job.stop();
         }
     }
 
     pub fn cancel_all(&self) {
         for job in self.jobs.lock().unwrap().iter() {
-            job.cancel.cancel();
+            job.stop();
         }
     }
 
@@ -451,7 +471,7 @@ impl Transfers {
         {
             let mut jobs = self.jobs.lock().unwrap();
             if let Some(at) = jobs.iter().position(|j| j.id == id) {
-                jobs[at].cancel.cancel();
+                jobs[at].stop();
                 if jobs[at].hidden.load(Relaxed) {
                     jobs.remove(at);
                 }
@@ -1080,6 +1100,7 @@ fn snapshot(job: &Job) -> JobSnapshot {
     // Read before the counters: those of a job that has ended are final.
     let (status, until) = match &*job.state.lock().unwrap() {
         JobState::Running => (JobStatus::Running, Instant::now()),
+        JobState::Cancelling => (JobStatus::Cancelling, Instant::now()),
         JobState::Ended { at, outcome } => (outcome.clone().into(), *at),
     };
     JobSnapshot {
@@ -1625,8 +1646,39 @@ mod tests {
         assert_eq!(stopped.outcome(Err(refused())), failed);
         assert_eq!(stopped.outcome(Err(Error::cancelled())), Outcome::Cancelled);
         // Stopping a job can make a request fail in another way first.
-        stopped.cancel.cancel();
+        stopped.stop();
         assert_eq!(stopped.outcome(Err(refused())), Outcome::Cancelled);
+    }
+
+    #[test]
+    fn a_job_told_to_stop_is_cancelling_until_its_work_ends() {
+        let transfers = Transfers::new(1);
+        // Work held up by a request that can't be broken off.
+        let held = |result: Result<()>| {
+            let (answer, answered) = tokio::sync::oneshot::channel::<()>();
+            let id = transfers.start(JobKind::Rename, "Rename a to b".into(), job().scope, |_, _| async move {
+                let _ = answered.await;
+                result
+            });
+            (id, answer)
+        };
+        let status = |id| transfers.snapshot(id).unwrap().status;
+        for (result, end) in [(Err(Error::cancelled()), JobStatus::Cancelled), (Ok(()), JobStatus::Done)] {
+            let (id, answer) = held(result);
+            assert_eq!(status(id), JobStatus::Running);
+            transfers.cancel(id);
+            assert_eq!(status(id), JobStatus::Cancelling);
+            transfers.clear_finished();
+            transfers.dismiss(id);
+            assert!(transfers.has_running(), "it still runs, and stays on the list");
+            answer.send(()).unwrap();
+            while transfers.has_running() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(status(id), end);
+            transfers.cancel(id);
+            assert_eq!(status(id), end, "too late to cancel");
+        }
     }
 
     #[test]
