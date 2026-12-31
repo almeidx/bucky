@@ -79,6 +79,53 @@ impl JobStatus {
     }
 }
 
+/// How a job ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Outcome {
+    Done,
+    Partial,
+    Failed(String),
+    Cancelled,
+}
+
+impl From<Outcome> for JobStatus {
+    fn from(outcome: Outcome) -> Self {
+        match outcome {
+            Outcome::Done => Self::Done,
+            Outcome::Partial => Self::Partial,
+            Outcome::Failed(message) => Self::Failed(message),
+            Outcome::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+/// Where a job is in its life. [`JobStatus`] is this flattened, for drawing.
+enum JobState {
+    Running,
+    Ended { at: Instant, outcome: Outcome },
+}
+
+/// How much a job has to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Total {
+    /// Not known yet. A job that is stopped or refused early, or a move that
+    /// finds nothing to move, ends without ever knowing.
+    Counting,
+    /// What the job found, which may be nothing. A move counts each item when
+    /// it gets to it, so its total grows; for any other job it is final.
+    Counted { items: u64, bytes: u64 },
+}
+
+impl Total {
+    fn add(&mut self, items: u64, bytes: u64) {
+        let (items_before, bytes_before) = match *self {
+            Self::Counting => (0, 0),
+            Self::Counted { items, bytes } => (items, bytes),
+        };
+        *self = Self::Counted { items: items_before + items, bytes: bytes_before + bytes };
+    }
+}
+
 /// Where a job wrote, so views showing that place can refresh when it ends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobScope {
@@ -182,17 +229,16 @@ struct Job {
     kind: JobKind,
     title: String,
     scope: JobScope,
-    status: Mutex<JobStatus>,
+    /// Taken while the engine's `jobs` or `finished` is held; take no other
+    /// lock while holding it.
+    state: Mutex<JobState>,
+    cancel: CancellationToken,
+    total: Mutex<Total>,
     bytes_done: AtomicU64,
-    bytes_total: AtomicU64,
     items_done: AtomicU64,
-    /// 0 while still being counted.
-    items_total: AtomicU64,
     items_failed: AtomicU64,
     failures: Mutex<Vec<(String, String)>>,
-    cancel: CancellationToken,
     started: Instant,
-    finished: Mutex<Option<Instant>>,
     /// The downloaded file, or the folder several downloads went into; set
     /// once the files are known, before they arrive.
     output_path: Mutex<Option<PathBuf>>,
@@ -201,6 +247,62 @@ struct Job {
 }
 
 impl Job {
+    fn new(id: JobId, kind: JobKind, title: String, scope: JobScope) -> Self {
+        Self {
+            id,
+            kind,
+            title,
+            scope,
+            state: Mutex::new(JobState::Running),
+            cancel: CancellationToken::new(),
+            total: Mutex::new(Total::Counting),
+            bytes_done: AtomicU64::new(0),
+            items_done: AtomicU64::new(0),
+            items_failed: AtomicU64::new(0),
+            failures: Mutex::new(Vec::new()),
+            started: Instant::now(),
+            output_path: Mutex::new(None),
+            hidden: AtomicBool::new(kind == JobKind::DragOut),
+        }
+    }
+
+    fn has_ended(&self) -> bool {
+        matches!(*self.state.lock().unwrap(), JobState::Ended { .. })
+    }
+
+    fn end(&self, outcome: Outcome) {
+        *self.state.lock().unwrap() = JobState::Ended { at: Instant::now(), outcome };
+    }
+
+    /// How the job ends, now that its work returned `result`.
+    fn outcome(&self, result: Result<()>) -> Outcome {
+        match result {
+            Err(e) if e.is_cancelled() || self.cancel.is_cancelled() => return Outcome::Cancelled,
+            Err(e) => return Outcome::Failed(e.message().to_owned()),
+            Ok(()) => {}
+        }
+        let failed = self.items_failed.load(Relaxed);
+        if failed == 0 {
+            return Outcome::Done;
+        }
+        match self.total() {
+            Total::Counted { items, .. } if failed < items => Outcome::Partial,
+            _ => {
+                let first = self.failures.lock().unwrap().first().map(|(_, message)| message.clone());
+                Outcome::Failed(first.unwrap_or_else(|| "Failed".to_owned()))
+            }
+        }
+    }
+
+    fn total(&self) -> Total {
+        *self.total.lock().unwrap()
+    }
+
+    /// Add what was found to do to the job's total.
+    fn count(&self, items: u64, bytes: u64) {
+        self.total.lock().unwrap().add(items, bytes);
+    }
+
     fn fail_item(&self, item: &str, error: &Error) {
         self.items_failed.fetch_add(1, Relaxed);
         let mut failures = self.failures.lock().unwrap();
@@ -235,10 +337,9 @@ pub struct JobSnapshot {
     pub title: String,
     pub scope: JobScope,
     pub status: JobStatus,
+    pub total: Total,
     pub bytes_done: u64,
-    pub bytes_total: u64,
     pub items_done: u64,
-    pub items_total: u64,
     pub items_failed: u64,
     pub failures: Vec<(String, String)>,
     pub elapsed: Duration,
@@ -246,15 +347,16 @@ pub struct JobSnapshot {
 }
 
 impl JobSnapshot {
-    /// 0.0–1.0, by bytes when known, else by items; `None` while uncounted.
+    /// 0.0–1.0, by bytes when there are any, else by items; `None` while uncounted.
     pub fn fraction(&self) -> Option<f32> {
-        if self.bytes_total > 0 {
-            Some((self.bytes_done as f64 / self.bytes_total as f64).min(1.0) as f32)
-        } else if self.items_total > 0 {
-            Some((self.items_done as f64 / self.items_total as f64).min(1.0) as f32)
-        } else {
-            None
-        }
+        let (done, total) = match self.total {
+            Total::Counting => return None,
+            // Nothing to do is all done.
+            Total::Counted { items: 0, bytes: 0 } => return Some(1.0),
+            Total::Counted { items, bytes: 0 } => (self.items_done, items),
+            Total::Counted { bytes, .. } => (self.bytes_done, bytes),
+        };
+        Some((done as f64 / total as f64).min(1.0) as f32)
     }
 }
 
@@ -292,7 +394,7 @@ impl Transfers {
     }
 
     pub fn has_running(&self) -> bool {
-        self.jobs.lock().unwrap().iter().any(|j| !j.status.lock().unwrap().is_finished())
+        self.jobs.lock().unwrap().iter().any(|j| !j.has_ended())
     }
 
     /// Ids of jobs that finished since the last call.
@@ -314,11 +416,11 @@ impl Transfers {
 
     /// Forget finished jobs.
     pub fn clear_finished(&self) {
-        self.jobs.lock().unwrap().retain(|j| !j.status.lock().unwrap().is_finished());
+        self.jobs.lock().unwrap().retain(|j| !j.has_ended());
     }
 
     pub fn dismiss(&self, id: JobId) {
-        self.jobs.lock().unwrap().retain(|j| j.id != id || !j.status.lock().unwrap().is_finished());
+        self.jobs.lock().unwrap().retain(|j| j.id != id || !j.has_ended());
     }
 
     /// Put a drag-out job on the list.
@@ -332,7 +434,7 @@ impl Transfers {
     pub fn drag_state(&self, id: JobId) -> DragState {
         // Read before the folder, so that a job ending in between is seen complete rather than gone.
         let jobs = self.jobs.lock().unwrap();
-        let running = jobs.iter().any(|j| j.id == id && !j.status.lock().unwrap().is_finished());
+        let running = jobs.iter().any(|j| j.id == id && !j.has_ended());
         match self.drag_folders.ready(id) {
             Some(items) => DragState::Ready(items),
             None if running => DragState::Downloading,
@@ -366,33 +468,16 @@ impl Transfers {
         F: FnOnce(Arc<Job>, Arc<Semaphore>) -> Fut + Send + 'static,
         Fut: Future<Output = Result<()>> + Send + 'static,
     {
-        let job = Arc::new(Job {
-            id: self.next_id.fetch_add(1, Relaxed),
-            kind,
-            title,
-            scope,
-            status: Mutex::new(JobStatus::Running),
-            bytes_done: AtomicU64::new(0),
-            bytes_total: AtomicU64::new(0),
-            items_done: AtomicU64::new(0),
-            items_total: AtomicU64::new(0),
-            items_failed: AtomicU64::new(0),
-            failures: Mutex::new(Vec::new()),
-            cancel: CancellationToken::new(),
-            started: Instant::now(),
-            finished: Mutex::new(None),
-            output_path: Mutex::new(None),
-            hidden: AtomicBool::new(kind == JobKind::DragOut),
-        });
+        let job = Arc::new(Job::new(self.next_id.fetch_add(1, Relaxed), kind, title, scope));
         let id = job.id;
         {
             let mut jobs = self.jobs.lock().unwrap();
             jobs.push(job.clone());
-            let finished = jobs.iter().filter(|j| j.status.lock().unwrap().is_finished()).count();
+            let finished = jobs.iter().filter(|j| j.has_ended()).count();
             if finished > KEPT_FINISHED {
                 let mut excess = finished - KEPT_FINISHED;
                 jobs.retain(|j| {
-                    if excess > 0 && j.status.lock().unwrap().is_finished() {
+                    if excess > 0 && j.has_ended() {
                         excess -= 1;
                         false
                     } else {
@@ -404,30 +489,17 @@ impl Transfers {
         let this = Arc::clone(self);
         crate::runtime().spawn(async move {
             let result = work(job.clone(), this.slots.clone()).await;
-            let status = match result {
-                Err(e) if e.is_cancelled() || job.cancel.is_cancelled() => JobStatus::Cancelled,
-                Err(e) => JobStatus::Failed(e.message().to_owned()),
-                Ok(()) if job.items_failed.load(Relaxed) > 0 => {
-                    if job.items_failed.load(Relaxed) >= job.items_total.load(Relaxed).max(1) {
-                        let first = job.failures.lock().unwrap().first().map(|(_, m)| m.clone());
-                        JobStatus::Failed(first.unwrap_or_else(|| "Failed".to_owned()))
-                    } else {
-                        JobStatus::Partial
-                    }
-                }
-                Ok(()) => JobStatus::Done,
-            };
-            *job.finished.lock().unwrap() = Some(Instant::now());
+            let outcome = job.outcome(result);
             // Publish under the `finished` lock: whoever sees the final status
             // and then calls `take_finished` also gets this id.
             let mut finished = this.finished.lock().unwrap();
             // A drag-out folder outlives its job only complete, and only if
             // nobody discarded it meanwhile.
-            let complete = status == JobStatus::Done && !job.cancel.is_cancelled();
+            let complete = outcome == Outcome::Done && !job.cancel.is_cancelled();
             if let Some(dir) = this.drag_folders.end(job.id, complete) {
                 remove_dir(dir);
             }
-            *job.status.lock().unwrap() = status;
+            job.end(outcome);
             finished.push(job.id);
         });
         id
@@ -450,8 +522,7 @@ impl Transfers {
         let scope = JobScope::new(&session, &bucket, [prefix.clone()], dropped);
         self.start(JobKind::Upload, title, scope, move |job, slots| async move {
             let files = tokio::task::spawn_blocking(move || collect_uploads(&sources, &prefix)).await??;
-            job.items_total.store(files.len() as u64, Relaxed);
-            job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
+            job.count(files.len() as u64, files.iter().map(|f| f.size).sum());
             run_each(
                 &job,
                 slots,
@@ -540,7 +611,7 @@ impl Transfers {
                     keys.push(item.key);
                 }
             }
-            job.items_total.store(keys.len() as u64, Relaxed);
+            job.count(keys.len() as u64, 0);
             delete_keys(&session, &job, &bucket, &keys).await
         })
     }
@@ -582,7 +653,7 @@ impl Transfers {
                 if from.is_in(&dest) {
                     continue;
                 }
-                let (failed_before, total_before) = (job.items_failed.load(Relaxed), job.items_total.load(Relaxed));
+                let (failed_before, total_before) = (job.items_failed.load(Relaxed), job.total());
                 match move_one(&session, &job, &bucket, from, &from.moved_into(&dest)).await {
                     Ok(()) => {}
                     Err(e) if e.is_cancelled() => return Err(e),
@@ -590,8 +661,8 @@ impl Transfers {
                     Err(_) if job.items_failed.load(Relaxed) > failed_before => {}
                     Err(e) => {
                         // Refused before its objects were counted: it still counts as one.
-                        if job.items_total.load(Relaxed) == total_before {
-                            job.items_total.fetch_add(1, Relaxed);
+                        if job.total() == total_before {
+                            job.count(1, 0);
                         }
                         job.fail_item(key_label(&from.key), &e);
                     }
@@ -627,8 +698,7 @@ impl Transfers {
         let scope = JobScope::new(&route.dest, &route.bucket, [folder.clone()], merged);
         self.start(JobKind::Copy, title, scope, move |job, slots| async move {
             let (files, refused) = plan_copy(&job, &route, &items, &folder, replace).await?;
-            job.items_total.store(files.len() as u64 + refused, Relaxed);
-            job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
+            job.count(files.len() as u64 + refused, files.iter().map(|f| f.size).sum());
             let gate = if route.server_side() { Arc::new(Semaphore::new(COPY_CONCURRENCY)) } else { slots };
             run_each(
                 &job,
@@ -652,7 +722,7 @@ impl Transfers {
         self.start(JobKind::DeleteBucket, title, scope, move |job, _slots| async move {
             let keys: Vec<String> =
                 keys_below(&session, &job, &bucket, "").await?.into_iter().map(|(key, _)| key).collect();
-            job.items_total.store(keys.len() as u64 + 1, Relaxed);
+            job.count(keys.len() as u64 + 1, 0);
             delete_keys(&session, &job, &bucket, &keys).await?;
             if job.items_failed.load(Relaxed) > 0 {
                 return Err(Error::new(ErrorKind::Service, "Some objects could not be deleted; the bucket was kept"));
@@ -743,8 +813,7 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
         return Err(Error::invalid(format!("“{}” already exists", key_label(to_key))));
     }
     if !from.is_folder() {
-        job.items_total.fetch_add(1, Relaxed);
-        job.bytes_total.fetch_add(from.size, Relaxed);
+        job.count(1, from.size);
         session.copy(bucket, &from.key, bucket, to_key, from.size).await?;
         job.bytes_done.fetch_add(from.size, Relaxed);
         job.check_cancelled()?;
@@ -760,8 +829,11 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
     }
 
     let keys = keys_below(session, job, bucket, &from.key).await?;
-    job.items_total.fetch_add(keys.len() as u64, Relaxed);
-    job.bytes_total.fetch_add(keys.iter().map(|(_, size)| size).sum(), Relaxed);
+    // A folder emptied since it was listed adds nothing: a move that found
+    // nothing else yet goes on counting with its next item.
+    if !keys.is_empty() {
+        job.count(keys.len() as u64, keys.iter().map(|(_, size)| size).sum());
+    }
     let originals: Vec<String> = keys.iter().map(|(key, _)| key.clone()).collect();
     let failed_before = job.items_failed.load(Relaxed);
     run_each(
@@ -1002,20 +1074,23 @@ impl PartReader {
 }
 
 fn snapshot(job: &Job) -> JobSnapshot {
-    let finished = *job.finished.lock().unwrap();
+    // Read before the counters: those of a job that has ended are final.
+    let (status, until) = match &*job.state.lock().unwrap() {
+        JobState::Running => (JobStatus::Running, Instant::now()),
+        JobState::Ended { at, outcome } => (outcome.clone().into(), *at),
+    };
     JobSnapshot {
         id: job.id,
         kind: job.kind,
         title: job.title.clone(),
         scope: job.scope.clone(),
-        status: job.status.lock().unwrap().clone(),
+        status,
+        total: job.total(),
         bytes_done: job.bytes_done.load(Relaxed),
-        bytes_total: job.bytes_total.load(Relaxed),
         items_done: job.items_done.load(Relaxed),
-        items_total: job.items_total.load(Relaxed),
         items_failed: job.items_failed.load(Relaxed),
         failures: job.failures.lock().unwrap().clone(),
-        elapsed: finished.unwrap_or_else(Instant::now).duration_since(job.started),
+        elapsed: until.duration_since(job.started),
         output_path: job.output_path.lock().unwrap().clone(),
     }
 }
@@ -1265,8 +1340,7 @@ async fn fetch_files(
     bucket: String,
     files: Vec<DownloadFile>,
 ) -> Result<()> {
-    job.items_total.store(files.len() as u64, Relaxed);
-    job.bytes_total.store(files.iter().map(|f| f.size).sum(), Relaxed);
+    job.count(files.len() as u64, files.iter().map(|f| f.size).sum());
     run_each(
         &job,
         slots,
@@ -1519,11 +1593,74 @@ mod tests {
         assert!(!scope.touches("d", "b", "a/x/", false));
     }
 
-    #[test]
-    fn a_drag_out_over_the_limit_offers_nothing_and_deletes_its_folder() {
+    /// A session whose endpoint is never asked anything.
+    fn offline_session() -> Arc<Session> {
         let credentials =
             Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
-        let session = Arc::new(Session::new(&Connection::new("test", Provider::Custom), credentials).unwrap());
+        Arc::new(Session::new(&Connection::new("test", Provider::Custom), credentials).unwrap())
+    }
+
+    fn job() -> Job {
+        let scope = JobScope { connection_id: "c".into(), bucket: "b".into(), prefixes: Vec::new(), trees: Vec::new() };
+        Job::new(1, JobKind::Move, "Move 3 items".into(), scope)
+    }
+
+    #[test]
+    fn a_job_ends_by_what_failed_unless_it_was_cancelled() {
+        let refused = || Error::new(ErrorKind::Service, "refused");
+        let failed = Outcome::Failed("refused".into());
+
+        let some = job();
+        some.count(2, 10);
+        assert_eq!(some.outcome(Ok(())), Outcome::Done);
+        some.fail_item("a", &refused());
+        assert_eq!(some.outcome(Ok(())), Outcome::Partial);
+        some.fail_item("b", &refused());
+        assert_eq!(some.outcome(Ok(())), failed, "every item failed: why the first one did");
+
+        let stopped = job();
+        assert_eq!(stopped.outcome(Err(refused())), failed);
+        assert_eq!(stopped.outcome(Err(Error::cancelled())), Outcome::Cancelled);
+        // Stopping a job can make a request fail in another way first.
+        stopped.cancel.cancel();
+        assert_eq!(stopped.outcome(Err(refused())), Outcome::Cancelled);
+    }
+
+    #[test]
+    fn a_job_that_found_nothing_is_not_still_counting() {
+        let job = job();
+        assert_eq!(snapshot(&job).fraction(), None);
+        job.count(0, 0);
+        assert_eq!(snapshot(&job).fraction(), Some(1.0));
+
+        // A move adds to its total as it goes. Empty objects are counted by number.
+        job.count(4, 0);
+        job.items_done.store(1, Relaxed);
+        assert_eq!(snapshot(&job).fraction(), Some(0.25));
+        job.count(1, 100);
+        job.bytes_done.store(50, Relaxed);
+        assert_eq!(snapshot(&job).fraction(), Some(0.5));
+        assert_eq!(job.total(), Total::Counted { items: 5, bytes: 100 });
+    }
+
+    #[test]
+    fn whoever_sees_a_job_ended_can_take_its_id() {
+        let transfers = Transfers::new(1);
+        for _ in 0..200 {
+            let id = transfers.delete(offline_session(), "bucket".into(), Vec::new());
+            while transfers.has_running() {
+                std::hint::spin_loop();
+            }
+            assert_eq!(transfers.take_finished(), [id]);
+            let ended = transfers.snapshot(id).unwrap();
+            assert_eq!((ended.status, ended.total), (JobStatus::Done, Total::Counted { items: 0, bytes: 0 }));
+            assert_eq!(transfers.snapshot(id).unwrap().elapsed, ended.elapsed, "the clock stopped");
+        }
+    }
+
+    #[test]
+    fn a_drag_out_over_the_limit_offers_nothing_and_deletes_its_folder() {
+        let session = offline_session();
         let cache = tempfile::tempdir().unwrap();
         let items = (0..=drag_out::MAX_FILES).map(|n| RemoteItem { key: format!("{n}.txt"), size: 1 }).collect();
         let transfers = Transfers::new(1);
