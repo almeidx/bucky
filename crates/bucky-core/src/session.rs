@@ -282,6 +282,7 @@ pub(crate) struct DeleteFailure {
 struct Original<'a> {
     bucket: &'a str,
     key: &'a str,
+    /// Its size when it was last looked at, which may be long ago.
     size: u64,
 }
 
@@ -535,8 +536,10 @@ impl Session {
     }
 
     /// Server-side copy of `from` in `from_bucket` to `to` in `bucket`, in
-    /// parts when the object is too large for one request. The copy keeps the
-    /// original's metadata, tags and grants. A copy in parts stops when
+    /// parts when the object is too large for one request, going by the `size`
+    /// it was listed with. The copy keeps the original's metadata, tags and
+    /// grants. It is of one version of the original: when that changes while
+    /// its parts are copied, the copy fails. A copy in parts stops when
     /// `cancel` is cancelled; a single request runs to its end.
     pub(crate) async fn copy(
         &self,
@@ -608,7 +611,10 @@ impl Session {
     ) -> Result<()> {
         let Original { bucket: from_bucket, key: from, size } = original;
         let source = s3::encode_copy_source(from_bucket, from);
-        if size <= MAX_SINGLE_COPY {
+        // Parts are cut from the size the object has now: by an old one, the end of an object that has grown since
+        // would be left out.
+        let now = if size > MAX_SINGLE_COPY { Some(self.head(from_bucket, from).await?) } else { None };
+        let Some(now) = now.filter(|now| now.size > MAX_SINGLE_COPY) else {
             return self
                 .with_bucket(bucket, |client| {
                     let mut request = client.copy_object().bucket(bucket).key(to).copy_source(&source);
@@ -621,34 +627,42 @@ impl Session {
                     }
                 })
                 .await;
-        }
+        };
 
         // A multipart copy starts a new object, so carry the metadata and tags over by hand.
-        let metadata = match replace {
-            Some(m) => m.clone(),
-            None => self.head(from_bucket, from).await?.metadata,
-        };
+        let metadata = replace.unwrap_or(&now.metadata);
         let tags = match self.tags(from_bucket, from).await {
             Ok(tags) => tags,
             Err(e) if e.kind() == ErrorKind::Unsupported => Vec::new(),
             Err(e) => return Err(e),
         };
-        let upload = self.start_multipart(bucket, to, &metadata, &tags).await?;
-        let parts = async {
+        let upload = self.start_multipart(bucket, to, metadata, &tags).await?;
+        let copy_parts = async {
             let mut parts = Vec::new();
             let mut offset = 0u64;
             let mut number = 1;
-            while offset < size {
-                let end = (offset + COPY_PART_SIZE).min(size) - 1;
-                let copied = cancel.run_until_cancelled(upload.copy_part(number, &source, offset..=end)).await;
-                parts.push(copied.unwrap_or_else(|| Err(Error::cancelled()))?);
+            while offset < now.size {
+                let end = (offset + COPY_PART_SIZE).min(now.size) - 1;
+                parts.push(upload.copy_part(number, &source, offset..=end).await?);
                 offset = end + 1;
                 number += 1;
             }
             Ok(parts)
-        }
-        .await;
-        upload.finish(parts).await
+        };
+        let copy_one_version = async {
+            let parts = copy_parts.await;
+            // The parts are of one version only if the object is still the same. When a part failed, look too: an object
+            // that shrank has the provider refuse the range, which doesn't tell the user what happened.
+            match (parts, self.head(from_bucket, from).await) {
+                (_, Ok(after)) if (after.size, after.modified, &after.etag) != (now.size, now.modified, &now.etag) => {
+                    Err(Error::new(ErrorKind::Service, "The object was changed while it was being copied. Try again"))
+                }
+                (Ok(_), Err(error)) => Err(error),
+                (parts, _) => parts,
+            }
+        };
+        let parts = cancel.run_until_cancelled(copy_one_version).await;
+        upload.finish(parts.unwrap_or_else(|| Err(Error::cancelled()))).await
     }
 
     /// An object's tags, sorted by name.
