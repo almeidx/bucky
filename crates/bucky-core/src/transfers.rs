@@ -835,7 +835,7 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
     }
     if !from.is_folder() {
         job.count(1, from.size);
-        session.copy(bucket, &from.key, bucket, to_key, from.size).await?;
+        session.copy(bucket, &from.key, bucket, to_key, from.size, &job.cancel).await?;
         job.bytes_done.fetch_add(from.size, Relaxed);
         job.check_cancelled()?;
         let failures = session.delete_batch(bucket, std::slice::from_ref(&from.key)).await?;
@@ -866,7 +866,7 @@ async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &R
             let target = format!("{to_key}{}", &key[from.key.len()..]);
             let (session, job, bucket) = (session.clone(), job.clone(), bucket.to_owned());
             async move {
-                session.copy(&bucket, &key, &bucket, &target, size).await?;
+                session.copy(&bucket, &key, &bucket, &target, size, &job.cancel).await?;
                 job.bytes_done.fetch_add(size, Relaxed);
                 Ok(())
             }
@@ -1015,7 +1015,7 @@ async fn copy_file(route: &CopyRoute, job: &Arc<Job>, file: &CopyFile) -> Result
     job.check_cancelled()?;
     let (dest, bucket) = (&route.dest, route.bucket.as_str());
     if route.server_side() {
-        dest.copy(&route.source_bucket, &file.from, bucket, &file.to, file.size).await?;
+        dest.copy(&route.source_bucket, &file.from, bucket, &file.to, file.size, &job.cancel).await?;
         job.bytes_done.fetch_add(file.size, Relaxed);
         return Ok(());
     }
@@ -1200,12 +1200,12 @@ async fn upload_file(session: &Session, job: &Arc<Job>, bucket: &str, file: &Upl
         return job.until_cancelled(session.put(bucket, &file.key, &metadata, body, file.size)).await;
     }
 
-    let upload = session.start_multipart(bucket, &file.key, &metadata, &[]).await?;
+    let upload = Arc::new(session.start_multipart(bucket, &file.key, &metadata, &[]).await?);
+    let mut tasks = JoinSet::new();
     let parts = async {
         let part = part_size(file.size);
         let count = file.size.div_ceil(part);
         let gate = Arc::new(Semaphore::new(PART_CONCURRENCY));
-        let mut tasks = JoinSet::new();
         for index in 0..count {
             let permit = job.permit(&gate).await?;
             let offset = index * part;
@@ -1226,6 +1226,10 @@ async fn upload_file(session: &Session, job: &Arc<Job>, bucket: &str, file: &Upl
         Ok(parts)
     }
     .await;
+    // When one part failed, others may still be on their way. A part that arrives after the abort can stay on the
+    // server, so they are stopped first.
+    tasks.shutdown().await;
+    let upload = Arc::into_inner(upload).expect("only the part tasks shared the upload");
     upload.finish(parts).await
 }
 
@@ -1764,6 +1768,220 @@ mod tests {
                 assert_eq!(transfers.snapshot(id).unwrap().elapsed, taken[0].elapsed, "the clock stopped");
             }
             assert!(transfers.take_finished().is_empty(), "announced once");
+        }
+    }
+
+    /// How [`MultipartServer`] treats a request.
+    enum Treat {
+        Take,
+        Refuse,
+        /// Do what is asked, then answer that it was refused.
+        TakeButRefuse,
+        /// Never answer.
+        Hold,
+    }
+
+    /// The size of an object that is copied in parts.
+    const TOO_LARGE: u64 = 6 * 1024 * 1024 * 1024;
+
+    /// A local endpoint that takes one object at a time, in parts.
+    struct MultipartServer {
+        session: Arc<Session>,
+        /// Whether an upload was started and neither completed nor aborted.
+        open: Arc<AtomicBool>,
+        stored: Arc<AtomicBool>,
+        /// Hears of each request that is held.
+        held: std::sync::mpsc::Receiver<()>,
+    }
+
+    impl MultipartServer {
+        /// `treat` gets the request line, such as `PUT /bucket/key?partNumber=1&uploadId=u HTTP/1.1`.
+        fn start(treat: impl Fn(&str) -> Treat + Send + Sync + 'static) -> Self {
+            use std::io::{BufRead, BufReader, Read, Write};
+
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let mut connection = Connection::new("test", Provider::Custom);
+            connection.endpoint = format!("http://{}", listener.local_addr().unwrap());
+            connection.path_style = true;
+            let credentials =
+                Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
+            let session = Arc::new(Session::new(&connection, credentials).unwrap());
+            let (open, stored) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+            let (hold, held) = std::sync::mpsc::channel();
+            let server = Self { session, open: open.clone(), stored: stored.clone(), held };
+
+            let handle = move |stream: std::net::TcpStream| -> std::io::Result<()> {
+                let mut reader = BufReader::new(&stream);
+                let mut request = String::new();
+                reader.read_line(&mut request)?;
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line)? <= 2 {
+                        break;
+                    }
+                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap();
+                    }
+                }
+                std::io::copy(&mut reader.take(length), &mut std::io::sink())?;
+                let treat = treat(&request);
+                if matches!(treat, Treat::Hold) {
+                    let _ = hold.send(());
+                    loop {
+                        std::thread::park();
+                    }
+                }
+                let (mut status, mut body) = ("200 OK", "<CopyPartResult/>");
+                if !matches!(treat, Treat::Refuse) {
+                    if request.starts_with("POST") && request.contains("?uploads") {
+                        open.store(true, Relaxed);
+                        body = "<InitiateMultipartUploadResult><UploadId>u</UploadId></InitiateMultipartUploadResult>";
+                    } else if request.starts_with("POST") {
+                        stored.store(open.swap(false, Relaxed), Relaxed);
+                        body = "<CompleteMultipartUploadResult/>";
+                    } else if request.starts_with("DELETE") && !open.swap(false, Relaxed) {
+                        (status, body) = ("404 Not Found", "<Error><Code>NoSuchUpload</Code></Error>");
+                    } else if request.starts_with("HEAD") && request.contains("/new") {
+                        (status, body) = ("404 Not Found", "");
+                    } else if request.contains("list-type") {
+                        body = if request.contains("prefix=new") {
+                            "<ListBucketResult/>"
+                        } else {
+                            "<ListBucketResult><Contents><Key>old/big.bin</Key><Size>6442450944</Size></Contents>\
+                             </ListBucketResult>"
+                        };
+                    } else if request.starts_with("GET") {
+                        // Grants and tags.
+                        (status, body) = ("501 Not Implemented", "<Error><Code>NotImplemented</Code></Error>");
+                    }
+                }
+                if matches!(treat, Treat::Refuse | Treat::TakeButRefuse) {
+                    (status, body) = ("403 Forbidden", "<Error><Code>AccessDenied</Code></Error>");
+                }
+                let head = request.starts_with("HEAD");
+                let (length, body) = if head { (0, "") } else { (body.len(), body) };
+                write!(
+                    &stream,
+                    "HTTP/1.1 {status}\r\netag: \"e\"\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}"
+                )
+            };
+            let handle = Arc::new(handle);
+            std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    let handle = handle.clone();
+                    // A client that breaks off a request is no failure.
+                    std::thread::spawn(move || handle(stream.unwrap()));
+                }
+            });
+            server
+        }
+
+        fn is_open(&self) -> bool {
+            self.open.load(Relaxed)
+        }
+
+        fn wait_for_held(&self) {
+            self.held.recv_timeout(Duration::from_secs(20)).expect("a request to hold");
+        }
+
+        /// Upload a file of three parts.
+        fn upload(&self, transfers: &Arc<Transfers>, dir: &Path) -> JobId {
+            let path = dir.join("big.bin");
+            std::fs::File::create(&path).unwrap().set_len(SINGLE_PUT_LIMIT + 1).unwrap();
+            transfers.upload(self.session.clone(), "bucket".into(), String::new(), vec![path])
+        }
+
+        /// Have the server copy an object too large for one request.
+        fn copy(&self, transfers: &Arc<Transfers>) -> JobId {
+            let items = vec![RemoteItem { key: "big.bin".into(), size: TOO_LARGE }];
+            let source = CopySource { session: self.session.clone(), bucket: "bucket".into(), items };
+            transfers.copy_items(source, self.session.clone(), "other".into(), String::new(), true)
+        }
+
+        /// Rename such an object, or the folder `old/` with one in it, to `new`.
+        fn rename(&self, transfers: &Arc<Transfers>, key: &str) -> JobId {
+            let from = RemoteItem { key: key.into(), size: TOO_LARGE };
+            transfers.rename(self.session.clone(), "bucket".into(), from, "new".into())
+        }
+    }
+
+    fn end_of(transfers: &Transfers, id: JobId) -> JobStatus {
+        let started = Instant::now();
+        while transfers.has_running() {
+            assert!(started.elapsed() < Duration::from_secs(20), "the job doesn't end");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        transfers.snapshot(id).unwrap().status
+    }
+
+    fn holds_part_2(request: &str) -> Treat {
+        if request.contains("partNumber=2") { Treat::Hold } else { Treat::Take }
+    }
+
+    #[test]
+    fn a_multipart_upload_that_fails_is_not_left_open() {
+        let refused = JobStatus::Failed("Access denied".into());
+        let completes = |request: &str| request.starts_with("POST") && request.contains("uploadId=");
+        let dir = tempfile::tempdir().unwrap();
+        let run = |server: &MultipartServer| {
+            let transfers = Transfers::new(1);
+            let id = server.upload(&transfers, dir.path());
+            end_of(&transfers, id)
+        };
+
+        let server = MultipartServer::start(|_| Treat::Take);
+        assert_eq!(run(&server), JobStatus::Done);
+        assert!(server.stored.load(Relaxed) && !server.is_open());
+
+        let server =
+            MultipartServer::start(move |request| if completes(request) { Treat::Refuse } else { Treat::Take });
+        assert_eq!(run(&server), refused);
+        assert!(!server.is_open(), "completing failed");
+
+        // The object is there, but the answer says otherwise. The abort finds no upload, which is not what went wrong.
+        let server =
+            MultipartServer::start(move |request| if completes(request) { Treat::TakeButRefuse } else { Treat::Take });
+        assert_eq!(run(&server), refused);
+        assert!(server.stored.load(Relaxed));
+
+        // The abort is never answered.
+        let server = MultipartServer::start(move |request| {
+            if completes(request) {
+                Treat::Refuse
+            } else if request.starts_with("DELETE") {
+                Treat::Hold
+            } else {
+                Treat::Take
+            }
+        });
+        assert_eq!(run(&server), refused);
+
+        // Part 2 is still being sent when part 1 fails.
+        let server = MultipartServer::start(|request| {
+            if request.contains("partNumber=1") { Treat::Refuse } else { holds_part_2(request) }
+        });
+        assert_eq!(run(&server), refused);
+        assert!(!server.is_open(), "a part failed");
+    }
+
+    #[test]
+    fn cancelling_in_the_middle_of_a_part_aborts_the_upload() {
+        let dir = tempfile::tempdir().unwrap();
+        for work in ["upload", "copy", "rename", "rename a folder"] {
+            let server = MultipartServer::start(holds_part_2);
+            let transfers = Transfers::new(1);
+            let id = match work {
+                "upload" => server.upload(&transfers, dir.path()),
+                "copy" => server.copy(&transfers),
+                "rename" => server.rename(&transfers, "big.bin"),
+                _ => server.rename(&transfers, "old/"),
+            };
+            server.wait_for_held();
+            assert!(server.is_open());
+            transfers.cancel(id);
+            assert_eq!(end_of(&transfers, id), JobStatus::Cancelled);
+            assert!(!server.is_open(), "{work}");
         }
     }
 

@@ -17,6 +17,7 @@ use aws_sdk_s3::types::{
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
 
 use crate::acl::{Acl, Grant};
 use crate::config::Connection;
@@ -29,6 +30,9 @@ use crate::s3::{self, Endpoint};
 /// The largest object a single CopyObject request may copy.
 const MAX_SINGLE_COPY: u64 = 5 * 1024 * 1024 * 1024;
 const COPY_PART_SIZE: u64 = 512 * 1024 * 1024;
+/// How long to wait for the server to abort an upload. What went wrong before
+/// is only reported after that.
+const ABORT_LIMIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 30 });
 /// DeleteObjects accepts at most this many keys per request.
 pub(crate) const DELETE_BATCH: usize = 1000;
 
@@ -274,6 +278,13 @@ pub(crate) struct DeleteFailure {
     pub message: String,
 }
 
+/// The object a copy is made of.
+struct Original<'a> {
+    bucket: &'a str,
+    key: &'a str,
+    size: u64,
+}
+
 type RegionListener = Box<dyn Fn(&str, &str) + Send + Sync>;
 
 pub struct Session {
@@ -517,29 +528,38 @@ impl Session {
 
     /// Server-side copy of `from` in `from_bucket` to `to` in `bucket`, in
     /// parts when the object is too large for one request. The copy keeps the
-    /// original's metadata, tags and grants.
-    pub(crate) async fn copy(&self, from_bucket: &str, from: &str, bucket: &str, to: &str, size: u64) -> Result<()> {
-        self.copy_object(from_bucket, from, bucket, to, size, None).await
-    }
-
-    /// Replace an object's headers and custom metadata. S3 can only do this by
-    /// copying the object onto itself; its contents, tags and grants stay.
-    pub async fn set_metadata(&self, bucket: &str, key: &str, size: u64, metadata: &ObjectMetadata) -> Result<()> {
-        self.copy_object(bucket, key, bucket, key, size, Some(metadata)).await
-    }
-
-    async fn copy_object(
+    /// original's metadata, tags and grants. A copy in parts stops when
+    /// `cancel` is cancelled; a single request runs to its end.
+    pub(crate) async fn copy(
         &self,
         from_bucket: &str,
         from: &str,
         bucket: &str,
         to: &str,
         size: u64,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        self.copy_object(Original { bucket: from_bucket, key: from, size }, bucket, to, None, cancel).await
+    }
+
+    /// Replace an object's headers and custom metadata. S3 can only do this by
+    /// copying the object onto itself; its contents, tags and grants stay.
+    pub async fn set_metadata(&self, bucket: &str, key: &str, size: u64, metadata: &ObjectMetadata) -> Result<()> {
+        let original = Original { bucket, key, size };
+        self.copy_object(original, bucket, key, Some(metadata), &CancellationToken::new()).await
+    }
+
+    async fn copy_object(
+        &self,
+        original: Original<'_>,
+        bucket: &str,
+        to: &str,
         replace: Option<&ObjectMetadata>,
+        cancel: &CancellationToken,
     ) -> Result<()> {
         // A copy is written private, so its grants are read first and put back after.
-        let grants = self.shared_grants(from_bucket, from).await?;
-        self.copy_contents(from_bucket, from, bucket, to, size, replace).await?;
+        let grants = self.shared_grants(original.bucket, original.key).await?;
+        self.copy_contents(original, bucket, to, replace, cancel).await?;
         let Some(grants) = grants else { return Ok(()) };
         // The copy belongs to whoever made it; keep that owner and their access.
         let mut acl = self.acl(bucket, to).await?;
@@ -572,13 +592,13 @@ impl Session {
     /// from its own bucket.
     async fn copy_contents(
         &self,
-        from_bucket: &str,
-        from: &str,
+        original: Original<'_>,
         bucket: &str,
         to: &str,
-        size: u64,
         replace: Option<&ObjectMetadata>,
+        cancel: &CancellationToken,
     ) -> Result<()> {
+        let Original { bucket: from_bucket, key: from, size } = original;
         let source = s3::encode_copy_source(from_bucket, from);
         if size <= MAX_SINGLE_COPY {
             return self
@@ -612,7 +632,8 @@ impl Session {
             let mut number = 1;
             while offset < size {
                 let end = (offset + COPY_PART_SIZE).min(size) - 1;
-                parts.push(upload.copy_part(number, &source, offset..=end).await?);
+                let copied = cancel.run_until_cancelled(upload.copy_part(number, &source, offset..=end)).await;
+                parts.push(copied.unwrap_or_else(|| Err(Error::cancelled()))?);
                 offset = end + 1;
                 number += 1;
             }
@@ -835,9 +856,10 @@ impl Session {
     }
 }
 
-/// A multipart upload in progress: parts go up with [`Multipart::upload_part`]
-/// or [`Multipart::copy_part`], then [`Multipart::finish`] ends it.
-#[derive(Clone)]
+/// A multipart upload that is open on the server, where its parts take up
+/// storage until it ends. Parts go up with [`Multipart::upload_part`] or
+/// [`Multipart::copy_part`]; [`Multipart::finish`] ends it. It can't be
+/// cloned, so whoever ends it knows that no part is being sent any more.
 pub(crate) struct Multipart {
     client: aws_sdk_s3::Client,
     bucket: String,
@@ -877,22 +899,33 @@ impl Multipart {
         Ok(CompletedPart::builder().set_e_tag(etag).part_number(number).build())
     }
 
-    /// Complete the upload from `parts`, or abort it when they failed.
+    /// End the upload: complete it from `parts`, or abort it when they
+    /// failed or it can't be completed.
     pub(crate) async fn finish(self, parts: Result<Vec<CompletedPart>>) -> Result<()> {
-        let mut parts = match parts {
-            Ok(parts) => parts,
-            Err(error) => {
-                let _ = self
-                    .client
-                    .abort_multipart_upload()
-                    .bucket(&self.bucket)
-                    .key(&self.key)
-                    .upload_id(&self.upload_id)
-                    .send()
-                    .await;
-                return Err(error);
-            }
+        let completed = match parts {
+            Ok(parts) => self.complete(parts).await,
+            Err(error) => Err(error),
         };
+        if completed.is_err() {
+            // What went wrong first is what the user needs to know. When the upload was completed and only the
+            // answer got lost, it is no longer open: the abort is refused and the object stays.
+            let _ = tokio::time::timeout(ABORT_LIMIT, self.abort()).await;
+        }
+        completed
+    }
+
+    async fn abort(&self) -> Result<()> {
+        self.client
+            .abort_multipart_upload()
+            .bucket(&self.bucket)
+            .key(&self.key)
+            .upload_id(&self.upload_id)
+            .send()
+            .await?;
+        Ok(())
+    }
+
+    async fn complete(&self, mut parts: Vec<CompletedPart>) -> Result<()> {
         parts.sort_by_key(|p| p.part_number());
         self.client
             .complete_multipart_upload()
