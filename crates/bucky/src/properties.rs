@@ -1,6 +1,8 @@
 //! The Properties dialog: what an object or folder is, and for objects, the
 //! headers, custom metadata, tags and permissions people can edit.
 
+use std::rc::Rc;
+
 use bucky_core::acl::{self, Acl, Grant, Grantee, Owner, Permission};
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::format;
@@ -10,6 +12,7 @@ use bucky_core::transfers::RemoteItem;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::clipboard::Clipboard;
+use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
@@ -25,36 +28,41 @@ use crate::app_state;
 
 type Pairs = Vec<(String, String)>;
 
-enum Details {
-    Loading,
-    Object(ObjectInfo),
-    Folder { objects: u64, bytes: u64 },
+enum State {
+    Loading { _task: Task<()> },
     Failed(Error),
+    Folder { objects: u64, bytes: u64 },
+    Object(Box<ObjectForm>),
 }
 
-/// A part that loads separately: providers without it still get the rest.
-enum Loaded<T> {
-    Loading,
-    Ready(T),
+/// A part that not every provider has, or lets everyone read: the rest of the
+/// object can be edited without it.
+enum Part<T, Row> {
+    Ready { saved: T, rows: Vec<Row> },
     Unsupported,
     Failed(String),
 }
 
-impl<T> Loaded<T> {
-    fn ready(&self) -> Option<&T> {
-        match self {
-            Self::Ready(value) => Some(value),
-            _ => None,
-        }
-    }
-}
-
-impl<T> From<Result<T, Error>> for Loaded<T> {
-    fn from(result: Result<T, Error>) -> Self {
-        match result {
-            Ok(value) => Self::Ready(value),
+impl<T, Row> Part<T, Row> {
+    fn new(loaded: Result<T, Error>, rows: impl FnOnce(&T) -> Vec<Row>) -> Self {
+        match loaded {
+            Ok(saved) => Self::Ready { rows: rows(&saved), saved },
             Err(e) if e.kind() == ErrorKind::Unsupported => Self::Unsupported,
             Err(e) => Self::Failed(e.message().to_owned()),
+        }
+    }
+
+    fn rows(&self) -> &[Row] {
+        match self {
+            Self::Ready { rows, .. } => rows,
+            Self::Unsupported | Self::Failed(_) => &[],
+        }
+    }
+
+    fn rows_mut(&mut self) -> Option<&mut Vec<Row>> {
+        match self {
+            Self::Ready { rows, .. } => Some(rows),
+            Self::Unsupported | Self::Failed(_) => None,
         }
     }
 }
@@ -179,53 +187,64 @@ const HEADERS: [Header; 5] = [
     Header { label: "Content language", hint: "en", field: |m| &mut m.content_language },
 ];
 
-pub struct PropertiesView {
-    connection_id: String,
-    bucket: String,
-    item: RemoteItem,
-    details: Details,
-    tags: Loaded<Pairs>,
-    acl: Loaded<Acl>,
-    headers: Vec<Entity<InputState>>,
-    custom: Vec<Pair>,
-    tag_rows: Vec<Pair>,
-    grant_rows: Vec<GrantRow>,
-    saving: bool,
-    error: Option<SharedString>,
-    on_saved: Box<dyn Fn(&mut App)>,
-    _task: Task<()>,
+/// One request a save makes, with the value it stores.
+#[derive(Debug, PartialEq)]
+enum Change {
+    Metadata(ObjectMetadata),
+    Tags(Pairs),
+    Acl(Acl),
 }
 
-impl PropertiesView {
-    fn loaded(&mut self, info: ObjectInfo, window: &mut Window, cx: &mut Context<Self>) {
+enum Phase {
+    Editing { problem: Option<SharedString> },
+    Saving,
+}
+
+/// A loaded object: each part as the provider has it, next to its inputs.
+struct ObjectForm {
+    info: ObjectInfo,
+    headers: Vec<Entity<InputState>>,
+    custom: Vec<Pair>,
+    tags: Part<Pairs, Pair>,
+    acl: Part<Acl, GrantRow>,
+    phase: Phase,
+}
+
+impl ObjectForm {
+    fn new(
+        info: ObjectInfo,
+        tags: Result<Pairs, Error>,
+        acl: Result<Acl, Error>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
         let mut current = info.metadata.clone();
-        self.headers = HEADERS
+        let headers = HEADERS
             .iter()
             .map(|header| {
                 let value = (header.field)(&mut current).clone().unwrap_or_default();
                 cx.new(|cx| InputState::new(window, cx).default_value(value).placeholder(header.hint))
             })
             .collect();
-        self.custom = info.metadata.custom.iter().map(|(n, v)| Pair::new(n, v, "Name", window, cx)).collect();
-        self.details = Details::Object(info);
+        let mut pairs =
+            |pairs: &Pairs| pairs.iter().map(|(n, v)| Pair::new(n, v, "Name", window, cx)).collect::<Vec<_>>();
+        let custom = pairs(&info.metadata.custom);
+        let tags = Part::new(tags, pairs);
+        let acl = Part::new(acl, |acl| acl.grants.iter().map(|grant| GrantRow::of(grant, window, cx)).collect());
+        Self { info, headers, custom, tags, acl, phase: Phase::Editing { problem: None } }
     }
 
-    fn tags_loaded(&mut self, tags: Loaded<Pairs>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Loaded::Ready(pairs) = &tags {
-            self.tag_rows = pairs.iter().map(|(n, v)| Pair::new(n, v, "Name", window, cx)).collect();
-        }
-        self.tags = tags;
+    fn saving(&self) -> bool {
+        matches!(self.phase, Phase::Saving)
     }
 
-    fn acl_loaded(&mut self, acl: Loaded<Acl>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Loaded::Ready(acl) = &acl {
-            self.grant_rows = acl.grants.iter().map(|grant| GrantRow::of(grant, window, cx)).collect();
-        }
-        self.acl = acl;
+    fn pairs_mut(&mut self, tags: bool) -> Option<&mut Vec<Pair>> {
+        if tags { self.tags.rows_mut() } else { Some(&mut self.custom) }
     }
 
-    /// The form's values; name and value rows left entirely empty are ignored.
-    fn form(&self, cx: &App) -> (ObjectMetadata, Pairs, Vec<Grant>) {
+    /// What the inputs hold; name and value rows left entirely empty are
+    /// ignored, and a part that is not there to edit reads as empty.
+    fn values(&self, cx: &App) -> (ObjectMetadata, Pairs, Vec<Grant>) {
         let mut metadata = ObjectMetadata::default();
         for (header, input) in HEADERS.iter().zip(&self.headers) {
             let value = input.read(cx).value().trim().to_owned();
@@ -238,68 +257,144 @@ impl PropertiesView {
             out
         };
         metadata.custom = pairs(&self.custom);
-        (metadata, pairs(&self.tag_rows), self.grant_rows.iter().map(|row| row.read(cx)).collect())
+        (metadata, pairs(self.tags.rows()), self.acl.rows().iter().map(|row| row.read(cx)).collect())
+    }
+
+    /// What a save has to send for the provider to have these values, or what
+    /// is wrong with them. Metadata goes first: storing it copies the object.
+    fn changes(&self, metadata: ObjectMetadata, tags: Pairs, grants: Vec<Grant>) -> Result<Vec<Change>, String> {
+        let mut changes = Vec::new();
+        session::validate_custom_metadata(&metadata.custom)?;
+        if metadata != self.info.metadata {
+            changes.push(Change::Metadata(metadata));
+        }
+        if let Part::Ready { saved, .. } = &self.tags {
+            session::validate_tags(&tags)?;
+            if *saved != tags {
+                changes.push(Change::Tags(tags));
+            }
+        }
+        if let Part::Ready { saved, .. } = &self.acl {
+            acl::validate_grants(&grants)?;
+            if saved.grants != grants {
+                changes.push(Change::Acl(Acl { owner: saved.owner.clone(), grants }));
+            }
+        }
+        Ok(changes)
+    }
+
+    /// The provider has this change now, so later edits compare with it.
+    fn stored(&mut self, change: Change) {
+        match change {
+            Change::Metadata(metadata) => self.info.metadata = metadata,
+            Change::Tags(tags) => {
+                if let Part::Ready { saved, .. } = &mut self.tags {
+                    *saved = tags;
+                }
+            }
+            Change::Acl(acl) => {
+                if let Part::Ready { saved, .. } = &mut self.acl {
+                    *saved = acl;
+                }
+            }
+        }
+    }
+}
+
+pub struct PropertiesView {
+    connection_id: String,
+    bucket: String,
+    item: RemoteItem,
+    state: State,
+    /// The dialog showing this view, known once it is open.
+    dialog: Option<DialogId>,
+    on_saved: Rc<dyn Fn(&mut App)>,
+}
+
+impl PropertiesView {
+    /// The object's form while its inputs can be changed.
+    fn editing(&mut self) -> Option<&mut ObjectForm> {
+        match &mut self.state {
+            State::Object(form) if !form.saving() => Some(form),
+            _ => None,
+        }
+    }
+
+    fn grant_mut(&mut self, ix: usize) -> Option<&mut GrantRow> {
+        self.editing()?.acl.rows_mut()?.get_mut(ix)
+    }
+
+    /// Close this dialog, and not one that opened over it since.
+    fn close(&self, window: &mut Window, cx: &mut App) {
+        if let Some(dialog) = self.dialog {
+            window.close_dialog_by_id(dialog, cx);
+        }
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.saving {
+        let Some(form) = self.editing() else { return };
+        let (metadata, tags, grants) = form.values(cx);
+        let changes = match form.changes(metadata, tags, grants) {
+            Ok(changes) => changes,
+            Err(problem) => {
+                form.phase = Phase::Editing { problem: Some(problem.into()) };
+                cx.notify();
+                return;
+            }
+        };
+        if changes.is_empty() {
+            self.close(window, cx);
             return;
         }
-        let Details::Object(info) = &self.details else { return };
-        let (metadata, tags, grants) = self.form(cx);
-        let old_tags = self.tags.ready();
-        let old_acl = self.acl.ready();
-        let check = session::validate_custom_metadata(&metadata.custom)
-            .and_then(|()| if old_tags.is_some() { session::validate_tags(&tags) } else { Ok(()) })
-            .and_then(|()| if old_acl.is_some() { acl::validate_grants(&grants) } else { Ok(()) });
-        if let Err(problem) = check {
-            self.error = Some(problem.into());
-            cx.notify();
-            return;
-        }
-        let metadata_changed = metadata != info.metadata;
-        let tags_changed = old_tags.is_some_and(|old| *old != tags);
-        let acl_changed = old_acl.is_some_and(|old| old.grants != grants);
-        if !metadata_changed && !tags_changed && !acl_changed {
-            window.close_dialog(cx);
-            return;
-        }
-        let acl = old_acl.filter(|_| acl_changed).map(|old| Acl { owner: old.owner.clone(), grants });
-        self.saving = true;
-        self.error = None;
+        form.phase = Phase::Saving;
         cx.notify();
-        let (bucket, key, size) = (self.bucket.clone(), self.item.key.clone(), info.size);
+        let size = form.info.size;
+        let (bucket, key) = (self.bucket.clone(), self.item.key.clone());
         let work = app_state::with_session(
             &self.connection_id,
             move |session| async move {
-                if metadata_changed {
-                    session.set_metadata(&bucket, &key, size, &metadata).await?;
+                let mut stored = Vec::new();
+                for change in changes {
+                    let sent = match &change {
+                        Change::Metadata(metadata) => session.set_metadata(&bucket, &key, size, metadata).await,
+                        Change::Tags(tags) => session.set_tags(&bucket, &key, tags).await,
+                        Change::Acl(acl) => session.set_acl(&bucket, &key, acl).await,
+                    };
+                    if let Err(error) = sent {
+                        return Ok((stored, Some(error)));
+                    }
+                    stored.push(change);
                 }
-                if tags_changed {
-                    session.set_tags(&bucket, &key, &tags).await?;
-                }
-                if let Some(acl) = acl {
-                    session.set_acl(&bucket, &key, &acl).await?;
-                }
-                Ok(())
+                Ok((stored, None))
             },
             cx,
         );
-        self._task = cx.spawn_in(window, async move |this, cx| {
-            let result = work.await;
-            let _ = this.update_in(cx, |this, window, cx| match result {
-                Ok(()) => {
-                    (this.on_saved)(cx);
-                    window.close_dialog(cx);
-                    window.push_notification(Notification::success("Properties saved").autohide(true), cx);
-                }
-                Err(error) => {
-                    this.saving = false;
-                    this.error = Some(error.message().to_owned().into());
-                    cx.notify();
-                }
-            });
-        });
+        let on_saved = self.on_saved.clone();
+        // Not held by the view: closing the dialog doesn't stop the requests,
+        // and what they change still has to show in the folder.
+        cx.spawn_in(window, async move |this, cx| {
+            let (stored, error) = work.await.unwrap_or_else(|error| (Vec::new(), Some(error)));
+            if !stored.is_empty() {
+                let _ = cx.update(|_, cx| on_saved(cx));
+            }
+            let _ = this.update_in(cx, |this, window, cx| this.save_ended(stored, error, window, cx));
+        })
+        .detach();
+    }
+
+    fn save_ended(&mut self, stored: Vec<Change>, error: Option<Error>, window: &mut Window, cx: &mut Context<Self>) {
+        let State::Object(form) = &mut self.state else { return };
+        if let Some(error) = error {
+            for change in stored {
+                form.stored(change);
+            }
+            form.phase = Phase::Editing { problem: Some(error.message().to_owned().into()) };
+            cx.notify();
+        } else {
+            // The form stays in `Saving` while the dialog closes, so another Enter sends nothing.
+            self.close(window, cx);
+            window.push_notification(Notification::success("Properties saved").autohide(true), cx);
+        }
     }
 
     fn row(label: &'static str, value: impl Into<SharedString>, cx: &App) -> Div {
@@ -320,44 +415,39 @@ impl PropertiesView {
     }
 
     /// What stands in for a part that is not there to edit.
-    fn unavailable<T>(part: &Loaded<T>, what: &str, cx: &App) -> Option<AnyElement> {
-        let muted = cx.theme().muted_foreground;
+    fn unavailable<T, Row>(part: &Part<T, Row>, what: &str, cx: &App) -> Option<AnyElement> {
         let text = match part {
-            Loaded::Ready(_) => return None,
-            Loaded::Loading => {
-                let loading = h_flex().gap_2().text_sm().text_color(muted).child(Spinner::new().xsmall());
-                return Some(loading.child(format!("Loading {what}…")).into_any_element());
-            }
-            Loaded::Unsupported => format!("This provider doesn't support {what}."),
-            Loaded::Failed(message) => format!("Couldn't load {what}: {message}"),
+            Part::Ready { .. } => return None,
+            Part::Unsupported => format!("This provider doesn't support {what}."),
+            Part::Failed(message) => format!("Couldn't load {what}: {message}"),
         };
-        Some(div().py_1().text_sm().text_color(muted).child(text).into_any_element())
+        Some(div().py_1().text_sm().text_color(cx.theme().muted_foreground).child(text).into_any_element())
     }
 
     fn heading(text: &'static str, cx: &App) -> impl IntoElement {
         div().pt_4().pb_1().text_xs().font_semibold().text_color(cx.theme().muted_foreground).child(text)
     }
 
-    fn pair_rows(&self, tags: bool, cx: &mut Context<Self>) -> AnyElement {
-        let rows = if tags { &self.tag_rows } else { &self.custom };
+    fn pair_rows(rows: &[Pair], tags: bool, saving: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = if tags { "tag" } else { "meta" };
         let mut list = v_flex().gap_1p5();
         for (ix, pair) in rows.iter().enumerate() {
             list = list.child(
                 h_flex()
                     .gap_1p5()
-                    .child(div().w_40().child(Input::new(&pair.name).small().disabled(self.saving)))
-                    .child(div().flex_1().child(Input::new(&pair.value).small().disabled(self.saving)))
+                    .child(div().w_40().child(Input::new(&pair.name).small().disabled(saving)))
+                    .child(div().flex_1().child(Input::new(&pair.value).small().disabled(saving)))
                     .child(
                         Button::new((SharedString::from(format!("{id}-remove")), ix))
                             .ghost()
                             .xsmall()
                             .icon(IconName::X)
                             .tooltip("Remove")
-                            .disabled(self.saving)
+                            .disabled(saving)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                let rows = if tags { &mut this.tag_rows } else { &mut this.custom };
-                                if ix < rows.len() {
+                                if let Some(rows) = this.editing().and_then(|form| form.pairs_mut(tags))
+                                    && ix < rows.len()
+                                {
                                     rows.remove(ix);
                                 }
                                 cx.notify();
@@ -373,14 +463,12 @@ impl PropertiesView {
                     .xsmall()
                     .icon(IconName::Plus)
                     .label(if tags { "Add tag" } else { "Add metadata" })
-                    .disabled(self.saving || full)
+                    .disabled(saving || full)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        let pair = Pair::new("", "", "Name", window, cx);
-                        pair.name.update(cx, |state, cx| state.focus(window, cx));
-                        if tags {
-                            this.tag_rows.push(pair)
-                        } else {
-                            this.custom.push(pair)
+                        if let Some(rows) = this.editing().and_then(|form| form.pairs_mut(tags)) {
+                            let pair = Pair::new("", "", "Name", window, cx);
+                            pair.name.update(cx, |state, cx| state.focus(window, cx));
+                            rows.push(pair);
                         }
                         cx.notify();
                     })),
@@ -389,20 +477,20 @@ impl PropertiesView {
         .into_any_element()
     }
 
-    fn grant_rows(&self, owner: Option<&Owner>, cx: &mut Context<Self>) -> AnyElement {
+    fn grant_rows(rows: &[GrantRow], owner: Option<&Owner>, saving: bool, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity().downgrade();
         let mut list = v_flex().gap_1p5();
         if let Some(owner) = owner {
             list = list.child(Self::row("Owner", owner.name.clone().unwrap_or_else(|| owner.id.clone()), cx));
         }
-        for (ix, row) in self.grant_rows.iter().enumerate() {
+        for (ix, row) in rows.iter().enumerate() {
             let (kind, permission) = (row.kind, row.permission);
             let kind_button = Button::new(("grant-kind", ix))
                 .small()
                 .label(kind.label())
                 .dropdown_caret(true)
                 .w_full()
-                .disabled(self.saving)
+                .disabled(saving)
                 .dropdown_menu({
                     let this = this.clone();
                     move |mut menu, _, _| {
@@ -411,8 +499,7 @@ impl PropertiesView {
                             menu = menu.item(PopupMenuItem::new(choice.label()).checked(choice == kind).on_click(
                                 move |_, window, cx| {
                                     let _ = this.update(cx, |view, cx| {
-                                        if let Some(row) = view.grant_rows.get_mut(ix).filter(|row| row.kind != choice)
-                                        {
+                                        if let Some(row) = view.grant_mut(ix).filter(|row| row.kind != choice) {
                                             *row = GrantRow::new(choice, "", row.permission, window, cx);
                                             cx.notify();
                                         }
@@ -428,7 +515,7 @@ impl PropertiesView {
                 .label(permission_label(permission))
                 .dropdown_caret(true)
                 .w_full()
-                .disabled(self.saving)
+                .disabled(saving)
                 .dropdown_menu({
                     let this = this.clone();
                     move |mut menu, _, _| {
@@ -438,7 +525,7 @@ impl PropertiesView {
                                 PopupMenuItem::new(permission_label(choice)).checked(choice == permission).on_click(
                                     move |_, _, cx| {
                                         let _ = this.update(cx, |view, cx| {
-                                            if let Some(row) = view.grant_rows.get_mut(ix) {
+                                            if let Some(row) = view.grant_mut(ix) {
                                                 row.permission = choice;
                                                 cx.notify();
                                             }
@@ -455,7 +542,7 @@ impl PropertiesView {
                     .gap_1p5()
                     .child(div().w_40().child(kind_button))
                     .child(div().flex_1().min_w_0().when(kind.hint().is_some(), |this| {
-                        this.child(Input::new(&row.value).small().disabled(self.saving))
+                        this.child(Input::new(&row.value).small().disabled(saving))
                     }))
                     .child(div().w_40().child(permission_button))
                     .child(
@@ -464,10 +551,12 @@ impl PropertiesView {
                             .xsmall()
                             .icon(IconName::X)
                             .tooltip("Remove")
-                            .disabled(self.saving)
+                            .disabled(saving)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if ix < this.grant_rows.len() {
-                                    this.grant_rows.remove(ix);
+                                if let Some(rows) = this.editing().and_then(|form| form.acl.rows_mut())
+                                    && ix < rows.len()
+                                {
+                                    rows.remove(ix);
                                 }
                                 cx.notify();
                             })),
@@ -481,9 +570,11 @@ impl PropertiesView {
                     .xsmall()
                     .icon(IconName::Plus)
                     .label("Add grant")
-                    .disabled(self.saving || self.grant_rows.len() >= acl::MAX_GRANTS)
+                    .disabled(saving || rows.len() >= acl::MAX_GRANTS)
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.grant_rows.push(GrantRow::new(GranteeKind::Everyone, "", Permission::Read, window, cx));
+                        if let Some(rows) = this.editing().and_then(|form| form.acl.rows_mut()) {
+                            rows.push(GrantRow::new(GranteeKind::Everyone, "", Permission::Read, window, cx));
+                        }
                         cx.notify();
                     })),
             ),
@@ -500,8 +591,9 @@ impl Render for PropertiesView {
             .child(Self::row("Name", key_label(&self.item.key).to_owned(), cx))
             .child(Self::copyable_row("Location", uri, "Copy location", cx));
         let exact = |bytes: u64| format!("{} ({} bytes)", format::size(bytes), format::count(bytes));
-        match &self.details {
-            Details::Loading => {
+        let mut problem = None;
+        match &self.state {
+            State::Loading { .. } => {
                 body = body.child(
                     h_flex()
                         .gap_2()
@@ -512,15 +604,19 @@ impl Render for PropertiesView {
                         .child(if self.item.is_folder() { "Counting objects…" } else { "Loading…" }),
                 );
             }
-            Details::Failed(error) => {
+            State::Failed(error) => {
                 body = body.child(div().py_2().text_sm().text_color(theme.danger).child(error.message().to_owned()));
             }
-            Details::Folder { objects, bytes } => {
+            State::Folder { objects, bytes } => {
                 body = body
                     .child(Self::row("Contains", format::plural(*objects, "object", "objects"), cx))
                     .child(Self::row("Total size", exact(*bytes), cx));
             }
-            Details::Object(info) => {
+            State::Object(form) => {
+                let (info, saving) = (&form.info, form.saving());
+                if let Phase::Editing { problem: found } = &form.phase {
+                    problem = found.clone();
+                }
                 body = body.child(Self::row("Size", exact(info.size), cx));
                 if let Some(modified) = info.modified {
                     body = body.child(Self::row("Modified", format::datetime(modified), cx));
@@ -532,7 +628,7 @@ impl Render for PropertiesView {
                     body = body.child(Self::copyable_row("ETag", etag.clone(), "Copy ETag", cx));
                 }
                 body = body.child(Self::heading("HEADERS", cx));
-                for (header, input) in HEADERS.iter().zip(&self.headers) {
+                for (header, input) in HEADERS.iter().zip(&form.headers) {
                     body = body.child(
                         h_flex()
                             .gap_4()
@@ -545,27 +641,31 @@ impl Render for PropertiesView {
                                     .text_color(theme.muted_foreground)
                                     .child(header.label),
                             )
-                            .child(div().flex_1().child(Input::new(input).small().disabled(self.saving))),
+                            .child(div().flex_1().child(Input::new(input).small().disabled(saving))),
                     );
                 }
-                body = body.child(Self::heading("CUSTOM METADATA", cx)).child(self.pair_rows(false, cx));
+                body = body.child(Self::heading("CUSTOM METADATA", cx));
+                body = body.child(Self::pair_rows(&form.custom, false, saving, cx));
                 body = body.child(Self::heading("TAGS", cx));
-                body =
-                    body.child(Self::unavailable(&self.tags, "tags", cx).unwrap_or_else(|| self.pair_rows(true, cx)));
-                body = body.child(Self::heading("PERMISSIONS", cx));
-                let owner = self.acl.ready().and_then(|acl| acl.owner.as_ref());
                 body = body.child(
-                    Self::unavailable(&self.acl, "object permissions", cx)
-                        .unwrap_or_else(|| self.grant_rows(owner, cx)),
+                    Self::unavailable(&form.tags, "tags", cx)
+                        .unwrap_or_else(|| Self::pair_rows(form.tags.rows(), true, saving, cx)),
+                );
+                body = body.child(Self::heading("PERMISSIONS", cx));
+                let owner = match &form.acl {
+                    Part::Ready { saved, .. } => saved.owner.as_ref(),
+                    Part::Unsupported | Part::Failed(_) => None,
+                };
+                body = body.child(
+                    Self::unavailable(&form.acl, "object permissions", cx)
+                        .unwrap_or_else(|| Self::grant_rows(form.acl.rows(), owner, saving, cx)),
                 );
             }
         }
         v_flex()
             .gap_2()
             .child(div().id("properties-body").max_h(px(520.)).overflow_y_scroll().pr_2().child(body))
-            .when_some(self.error.clone(), |this, error| {
-                this.child(div().text_sm().text_color(theme.danger).child(error))
-            })
+            .when_some(problem, |this, problem| this.child(div().text_sm().text_color(theme.danger).child(problem)))
     }
 }
 
@@ -580,62 +680,60 @@ pub fn show(
     cx: &mut App,
 ) {
     let is_folder = item.is_folder();
-    let found = {
-        let (bucket, key) = (bucket.clone(), item.key.clone());
-        app_state::with_session(
-            &connection_id,
-            move |session| async move {
-                if is_folder {
-                    let usage = session.usage(&bucket, &key).await;
-                    return Ok((usage.map(|(objects, bytes)| Details::Folder { objects, bytes }), None));
-                }
-                let (head, tags, acl) = futures::join!(
-                    session.head(&bucket, &key),
-                    session.tags(&bucket, &key),
-                    session.acl(&bucket, &key)
-                );
-                Ok((head.map(Details::Object), Some((Loaded::from(tags), Loaded::from(acl)))))
-            },
-            cx,
-        )
-    };
-    let view = cx.new(|cx| {
-        let task = cx.spawn_in(window, async move |this, cx| {
-            let (details, parts) = found.await.unwrap_or_else(|error| (Err(error), None));
-            let _ = this.update_in(cx, |this: &mut PropertiesView, window, cx| {
-                match details {
-                    Ok(Details::Object(info)) => this.loaded(info, window, cx),
-                    Ok(details) => this.details = details,
-                    Err(error) => this.details = Details::Failed(error),
-                }
-                if let Some((tags, acl)) = parts {
-                    this.tags_loaded(tags, window, cx);
-                    this.acl_loaded(acl, window, cx);
-                }
-                cx.notify();
-            });
-        });
+    let view = cx.new(|cx: &mut Context<PropertiesView>| {
+        let (from, key) = (bucket.clone(), item.key.clone());
+        let task = if is_folder {
+            let usage = app_state::with_session(
+                &connection_id,
+                move |session| async move { session.usage(&from, &key).await },
+                cx,
+            );
+            cx.spawn_in(window, async move |this, cx| {
+                let state = match usage.await {
+                    Ok((objects, bytes)) => State::Folder { objects, bytes },
+                    Err(error) => State::Failed(error),
+                };
+                let _ = this.update(cx, |this, cx| {
+                    this.state = state;
+                    cx.notify();
+                });
+            })
+        } else {
+            let found = app_state::with_session(
+                &connection_id,
+                move |session| async move {
+                    let (head, tags, acl) =
+                        futures::join!(session.head(&from, &key), session.tags(&from, &key), session.acl(&from, &key));
+                    Ok((head?, tags, acl))
+                },
+                cx,
+            );
+            cx.spawn_in(window, async move |this, cx| {
+                let found = found.await;
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.state = match found {
+                        Ok((info, tags, acl)) => State::Object(Box::new(ObjectForm::new(info, tags, acl, window, cx))),
+                        Err(error) => State::Failed(error),
+                    };
+                    cx.notify();
+                });
+            })
+        };
         PropertiesView {
             connection_id,
             bucket,
             item,
-            details: Details::Loading,
-            tags: Loaded::Loading,
-            acl: Loaded::Loading,
-            headers: Vec::new(),
-            custom: Vec::new(),
-            tag_rows: Vec::new(),
-            grant_rows: Vec::new(),
-            saving: false,
-            error: None,
-            on_saved: Box::new(on_saved),
-            _task: task,
+            state: State::Loading { _task: task },
+            dialog: None,
+            on_saved: Rc::new(on_saved),
         }
     });
-    window.open_dialog(cx, move |dialog, _, cx| {
-        let state = view.read(cx);
-        let saving = state.saving;
-        let editable = matches!(state.details, Details::Object(_)) && !saving;
+    let opened = view.clone();
+    let dialog = window.open_dialog(cx, move |dialog, _, cx| {
+        let (editable, saving) = match &view.read(cx).state {
+            State::Object(form) => (!form.saving(), form.saving()),
+            State::Loading { .. } | State::Failed(_) | State::Folder { .. } => (false, false),
+        };
         let save_view = view.clone();
         let footer = if is_folder {
             h_flex()
@@ -670,4 +768,80 @@ pub fn show(
             .child(view.clone())
             .footer(footer)
     });
+    opened.update(cx, |view, _| view.dialog = Some(dialog));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pairs(pairs: &[(&str, &str)]) -> Pairs {
+        pairs.iter().map(|&(name, value)| (name.to_owned(), value.to_owned())).collect()
+    }
+
+    fn metadata(content_type: &str) -> ObjectMetadata {
+        ObjectMetadata { content_type: Some(content_type.to_owned()), ..ObjectMetadata::default() }
+    }
+
+    fn everyone() -> Vec<Grant> {
+        vec![Grant { grantee: Grantee::Everyone, permission: Permission::Read }]
+    }
+
+    fn owned(grants: Vec<Grant>) -> Acl {
+        Acl { owner: Some(Owner { id: "me".to_owned(), name: None }), grants }
+    }
+
+    /// A plain text object without tags or grants, and no inputs.
+    fn form() -> ObjectForm {
+        ObjectForm {
+            info: ObjectInfo { metadata: metadata("text/plain"), ..ObjectInfo::default() },
+            headers: Vec::new(),
+            custom: Vec::new(),
+            tags: Part::Ready { saved: Vec::new(), rows: Vec::new() },
+            acl: Part::Ready { saved: owned(Vec::new()), rows: Vec::new() },
+            phase: Phase::Editing { problem: None },
+        }
+    }
+
+    #[test]
+    fn a_save_sends_what_differs_from_what_was_stored_last() {
+        let mut form = form();
+        assert_eq!(form.changes(metadata("text/plain"), Vec::new(), Vec::new()), Ok(Vec::new()));
+
+        let tags = pairs(&[("team", "a")]);
+        let mut changes = form.changes(metadata("text/html"), tags.clone(), everyone()).unwrap();
+        let (to_html, to_team_a, to_everyone) =
+            (Change::Metadata(metadata("text/html")), Change::Tags(tags.clone()), Change::Acl(owned(everyone())));
+        assert_eq!(changes, [to_html, to_team_a, to_everyone]);
+
+        // The tags were refused: metadata is not copied again, the rest is.
+        form.stored(changes.remove(0));
+        assert_eq!(form.changes(metadata("text/html"), tags.clone(), everyone()), Ok(changes));
+        // Going back to what was loaded is a change by now.
+        let back = form.changes(metadata("text/plain"), Vec::new(), Vec::new());
+        assert_eq!(back, Ok(vec![Change::Metadata(metadata("text/plain"))]));
+
+        form.stored(Change::Tags(tags.clone()));
+        form.stored(Change::Acl(owned(everyone())));
+        assert_eq!(form.changes(metadata("text/html"), tags, everyone()), Ok(Vec::new()));
+        let cleared = form.changes(metadata("text/html"), Vec::new(), Vec::new());
+        assert_eq!(cleared, Ok(vec![Change::Tags(Vec::new()), Change::Acl(owned(Vec::new()))]));
+    }
+
+    #[test]
+    fn parts_that_did_not_load_are_never_sent() {
+        let mut form = form();
+        form.tags = Part::Unsupported;
+        form.acl = Part::Failed("Access denied".to_owned());
+        let changes = form.changes(metadata("text/html"), pairs(&[("", "nameless")]), everyone());
+        assert_eq!(changes, Ok(vec![Change::Metadata(metadata("text/html"))]));
+    }
+
+    #[test]
+    fn a_problem_in_a_later_part_holds_back_the_earlier_ones() {
+        let nameless = pairs(&[("", "value")]);
+        assert!(form().changes(metadata("text/html"), nameless, Vec::new()).is_err());
+        let nobody = vec![Grant { grantee: Grantee::Account(String::new()), permission: Permission::Read }];
+        assert!(form().changes(metadata("text/html"), Vec::new(), nobody).is_err());
+    }
 }
