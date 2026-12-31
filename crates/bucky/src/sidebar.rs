@@ -1,5 +1,7 @@
 //! Connections and their buckets, on the left of the window.
 
+use std::collections::HashMap;
+
 use bucky_core::bucket_list::BucketList;
 use bucky_core::config::{Connection, ThemeMode};
 use bucky_core::error::ErrorKind;
@@ -12,8 +14,8 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, Div, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div, px,
+    AnyElement, App, ClickEvent, Context, Div, Global, Hsla, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div, px,
 };
 
 use crate::actions::{About, AddConnection};
@@ -463,8 +465,18 @@ fn prompt_new_bucket(connection_id: String, workspace: WeakEntity<Workspace>, wi
     );
 }
 
+/// The latest check for objects before a bucket's deletion is confirmed, by
+/// connection id and bucket.
+#[derive(Default)]
+struct DeletionChecks(HashMap<(String, String), Task<()>>);
+
+impl Global for DeletionChecks {}
+
 /// Ask before deleting a bucket; one with objects in it asks for its name.
+/// Asking again while the bucket is being checked starts over, so that one
+/// confirmation opens, also when the first check never gets an answer.
 fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Window, cx: &mut App) {
+    let checked = (connection_id.clone(), bucket.clone());
     let check = {
         let bucket = bucket.clone();
         app_state::with_session(
@@ -473,43 +485,44 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
             cx,
         )
     };
-    window
-        .spawn(cx, async move |cx| {
-            let has_objects = check.await;
-            cx.update(|window, cx| {
-                let start = |deletion: BucketDeletion| {
-                    let (id, bucket) = (connection_id.clone(), bucket.clone());
-                    move |window: &mut Window, cx: &mut App| {
-                        let bucket = bucket.clone();
-                        start_job(&id, move |t, session| t.delete_bucket(session, bucket, deletion), window, cx);
-                    }
-                };
-                match has_objects {
-                    Ok(false) => dialogs::confirm_danger(
-                        format!("Delete bucket “{bucket}”?"),
-                        "The bucket is empty. Its name may be taken by someone else once it's gone.".to_owned(),
-                        "Delete",
-                        start(BucketDeletion::IfEmpty),
-                        window,
-                        cx,
-                    ),
-                    Ok(true) => dialogs::confirm_typed(
-                        format!("Delete “{bucket}” and everything in it?"),
-                        "Every object in the bucket is deleted, then the bucket. This can't be undone. \
-                         Type the bucket's name to confirm."
-                            .into(),
-                        bucket.clone(),
-                        "Delete bucket".into(),
-                        start(BucketDeletion::WithObjects),
-                        window,
-                        cx,
-                    ),
-                    Err(error) => dialogs::notify_error(window, cx, &error),
+    let ask = window.spawn(cx, async move |cx| {
+        let has_objects = check.await;
+        cx.update(|window, cx| {
+            let start = |deletion: BucketDeletion| {
+                let (id, bucket) = (connection_id.clone(), bucket.clone());
+                move |window: &mut Window, cx: &mut App| {
+                    let bucket = bucket.clone();
+                    start_job(&id, move |t, session| t.delete_bucket(session, bucket, deletion), window, cx);
                 }
-            })
-            .ok();
+            };
+            match has_objects {
+                Ok(false) => dialogs::confirm_danger(
+                    format!("Delete bucket “{bucket}”?"),
+                    "The bucket is empty. Its name may be taken by someone else once it's gone.".to_owned(),
+                    "Delete",
+                    start(BucketDeletion::IfEmpty),
+                    window,
+                    cx,
+                ),
+                Ok(true) => dialogs::confirm_typed(
+                    format!("Delete “{bucket}” and everything in it?"),
+                    "Every object in the bucket is deleted, then the bucket. This can't be undone. \
+                     Type the bucket's name to confirm."
+                        .into(),
+                    bucket.clone(),
+                    "Delete bucket".into(),
+                    start(BucketDeletion::WithObjects),
+                    window,
+                    cx,
+                ),
+                Err(error) => dialogs::notify_error(window, cx, &error),
+            }
         })
-        .detach();
+        .ok();
+    });
+    // Drops an older check of this bucket, so that its answer opens nothing. Its
+    // request still runs on until it ends.
+    cx.default_global::<DeletionChecks>().0.insert(checked, ask);
 }
 
 fn prompt_bucket(connection_id: String, window: &mut Window, cx: &mut App) {
