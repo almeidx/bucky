@@ -236,8 +236,8 @@ struct Job {
     kind: JobKind,
     title: String,
     scope: JobScope,
-    /// Taken while the engine's `jobs` or `finished` is held; take no other
-    /// lock while holding it.
+    /// The innermost lock: take no other while holding it. It is changed with
+    /// the engine's `jobs` (to stop the job) or `finished` (to end it) held.
     state: Mutex<JobState>,
     /// How the work hears that the job is `Cancelling`.
     cancel: CancellationToken,
@@ -278,7 +278,7 @@ impl Job {
         matches!(*self.state.lock().unwrap(), JobState::Ended { .. })
     }
 
-    /// Tell the job to stop, unless it has ended.
+    /// Tell the job's work to stop. A job that has ended stays as it ended.
     fn stop(&self) {
         self.cancel.cancel();
         let mut state = self.state.lock().unwrap();
@@ -1107,10 +1107,11 @@ fn snapshot(job: &Job) -> JobSnapshot {
         title: job.title.clone(),
         scope: job.scope.clone(),
         status,
-        total: job.total(),
         bytes_done: job.bytes_done.load(Relaxed),
         items_done: job.items_done.load(Relaxed),
         items_failed: job.items_failed.load(Relaxed),
+        // Read after them: a move's total grows, and what is done must not exceed it.
+        total: job.total(),
         failures: job.failures.lock().unwrap().clone(),
         elapsed: until.duration_since(job.started),
         output_path: job.output_path.lock().unwrap().clone(),
