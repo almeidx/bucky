@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use bucky_core::bucket_list::BucketList;
 use bucky_core::config::{Config, Connection, LoadOutcome};
 use bucky_core::credentials::{Credentials, PlaintextStore};
 use bucky_core::error::{Error, ErrorKind};
@@ -18,16 +19,6 @@ use futures::future::Shared;
 use gpui_kit::{App, AppContext, Context, Entity, EventEmitter, Global, Subscription, Task};
 
 use crate::keyring;
-
-/// Something that is fetched once and then shown.
-#[derive(Debug, Clone, Default)]
-pub enum Loadable<T> {
-    #[default]
-    Idle,
-    Loading,
-    Ready(T),
-    Failed(Error),
-}
 
 /// Where a connection's keys live.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,12 +55,14 @@ where
     AppState::global(cx).update(cx, |app, cx| app.with_session(connection_id, op, cx))
 }
 
-pub struct ConnectionRuntime {
+struct ConnectionRuntime {
     /// Tells this runtime from one that replaced it, so a load that finishes
     /// late can't write into its successor.
     generation: u64,
+    /// Shared by every caller while it loads and once it is open. One that
+    /// fails takes itself out again before anyone sees the error.
     session: Option<SessionTask>,
-    pub buckets: Loadable<Vec<String>>,
+    buckets: BucketList,
 }
 
 #[derive(Debug, Clone)]
@@ -186,15 +179,11 @@ impl AppState {
         let _ = self.config_tx.unbounded_send(self.config.clone());
     }
 
-    pub fn runtime(&self, connection_id: &str) -> Option<&ConnectionRuntime> {
-        self.runtimes.get(connection_id)
-    }
-
     fn runtime_mut(&mut self, connection_id: &str) -> &mut ConnectionRuntime {
         let generations = &mut self.generations;
         self.runtimes.entry(connection_id.to_owned()).or_insert_with(|| {
             *generations += 1;
-            ConnectionRuntime { generation: *generations, session: None, buckets: Loadable::Idle }
+            ConnectionRuntime { generation: *generations, session: None, buckets: BucketList::NotListed }
         })
     }
 
@@ -203,12 +192,14 @@ impl AppState {
         self.runtimes.get_mut(connection_id).filter(|r| r.generation == generation)
     }
 
+    /// How far listing a connection's buckets has got; [`Self::bucket_names`] has the names to show.
+    pub fn bucket_list(&self, connection_id: &str) -> &BucketList {
+        self.runtimes.get(connection_id).map_or(&BucketList::NotListed, |r| &r.buckets)
+    }
+
     /// Bucket names to show for a connection: listed ones plus pinned ones.
     pub fn bucket_names(&self, connection: &Connection) -> Vec<String> {
-        let mut names: Vec<String> = match self.runtimes.get(&connection.id).map(|r| &r.buckets) {
-            Some(Loadable::Ready(buckets)) => buckets.clone(),
-            _ => Vec::new(),
-        };
+        let mut names = self.bucket_list(&connection.id).names().to_vec();
         for pinned in &connection.pinned_buckets {
             if !names.contains(pinned) {
                 names.push(pinned.clone());
@@ -308,27 +299,28 @@ impl AppState {
         cx.background_spawn(async move { bucky_core::spawn(op(session.await?)).await })
     }
 
-    /// Fetch a connection's bucket list (unless it is already loading).
+    /// Fetch a connection's bucket list. While it is being fetched already,
+    /// it is fetched once more after that.
     pub fn load_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
-        let runtime = self.runtime_mut(connection_id);
-        if matches!(runtime.buckets, Loadable::Loading) {
-            return;
+        if self.runtime_mut(connection_id).buckets.request() {
+            self.start_listing(connection_id, cx);
         }
-        runtime.buckets = Loadable::Loading;
-        let generation = runtime.generation;
+    }
+
+    /// Run the listing that [`BucketList`] said is due.
+    fn start_listing(&mut self, connection_id: &str, cx: &mut Context<Self>) {
+        let generation = self.runtime_mut(connection_id).generation;
         cx.notify();
         let listed = self.with_session(connection_id, |session| async move { session.list_buckets().await }, cx);
         let id = connection_id.to_owned();
         cx.spawn(async move |this, cx| {
             let result = listed.await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(runtime) = this.runtime_of(&id, generation) {
-                    runtime.buckets = match result {
-                        Ok(buckets) => Loadable::Ready(buckets),
-                        Err(error) => Loadable::Failed(error),
-                    };
-                    cx.notify();
+                let Some(runtime) = this.runtime_of(&id, generation) else { return };
+                if runtime.buckets.finish(result) {
+                    this.start_listing(&id, cx);
                 }
+                cx.notify();
             });
         })
         .detach();
@@ -336,7 +328,7 @@ impl AppState {
 
     /// List a connection's buckets unless that already happened or is under way.
     pub fn ensure_buckets(&mut self, connection_id: &str, cx: &mut Context<Self>) {
-        if matches!(self.runtime_mut(connection_id).buckets, Loadable::Idle) {
+        if matches!(self.bucket_list(connection_id), BucketList::NotListed) {
             self.load_buckets(connection_id, cx);
         }
     }
@@ -458,9 +450,11 @@ impl AppState {
         })
     }
 
-    /// Forget a deleted bucket: drop it from the added-by-name list and list again.
+    /// Forget a deleted bucket: drop it from both lists and list again.
     pub fn bucket_deleted(&mut self, connection_id: &str, bucket: &str, cx: &mut Context<Self>) {
         self.unpin_bucket(connection_id, bucket, cx);
+        self.runtime_mut(connection_id).buckets.forget(bucket);
         self.load_buckets(connection_id, cx);
+        cx.notify();
     }
 }
