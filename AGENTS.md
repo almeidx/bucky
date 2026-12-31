@@ -27,7 +27,8 @@ Two crates, built with stable Rust (edition 2024):
   the app makes (`session.rs`), when to fetch a connection's bucket list and what to show meanwhile
   (`bucket_list.rs`), listing sort/filter and key-path helpers (`listing.rs`), row
   selection (`selection.rs`), the transfer engine (`transfers.rs`, which also reports the folders
-  each job changed), what a drag out of the window may hand to other applications
+  each job changed), the names its running jobs write to, so that no two take the same one
+  (`claims.rs`), what a drag out of the window may hand to other applications
   (`drag_out.rs`), user-facing error classification (`error.rs`), and text formatting
   (`format.rs`). It owns a small Tokio runtime; `bucky_core::spawn` starts work there and returns
   a future, awaitable from any executor, that yields its `Result`.

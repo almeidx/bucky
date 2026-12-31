@@ -20,6 +20,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
+use crate::claims::{Claim, Claims};
 use crate::drag_out::{self, DragState, Folders};
 use crate::error::{Error, ErrorKind, Result};
 use crate::listing::{copy_name, is_placeholder, key_label, parent_prefix, split_extension};
@@ -392,6 +393,9 @@ pub struct Transfers {
     finished: Mutex<Vec<Arc<Job>>>,
     /// What drag-out jobs downloaded and may hand to other applications.
     drag_folders: Folders,
+    /// The names running jobs write to. A job's work owns its claims, so they
+    /// go however it ends, and before the job counts as ended.
+    claims: Claims,
 }
 
 impl Transfers {
@@ -402,6 +406,7 @@ impl Transfers {
             slots: Arc::new(Semaphore::new(parallel_files.clamp(1, 32))),
             finished: Mutex::new(Vec::new()),
             drag_folders: Folders::default(),
+            claims: Claims::default(),
         })
     }
 
@@ -541,7 +546,8 @@ impl Transfers {
 
     /// Upload local files and folders into `prefix`. A dropped folder keeps
     /// its name and structure: `photos/2024/a.jpg` lands at
-    /// `prefix/photos/2024/a.jpg`.
+    /// `prefix/photos/2024/a.jpg`. Objects already there are replaced, but
+    /// not a name another running job is moving or copying something to.
     pub fn upload(
         self: &Arc<Self>,
         session: Arc<Session>,
@@ -554,17 +560,22 @@ impl Transfers {
         // A dropped folder may merge into one already there. A file's entry here names no folder.
         let dropped = sources.iter().map(|p| format!("{prefix}{}/", file_label(p))).collect::<Vec<_>>();
         let scope = JobScope::new(&session, &bucket, [prefix.clone()], dropped);
+        let claims = self.claims.clone();
         self.start(JobKind::Upload, title, scope, move |job, slots| async move {
             let files = tokio::task::spawn_blocking(move || collect_uploads(&sources, &prefix)).await??;
             job.count(files.len() as u64, files.iter().map(|f| f.size).sum());
             run_each(
                 &job,
                 slots,
-                files,
-                |file| file.path.display().to_string(),
-                |file| {
+                claim_uploads(&claims, &session, &job, &bucket, files),
+                |(file, _)| file.path.display().to_string(),
+                |(file, claim)| {
                     let (session, job, bucket) = (session.clone(), job.clone(), bucket.clone());
-                    async move { upload_file(&session, &job, &bucket, &file).await }
+                    async move {
+                        // Claimed since the start, and let go once the file is up.
+                        let _claimed = claim;
+                        upload_file(&session, &job, &bucket, &file).await
+                    }
                 },
             )
             .await
@@ -572,7 +583,8 @@ impl Transfers {
     }
 
     /// Download objects and folders into `dest_dir`. Names that already
-    /// exist there get a ` (1)` suffix rather than being overwritten.
+    /// exist there, or that another job is downloading to, get a ` (1)`
+    /// suffix rather than being overwritten.
     pub fn download(
         self: &Arc<Self>,
         session: Arc<Session>,
@@ -582,8 +594,9 @@ impl Transfers {
     ) -> JobId {
         let title = title("Download", items.len(), items.first().map_or("", |i| key_label(&i.key)));
         let scope = JobScope::new(&session, &bucket, [], []);
+        let claims = self.claims.clone();
         self.start(JobKind::Download, title, scope, move |job, slots| {
-            download_items(session, job, slots, bucket, items, dest_dir)
+            download_items(session, job, slots, claims, bucket, items, dest_dir)
         })
     }
 
@@ -598,10 +611,11 @@ impl Transfers {
     ) -> JobId {
         let title = format!("Open {}", key_label(&item.key));
         let scope = JobScope::new(&session, &bucket, [], []);
+        let claims = self.claims.clone();
         self.start(JobKind::Open, title, scope, move |job, slots| async move {
             let dir = cache_dir.join(job.id.to_string());
             crate::paths::create_private_dir(&dir).map_err(|e| Error::io("create", &dir, &e))?;
-            download_items(session, job, slots, bucket, vec![item], dir).await
+            download_items(session, job, slots, claims, bucket, vec![item], dir).await
         })
     }
 
@@ -624,10 +638,12 @@ impl Transfers {
             let dir = cache_dir.join(job.id.to_string());
             crate::paths::create_private_dir(&dir).map_err(|e| Error::io("create", &dir, &e))?;
             this.drag_folders.begin(job.id, dir.clone());
-            let (roots, files) = plan_downloads(&session, &job, &bucket, &items, &dir, drag_out::check_size).await?;
+            let (roots, files) =
+                plan_downloads(&session, &job, &this.claims, &bucket, &items, &dir, drag_out::check_size).await?;
+            let (roots, _claimed): (Vec<_>, Vec<_>) = roots.into_iter().unzip();
             let folders = items.iter().map(RemoteItem::is_folder);
             this.drag_folders.set_items(job.id, roots.into_iter().zip(folders).collect());
-            fetch_files(session, job, slots, bucket, files).await
+            fetch_files(session, job, slots, this.claims.clone(), bucket, files).await
         })
     }
 
@@ -661,8 +677,9 @@ impl Transfers {
         // A name with `/` may create folders in between; the first one holds them all.
         let created = name.split_once('/').map(|(top, _)| format!("{}{top}/", parent_prefix(&from.key)));
         let scope = JobScope::new(&session, &bucket, parents, from.tree().into_iter().chain(to.tree()).chain(created));
+        let claims = self.claims.clone();
         self.start(JobKind::Rename, title, scope, move |job, _slots| async move {
-            move_one(&session, &job, &bucket, &from, &to.key).await
+            move_one(&session, &job, &claims, &bucket, &from, &to.key).await
         })
     }
 
@@ -681,6 +698,7 @@ impl Transfers {
         let parents = items.iter().map(|i| parent_prefix(&i.key).to_owned());
         let trees = items.iter().filter(|i| i.is_folder()).flat_map(|i| [i.key.clone(), i.moved_into(&dest)]);
         let scope = JobScope::new(&session, &bucket, std::iter::once(dest.clone()).chain(parents), trees);
+        let claims = self.claims.clone();
         self.start(JobKind::Move, title, scope, move |job, _slots| async move {
             for from in &items {
                 job.check_cancelled()?;
@@ -688,7 +706,7 @@ impl Transfers {
                     continue;
                 }
                 let (failed_before, total_before) = (job.items_failed.load(Relaxed), job.total());
-                match move_one(&session, &job, &bucket, from, &from.moved_into(&dest)).await {
+                match move_one(&session, &job, &claims, &bucket, from, &from.moved_into(&dest)).await {
                     Ok(()) => {}
                     Err(e) if e.is_cancelled() => return Err(e),
                     // A folder whose objects failed already counted them.
@@ -712,7 +730,9 @@ impl Transfers {
     /// the copies, across buckets too; between connections the objects pass
     /// through this machine. An item already in `folder` is duplicated under
     /// a "(copy)" name. A name `folder` already has is refused, unless
-    /// `replace` allows overwriting objects and merging into folders.
+    /// `replace` allows overwriting objects and merging into folders. That
+    /// covers what was there when the user was asked, so a name another job
+    /// is writing to is refused either way.
     pub fn copy_items(
         self: &Arc<Self>,
         source: CopySource,
@@ -730,8 +750,9 @@ impl Transfers {
         let merged =
             items.iter().filter(|i| i.is_folder() && !route.duplicates(i, &folder)).map(|i| i.moved_into(&folder));
         let scope = JobScope::new(&route.dest, &route.bucket, [folder.clone()], merged);
+        let claims = self.claims.clone();
         self.start(JobKind::Copy, title, scope, move |job, slots| async move {
-            let (files, refused) = plan_copy(&job, &route, &items, &folder, replace).await?;
+            let (files, _claimed, refused) = plan_copy(&job, &claims, &route, &items, &folder, replace).await?;
             job.count(files.len() as u64 + refused, files.iter().map(|f| f.size).sum());
             let gate = if route.server_side() { Arc::new(Semaphore::new(COPY_CONCURRENCY)) } else { slots };
             run_each(
@@ -839,10 +860,18 @@ async fn delete_keys(session: &Session, job: &Job, bucket: &str, keys: &[String]
 /// Copy `from` to `to_key`, then delete the original; for a folder, every
 /// object below it, deleting the originals only once all copies succeeded.
 /// Adds to the job's counters.
-async fn move_one(session: &Arc<Session>, job: &Arc<Job>, bucket: &str, from: &RemoteItem, to_key: &str) -> Result<()> {
+async fn move_one(
+    session: &Arc<Session>,
+    job: &Arc<Job>,
+    claims: &Claims,
+    bucket: &str,
+    from: &RemoteItem,
+    to_key: &str,
+) -> Result<()> {
     if from.contains(to_key) {
         return Err(Error::invalid("A folder can't be moved into itself"));
     }
+    let _claimed = claims.object(session.connection_id(), bucket, to_key)?;
     if session.exists(bucket, to_key).await? {
         return Err(Error::invalid(format!("“{}” already exists", key_label(to_key))));
     }
@@ -935,26 +964,27 @@ struct CopyFile {
     size: u64,
 }
 
-/// The objects a copy of `items` into `folder` is made of, and how many
-/// items can't be copied; each of those is recorded as one failure.
+/// The objects a copy of `items` into `folder` is made of, the claims on
+/// where they go, and how many items can't be copied; each of those is
+/// recorded as one failure.
 async fn plan_copy(
     job: &Job,
+    claims: &Claims,
     route: &CopyRoute,
     items: &[RemoteItem],
     folder: &str,
     replace: bool,
-) -> Result<(Vec<CopyFile>, u64)> {
+) -> Result<(Vec<CopyFile>, Vec<Claim>, u64)> {
     let mut files = Vec::new();
-    // Keys the items planned so far are copied to.
-    let mut claimed = HashSet::new();
+    let mut claimed = Vec::new();
     let mut refused = 0;
     for item in items {
         job.check_cancelled()?;
-        let planned: Result<String> = async {
-            let to = copy_target(route, item, folder, replace, &claimed).await?;
+        let planned: Result<Claim> = async {
+            let (to, claim) = copy_target(claims, route, item, folder, replace).await?;
             if !item.is_folder() {
-                files.push(CopyFile { from: item.key.clone(), to: to.clone(), size: item.size });
-                return Ok(to);
+                files.push(CopyFile { from: item.key.clone(), to, size: item.size });
+                return Ok(claim);
             }
             let keys = keys_below(&route.source, job, &route.source_bucket, &item.key).await?;
             if keys.is_empty() {
@@ -965,13 +995,11 @@ async fn plan_copy(
                 from: key,
                 size,
             }));
-            Ok(to)
+            Ok(claim)
         }
         .await;
         match planned {
-            Ok(to) => {
-                claimed.insert(to);
-            }
+            Ok(claim) => claimed.push(claim),
             Err(e) if e.is_cancelled() => return Err(e),
             Err(e) => {
                 refused += 1;
@@ -979,27 +1007,33 @@ async fn plan_copy(
             }
         }
     }
-    Ok((files, refused))
+    Ok((files, claimed, refused))
 }
 
-/// The key `item` is copied to in `folder`: its own name there, or a free
-/// "(copy)" name when that is where it already is. `claimed` holds the keys
-/// other items of the job are copied to.
+/// The key `item` is copied to in `folder`, claimed: its own name there, or a
+/// free "(copy)" name when that is where it already is.
 async fn copy_target(
+    claims: &Claims,
     route: &CopyRoute,
     item: &RemoteItem,
     folder: &str,
     replace: bool,
-    claimed: &HashSet<String>,
-) -> Result<String> {
+) -> Result<(String, Claim)> {
     let name = key_label(&item.key);
+    let claim = |key: &str| claims.object(route.dest.connection_id(), &route.bucket, key);
     if route.duplicates(item, folder) {
         let mut taken = HashSet::new();
         loop {
             let candidate = copy_name(name, item.is_folder(), &taken);
             let key = item.key_in(folder, &candidate);
-            if !claimed.contains(&key) && !route.dest.exists(&route.bucket, &key).await? {
-                return Ok(key);
+            match claim(&key) {
+                Ok(claimed) => {
+                    if !route.dest.exists(&route.bucket, &key).await? {
+                        return Ok((key, claimed));
+                    }
+                }
+                Err(conflict) if conflict.around => return Err(conflict.into()),
+                Err(_) => {}
             }
             taken.insert(candidate);
         }
@@ -1012,10 +1046,11 @@ async fn copy_target(
     if route.same_bucket() && item.is_folder() && item.key.starts_with(&to) {
         return Err(Error::invalid("A folder can't be copied over a folder it is in"));
     }
-    if claimed.contains(&to) || (!replace && route.dest.exists(&route.bucket, &to).await?) {
+    let claimed = claim(&to)?;
+    if !replace && route.dest.exists(&route.bucket, &to).await? {
         return Err(Error::invalid(format!("“{name}” already exists")));
     }
-    Ok(to)
+    Ok((to, claimed))
 }
 
 /// Copy one object along `route`, counting its bytes into the job. Between
@@ -1196,6 +1231,25 @@ fn collect_uploads(sources: &[PathBuf], prefix: &str) -> Result<Vec<UploadFile>>
     Ok(files)
 }
 
+/// Claim the keys `files` go to. A file whose key another job is writing to is
+/// left out and recorded as a failure.
+fn claim_uploads(
+    claims: &Claims,
+    session: &Session,
+    job: &Job,
+    bucket: &str,
+    files: Vec<UploadFile>,
+) -> Vec<(UploadFile, Claim)> {
+    let claim = |file: UploadFile| match claims.upload(session.connection_id(), bucket, &file.key) {
+        Ok(claim) => Some((file, claim)),
+        Err(conflict) => {
+            job.fail_item(&file.path.display().to_string(), &conflict.into());
+            None
+        }
+    };
+    files.into_iter().filter_map(claim).collect()
+}
+
 fn part_size(size: u64) -> u64 {
     const MIB: u64 = 1024 * 1024;
     size.div_ceil(MAX_PARTS).div_ceil(MIB).saturating_mul(MIB).max(MIN_PART_SIZE)
@@ -1315,39 +1369,40 @@ async fn download_items(
     session: Arc<Session>,
     job: Arc<Job>,
     slots: Arc<Semaphore>,
+    claims: Claims,
     bucket: String,
     items: Vec<RemoteItem>,
     dest_dir: PathBuf,
 ) -> Result<()> {
-    let (_, files) = plan_downloads(&session, &job, &bucket, &items, &dest_dir, |_, _| Ok(())).await?;
+    let (_claimed, files) = plan_downloads(&session, &job, &claims, &bucket, &items, &dest_dir, |_, _| Ok(())).await?;
     let output = match (items.as_slice(), files.as_slice()) {
         ([only], [file]) if !only.is_folder() => file.path.clone(),
         _ => dest_dir,
     };
     *job.output_path.lock().unwrap() = Some(output);
-    fetch_files(session, job, slots, bucket, files).await
+    fetch_files(session, job, slots, claims, bucket, files).await
 }
 
-/// Where each of `items` goes under `dest_dir`, in their order, and every
-/// file to fetch for them. `admit` is told the files and bytes found so far
-/// and can refuse to go on.
+/// Where each of `items` goes under `dest_dir`, in their order and claimed,
+/// and every file to fetch for them. `admit` is told the files and bytes found
+/// so far and can refuse to go on.
 async fn plan_downloads(
     session: &Session,
     job: &Job,
+    claims: &Claims,
     bucket: &str,
     items: &[RemoteItem],
     dest_dir: &Path,
     admit: fn(u64, u64) -> Result<()>,
-) -> Result<(Vec<PathBuf>, Vec<DownloadFile>)> {
+) -> Result<(Vec<(PathBuf, Claim)>, Vec<DownloadFile>)> {
     tokio::fs::create_dir_all(dest_dir).await.map_err(|e| Error::io("create", dest_dir, &e))?;
 
     let mut roots = Vec::with_capacity(items.len());
     let mut files = Vec::new();
     let mut bytes = 0u64;
-    let mut taken = HashSet::new();
     for item in items {
         job.check_cancelled()?;
-        let root = unique_path(dest_dir, key_label(&item.key), &mut taken);
+        let (root, claim) = unique_path(claims, dest_dir, key_label(&item.key), |path| path.exists());
         if item.is_folder() {
             tokio::fs::create_dir_all(&root).await.map_err(|e| Error::io("create", &root, &e))?;
             session
@@ -1367,7 +1422,7 @@ async fn plan_downloads(
             files.push(DownloadFile { key: item.key.clone(), size: item.size, path: root.clone() });
             admit(files.len() as u64, bytes)?;
         }
-        roots.push(root);
+        roots.push((root, claim));
     }
     Ok((roots, files))
 }
@@ -1377,6 +1432,7 @@ async fn fetch_files(
     session: Arc<Session>,
     job: Arc<Job>,
     slots: Arc<Semaphore>,
+    claims: Claims,
     bucket: String,
     files: Vec<DownloadFile>,
 ) -> Result<()> {
@@ -1387,23 +1443,23 @@ async fn fetch_files(
         files,
         |file| file.key.clone(),
         |file| {
-            let (session, job, bucket) = (session.clone(), job.clone(), bucket.clone());
-            async move { download_file(&session, &job, &bucket, &file).await }
+            let (session, job, claims, bucket) = (session.clone(), job.clone(), claims.clone(), bucket.clone());
+            async move { download_file(&session, &job, &claims, &bucket, &file).await }
         },
     )
     .await
 }
 
-async fn download_file(session: &Session, job: &Job, bucket: &str, file: &DownloadFile) -> Result<()> {
+async fn download_file(session: &Session, job: &Job, claims: &Claims, bucket: &str, file: &DownloadFile) -> Result<()> {
     job.check_cancelled()?;
     if is_placeholder(&file.key, file.size) {
         return tokio::fs::create_dir_all(&file.path).await.map_err(|e| Error::io("create", &file.path, &e));
     }
-    if let Some(parent) = file.path.parent() {
-        tokio::fs::create_dir_all(parent).await.map_err(|e| Error::io("create", parent, &e))?;
-    }
+    let folder = file.path.parent().unwrap_or(Path::new(""));
+    tokio::fs::create_dir_all(folder).await.map_err(|e| Error::io("create", folder, &e))?;
     let mut body = session.get(bucket, &file.key).await?;
-    let partial = partial_path(&file.path);
+    let name = format!("{}.bucky-part", file_label(&file.path));
+    let (partial, _claimed) = unique_path(claims, folder, &name, |_| false);
     let result = async {
         let handle = tokio::fs::File::create(&partial).await.map_err(|e| Error::io("write", &partial, &e))?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, handle);
@@ -1422,28 +1478,24 @@ async fn download_file(session: &Session, job: &Job, bucket: &str, file: &Downlo
     result
 }
 
-fn partial_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".bucky-part");
-    path.with_file_name(name)
+/// `dir/name`, or `dir/name (1).ext` and so on when that is `taken` or a
+/// running job has claimed it. The claim is on the folder's real path, so that
+/// a symlink to it is not another folder.
+fn unique_path(claims: &Claims, dir: &Path, name: &str, taken: impl Fn(&Path) -> bool) -> (PathBuf, Claim) {
+    let real = dir.canonicalize().unwrap_or_else(|_| dir.to_owned());
+    numbered(&sanitize_component(name))
+        .find_map(|name| {
+            let claim = claims.path(real.join(&name))?;
+            let path = dir.join(name);
+            (!taken(&path)).then_some((path, claim))
+        })
+        .expect("there is always another number")
 }
 
-/// `dir/name`, or `dir/name (1).ext` and so on when that exists on disk or
-/// was already handed out in this job.
-fn unique_path(dir: &Path, name: &str, taken: &mut HashSet<PathBuf>) -> PathBuf {
-    let name = sanitize_component(name);
-    let candidate = dir.join(&name);
-    if !candidate.exists() && taken.insert(candidate.clone()) {
-        return candidate;
-    }
-    let (stem, ext) = split_extension(&name);
-    for n in 1.. {
-        let candidate = dir.join(format!("{stem} ({n}){ext}"));
-        if !candidate.exists() && taken.insert(candidate.clone()) {
-            return candidate;
-        }
-    }
-    unreachable!()
+/// `name`, `name (1).ext`, `name (2).ext` and so on.
+fn numbered(name: &str) -> impl Iterator<Item = String> {
+    let (stem, ext) = split_extension(name);
+    std::iter::once(name.to_owned()).chain((1u32..).map(move |n| format!("{stem} ({n}){ext}")))
 }
 
 fn sanitize_component(name: &str) -> String {
@@ -1499,13 +1551,25 @@ mod tests {
     fn unique_paths_avoid_existing_and_taken_names() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.txt"), b"").unwrap();
-        let mut taken = HashSet::new();
-        assert_eq!(unique_path(dir.path(), "a.txt", &mut taken), dir.path().join("a (1).txt"));
-        assert_eq!(unique_path(dir.path(), "a.txt", &mut taken), dir.path().join("a (2).txt"));
-        assert_eq!(unique_path(dir.path(), "folder", &mut taken), dir.path().join("folder"));
-        assert_eq!(unique_path(dir.path(), "folder", &mut taken), dir.path().join("folder (1)"));
-        assert_eq!(unique_path(dir.path(), ".hidden", &mut taken), dir.path().join(".hidden"));
-        assert_eq!(unique_path(dir.path(), "..", &mut taken), dir.path().join("_"));
+        let (claims, mut held) = (Claims::default(), Vec::new());
+        let mut unique = |dir: &Path, name: &str| {
+            let (path, claim) = unique_path(&claims, dir, name, |path| path.exists());
+            held.push(claim);
+            path
+        };
+        assert_eq!(unique(dir.path(), "a.txt"), dir.path().join("a (1).txt"));
+        assert_eq!(unique(dir.path(), "a.txt"), dir.path().join("a (2).txt"));
+        assert_eq!(unique(dir.path(), "folder"), dir.path().join("folder"));
+        assert_eq!(unique(dir.path(), "folder"), dir.path().join("folder (1)"));
+        assert_eq!(unique(dir.path(), ".hidden"), dir.path().join(".hidden"));
+        assert_eq!(unique(dir.path(), ".."), dir.path().join("_"));
+        #[cfg(unix)]
+        {
+            let links = tempfile::tempdir().unwrap();
+            let link = links.path().join("link");
+            std::os::unix::fs::symlink(dir.path(), &link).unwrap();
+            assert_eq!(unique(&link, "folder"), link.join("folder (2)"), "the same folder by another path");
+        }
     }
 
     #[test]
@@ -1823,31 +1887,60 @@ mod tests {
             bucket: bucket.into(),
         };
         // Allowed to replace, a copy asks the provider nothing about these targets.
-        let target = |route: &CopyRoute, item: &RemoteItem, folder: &str, claimed: &HashSet<String>| {
-            crate::runtime()
-                .block_on(copy_target(route, item, folder, true, claimed))
-                .map_err(|e| e.message().to_owned())
+        let claims = Claims::default();
+        let claim = |route: &CopyRoute, item: &RemoteItem, folder: &str| {
+            crate::runtime().block_on(copy_target(&claims, route, item, folder, true))
         };
-        let none = HashSet::new();
+        let target = |route: &CopyRoute, item: &RemoteItem, folder: &str| {
+            claim(route, item, folder).map(|(key, _)| key).map_err(|e| e.message().to_owned())
+        };
         let same = route(&here, "b");
         let folder = RemoteItem { key: "a/b/".into(), size: 0 };
-        assert_eq!(target(&same, &folder, "x/", &none), Ok("x/b/".into()));
-        assert!(target(&same, &folder, "a/b/", &none).is_err(), "into itself");
-        assert!(target(&same, &folder, "a/b/c/", &none).is_err(), "into a folder of its own");
+        assert_eq!(target(&same, &folder, "x/"), Ok("x/b/".into()));
+        assert!(target(&same, &folder, "a/b/").is_err(), "into itself");
+        assert!(target(&same, &folder, "a/b/c/").is_err(), "into a folder of its own");
         let inner = RemoteItem { key: "a/a/".into(), size: 0 };
-        assert!(target(&same, &inner, "", &none).is_err(), "over the folder it is in");
+        assert!(target(&same, &inner, "").is_err(), "over the folder it is in");
         // An object named like the folder it is in is no such case.
         let file = RemoteItem { key: "ab/ab".into(), size: 1 };
-        assert_eq!(target(&same, &file, "", &none), Ok("ab".into()));
+        assert_eq!(target(&same, &file, ""), Ok("ab".into()));
 
         // In another bucket or on another connection, the same keys are other objects.
-        assert_eq!(target(&route(&here, "other"), &folder, "a/b/", &none), Ok("a/b/b/".into()));
+        assert_eq!(target(&route(&here, "other"), &folder, "a/b/"), Ok("a/b/b/".into()));
         let there = session(&Connection::new("there", Provider::Custom));
-        assert_eq!(target(&route(&there, "b"), &folder, "a/b/", &none), Ok("a/b/b/".into()));
+        assert_eq!(target(&route(&there, "b"), &folder, "a/b/"), Ok("a/b/b/".into()));
 
-        // Two items of one name can't both land in the folder.
-        let claimed = HashSet::from(["x/b/".to_owned()]);
-        assert!(target(&same, &folder, "x/", &claimed).is_err());
+        // Two items of one name can't both land in the folder, whether of one job or of two.
+        let _claimed = claim(&same, &folder, "x/").unwrap();
+        assert!(target(&same, &folder, "x/").is_err());
+        // Nor is there a free name for a duplicate in a folder that is still arriving.
+        let arriving = RemoteItem { key: "x/b/c.txt".into(), size: 1 };
+        assert!(target(&same, &arriving, "x/b/").unwrap_err().contains("“b”"));
+    }
+
+    #[test]
+    fn moves_and_uploads_leave_a_name_another_job_writes_alone() {
+        let (claims, session, job) = (Claims::default(), offline_session(), Arc::new(job()));
+        let moving = claims.object(session.connection_id(), "b", "in/same.txt").unwrap();
+        // Refused by the claim, before the provider, which can't be reached here, is asked.
+        let from = RemoteItem { key: "in/x.txt".into(), size: 1 };
+        let refused = crate::runtime().block_on(move_one(&session, &job, &claims, "b", &from, "in/same.txt"));
+        assert_eq!(refused.unwrap_err().kind(), ErrorKind::Invalid);
+
+        let upload = |keys: &[&str]| {
+            let file = |key: &&str| UploadFile { path: "/local".into(), key: (*key).into(), size: 1 };
+            let files = claim_uploads(&claims, &session, &job, "b", keys.iter().map(file).collect());
+            files.into_iter().map(|(file, claim)| (file.key, claim)).unzip::<_, _, Vec<_>, Vec<_>>()
+        };
+        let (kept, uploading) = upload(&["in/photos/1.jpg", "in/photos/2/3.jpg", "in/same.txt", "in/z.txt"]);
+        assert_eq!(kept, ["in/photos/1.jpg", "in/photos/2/3.jpg", "in/z.txt"]);
+        assert_eq!(job.items_failed.load(Relaxed), 1);
+        // While it runs, other jobs can work in the uploaded folder, but not replace the folder.
+        let free = |key: &str| claims.object(session.connection_id(), "b", key).is_ok();
+        assert!(free("in/photos/new.jpg") && free("in/photos/2/new.jpg"));
+        assert!(!free("in/photos/") && !free("in/photos/2/3.jpg"));
+        drop((moving, uploading));
+        assert_eq!(upload(&["in/same.txt"]).0, ["in/same.txt"]);
     }
 
     #[test]

@@ -395,3 +395,124 @@ async fn run(t: Target) {
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
     assert!(!session.list_buckets().await.unwrap().contains(&scratch));
 }
+
+/// Jobs that run at the same time must not take one name: none of them can
+/// see at the provider or on disk what the others are about to write.
+#[test]
+fn jobs_at_once_keep_out_of_each_others_way() {
+    let Some(t) = target() else {
+        eprintln!("skipping: BUCKY_TEST_S3_* not set");
+        return;
+    };
+    bucky_core::runtime().block_on(run_at_once(t));
+}
+
+async fn run_at_once(t: Target) {
+    let (session, bucket, root) = (t.session, t.bucket, t.root);
+    let transfers = Transfers::new(4);
+    let local = tempfile::tempdir().unwrap();
+    let names = ["r/x1.txt", "r/x2.txt", "r/x3.txt", "a/report.txt", "b/report.txt"];
+    for name in names {
+        let path = local.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, format!("contents of {name}")).unwrap();
+    }
+    let folders = ["r", "a", "b"].map(|name| local.path().join(name)).to_vec();
+    let id = transfers.upload(session.clone(), bucket.clone(), root.clone(), folders);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+    let size = |name: &str| format!("contents of {name}").len() as u64;
+    let item = |name: &str| RemoteItem { key: format!("{root}{name}"), size: size(name) };
+
+    // Downloads of two objects with one name: both arrive, and each job knows which file is its own.
+    let dest = tempfile::tempdir().unwrap();
+    let download = |name| transfers.download(session.clone(), bucket.clone(), vec![item(name)], dest.path().into());
+    let ids = ["a/report.txt", "b/report.txt"].map(|name| (name, download(name)));
+    for (name, id) in ids {
+        let snap = wait(&transfers, id).await;
+        assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+        assert_eq!(std::fs::read_to_string(snap.output_path.unwrap()).unwrap(), format!("contents of {name}"));
+    }
+    let mut files: Vec<_> = walk(dest.path()).iter().map(|p| p.file_name().unwrap().to_owned()).collect();
+    files.sort();
+    assert_eq!(files, ["report (1).txt", "report.txt"]);
+
+    // Renames to one name, then moves of one name into one folder: one goes
+    // through, the others are refused, and nothing is lost.
+    let rename = |name: &str, to: &str| transfers.rename(session.clone(), bucket.clone(), item(name), to.into());
+    let move_in = |name| transfers.move_items(session.clone(), bucket.clone(), vec![item(name)], format!("{root}in/"));
+    let renames = ["r/x1.txt", "r/x2.txt", "r/x3.txt"].map(|name| rename(name, "same.txt"));
+    let moves = ["a/report.txt", "b/report.txt"].map(move_in);
+    for ids in [&renames[..], &moves[..]] {
+        let mut done = 0;
+        for &id in ids {
+            match wait(&transfers, id).await.status {
+                JobStatus::Done => done += 1,
+                JobStatus::Failed(_) => {}
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(done, 1);
+    }
+    let dest = tempfile::tempdir().unwrap();
+    let id = transfers.download(
+        session.clone(),
+        bucket.clone(),
+        vec![RemoteItem { key: root.clone(), size: 0 }],
+        dest.path().into(),
+    );
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+    let mut contents: Vec<String> =
+        walk(dest.path()).iter().filter(|p| p.is_file()).map(|p| std::fs::read_to_string(p).unwrap()).collect();
+    contents.sort();
+    let mut all = names.map(|name| format!("contents of {name}"));
+    all.sort();
+    assert_eq!(contents, all);
+
+    // An upload replaces what it finds, so nothing may be renamed to the name
+    // of a file on its way up, nor of one that waits for it.
+    let transfers = Transfers::new(1);
+    let (big, later) = (local.path().join("big.bin"), local.path().join("later.txt"));
+    write_file(&big, 40 * 1024 * 1024);
+    std::fs::write(&later, "uploaded").unwrap();
+    let from = RemoteItem { key: format!("{root}r/same.txt"), size: size("r/x1.txt") };
+    let id = transfers.move_items(session.clone(), bucket.clone(), vec![from.clone()], root.clone());
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+    let from = RemoteItem { key: format!("{root}same.txt"), ..from };
+    let upload = transfers.upload(session.clone(), bucket.clone(), root.clone(), vec![big, later]);
+    while transfers.snapshot(upload).unwrap().bytes_done == 0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    for name in ["big.bin", "later.txt"] {
+        let id = transfers.rename(session.clone(), bucket.clone(), from.clone(), name.into());
+        assert!(matches!(wait(&transfers, id).await.status, JobStatus::Failed(_)), "{name}");
+    }
+    assert_eq!(wait(&transfers, upload).await.status, JobStatus::Done);
+    assert!(session.exists(&bucket, &from.key).await.unwrap());
+
+    // A copy keeps its names until it is through, also from one that may
+    // replace. Between two connections it takes a while.
+    let big = |folder: &str| RemoteItem { key: format!("{root}{folder}big.bin"), size: 40 * 1024 * 1024 };
+    let copy = |from: &str, dest: &Arc<Session>, to: &str| {
+        let source = CopySource { session: session.clone(), bucket: bucket.clone(), items: vec![big(from)] };
+        transfers.copy_items(source, dest.clone(), bucket.clone(), format!("{root}{to}"), true)
+    };
+    let first = copy("", &t.other, "copies/");
+    while transfers.snapshot(first).unwrap().bytes_done == 0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    let second = copy("", &t.other, "copies/");
+    assert!(matches!(wait(&transfers, second).await.status, JobStatus::Failed(_)));
+    assert_eq!(wait(&transfers, first).await.status, JobStatus::Done);
+    let back = copy("copies/", &session, "");
+    assert_eq!(wait(&transfers, back).await.status, JobStatus::Done, "the upload let go of the name");
+
+    // A job that failed leaves the name free for the next one.
+    let missing = RemoteItem { key: format!("{root}missing.txt"), size: 1 };
+    let id = transfers.rename(session.clone(), bucket.clone(), missing, "free.txt".into());
+    assert!(matches!(wait(&transfers, id).await.status, JobStatus::Failed(_)));
+    let id = transfers.rename(session.clone(), bucket.clone(), from, "free.txt".into());
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+
+    let id = transfers.delete(session.clone(), bucket.clone(), vec![RemoteItem { key: root, size: 0 }]);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
+}

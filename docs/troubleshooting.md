@@ -63,7 +63,8 @@ Transfers lists what failed. Remove those versions with your provider's tools, t
 
 S3 has no rename: Bucky copies, then deletes the original. A folder's originals are deleted only
 after every object copied; if any copy fails, nothing is deleted and the transfer lists the
-objects that failed. Renaming onto a name that already exists is refused.
+objects that failed. Renaming onto a name that already exists is refused, and so is a name that
+another running transfer is writing to.
 
 ## The window stays blank or Bucky does not start
 
