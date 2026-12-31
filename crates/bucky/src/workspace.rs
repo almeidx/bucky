@@ -87,7 +87,8 @@ impl Workspace {
         };
         workspace.restore(window, cx);
         if let Some(notice) = app.read(cx).startup_notice.clone() {
-            window.push_notification(Notification::info(notice).autohide(false), cx);
+            // The window can't show notifications until this view is in it.
+            window.defer(cx, |window, cx| window.push_notification(Notification::info(notice).autohide(false), cx));
         }
         workspace
     }
