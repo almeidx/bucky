@@ -112,10 +112,8 @@ impl TransfersModel {
                 cx.background_executor().timer(TICK).await;
                 let running = this.update(cx, |this, cx| {
                     let running = this.transfers.has_running();
-                    for id in this.transfers.take_finished() {
-                        if let Some(snapshot) = this.transfers.snapshot(id) {
-                            cx.emit(TransfersEvent::Finished(snapshot));
-                        }
+                    for job in this.transfers.take_finished() {
+                        cx.emit(TransfersEvent::Finished(job));
                     }
                     this.sample();
                     cx.notify();

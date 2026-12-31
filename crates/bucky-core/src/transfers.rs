@@ -365,8 +365,9 @@ pub struct Transfers {
     next_id: AtomicU64,
     /// Files in flight across all jobs.
     slots: Arc<Semaphore>,
-    /// Jobs that finished since the last [`Transfers::take_finished`].
-    finished: Mutex<Vec<JobId>>,
+    /// Jobs that finished since the last [`Transfers::take_finished`]: the
+    /// jobs themselves, as they may leave the list before then.
+    finished: Mutex<Vec<Arc<Job>>>,
     /// What drag-out jobs downloaded and may hand to other applications.
     drag_folders: Folders,
 }
@@ -397,9 +398,11 @@ impl Transfers {
         self.jobs.lock().unwrap().iter().any(|j| !j.has_ended())
     }
 
-    /// Ids of jobs that finished since the last call.
-    pub fn take_finished(&self) -> Vec<JobId> {
-        std::mem::take(&mut *self.finished.lock().unwrap())
+    /// Jobs that finished since the last call, also when they were cleared
+    /// from the list meanwhile, but none that were never on it.
+    pub fn take_finished(&self) -> Vec<JobSnapshot> {
+        let finished = std::mem::take(&mut *self.finished.lock().unwrap());
+        finished.iter().filter(|job| !job.hidden.load(Relaxed)).map(|job| snapshot(job)).collect()
     }
 
     pub fn cancel(&self, id: JobId) {
@@ -491,7 +494,7 @@ impl Transfers {
             let result = work(job.clone(), this.slots.clone()).await;
             let outcome = job.outcome(result);
             // Publish under the `finished` lock: whoever sees the final status
-            // and then calls `take_finished` also gets this id.
+            // and then calls `take_finished` also gets this job.
             let mut finished = this.finished.lock().unwrap();
             // A drag-out folder outlives its job only complete, and only if
             // nobody discarded it meanwhile.
@@ -500,7 +503,7 @@ impl Transfers {
                 remove_dir(dir);
             }
             job.end(outcome);
-            finished.push(job.id);
+            finished.push(job);
         });
         id
     }
@@ -1644,17 +1647,25 @@ mod tests {
     }
 
     #[test]
-    fn whoever_sees_a_job_ended_can_take_its_id() {
+    fn whoever_sees_a_job_ended_can_take_it_even_after_clearing_the_list() {
         let transfers = Transfers::new(1);
-        for _ in 0..200 {
-            let id = transfers.delete(offline_session(), "bucket".into(), Vec::new());
+        let session = offline_session();
+        for clear in [false, true].repeat(100) {
+            let id = transfers.delete(session.clone(), "bucket".into(), Vec::new());
             while transfers.has_running() {
                 std::hint::spin_loop();
             }
-            assert_eq!(transfers.take_finished(), [id]);
-            let ended = transfers.snapshot(id).unwrap();
-            assert_eq!((ended.status, ended.total), (JobStatus::Done, Total::Counted { items: 0, bytes: 0 }));
-            assert_eq!(transfers.snapshot(id).unwrap().elapsed, ended.elapsed, "the clock stopped");
+            if clear {
+                transfers.clear_finished();
+                assert!(transfers.snapshots().is_empty());
+            }
+            let taken = transfers.take_finished();
+            assert_eq!(taken.iter().map(|job| job.id).collect::<Vec<_>>(), [id]);
+            assert_eq!((&taken[0].status, taken[0].total), (&JobStatus::Done, Total::Counted { items: 0, bytes: 0 }));
+            if !clear {
+                assert_eq!(transfers.snapshot(id).unwrap().elapsed, taken[0].elapsed, "the clock stopped");
+            }
+            assert!(transfers.take_finished().is_empty(), "announced once");
         }
     }
 
@@ -1675,5 +1686,7 @@ mod tests {
         }
         assert_eq!(transfers.drag_state(id), DragState::Gone);
         assert!(!dir.exists(), "the refused download's folder is left behind");
+        assert!(!transfers.has_running());
+        assert!(transfers.take_finished().is_empty(), "a drag-out that was never listed is not announced");
     }
 }
