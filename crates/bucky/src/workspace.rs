@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use bucky_core::format;
-use bucky_core::tabs::TabStrip;
+use bucky_core::tabs::{SidebarConnection, TabStrip};
 use bucky_core::transfers::{JobKind, JobSnapshot, JobStatus};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -42,10 +42,7 @@ pub struct Workspace {
     indicator: Entity<TransfersIndicator>,
     focus: FocusHandle,
     save_task: Option<Task<()>>,
-    /// A connection picked in the rail; `None` follows the front tab.
-    picked_connection: Option<String>,
-    /// The front tab's connection when last seen.
-    last_connection: Option<String>,
+    sidebar: SidebarConnection,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -85,8 +82,7 @@ impl Workspace {
             indicator: cx.new(TransfersIndicator::new),
             focus: cx.focus_handle(),
             save_task: None,
-            picked_connection: None,
-            last_connection: None,
+            sidebar: SidebarConnection::Following { front: None },
             _subscriptions: subscriptions,
         };
         workspace.restore(window, cx);
@@ -111,7 +107,7 @@ impl Workspace {
         self.show_sidebar = !saved.hide_sidebar;
         self.show_transfers = saved.show_transfers;
         self.focus_front(window, cx);
-        self.follow_front_tab(cx);
+        self.sidebar.tabs_changed(self.front_connection(cx));
         self.update_title(window, cx);
     }
 
@@ -141,7 +137,9 @@ impl Workspace {
         let tab = cx.new(|cx| BrowserTab::new(location, window, cx));
         let subscription = cx.subscribe_in(&tab, window, |this, tab, event: &TabEvent, window, cx| match event {
             TabEvent::Changed => {
-                this.follow_front_tab(cx);
+                if let Some(connection) = this.front_connection(cx) {
+                    this.sidebar.front_moved(connection);
+                }
                 this.update_title(window, cx);
                 this.save_session(cx);
             }
@@ -161,24 +159,17 @@ impl Workspace {
         self.tabs.front().map(|t| t.read(cx).location().clone())
     }
 
-    /// The connection the sidebar lists: the one picked in the rail, else the
-    /// front tab's, else the last one a tab showed (so closing the last tab
-    /// doesn't jump elsewhere).
-    pub fn sidebar_connection(&self, cx: &App) -> Option<String> {
-        self.picked_connection
-            .clone()
-            .or_else(|| self.active_location(cx).map(|l| l.connection_id))
-            .or_else(|| self.last_connection.clone())
+    fn front_connection(&self, cx: &App) -> Option<String> {
+        self.tabs.front().map(|t| t.read(cx).location().connection_id.clone())
     }
 
-    fn follow_front_tab(&mut self, cx: &App) {
-        if let Some(location) = self.active_location(cx) {
-            self.last_connection = Some(location.connection_id);
-        }
+    /// The connection the sidebar lists.
+    pub fn sidebar_connection(&self, _: &App) -> Option<String> {
+        self.sidebar.shown().map(str::to_owned)
     }
 
     pub fn pick_connection(&mut self, id: String, cx: &mut Context<Self>) {
-        self.picked_connection = Some(id);
+        self.sidebar.pick(id);
         cx.notify();
     }
 
@@ -200,10 +191,13 @@ impl Workspace {
     /// After opening, closing or switching tabs: bring the window in line with
     /// the tab now in front.
     fn front_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // The sidebar follows the tab in front.
-        self.picked_connection = None;
+        self.sidebar.tabs_changed(self.front_connection(cx));
+        self.show_front(window, cx);
+    }
+
+    /// [`Self::front_changed`] for everything but the sidebar.
+    fn show_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_front(window, cx);
-        self.follow_front_tab(cx);
         self.update_title(window, cx);
         self.save_session(cx);
         cx.notify();
@@ -243,13 +237,12 @@ impl Workspace {
                     }
                 }
             }
-            AppEvent::ConnectionRemoved(id) => self.close_tabs_where(window, cx, |l| l.connection_id == *id),
-        }
-    }
-
-    fn close_tabs_where(&mut self, window: &mut Window, cx: &mut Context<Self>, gone: impl Fn(&Location) -> bool) {
-        if self.tabs.close_where(|tab| gone(tab.read(cx).location())) {
-            self.front_changed(window, cx);
+            AppEvent::ConnectionRemoved(id) => {
+                self.sidebar.remove(id);
+                if self.tabs.close_where(|tab| tab.read(cx).location().connection_id == *id) {
+                    self.front_changed(window, cx);
+                }
+            }
         }
     }
 
@@ -259,12 +252,15 @@ impl Workspace {
         }
         match (&job.status, job.kind) {
             (JobStatus::Done, JobKind::DeleteBucket) => {
-                self.close_tabs_where(window, cx, |l| {
-                    l.connection_id == job.scope.connection_id && l.bucket == job.scope.bucket
-                });
-                // Stay on the connection the bucket belonged to, whatever tab is in front now.
-                self.picked_connection = Some(job.scope.connection_id.clone());
                 let (id, bucket) = (job.scope.connection_id.clone(), job.scope.bucket.clone());
+                let closed = self.tabs.close_where(|tab| {
+                    let location = tab.read(cx).location();
+                    location.connection_id == id && location.bucket == bucket
+                });
+                if closed {
+                    self.sidebar.keep_shown(self.front_connection(cx));
+                    self.show_front(window, cx);
+                }
                 AppState::global(cx).update(cx, |app, cx| app.bucket_deleted(&id, &bucket, cx));
             }
             (JobStatus::Done, JobKind::Open) => {
