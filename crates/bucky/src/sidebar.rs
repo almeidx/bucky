@@ -3,6 +3,7 @@
 use bucky_core::bucket_list::BucketList;
 use bucky_core::config::{Connection, ThemeMode};
 use bucky_core::error::ErrorKind;
+use bucky_core::transfers::BucketDeletion;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
@@ -476,11 +477,11 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
         .spawn(cx, async move |cx| {
             let has_objects = check.await;
             cx.update(|window, cx| {
-                let start = {
+                let start = |deletion: BucketDeletion| {
                     let (id, bucket) = (connection_id.clone(), bucket.clone());
                     move |window: &mut Window, cx: &mut App| {
                         let bucket = bucket.clone();
-                        start_job(&id, move |t, session| t.delete_bucket(session, bucket), window, cx);
+                        start_job(&id, move |t, session| t.delete_bucket(session, bucket, deletion), window, cx);
                     }
                 };
                 match has_objects {
@@ -488,7 +489,7 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
                         format!("Delete bucket “{bucket}”?"),
                         "The bucket is empty. Its name may be taken by someone else once it's gone.".to_owned(),
                         "Delete",
-                        start,
+                        start(BucketDeletion::IfEmpty),
                         window,
                         cx,
                     ),
@@ -499,7 +500,7 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
                             .into(),
                         bucket.clone(),
                         "Delete bucket".into(),
-                        start,
+                        start(BucketDeletion::WithObjects),
                         window,
                         cx,
                     ),
