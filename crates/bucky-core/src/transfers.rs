@@ -454,7 +454,8 @@ impl Transfers {
     pub fn drag_state(&self, id: JobId) -> DragState {
         // Read before the folder, so that a job ending in between is seen complete rather than gone.
         let jobs = self.jobs.lock().unwrap();
-        let running = jobs.iter().any(|j| j.id == id && !j.has_ended());
+        // One being cancelled gives its folder up, however its work ends.
+        let running = jobs.iter().any(|j| j.id == id && matches!(*j.state.lock().unwrap(), JobState::Running));
         match self.drag_folders.ready(id) {
             Some(items) => DragState::Ready(items),
             None if running => DragState::Downloading,
@@ -1662,9 +1663,10 @@ mod tests {
         let status = |id| transfers.snapshot(id).unwrap().status;
         for (result, end) in [(Err(Error::cancelled()), JobStatus::Cancelled), (Ok(()), JobStatus::Done)] {
             let (id, answer) = held(result);
-            assert_eq!(status(id), JobStatus::Running);
+            assert_eq!((status(id), transfers.drag_state(id)), (JobStatus::Running, DragState::Downloading));
             transfers.cancel(id);
             assert_eq!(status(id), JobStatus::Cancelling);
+            assert_eq!(transfers.drag_state(id), DragState::Gone, "its files will never be offered");
             transfers.clear_finished();
             transfers.dismiss(id);
             assert!(transfers.has_running(), "it still runs, and stays on the list");
