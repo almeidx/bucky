@@ -17,6 +17,8 @@ pub mod session;
 pub mod tabs;
 pub mod transfers;
 
+mod claims;
+
 use std::sync::LazyLock;
 
 use tokio::runtime::Runtime;
