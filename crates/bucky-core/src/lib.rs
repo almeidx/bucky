@@ -13,6 +13,7 @@ pub mod paths;
 pub mod s3;
 pub mod selection;
 pub mod session;
+pub mod tabs;
 pub mod transfers;
 
 use std::sync::LazyLock;

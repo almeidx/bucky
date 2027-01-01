@@ -21,7 +21,8 @@ provider supports every operation.
 Two crates, built with stable Rust (edition 2024):
 
 - **`crates/bucky-core`** — no UI dependency. Connection settings (`config.rs`), app
-  directories and private atomic writes (`paths.rs`), the plaintext-credentials fallback
+  directories and private atomic writes (`paths.rs`), the open tabs, which is in front and which
+  connection the sidebar shows (`tabs.rs`), the plaintext-credentials fallback
   (`credentials.rs`), S3 clients (`s3.rs`), object permissions (`acl.rs`) and every S3 request
   the app makes (`session.rs`), listing sort/filter and key-path helpers (`listing.rs`), row
   selection (`selection.rs`), the transfer engine (`transfers.rs`, which also reports the folders

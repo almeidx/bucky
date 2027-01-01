@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use bucky_core::format;
+use bucky_core::tabs::{SidebarConnection, TabStrip};
 use bucky_core::transfers::{JobKind, JobSnapshot, JobStatus};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -34,18 +35,14 @@ struct SavedSession {
 }
 
 pub struct Workspace {
-    tabs: Vec<Entity<BrowserTab>>,
-    active: usize,
+    tabs: TabStrip<Entity<BrowserTab>>,
     show_sidebar: bool,
     show_transfers: bool,
     panel: Entity<TransfersPanel>,
     indicator: Entity<TransfersIndicator>,
     focus: FocusHandle,
     save_task: Option<Task<()>>,
-    /// A connection picked in the rail; `None` follows the front tab.
-    picked_connection: Option<String>,
-    /// The front tab's connection when last seen.
-    last_connection: Option<String>,
+    sidebar: SidebarConnection,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -78,16 +75,14 @@ impl Workspace {
             }),
         ];
         let mut workspace = Self {
-            tabs: Vec::new(),
-            active: 0,
+            tabs: TabStrip::new(Vec::new(), 0),
             show_sidebar: true,
             show_transfers: false,
             panel: cx.new(TransfersPanel::new),
             indicator: cx.new(TransfersIndicator::new),
             focus: cx.focus_handle(),
             save_task: None,
-            picked_connection: None,
-            last_connection: None,
+            sidebar: SidebarConnection::Following { front: None },
             _subscriptions: subscriptions,
         };
         workspace.restore(window, cx);
@@ -106,24 +101,20 @@ impl Workspace {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         let known: Vec<String> = app.read(cx).config.connections.iter().map(|c| c.id.clone()).collect();
-        for location in saved.tabs {
-            if known.contains(&location.connection_id) {
-                let entity = self.make_tab(location, window, cx);
-                self.tabs.push(entity);
-            }
-        }
-        self.active = saved.active.min(self.tabs.len().saturating_sub(1));
+        let mut tabs = TabStrip::new(saved.tabs, saved.active);
+        tabs.close_where(|location| !known.contains(&location.connection_id));
+        self.tabs = tabs.map(|location| self.make_tab(location, window, cx));
         self.show_sidebar = !saved.hide_sidebar;
         self.show_transfers = saved.show_transfers;
         self.focus_front(window, cx);
-        self.follow_front_tab(cx);
+        self.sidebar.tabs_changed(self.front_connection(cx));
         self.update_title(window, cx);
     }
 
     fn session_snapshot(&self, cx: &App) -> (PathBuf, SavedSession) {
         let session = SavedSession {
             tabs: self.tabs.iter().map(|t| t.read(cx).location().clone()).collect(),
-            active: self.active,
+            active: self.tabs.front_index(),
             hide_sidebar: !self.show_sidebar,
             show_transfers: self.show_transfers,
         };
@@ -146,15 +137,16 @@ impl Workspace {
         let tab = cx.new(|cx| BrowserTab::new(location, window, cx));
         let subscription = cx.subscribe_in(&tab, window, |this, tab, event: &TabEvent, window, cx| match event {
             TabEvent::Changed => {
-                this.follow_front_tab(cx);
+                if let Some(connection) = this.front_connection(cx) {
+                    this.sidebar.front_moved(connection);
+                }
                 this.update_title(window, cx);
                 this.save_session(cx);
             }
             TabEvent::OpenInNewTab(location) => {
-                let ix = this.tabs.iter().position(|t| t == tab).map_or(this.tabs.len(), |i| i + 1);
                 let new = this.make_tab(location.clone(), window, cx);
-                this.tabs.insert(ix, new);
-                this.activate(ix, window, cx);
+                this.tabs.open_beside(tab, new);
+                this.front_changed(window, cx);
             }
         });
         let observe = cx.observe(&tab, |_, _, cx| cx.notify());
@@ -164,52 +156,48 @@ impl Workspace {
     }
 
     pub fn active_location(&self, cx: &App) -> Option<Location> {
-        self.tabs.get(self.active).map(|t| t.read(cx).location().clone())
+        self.tabs.front().map(|t| t.read(cx).location().clone())
     }
 
-    /// The connection the sidebar lists: the one picked in the rail, else the
-    /// front tab's, else the last one a tab showed (so closing the last tab
-    /// doesn't jump elsewhere).
-    pub fn sidebar_connection(&self, cx: &App) -> Option<String> {
-        self.picked_connection
-            .clone()
-            .or_else(|| self.active_location(cx).map(|l| l.connection_id))
-            .or_else(|| self.last_connection.clone())
+    fn front_connection(&self, cx: &App) -> Option<String> {
+        self.tabs.front().map(|t| t.read(cx).location().connection_id.clone())
     }
 
-    fn follow_front_tab(&mut self, cx: &App) {
-        if let Some(location) = self.active_location(cx) {
-            self.last_connection = Some(location.connection_id);
-        }
+    /// The connection the sidebar lists.
+    pub fn sidebar_connection(&self, _: &App) -> Option<String> {
+        self.sidebar.shown().map(str::to_owned)
     }
 
     pub fn pick_connection(&mut self, id: String, cx: &mut Context<Self>) {
-        self.picked_connection = Some(id);
+        self.sidebar.pick(id);
         cx.notify();
     }
 
     /// Show `location` in the active tab, or in a new tab.
     pub fn open_location(&mut self, location: Location, new_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
-        match self.tabs.get(self.active).cloned() {
+        match self.tabs.front().cloned() {
             Some(tab) if !new_tab => {
                 tab.update(cx, |tab, cx| tab.navigate(location, window, cx));
                 self.focus_front(window, cx);
             }
             _ => {
                 let tab = self.make_tab(location, window, cx);
-                let ix = if self.tabs.is_empty() { 0 } else { self.active + 1 };
-                self.tabs.insert(ix, tab);
-                self.activate(ix, window, cx);
+                self.tabs.open(tab);
+                self.front_changed(window, cx);
             }
         }
     }
 
-    fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        // The sidebar follows the tab in front.
-        self.picked_connection = None;
-        self.active = ix.min(self.tabs.len().saturating_sub(1));
+    /// After opening, closing or switching tabs: bring the window in line with
+    /// the tab now in front.
+    fn front_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sidebar.tabs_changed(self.front_connection(cx));
+        self.show_front(window, cx);
+    }
+
+    /// [`Self::front_changed`] for everything but the sidebar.
+    fn show_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_front(window, cx);
-        self.follow_front_tab(cx);
         self.update_title(window, cx);
         self.save_session(cx);
         cx.notify();
@@ -218,7 +206,7 @@ impl Workspace {
     /// Focus the tab in front or, without tabs, the window itself, so that
     /// window-wide commands always have a place to start from.
     fn focus_front(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let focus = match self.tabs.get(self.active) {
+        let focus = match self.tabs.front() {
             Some(tab) => tab.read(cx).focus_handle(cx),
             None => self.focus.clone(),
         };
@@ -226,14 +214,9 @@ impl Workspace {
     }
 
     fn close_tab_at(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if ix >= self.tabs.len() {
-            return;
+        if self.tabs.close(ix) {
+            self.front_changed(window, cx);
         }
-        self.tabs.remove(ix);
-        if self.active > ix || self.active >= self.tabs.len() {
-            self.active = self.active.saturating_sub(1);
-        }
-        self.activate(self.active, window, cx);
     }
 
     fn update_title(&self, window: &mut Window, cx: &App) {
@@ -248,21 +231,18 @@ impl Workspace {
     fn app_event(&mut self, event: &AppEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             AppEvent::ConnectionChanged(id) => {
-                for tab in &self.tabs {
+                for tab in self.tabs.iter() {
                     if tab.read(cx).location().connection_id == *id {
                         tab.update(cx, |tab, cx| tab.reload(cx));
                     }
                 }
             }
-            AppEvent::ConnectionRemoved(id) => self.close_tabs_where(window, cx, |l| l.connection_id == *id),
-        }
-    }
-
-    fn close_tabs_where(&mut self, window: &mut Window, cx: &mut Context<Self>, gone: impl Fn(&Location) -> bool) {
-        let before = self.tabs.len();
-        self.tabs.retain(|tab| !gone(tab.read(cx).location()));
-        if self.tabs.len() != before {
-            self.activate(self.active, window, cx);
+            AppEvent::ConnectionRemoved(id) => {
+                self.sidebar.remove(id);
+                if self.tabs.close_where(|tab| tab.read(cx).location().connection_id == *id) {
+                    self.front_changed(window, cx);
+                }
+            }
         }
     }
 
@@ -272,12 +252,15 @@ impl Workspace {
         }
         match (&job.status, job.kind) {
             (JobStatus::Done, JobKind::DeleteBucket) => {
-                self.close_tabs_where(window, cx, |l| {
-                    l.connection_id == job.scope.connection_id && l.bucket == job.scope.bucket
-                });
-                // Stay on the connection the bucket belonged to, whatever tab is in front now.
-                self.picked_connection = Some(job.scope.connection_id.clone());
                 let (id, bucket) = (job.scope.connection_id.clone(), job.scope.bucket.clone());
+                let closed = self.tabs.close_where(|tab| {
+                    let location = tab.read(cx).location();
+                    location.connection_id == id && location.bucket == bucket
+                });
+                if closed {
+                    self.sidebar.keep_shown(self.front_connection(cx));
+                    self.show_front(window, cx);
+                }
                 AppState::global(cx).update(cx, |app, cx| app.bucket_deleted(&id, &bucket, cx));
             }
             (JobStatus::Done, JobKind::Open) => {
@@ -307,7 +290,7 @@ impl Workspace {
             }
             _ => {}
         }
-        for tab in &self.tabs {
+        for tab in self.tabs.iter() {
             if tab.read(cx).shows_changes_in(&job.scope) {
                 tab.update(cx, |tab, cx| tab.reload(cx));
             }
@@ -323,18 +306,18 @@ impl Workspace {
     }
 
     fn close_tab(&mut self, _: &CloseTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_tab_at(self.active, window, cx);
+        self.close_tab_at(self.tabs.front_index(), window, cx);
     }
 
     fn next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.tabs.is_empty() {
-            self.activate((self.active + 1) % self.tabs.len(), window, cx);
+        if self.tabs.show_next() {
+            self.front_changed(window, cx);
         }
     }
 
     fn previous_tab(&mut self, _: &PreviousTab, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.tabs.is_empty() {
-            self.activate((self.active + self.tabs.len() - 1) % self.tabs.len(), window, cx);
+        if self.tabs.show_previous() {
+            self.front_changed(window, cx);
         }
     }
 
@@ -353,7 +336,7 @@ impl Workspace {
     /// Commands for the file list, when focus is elsewhere (the sidebar):
     /// hand them to the active tab.
     fn forward(&mut self, action: &dyn gpui_kit::Action, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tabs.get(self.active) {
+        if let Some(tab) = self.tabs.front() {
             let focus = tab.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
             let action = action.boxed_clone();
@@ -382,8 +365,11 @@ impl Workspace {
             })
             .collect();
         TabBar::new("tabs")
-            .selected_index(self.active)
-            .on_click(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
+            .selected_index(self.tabs.front_index())
+            .on_click(cx.listener(|this, ix: &usize, window, cx| {
+                this.tabs.activate(*ix);
+                this.front_changed(window, cx);
+            }))
             .children(titles.into_iter().enumerate().map(|(ix, (title, badge))| {
                 Tab::new().label(title).when_some(badge, |tab, badge| tab.prefix(badge)).suffix(
                     Button::new(("close-tab", ix)).ghost().xsmall().icon(IconName::X).tooltip("Close tab").on_click(
@@ -440,7 +426,7 @@ impl Workspace {
 
     fn render_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (summary, selection) = match self.tabs.get(self.active) {
+        let (summary, selection) = match self.tabs.front() {
             Some(tab) => tab.read(cx).status_text(),
             None => (String::new(), None),
         };
@@ -463,10 +449,10 @@ impl Render for Workspace {
             .flex_1()
             .min_w_0()
             .h_full()
-            .when(!self.tabs.is_empty(), |this| {
-                this.child(self.render_tabs(cx)).child(div().flex_1().min_h_0().child(self.tabs[self.active].clone()))
+            .map(|this| match self.tabs.front().cloned() {
+                Some(tab) => this.child(self.render_tabs(cx)).child(div().flex_1().min_h_0().child(tab)),
+                None => this.child(div().flex_1().min_h_0().child(self.render_welcome(cx))),
             })
-            .when(self.tabs.is_empty(), |this| this.child(div().flex_1().min_h_0().child(self.render_welcome(cx))))
             .when(self.show_transfers, |this| {
                 this.child(
                     div().h_56().flex_shrink_0().border_t_1().border_color(theme.border).child(self.panel.clone()),
