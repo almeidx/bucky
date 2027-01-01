@@ -13,7 +13,7 @@ use bucky_core::drag_out::DragState;
 use bucky_core::error::ErrorKind;
 use bucky_core::listing::EntryKind;
 use bucky_core::session::{ObjectMetadata, Session};
-use bucky_core::transfers::{CopySource, JobStatus, RemoteItem, Transfers};
+use bucky_core::transfers::{CopySource, JobStatus, RemoteItem, Total, Transfers};
 
 struct Target {
     session: Arc<Session>,
@@ -102,7 +102,7 @@ async fn run(t: Target) {
     let snap = wait(&transfers, id).await;
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
     assert_eq!(snap.items_done, 3);
-    assert_eq!(snap.bytes_done, snap.bytes_total);
+    assert_eq!(snap.total, Total::Counted { items: 3, bytes: snap.bytes_done });
 
     // The listing shows the folder and the file, rolled up.
     let page = session.list_page(&bucket, &root, false, None).await.unwrap();
@@ -308,7 +308,7 @@ async fn run(t: Target) {
     let id = transfers.copy_items(from(&[&note, &tree]), session.clone(), bucket.clone(), copies.clone(), false);
     let snap = wait(&transfers, id).await;
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
-    assert_eq!((snap.items_done, snap.bytes_done), (3, snap.bytes_total));
+    assert_eq!((snap.items_done, snap.total), (3, Total::Counted { items: 3, bytes: snap.bytes_done }));
     let copied = format!("{copies}renamed+ü.txt");
     assert_eq!(session.head(&bucket, &copied).await.unwrap().metadata, metadata);
     if shared {
@@ -354,7 +354,7 @@ async fn run(t: Target) {
     let id = transfers.copy_items(source, t.other.clone(), bucket.clone(), streamed.clone(), false);
     let snap = wait(&transfers, id).await;
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
-    assert_eq!((snap.items_done, snap.bytes_done), (4, snap.bytes_total));
+    assert_eq!((snap.items_done, snap.total), (4, Total::Counted { items: 4, bytes: snap.bytes_done }));
     assert_eq!(session.head(&bucket, &format!("{streamed}renamed+ü.txt")).await.unwrap().metadata, metadata);
     let original = session.head(&bucket, &format!("{root}inbox/moved/nested/big.bin")).await.unwrap();
     let big = session.head(&bucket, &format!("{streamed}moved/nested/big.bin")).await.unwrap();

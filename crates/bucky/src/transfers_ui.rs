@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use bucky_core::drag_out::DragState;
 use bucky_core::format;
 use bucky_core::session::Session;
-use bucky_core::transfers::{JobId, JobKind, JobSnapshot, JobStatus, Transfers};
+use bucky_core::transfers::{JobId, JobKind, JobSnapshot, JobStatus, Total, Transfers};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::progress::Progress;
@@ -23,12 +23,44 @@ use crate::app_state;
 use crate::dialogs;
 
 const TICK: Duration = Duration::from_millis(100);
+/// The shortest span a transfer's speed is measured over.
+const RATE_SPAN: Duration = Duration::from_millis(500);
 
 #[derive(Clone)]
 pub struct JobRow {
     pub snapshot: JobSnapshot,
-    /// Bytes per second, smoothed.
-    pub rate: f64,
+    /// Bytes per second, smoothed; `None` until any have moved.
+    pub rate: Option<f64>,
+}
+
+/// Measures how fast a job moves bytes.
+struct Meter {
+    /// When the current span began, and the bytes moved by then.
+    since: Instant,
+    bytes: u64,
+    rate: Option<f64>,
+}
+
+impl Meter {
+    fn new(now: Instant, bytes: u64) -> Self {
+        Self { since: now, bytes, rate: None }
+    }
+
+    fn sample(&mut self, now: Instant, bytes: u64) {
+        let elapsed = now.duration_since(self.since);
+        if elapsed < RATE_SPAN {
+            return;
+        }
+        let moved = bytes.saturating_sub(self.bytes);
+        let measured = moved as f64 / elapsed.as_secs_f64();
+        self.rate = match self.rate {
+            // Listing and connecting come first; that wait says nothing about the speed.
+            None => (moved > 0).then_some(measured),
+            Some(rate) => Some(rate * 0.6 + measured * 0.4),
+        };
+        self.since = now;
+        self.bytes = bytes;
+    }
 }
 
 pub enum TransfersEvent {
@@ -38,7 +70,7 @@ pub enum TransfersEvent {
 pub struct TransfersModel {
     transfers: Arc<Transfers>,
     rows: Vec<JobRow>,
-    samples: HashMap<JobId, (Instant, u64, f64)>,
+    meters: HashMap<JobId, Meter>,
     poll: Option<Task<()>>,
 }
 
@@ -50,7 +82,7 @@ impl EventEmitter<TransfersEvent> for TransfersModel {}
 
 impl TransfersModel {
     pub fn init(transfers: Arc<Transfers>, cx: &mut App) {
-        let entity = cx.new(|_| Self { transfers, rows: Vec::new(), samples: HashMap::new(), poll: None });
+        let entity = cx.new(|_| Self { transfers, rows: Vec::new(), meters: HashMap::new(), poll: None });
         cx.set_global(GlobalTransfers(entity));
     }
 
@@ -80,10 +112,8 @@ impl TransfersModel {
                 cx.background_executor().timer(TICK).await;
                 let running = this.update(cx, |this, cx| {
                     let running = this.transfers.has_running();
-                    for id in this.transfers.take_finished() {
-                        if let Some(snapshot) = this.transfers.snapshot(id) {
-                            cx.emit(TransfersEvent::Finished(snapshot));
-                        }
+                    for job in this.transfers.take_finished() {
+                        cx.emit(TransfersEvent::Finished(job));
                     }
                     this.sample();
                     cx.notify();
@@ -102,26 +132,21 @@ impl TransfersModel {
     fn sample(&mut self) {
         let now = Instant::now();
         let snapshots = self.transfers.snapshots();
-        self.samples.retain(|id, _| snapshots.iter().any(|s| s.id == *id));
+        self.meters.retain(|id, _| snapshots.iter().any(|s| s.id == *id));
         self.rows = snapshots
             .into_iter()
             .rev()
             .map(|snapshot| {
-                let entry = self.samples.entry(snapshot.id).or_insert((now, snapshot.bytes_done, 0.0));
-                let elapsed = now.duration_since(entry.0).as_secs_f64();
-                if elapsed >= 0.5 {
-                    let instant = snapshot.bytes_done.saturating_sub(entry.1) as f64 / elapsed;
-                    entry.2 = if entry.2 == 0.0 { instant } else { entry.2 * 0.6 + instant * 0.4 };
-                    entry.0 = now;
-                    entry.1 = snapshot.bytes_done;
-                }
-                JobRow { rate: entry.2, snapshot }
+                let meter = self.meters.entry(snapshot.id).or_insert_with(|| Meter::new(now, snapshot.bytes_done));
+                meter.sample(now, snapshot.bytes_done);
+                JobRow { rate: meter.rate, snapshot }
             })
             .collect();
     }
 
     pub fn cancel(&mut self, id: JobId, cx: &mut Context<Self>) {
         self.transfers.cancel(id);
+        self.sample();
         cx.notify();
     }
 
@@ -164,13 +189,17 @@ impl TransfersModel {
         self.rows.iter().filter(|r| matches!(r.snapshot.status, JobStatus::Failed(_) | JobStatus::Partial)).count()
     }
 
-    /// Combined progress of running jobs, 0–1, when it can be measured.
+    /// Combined progress of running jobs, 0–1, when it can be measured. One
+    /// being cancelled makes none.
     pub fn overall_fraction(&self) -> Option<f32> {
         let (done, total) = self
             .rows
             .iter()
-            .filter(|r| !r.snapshot.status.is_finished())
-            .fold((0u64, 0u64), |(d, t), r| (d + r.snapshot.bytes_done, t + r.snapshot.bytes_total));
+            .filter_map(|r| match (&r.snapshot.status, r.snapshot.total) {
+                (JobStatus::Running, Total::Counted { bytes, .. }) => Some((r.snapshot.bytes_done, bytes)),
+                _ => None,
+            })
+            .fold((0u64, 0u64), |(d, t), (done, total)| (d + done, t + total));
         (total > 0).then(|| (done as f64 / total as f64).min(1.0) as f32)
     }
 }
@@ -214,25 +243,26 @@ pub fn start_job_now(
 pub fn job_detail(row: &JobRow) -> String {
     let s = &row.snapshot;
     match &s.status {
-        JobStatus::Running => {
-            if s.bytes_total > 0 {
-                let mut text = format!("{} of {}", format::size(s.bytes_done), format::size(s.bytes_total));
-                if row.rate > 1.0 {
-                    text.push_str(&format!(" · {}", format::rate(row.rate)));
-                    let left = s.bytes_total.saturating_sub(s.bytes_done) as f64 / row.rate;
-                    if left.is_finite() && left >= 1.0 {
+        JobStatus::Running => match s.total {
+            Total::Counting => "Preparing…".to_owned(),
+            // Nothing in it has a size: a deletion, or only empty objects.
+            Total::Counted { items, bytes: 0 } => {
+                format!("{} of {}", format::count(s.items_done), format::plural(items, "item", "items"))
+            }
+            Total::Counted { bytes, .. } => {
+                let mut text = format!("{} of {}", format::size(s.bytes_done), format::size(bytes));
+                // The rate of a transfer that stalls fades out; the last of it isn't worth showing.
+                if let Some(rate) = row.rate.filter(|rate| *rate > 1.0) {
+                    text.push_str(&format!(" · {}", format::rate(rate)));
+                    let left = bytes.saturating_sub(s.bytes_done) as f64 / rate;
+                    if left >= 1.0 {
                         text.push_str(&format!(" · {} left", format::duration(left as u64)));
                     }
                 }
                 text
-            } else if s.items_total > 0 {
-                format!("{} of {}", format::count(s.items_done), format::plural(s.items_total, "item", "items"))
-            } else if s.items_done > 0 {
-                format!("{} done", format::plural(s.items_done, "item", "items"))
-            } else {
-                "Preparing…".to_owned()
             }
-        }
+        },
+        JobStatus::Cancelling => "Cancelling…".to_owned(),
         JobStatus::Done => {
             let what = match s.kind {
                 JobKind::Delete => format!("Deleted {}", format::plural(s.items_done, "item", "items")),
@@ -290,7 +320,6 @@ impl TransfersPanel {
             JobStatus::Done => (theme.muted_foreground, Some((IconName::CircleCheck, theme.success))),
             _ => (theme.muted_foreground, None),
         };
-        let running = !s.status.is_finished();
         let failures = if self.expanded == Some(id) { s.failures.clone() } else { Default::default() };
         let can_expand = !s.failures.is_empty();
         v_flex()
@@ -319,24 +348,31 @@ impl TransfersPanel {
                                 })),
                         )
                     })
-                    .child(if running {
-                        Button::new(("cancel", id)).ghost().xsmall().icon(IconName::Close).tooltip("Cancel").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.model.update(cx, |m, cx| m.cancel(id, cx));
-                            }),
-                        )
-                    } else {
-                        Button::new(("dismiss", id))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Close)
-                            .tooltip("Remove from list")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.update(cx, |m, cx| m.dismiss(id, cx));
-                            }))
+                    .children(match &s.status {
+                        JobStatus::Running => Some(
+                            Button::new(("cancel", id))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .tooltip("Cancel")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.update(cx, |m, cx| m.cancel(id, cx));
+                                })),
+                        ),
+                        JobStatus::Cancelling => None,
+                        _ => Some(
+                            Button::new(("dismiss", id))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .tooltip("Remove from list")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.update(cx, |m, cx| m.dismiss(id, cx));
+                                })),
+                        ),
                     }),
             )
-            .when(running, |this| {
+            .when(s.status == JobStatus::Running, |this| {
                 this.child(
                     Progress::new(("progress", id))
                         .value(s.fraction().map_or(0.0, |f| f * 100.0))
@@ -455,5 +491,43 @@ impl Render for TransfersIndicator {
                 this.child(div().w_16().child(Progress::new("overall").value(f * 100.0)))
             })
             .child(button)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The rates of a job that has moved `bytes` by the end of each second.
+    fn rates(bytes: &[u64]) -> Vec<Option<f64>> {
+        let start = Instant::now();
+        let mut meter = Meter::new(start, 0);
+        (1..)
+            .zip(bytes)
+            .map(|(second, bytes)| {
+                meter.sample(start + Duration::from_secs(second), *bytes);
+                meter.rate
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_speed_is_measured_from_the_first_bytes_on_and_then_smoothed() {
+        // Listed for two seconds, then 1000 B/s: at full speed at once, not averaged with the wait.
+        assert_eq!(rates(&[0, 0, 1000, 2000]), [None, None, Some(1000.0), Some(1000.0)]);
+        // A stall fades the speed, and what follows it is averaged in.
+        assert_eq!(rates(&[1000, 1000, 2000]), [Some(1000.0), Some(600.0), Some(760.0)]);
+        // A retry takes back what the failed attempt sent.
+        assert_eq!(rates(&[1000, 500, 1500]), [Some(1000.0), Some(600.0), Some(760.0)]);
+    }
+
+    #[test]
+    fn a_burst_between_two_ticks_is_not_taken_for_the_speed() {
+        let start = Instant::now();
+        let mut meter = Meter::new(start, 0);
+        meter.sample(start + TICK, 1000);
+        assert_eq!(meter.rate, None);
+        meter.sample(start + RATE_SPAN, 1000);
+        assert_eq!(meter.rate, Some(2000.0));
     }
 }
