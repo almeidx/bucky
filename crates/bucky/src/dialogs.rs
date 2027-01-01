@@ -7,6 +7,7 @@ use bucky_core::error::{Error, ErrorKind};
 use bucky_core::listing;
 use bucky_core::session::{LinkExpiry, LinkUnit};
 use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariant, ButtonVariants};
+use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{Input, InputEvent, InputState, NumberInput};
 use gpui_kit::component::link::Link;
 use gpui_kit::component::notification::Notification;
@@ -114,14 +115,14 @@ pub fn confirm_delete(
     confirm_danger(title, description, "Delete", on_confirm, window, cx);
 }
 
-type Confirm = Rc<dyn Fn(&mut Window, &mut App)>;
+type Confirm = Box<dyn Fn(&mut Window, &mut App)>;
 
 struct TypedConfirm {
     input: Entity<InputState>,
     expected: String,
-    confirm: Confirm,
-    /// Enter can arrive both as the input's event and the dialog's action.
-    done: bool,
+    /// Taken when it runs: Enter can arrive both as the input's event and the
+    /// dialog's action.
+    confirm: Option<Confirm>,
     _subscription: Subscription,
 }
 
@@ -131,12 +132,14 @@ impl TypedConfirm {
     }
 
     fn try_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.done || !self.matches(cx) {
+        if !self.matches(cx) {
             return;
         }
-        self.done = true;
+        let Some(confirm) = self.confirm.take() else {
+            return;
+        };
         window.close_dialog(cx);
-        (self.confirm)(window, cx);
+        confirm(window, cx);
     }
 }
 
@@ -167,7 +170,7 @@ pub fn confirm_typed(
                 InputEvent::Change => cx.notify(),
                 _ => {}
             });
-        TypedConfirm { input, expected, confirm: Rc::new(on_confirm), done: false, _subscription: subscription }
+        TypedConfirm { input, expected, confirm: Some(Box::new(on_confirm)), _subscription: subscription }
     });
     form.read(cx).input.clone().update(cx, |state, cx| state.focus(window, cx));
     window.open_dialog(cx, move |dialog, _, cx| {
@@ -255,22 +258,27 @@ pub struct NamePrompt {
 
 type Submit = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
+enum NamePhase {
+    /// `problem` is what was wrong with the name when it was last submitted.
+    Editing { problem: Option<SharedString> },
+    /// Enter reaches the form twice (the input's own event and the dialog's
+    /// confirm action); only the first submits.
+    Submitted,
+}
+
 struct NameForm {
     input: Entity<InputState>,
-    error: Option<SharedString>,
+    phase: NamePhase,
     initial: String,
     rules: NameRules,
     taken: HashSet<String>,
     submit: Submit,
-    /// Enter reaches the form twice (the input's own event and the dialog's
-    /// confirm action); only the first submits.
-    submitted: bool,
     _subscription: Subscription,
 }
 
 impl NameForm {
     fn try_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.submitted {
+        if matches!(self.phase, NamePhase::Submitted) {
             return;
         }
         let name = self.input.read(cx).value().trim().to_owned();
@@ -278,12 +286,12 @@ impl NameForm {
             (name != self.initial && self.taken.contains(name.trim_end_matches('/')))
                 .then(|| SharedString::from(format!("“{name}” already exists here")))
         });
-        if let Some(problem) = problem {
-            self.error = Some(problem);
+        if problem.is_some() {
+            self.phase = NamePhase::Editing { problem };
             cx.notify();
             return;
         }
-        self.submitted = true;
+        self.phase = NamePhase::Submitted;
         window.close_dialog(cx);
         if name != self.initial {
             (self.submit)(name, window, cx);
@@ -293,11 +301,15 @@ impl NameForm {
 
 impl Render for NameForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let problem = match &self.phase {
+            NamePhase::Editing { problem } => problem.clone(),
+            NamePhase::Submitted => None,
+        };
         v_flex()
             .gap_2()
             .child(Input::new(&self.input))
-            .when_some(self.error.clone(), |this, error| {
-                this.child(div().text_sm().text_color(cx.theme().danger).child(error))
+            .when_some(problem, |this, problem| {
+                this.child(div().text_sm().text_color(cx.theme().danger).child(problem))
             })
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child(self.rules.hint()))
     }
@@ -315,19 +327,22 @@ pub fn prompt_name(
         let subscription =
             cx.subscribe_in(&input, window, |this: &mut NameForm, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => this.try_submit(window, cx),
-                InputEvent::Change if this.error.take().is_some() => {
-                    cx.notify();
+                InputEvent::Change => {
+                    if let NamePhase::Editing { problem } = &mut this.phase
+                        && problem.take().is_some()
+                    {
+                        cx.notify();
+                    }
                 }
                 _ => {}
             });
         NameForm {
             input,
-            error: None,
+            phase: NamePhase::Editing { problem: None },
             initial: prompt.initial.clone(),
             rules: prompt.rules,
             taken: prompt.taken,
             submit: Rc::new(submit),
-            submitted: false,
             _subscription: subscription,
         }
     });
@@ -371,7 +386,21 @@ pub fn prompt_name(
     });
 }
 
+enum LinkPhase {
+    /// `failure` is why the last attempt made no link.
+    Editing { failure: Option<SharedString> },
+    /// A link is being made; dropping the task gives it up. Enter reaches the
+    /// form twice (the input's own event and the dialog's confirm action);
+    /// only the first makes one.
+    Making { _task: Task<()> },
+    /// Copied or cancelled. The form outlives this by the dialog's fade-out.
+    Closed,
+}
+
 struct LinkForm {
+    /// The dialog showing the form, set as soon as it is open. A newer dialog
+    /// can be on top of it by the time the link is made.
+    dialog: Option<DialogId>,
     connection_id: String,
     bucket: String,
     key: String,
@@ -380,12 +409,8 @@ struct LinkForm {
     /// fill both in, and are shown as chosen while both match.
     amount: Entity<InputState>,
     unit: LinkUnit,
-    /// A link is being made. Enter reaches the form twice (the input's own
-    /// event and the dialog's confirm action); only the first makes one.
-    busy: bool,
-    error: Option<SharedString>,
+    phase: LinkPhase,
     _subscription: Subscription,
-    _task: Task<()>,
 }
 
 impl LinkForm {
@@ -400,28 +425,40 @@ impl LinkForm {
 
     fn set_unit(&mut self, unit: LinkUnit, cx: &mut Context<Self>) {
         self.unit = unit;
-        self.error = None;
+        self.edited(cx);
+    }
+
+    /// The duration changed: redraw the presets, the expiry line and the
+    /// dialog's button, without the last attempt's failure.
+    fn edited(&mut self, cx: &mut Context<Self>) {
+        if let LinkPhase::Editing { failure } = &mut self.phase {
+            *failure = None;
+        }
         cx.notify();
     }
 
+    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.phase = LinkPhase::Closed;
+        if let Some(dialog) = self.dialog {
+            window.close_dialog_by_id(dialog, cx);
+        }
+    }
+
     fn try_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy {
+        if !matches!(self.phase, LinkPhase::Editing { .. }) {
             return;
         }
         // The form already shows what is wrong with the duration.
         let Ok(expiry) = self.expiry(cx) else {
             return;
         };
-        self.busy = true;
-        self.error = None;
-        cx.notify();
         let (bucket, key) = (self.bucket.clone(), self.key.clone());
         let link = app_state::with_session(
             &self.connection_id,
             move |session| async move { session.presign(&bucket, &key, expiry.duration()).await },
             cx,
         );
-        self._task = cx.spawn_in(window, async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let result = link.await;
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(url) => {
@@ -432,23 +469,29 @@ impl LinkForm {
                             app.save_config();
                         }
                     });
-                    window.close_dialog(cx);
+                    this.close(window, cx);
                     window.push_notification(format!("Link copied. It works for {}.", expiry.label()), cx);
                 }
                 Err(error) => {
-                    this.busy = false;
-                    this.error = Some(error.message().to_owned().into());
+                    this.phase = LinkPhase::Editing { failure: Some(error.message().to_owned().into()) };
                     cx.notify();
                 }
             });
         });
+        self.phase = LinkPhase::Making { _task: task };
+        cx.notify();
     }
 }
 
 impl Render for LinkForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let expiry = self.expiry(cx);
-        let (busy, chosen_unit) = (self.busy, self.unit);
+        let chosen_unit = self.unit;
+        let (busy, failure) = match &self.phase {
+            LinkPhase::Editing { failure } => (false, failure.clone()),
+            LinkPhase::Making { .. } => (true, None),
+            LinkPhase::Closed => (false, None),
+        };
         // Each button has its own handler: a group's handler misses keyboard presses.
         let presets = ButtonGroup::new("link-presets").disabled(busy).children(
             LinkExpiry::PRESETS.iter().enumerate().map(|(ix, &preset)| {
@@ -465,8 +508,8 @@ impl Render for LinkForm {
                 .on_click(cx.listener(move |this, _, _, cx| this.set_unit(unit, cx)))
         }));
         let theme = cx.theme();
-        let (status, color): (SharedString, _) = match (&self.error, expiry) {
-            (Some(error), _) => (error.clone(), theme.danger),
+        let (status, color): (SharedString, _) = match (failure, expiry) {
+            (Some(failure), _) => (failure, theme.danger),
             (None, Ok(expiry)) => (format!("Expires {}", expiry.expires()).into(), theme.muted_foreground),
             (None, Err(problem)) => (problem.into(), theme.danger),
         };
@@ -494,33 +537,29 @@ pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mu
         let subscription =
             cx.subscribe_in(&amount, window, |this: &mut LinkForm, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => this.try_submit(window, cx),
-                // Redraw the presets, the expiry line and the dialog's button.
-                InputEvent::Change => {
-                    this.error = None;
-                    cx.notify();
-                }
+                InputEvent::Change => this.edited(cx),
                 _ => {}
             });
         LinkForm {
+            dialog: None,
             connection_id,
             bucket,
             name: listing::key_label(&key).to_owned().into(),
             key,
             amount,
             unit: last.unit,
-            busy: false,
-            error: None,
+            phase: LinkPhase::Editing { failure: None },
             _subscription: subscription,
-            _task: Task::ready(()),
         }
     });
-    let amount = form.read(cx).amount.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    let (amount, opened_form) = (form.read(cx).amount.clone(), form.clone());
+    let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let (busy, ready) = {
             let form = form.read(cx);
-            (form.busy, form.expiry(cx).is_ok())
+            (matches!(form.phase, LinkPhase::Making { .. }), form.expiry(cx).is_ok())
         };
         let (enter_form, click_form) = (form.clone(), form.clone());
+        let (dismiss_form, cancel_form) = (form.clone(), form.clone());
         dialog
             .title("Copy link")
             .w(px(440.))
@@ -529,12 +568,19 @@ pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mu
                 enter_form.update(cx, |form, cx| form.try_submit(window, cx));
                 false
             })
+            // Escape, the close button and a click outside.
+            .on_cancel(move |_, window, cx| {
+                dismiss_form.update(cx, |form, cx| form.close(window, cx));
+                false
+            })
             .child(form.clone())
             .footer(
                 h_flex()
                     .justify_end()
                     .gap_2()
-                    .child(Button::new("cancel").label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+                    .child(Button::new("cancel").label("Cancel").on_click(move |_, window, cx| {
+                        cancel_form.update(cx, |form, cx| form.close(window, cx));
+                    }))
                     .child(Button::new("ok").primary().label("Copy link").loading(busy).disabled(!ready).on_click(
                         move |_, window, cx| {
                             click_form.update(cx, |form, cx| form.try_submit(window, cx));
@@ -542,6 +588,7 @@ pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mu
                     )),
             )
     });
+    opened_form.update(cx, |form, _| form.dialog = Some(dialog));
     // After opening, not before: opening moves focus to the dialog itself, and
     // a dialog still holding it after its first frame hands it to its first
     // tab stop, which here is a preset button rather than the amount.
