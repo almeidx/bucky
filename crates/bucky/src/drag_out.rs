@@ -26,6 +26,13 @@ use crate::transfers_ui::{TransfersModel, start_job_now};
 /// may still be copying them, or after they became ready without being dragged out again.
 const KEEP: Duration = Duration::from_secs(15 * 60);
 
+/// How long the notice that files are ready stays. Longer than others: whoever waited for the
+/// download may be looking at another window, and has to act on it.
+const READY_NOTICE_TIME: Duration = Duration::from_secs(60);
+
+/// Marks that notice, with its job, so that it goes once the files are dragged out.
+struct ReadyNotice;
+
 /// Objects and folders of one bucket, dragged together.
 #[derive(PartialEq, Eq)]
 struct Selection {
@@ -181,6 +188,7 @@ pub fn leaving(window: &mut Window, cx: &mut App) -> Option<ExternalDragPayload>
     match cx.default_global::<DragOut>().leaving(&selection, state) {
         Leaving::HandOver(job, files) => {
             TransfersModel::global(cx).update(cx, |model, cx| model.reveal(job, cx));
+            window.remove_notification1::<ReadyNotice>(job, cx);
             discard_later(job, Stage::HandedOver, cx);
             return Some(ExternalDragPayload::Files(FileDragPaths::new(files)));
         }
@@ -233,7 +241,9 @@ pub fn finished(job: &JobSnapshot, window: &mut Window, cx: &mut App) {
     discard_later(job.id, Stage::Ready, cx);
     window.push_notification(
         Notification::success("Downloaded. Drag the same selection out of the window again to drop it.")
-            .title(job.title.clone()),
+            .title(job.title.clone())
+            .id1::<ReadyNotice>(job.id)
+            .timeout(Some(READY_NOTICE_TIME)),
         cx,
     );
 }
