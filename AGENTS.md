@@ -48,9 +48,10 @@ and `cargo test --workspace`. Know what it does **not** cover:
 - The S3 integration test skips itself without the `BUCKY_TEST_S3_*` variables. Run
   `scripts/garage-podman.sh test` (and `test-tls`) for real S3 coverage.
 - Packaging is separate: `scripts/package.sh` (needs `nfpm`) then `scripts/verify-package.sh`.
-- No test drives the UI. Check UI changes by running the app: a debug build with
-  `--features driver` takes clicks and keys from a script and answers queries about what is on
-  screen (see [Driving the UI](docs/development.md#driving-the-ui)). On KDE, use a nested KWin
+- Only the confirmations and the name prompt in `dialogs.rs` have UI tests, in headless windows
+  ([UI tests](docs/development.md#ui-tests)). Check other UI changes by running the app: a debug
+  build with `--features driver` takes clicks and keys from a script and answers queries about what
+  is on screen (see [Driving the UI](docs/development.md#driving-the-ui)). On KDE, use a nested KWin
   session so tests do not touch the desktop you are working in.
 
 ## Rules
@@ -71,9 +72,10 @@ and `cargo test --workspace`. Know what it does **not** cover:
   dispatch the same action. File-list keys are bound in the `FileList` key context.
 - Inside a listener (`cx.listener`) for an entity, do not `update` that same entity again
   through a weak handle: GPUI panics on re-entrant updates. Call the method on `self` instead.
-- Dialogs with inputs: Enter reaches them twice (the input's `PressEnter` and the dialog's
-  `Confirm`, which closes the dialog unless `on_ok` returns `false`). Give every such dialog an
-  `on_ok` that submits and returns `false`, and make the submit idempotent.
+- Dialogs with inputs: an input passes Enter on to the dialog's `Confirm`, which closes the dialog
+  unless `on_ok` returns `false`. Give every such dialog an `on_ok` that submits and returns
+  `false`, don't submit on the input's `PressEnter` as well, and make the submit idempotent: a
+  second Enter can come before the dialog is drawn as closing.
 - Errors shown to users come from `bucky_core::error::Error`, which classifies SDK failures
   (credentials, access, network, region). Do not show raw SDK error strings.
 
