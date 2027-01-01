@@ -56,7 +56,8 @@ pub enum JobKind {
     /// Copy objects and folders into a folder of any bucket, on any
     /// connection. The originals stay.
     Copy,
-    /// Empty a bucket, then delete it.
+    /// Delete a bucket, with what is in it only when that was confirmed; see
+    /// [`BucketDeletion`].
     DeleteBucket,
     /// Download to a private cache, then hand the file to another application.
     Open,
@@ -228,6 +229,16 @@ impl RemoteItem {
     fn tree(&self) -> Option<String> {
         self.is_folder().then(|| self.key.clone())
     }
+}
+
+/// What the user agreed to lose when they confirmed deleting a bucket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BucketDeletion {
+    /// The bucket alone, which they were told is empty. If something is in it
+    /// by now, the bucket and its objects are kept.
+    IfEmpty,
+    /// The bucket and everything in it.
+    WithObjects,
 }
 
 /// What a copy takes: objects and folders of one bucket.
@@ -770,14 +781,27 @@ impl Transfers {
         })
     }
 
-    /// Delete everything in a bucket, then the bucket. When any object can't
-    /// be deleted, the bucket is kept.
-    pub fn delete_bucket(self: &Arc<Self>, session: Arc<Session>, bucket: String) -> JobId {
+    /// Delete a bucket, after everything in it when `deletion` allows that.
+    /// When any object can't be deleted, the bucket is kept.
+    pub fn delete_bucket(self: &Arc<Self>, session: Arc<Session>, bucket: String, deletion: BucketDeletion) -> JobId {
         let title = format!("Delete bucket {bucket}");
         let scope = JobScope::new(&session, &bucket, [], [String::new()]);
         self.start(JobKind::DeleteBucket, title, scope, move |job, _slots| async move {
-            let keys: Vec<String> =
-                keys_below(&session, &job, &bucket, "").await?.into_iter().map(|(key, _)| key).collect();
+            let keys: Vec<String> = match deletion {
+                // S3 refuses to delete a bucket that isn't empty, but some
+                // compatible servers delete it with its objects. For those,
+                // look again just before: only an object that arrives between
+                // the two requests is still lost there.
+                BucketDeletion::IfEmpty => {
+                    if job.until_cancelled(session.has_objects(&bucket, "")).await? {
+                        return Err(Error::bucket_not_empty());
+                    }
+                    Vec::new()
+                }
+                BucketDeletion::WithObjects => {
+                    keys_below(&session, &job, &bucket, "").await?.into_iter().map(|(key, _)| key).collect()
+                }
+            };
             job.count(keys.len() as u64 + 1, 0);
             delete_keys(&session, &job, &bucket, &keys).await?;
             if job.items_failed.load(Relaxed) > 0 {

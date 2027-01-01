@@ -13,7 +13,7 @@ use bucky_core::drag_out::DragState;
 use bucky_core::error::ErrorKind;
 use bucky_core::listing::EntryKind;
 use bucky_core::session::{ObjectMetadata, Session};
-use bucky_core::transfers::{CopySource, JobStatus, RemoteItem, Total, Transfers};
+use bucky_core::transfers::{BucketDeletion, CopySource, JobStatus, RemoteItem, Total, Transfers};
 
 struct Target {
     session: Arc<Session>,
@@ -390,9 +390,18 @@ async fn run(t: Target) {
     assert!(session.has_objects(&scratch, "").await.unwrap());
     let not_empty = session.delete_bucket(&scratch).await.unwrap_err();
     assert_eq!(not_empty.kind(), ErrorKind::Invalid, "{not_empty}");
-    let id = transfers.delete_bucket(session.clone(), scratch.clone());
+    // Confirmed as empty, but something has arrived since: both are kept.
+    let id = transfers.delete_bucket(session.clone(), scratch.clone(), BucketDeletion::IfEmpty);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Failed(not_empty.message().to_owned()));
+    assert!(session.exists(&scratch, "a/").await.unwrap());
+    let id = transfers.delete_bucket(session.clone(), scratch.clone(), BucketDeletion::WithObjects);
     let snap = wait(&transfers, id).await;
     assert_eq!(snap.status, JobStatus::Done, "{:?}", snap.failures);
+    assert!(!session.list_buckets().await.unwrap().contains(&scratch));
+    // One that is still empty goes.
+    session.create_bucket(&scratch).await.unwrap();
+    let id = transfers.delete_bucket(session.clone(), scratch.clone(), BucketDeletion::IfEmpty);
+    assert_eq!(wait(&transfers, id).await.status, JobStatus::Done);
     assert!(!session.list_buckets().await.unwrap().contains(&scratch));
 }
 

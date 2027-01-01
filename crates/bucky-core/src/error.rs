@@ -36,6 +36,9 @@ pub struct Error {
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
+/// Why a bucket wasn't deleted, whether the provider or Bucky noticed.
+const BUCKET_NOT_EMPTY: &str = "The bucket isn't empty, so it was kept";
+
 impl Error {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self { kind, message: message.into(), region_hint: None }
@@ -47,6 +50,10 @@ impl Error {
 
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::Invalid, message)
+    }
+
+    pub(crate) fn bucket_not_empty() -> Self {
+        Self::invalid(BUCKET_NOT_EMPTY)
     }
 
     /// "Could not {action} {path}: {error}", for a local file or folder.
@@ -155,7 +162,7 @@ fn describe(kind: ErrorKind, code: &str, provider_message: &str, status: Option<
     let plain = match code {
         "BucketAlreadyExists" => "That bucket name is taken. Bucket names are shared by everyone on this provider",
         "BucketAlreadyOwnedByYou" => "You already have a bucket with that name",
-        "BucketNotEmpty" => "The bucket still has objects in it",
+        "BucketNotEmpty" => BUCKET_NOT_EMPTY,
         "InvalidBucketName" => "That isn't a valid bucket name",
         "TooManyBuckets" => "This account can't have more buckets",
         _ => "",
