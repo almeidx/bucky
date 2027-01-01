@@ -293,7 +293,7 @@ pub struct Session {
     endpoint: Endpoint,
     default_region: String,
     credentials: Credentials,
-    http_client: Option<SharedHttpClient>,
+    http_client: SharedHttpClient,
     bucket_regions: Mutex<HashMap<String, String>>,
     clients: Mutex<HashMap<String, aws_sdk_s3::Client>>,
     on_region_learned: Option<RegionListener>,
@@ -305,11 +305,8 @@ impl Session {
     /// Reads the connection's CA bundle, if it has one.
     pub fn new(connection: &Connection, credentials: Credentials) -> Result<Self> {
         let endpoint = Endpoint::of(connection)?;
-        let http_client = match &connection.ca_bundle {
-            Some(path) => {
-                let pem = std::fs::read(path).map_err(|e| Error::io("read", path, &e))?;
-                Some(s3::http_client_with_ca(pem)?)
-            }
+        let ca_bundle = match &connection.ca_bundle {
+            Some(path) => Some(std::fs::read(path).map_err(|e| Error::io("read", path, &e))?),
             None => None,
         };
         Ok(Self {
@@ -317,12 +314,17 @@ impl Session {
             endpoint,
             default_region: connection.effective_region().to_owned(),
             credentials,
-            http_client,
+            http_client: s3::http_client(ca_bundle)?,
             bucket_regions: Mutex::new(connection.bucket_regions.clone().into_iter().collect()),
             clients: Mutex::new(HashMap::new()),
             on_region_learned: None,
             acls_unsupported: AtomicBool::new(false),
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_http_client(self, http_client: SharedHttpClient) -> Self {
+        Self { http_client, ..self }
     }
 
     /// Call `listener` with `(bucket, region)` when a redirect reveals a
@@ -941,10 +943,17 @@ impl Multipart {
     }
 
     /// End the upload: complete it from `parts`, or abort it when they
-    /// failed or it can't be completed.
+    /// failed or it can't be completed. When the server doesn't answer, it may
+    /// still be putting the parts together, so they are left to it.
     pub(crate) async fn finish(self, parts: Result<Vec<CompletedPart>>) -> Result<()> {
         let completed = match parts {
-            Ok(parts) => self.complete(parts).await,
+            Ok(parts) => match self.complete(parts).await {
+                Err(error) if error.is_unanswered() => {
+                    let message = "The endpoint did not confirm the upload in time. It may still finish";
+                    return Err(Error::new(ErrorKind::Network, message));
+                }
+                completed => completed,
+            },
             Err(error) => Err(error),
         };
         if completed.is_err() {

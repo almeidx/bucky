@@ -1162,9 +1162,7 @@ impl PartReader {
                 }
                 match self.body.next().await {
                     Some(chunk) => {
-                        self.rest = chunk.map_err(|e| {
-                            Error::new(ErrorKind::Network, format!("Reading the original broke off: {e}"))
-                        })?;
+                        self.rest = chunk.map_err(|e| Error::broke_off("Reading the original", &e))?;
                     }
                     None => self.ended = true,
                 }
@@ -1630,7 +1628,7 @@ async fn download_file(session: &Session, job: &Job, claims: &Claims, bucket: &s
         let handle = tokio::fs::File::create(&partial).await.map_err(|e| Error::io("write", &partial, &e))?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, handle);
         while let Some(chunk) = job.until_cancelled(async { Ok(body.next().await) }).await? {
-            let chunk = chunk.map_err(|e| Error::new(ErrorKind::Network, format!("The download broke off: {e}")))?;
+            let chunk = chunk.map_err(|e| Error::broke_off("The download", &e))?;
             writer.write_all(&chunk).await.map_err(|e| Error::io("write", &partial, &e))?;
             job.bytes_done.fetch_add(chunk.len() as u64, Relaxed);
         }

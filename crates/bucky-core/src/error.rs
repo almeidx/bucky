@@ -4,6 +4,8 @@ use std::fmt;
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_smithy_runtime_api::http::Response as HttpResponse;
 
+use crate::timeouts::is_silence;
+
 /// What went wrong, in the terms the user can act on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -32,6 +34,8 @@ pub struct Error {
     message: String,
     /// The region a `WrongRegion` response named, when it named one.
     region_hint: Option<String>,
+    /// Bucky gave up waiting, so what was asked may have been done.
+    unanswered: bool,
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -41,7 +45,7 @@ const BUCKET_NOT_EMPTY: &str = "The bucket isn't empty, so it was kept";
 
 impl Error {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
-        Self { kind, message: message.into(), region_hint: None }
+        Self { kind, message: message.into(), region_hint: None, unanswered: false }
     }
 
     pub fn cancelled() -> Self {
@@ -61,6 +65,18 @@ impl Error {
         Self::new(ErrorKind::Local, format!("Could not {action} {}: {error}", path.display()))
     }
 
+    fn unanswered() -> Self {
+        Self { unanswered: true, ..Self::new(ErrorKind::Network, "The endpoint did not respond in time") }
+    }
+
+    /// "{what} broke off: {error}", for contents that stopped arriving.
+    pub(crate) fn broke_off(what: &str, error: &(impl StdError + 'static)) -> Self {
+        if is_silence(error) {
+            return Self::unanswered();
+        }
+        Self::new(ErrorKind::Network, format!("{what} broke off: {error}"))
+    }
+
     pub fn kind(&self) -> ErrorKind {
         self.kind
     }
@@ -71,6 +87,10 @@ impl Error {
 
     pub(crate) fn region_hint(&self) -> Option<&str> {
         self.region_hint.as_deref()
+    }
+
+    pub(crate) fn is_unanswered(&self) -> bool {
+        self.unanswered
     }
 
     pub fn is_cancelled(&self) -> bool {
@@ -98,6 +118,9 @@ where
     E: ProvideErrorMetadata + StdError + 'static,
 {
     fn from(error: SdkError<E, HttpResponse>) -> Self {
+        if is_silence(&error) {
+            return Self::unanswered();
+        }
         let region_hint =
             error.raw_response().and_then(|raw| raw.headers().get("x-amz-bucket-region")).map(str::to_owned);
         let status = error.raw_response().map(|raw| raw.status().as_u16());
@@ -106,9 +129,7 @@ where
                 let detail = source_chain(failure.as_connector_error().map(|e| e as &dyn StdError));
                 return Self::new(ErrorKind::Network, format!("Could not reach the endpoint{detail}"));
             }
-            SdkError::TimeoutError(_) => {
-                return Self::new(ErrorKind::Network, "The endpoint did not respond in time");
-            }
+            SdkError::TimeoutError(_) => return Self::unanswered(),
             SdkError::ResponseError(_) => {
                 let detail = source_chain(error.source());
                 return Self::new(ErrorKind::Network, format!("The response was cut off{detail}"));
@@ -123,7 +144,7 @@ where
         let provider_message = error.message().unwrap_or_default().to_owned();
         let kind = classify(&code, status);
         let message = describe(kind, &code, &provider_message, status);
-        Self { kind, message, region_hint }
+        Self { kind, message, region_hint, unanswered: false }
     }
 }
 
