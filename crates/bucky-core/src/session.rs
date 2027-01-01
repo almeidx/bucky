@@ -332,9 +332,13 @@ impl Session {
             .clone()
     }
 
+    /// The region to sign the next request about `bucket` for.
+    fn region_of(&self, bucket: &str) -> String {
+        self.bucket_regions.lock().unwrap().get(bucket).unwrap_or(&self.default_region).clone()
+    }
+
     fn client_for(&self, bucket: &str) -> aws_sdk_s3::Client {
-        let region = self.bucket_regions.lock().unwrap().get(bucket).cloned();
-        self.client(region.as_deref().unwrap_or(&self.default_region))
+        self.client(&self.region_of(bucket))
     }
 
     /// Run `op` against the bucket's client. When the provider answers that
@@ -344,16 +348,20 @@ impl Session {
         F: Fn(aws_sdk_s3::Client) -> Fut,
         Fut: Future<Output = Result<T>>,
     {
-        match op(self.client_for(bucket)).await {
+        let tried = self.region_of(bucket);
+        match op(self.client(&tried)).await {
             Err(error) if error.kind() == ErrorKind::WrongRegion => {
                 let Some(region) = error.region_hint().map(str::to_owned) else {
                     return Err(error);
                 };
-                let previous = self.bucket_regions.lock().unwrap().insert(bucket.to_owned(), region.clone());
-                if previous.as_deref() == Some(region.as_str()) {
+                if region == tried {
                     return Err(error);
                 }
-                if let Some(listener) = &self.on_region_learned {
+                // A request running beside this one may have learned the region first.
+                let known = self.bucket_regions.lock().unwrap().insert(bucket.to_owned(), region.clone());
+                if known.as_deref() != Some(region.as_str())
+                    && let Some(listener) = &self.on_region_learned
+                {
                     listener(bucket, &region);
                 }
                 op(self.client(&region)).await
@@ -912,6 +920,89 @@ mod tests {
 
     fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    /// A session whose endpoint answers every request with `answer(region)`,
+    /// given the region the request was signed for.
+    fn session_answered_by(answer: impl Fn(&str) -> &'static str + Send + Sync + 'static) -> Session {
+        use std::io::{BufRead, BufReader, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut connection = Connection::new("test", crate::config::Provider::Custom);
+        connection.endpoint = format!("http://{}", listener.local_addr().unwrap());
+        connection.path_style = true;
+        connection.region = "us-east-1".into();
+        let answer = std::sync::Arc::new(answer);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let (mut stream, answer) = (stream.unwrap(), answer.clone());
+                std::thread::spawn(move || {
+                    let head = BufReader::new(&stream).lines().map(Result::unwrap).take_while(|line| !line.is_empty());
+                    let head = head.collect::<Vec<_>>().join("\n");
+                    let scope = head.split("Credential=").nth(1).expect("the request is signed");
+                    let region = scope.split('/').nth(2).expect("the scope names a region");
+                    let _ = stream.write_all(answer(region).as_bytes());
+                });
+            }
+        });
+        let credentials =
+            Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
+        Session::new(&connection, credentials).unwrap()
+    }
+
+    const IN_EU_WEST_1: &str = "HTTP/1.1 301 Moved Permanently\r\nx-amz-bucket-region: eu-west-1\r\n\
+        content-length: 0\r\nconnection: close\r\n\r\n";
+    const EMPTY_LISTING: &str =
+        "HTTP/1.1 200 OK\r\ncontent-length: 20\r\nconnection: close\r\n\r\n<ListBucketResult />";
+
+    #[test]
+    fn requests_redirected_at_the_same_time_all_find_the_region() {
+        // The bucket's region is unknown, or has changed since it was saved.
+        for saved in [None, Some("ap-south-1")] {
+            // Holds both first requests until both have arrived, so neither can profit from the other's redirect.
+            let both_sent = std::sync::Barrier::new(2);
+            let learned = std::sync::Arc::new(Mutex::new(Vec::new()));
+            let session = session_answered_by(move |region| {
+                if region == "eu-west-1" {
+                    return EMPTY_LISTING;
+                }
+                both_sent.wait();
+                IN_EU_WEST_1
+            })
+            .on_region_learned({
+                let learned = learned.clone();
+                move |bucket, region| learned.lock().unwrap().push(format!("{bucket} in {region}"))
+            });
+            session.bucket_regions.lock().unwrap().extend(saved.map(|region| ("far".into(), region.into())));
+            let (first, second) = crate::runtime()
+                .block_on(async { tokio::join!(session.has_objects("far", ""), session.has_objects("far", "")) });
+            assert_eq!((first.unwrap(), second.unwrap()), (false, false));
+            assert_eq!(*learned.lock().unwrap(), ["far in eu-west-1"], "told once, {saved:?} saved");
+        }
+    }
+
+    #[test]
+    fn a_wrong_region_hint_is_tried_once() {
+        let asked = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let mut session = session_answered_by({
+            let asked = asked.clone();
+            move |region| {
+                asked.lock().unwrap().push(region.to_owned());
+                IN_EU_WEST_1
+            }
+        });
+        let regions_tried = |session: &Session| {
+            let error = crate::runtime().block_on(session.has_objects("far", "")).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::WrongRegion);
+            std::mem::take(&mut *asked.lock().unwrap())
+        };
+        assert_eq!(regions_tried(&session), ["us-east-1", "eu-west-1"]);
+        // From now on the hint is what was tried already.
+        assert_eq!(regions_tried(&session), ["eu-west-1"]);
+        // So it is when it names the default region.
+        session.bucket_regions.lock().unwrap().clear();
+        session.default_region = "eu-west-1".into();
+        assert_eq!(regions_tried(&session), ["eu-west-1"]);
     }
 
     #[test]
