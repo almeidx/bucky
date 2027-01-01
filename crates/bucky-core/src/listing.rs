@@ -1,7 +1,9 @@
-//! Rows of a folder listing, and the sort and filter applied to them.
+//! Rows of a folder listing, the sort and filter applied to them, and how far a listing has come.
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
+
+use crate::error::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EntryKind {
@@ -51,6 +53,135 @@ impl Entry {
         key.push_str(prefix);
         key.push_str(&self.name);
         key
+    }
+}
+
+/// How far the listing of a folder has come. `T` is the task that fetches it: it belongs to the
+/// state, so that a listing that ends or is replaced ends its task too.
+pub enum Progress<T> {
+    /// Pages are arriving.
+    Loading {
+        /// The page being fetched; `None` for the first.
+        from: Option<String>,
+        /// Stop once this many rows are listed.
+        want: usize,
+        /// Names to select as they are listed again. `None` when the selection is to be left
+        /// alone: going on with a listing, or once the user has changed it.
+        restore: Option<HashSet<Box<str>>>,
+        task: T,
+    },
+    /// Stopped before the end, at the page `next`, having listed enough rows for now.
+    Partial { next: String },
+    /// Every name is listed.
+    Complete,
+    /// The page `from` could not be fetched, on the way to `want` rows.
+    Failed { error: Error, from: Option<String>, want: usize },
+}
+
+impl<T> Progress<T> {
+    /// A page arrived, which makes `listed` rows so far; `next` names the one after it. Returns
+    /// the page to fetch now, if the listing goes on.
+    pub fn page(&mut self, listed: usize, next: Option<String>) -> Option<String> {
+        let Self::Loading { from, want, .. } = self else { return None };
+        match next {
+            None => *self = Self::Complete,
+            Some(next) if listed >= *want => *self = Self::Partial { next },
+            Some(next) => {
+                *from = Some(next.clone());
+                return Some(next);
+            }
+        }
+        None
+    }
+
+    pub fn fail(&mut self, error: Error) {
+        if let Self::Loading { from, want, .. } = self {
+            *self = Self::Failed { error, from: from.take(), want: *want };
+        }
+    }
+
+    /// Sort out `names` that are about to be put in the folder, whose `rows` are listed so far:
+    /// first those that are taken, then those only the provider can tell about. There are none of
+    /// these once every name is listed.
+    pub fn sort_names(&self, rows: &[Entry], names: Vec<String>) -> (Vec<String>, Vec<String>) {
+        let listed: HashSet<&str> = rows.iter().map(Entry::display_name).collect();
+        let (taken, mut unknown): (Vec<_>, Vec<_>) = names.into_iter().partition(|name| listed.contains(name.as_str()));
+        if matches!(self, Self::Complete) {
+            unknown.clear();
+        }
+        (taken, unknown)
+    }
+
+    /// Where a listing that stopped before its end goes on.
+    pub fn rest(&self) -> Option<&str> {
+        match self {
+            Self::Partial { next } => Some(next),
+            Self::Failed { from, .. } => from.as_deref(),
+            Self::Loading { .. } | Self::Complete => None,
+        }
+    }
+
+    /// How many rows to ask for next: `rows`, or more when more were asked for and haven't come.
+    pub fn wanted(&self, rows: usize) -> usize {
+        match self {
+            Self::Loading { want, .. } | Self::Failed { want, .. } => rows.max(*want),
+            Self::Partial { .. } | Self::Complete => rows,
+        }
+    }
+
+    /// The names a reload is selecting again, which it stops doing.
+    pub fn take_restore(&mut self) -> Option<HashSet<Box<str>>> {
+        match self {
+            Self::Loading { restore, .. } => restore.take(),
+            _ => None,
+        }
+    }
+}
+
+/// How far a search through a folder and those below it has come; `T` as in [`Progress`].
+pub enum SearchProgress<T> {
+    Loading {
+        /// Objects looked at so far.
+        scanned: u64,
+        /// See [`Progress::Loading`].
+        restore: Option<HashSet<Box<str>>>,
+        task: T,
+    },
+    /// Stopped at the most rows a search shows; more names match.
+    Truncated,
+    /// Everything was looked at.
+    Complete,
+    Failed(Error),
+}
+
+impl<T> SearchProgress<T> {
+    /// A page of `listed` objects was looked at. `full` when more of them matched than fit;
+    /// `next` names the page after it. Returns the page to fetch now, if the search goes on.
+    pub fn page(&mut self, listed: u64, full: bool, next: Option<String>) -> Option<String> {
+        let Self::Loading { scanned, .. } = self else { return None };
+        if full {
+            *self = Self::Truncated;
+            return None;
+        }
+        *scanned += listed;
+        if next.is_none() {
+            *self = Self::Complete;
+        }
+        next
+    }
+
+    pub fn fail(&mut self, error: Error) {
+        if let Self::Loading { .. } = self {
+            *self = Self::Failed(error);
+        }
+    }
+
+    /// See [`Progress::take_restore`].
+    pub fn take_restore(&mut self) -> Option<HashSet<Box<str>>> {
+        match self {
+            Self::Loading { restore, .. } => restore.take(),
+            _ => None,
+        }
     }
 }
 
@@ -448,5 +579,106 @@ mod tests {
         assert_eq!(copy_name("über.txt", false, &none), "über (copy).txt");
         assert_eq!(copy_name("v1.2", true, &none), "v1.2 (copy)");
         assert_eq!(copy_name("photos", true, &HashSet::from(["photos (copy)".to_owned()])), "photos (copy 2)");
+    }
+
+    fn loading(want: usize) -> Progress<()> {
+        Progress::Loading { from: None, want, restore: None, task: () }
+    }
+
+    fn searching() -> SearchProgress<()> {
+        SearchProgress::Loading { scanned: 0, restore: Some(HashSet::from(["b.txt".into()])), task: () }
+    }
+
+    fn token(name: &str) -> Option<String> {
+        Some(name.to_owned())
+    }
+
+    #[test]
+    fn a_folder_is_listed_page_by_page_until_enough_rows_are_there() {
+        let mut progress = loading(2000);
+        assert_eq!(progress.page(1000, token("p2")), token("p2"));
+        assert_eq!(progress.page(2000, token("p3")), None);
+        assert_eq!(progress.rest(), Some("p3"));
+
+        let mut progress = loading(2001);
+        assert_eq!(progress.page(1500, None), None);
+        assert!(matches!(progress, Progress::Complete));
+        assert_eq!(progress.rest(), None);
+    }
+
+    #[test]
+    fn a_failed_page_can_be_tried_again() {
+        let mut progress = loading(2500);
+        progress.page(1000, token("p2"));
+        progress.fail(Error::invalid("no"));
+        assert_eq!(progress.rest(), Some("p2"));
+        // As far as was asked for when it failed, not just one page more.
+        assert_eq!(progress.wanted(1001), 2500);
+
+        // Nothing is listed yet, so there is nothing to go on from.
+        let mut progress = loading(1);
+        progress.fail(Error::invalid("no"));
+        assert!(matches!(progress, Progress::Failed { .. }));
+        assert_eq!(progress.rest(), None);
+    }
+
+    #[test]
+    fn only_a_complete_listing_tells_that_a_name_is_free() {
+        let rows = [Entry::file("a.txt", 1, 1), Entry::folder("docs/")];
+        let sort = |progress: &Progress<()>| {
+            let names = ["new.txt", "a.txt", "docs"].map(str::to_owned).to_vec();
+            let (taken, unknown) = progress.sort_names(&rows, names);
+            assert_eq!(taken, ["a.txt", "docs"]);
+            unknown
+        };
+        let mut progress = loading(1);
+        assert_eq!(sort(&progress), ["new.txt"], "loading");
+        progress.page(2, token("p2"));
+        assert_eq!(sort(&progress), ["new.txt"], "partly listed");
+        let mut progress = loading(5);
+        progress.page(2, token("p2"));
+        progress.fail(Error::invalid("no"));
+        assert_eq!(sort(&progress), ["new.txt"], "failed");
+        let mut progress = loading(1);
+        progress.page(2, None);
+        assert!(sort(&progress).is_empty(), "complete");
+    }
+
+    #[test]
+    fn a_second_reload_takes_over_what_the_first_was_asked_for() {
+        let names = Some(HashSet::from(["b.txt".into()]));
+        let mut progress = Progress::Loading { from: None, want: 2500, restore: names.clone(), task: () };
+        assert_eq!(progress.wanted(0), 2500);
+        assert_eq!(progress.take_restore(), names);
+        // Taken once: what the user selects meanwhile isn't added to.
+        assert_eq!(progress.take_restore(), None);
+        // Once everything is listed, a reload asks for the rows there are.
+        progress.page(1200, None);
+        assert_eq!(progress.wanted(1200), 1200);
+
+        let mut search = searching();
+        assert_eq!(search.take_restore(), names);
+        assert_eq!(search.take_restore(), None);
+    }
+
+    #[test]
+    fn a_search_counts_objects_and_says_how_it_ended() {
+        let mut search = searching();
+        assert_eq!(search.page(1000, false, token("p2")), token("p2"));
+        assert_eq!(search.page(400, false, token("p3")), token("p3"));
+        assert!(matches!(search, SearchProgress::Loading { scanned: 1400, .. }));
+        assert_eq!(search.page(10, false, None), None);
+        assert!(matches!(search, SearchProgress::Complete));
+
+        // Matches were left out, whether or not that was the last page.
+        for next in [token("p2"), None] {
+            let mut search = searching();
+            assert_eq!(search.page(1000, true, next), None);
+            assert!(matches!(search, SearchProgress::Truncated));
+        }
+
+        let mut search = searching();
+        search.fail(Error::invalid("no"));
+        assert!(matches!(search, SearchProgress::Failed(_)));
     }
 }
