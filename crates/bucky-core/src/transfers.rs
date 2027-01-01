@@ -1073,8 +1073,10 @@ async fn copy_file(route: &CopyRoute, job: &Arc<Job>, file: &CopyFile) -> Result
     }
     let (body, metadata) =
         job.until_cancelled(route.source.get_with_metadata(&route.source_bucket, &file.from)).await?;
-    let mut reader = PartReader::new(body, file.size);
-    let part = part_size(file.size) as usize;
+    // The size it was listed with can be old: too small, and the object would need more parts than S3 allows.
+    let size = body.size_hint().1.unwrap_or(file.size);
+    let mut reader = PartReader::new(body, size);
+    let part = part_size(size) as usize;
     let first = job.until_cancelled(reader.next(part)).await?;
     if first.len() < part {
         let length = first.len() as u64;
@@ -1107,7 +1109,7 @@ struct PartReader {
     body: ByteStream,
     /// Read from `body` and not handed out yet.
     rest: Bytes,
-    /// How much is still to come, going by the size the object was listed with.
+    /// How much is still to come, as far as known.
     expected: u64,
     ended: bool,
 }
@@ -2206,10 +2208,47 @@ mod tests {
         TakeButRefuse,
         /// Never answer.
         Hold,
+        /// Take it, once somebody else has replaced the object with one of this size.
+        Replace(u64),
     }
 
+    /// How a [`MultipartServer`] tells one version of its object from another, besides the size.
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Marks {
+        /// By the ETag. All versions are of the same second.
+        Etag,
+        /// By the date. Objects have no ETag.
+        Date,
+        /// Not at all: no ETag, and all versions are of the same second.
+        Nothing,
+    }
+
+    /// The object a [`MultipartServer`] has under every name but `new`, and what was made of it.
+    #[derive(Default)]
+    struct Original {
+        size: u64,
+        version: u32,
+        deleted: bool,
+        /// The bytes copied so far, as version, start and end; those that follow on each other are one entry.
+        copying: Vec<(u32, u64, u64)>,
+        /// The same for the finished copy.
+        copy: Vec<(u32, u64, u64)>,
+        /// The headers the last multipart upload was started with.
+        headers: std::collections::HashMap<String, String>,
+        /// The length of the last part that was sent rather than copied.
+        part_length: u64,
+    }
+
+    impl Original {
+        fn replace(&mut self, size: u64) {
+            self.size = size;
+            self.version += 1;
+        }
+    }
+
+    const GIB: u64 = 1024 * 1024 * 1024;
     /// The size of an object that is copied in parts.
-    const TOO_LARGE: u64 = 6 * 1024 * 1024 * 1024;
+    const TOO_LARGE: u64 = 6 * GIB;
 
     /// A local endpoint that takes one object at a time, in parts.
     struct MultipartServer {
@@ -2217,6 +2256,7 @@ mod tests {
         /// Whether an upload was started and neither completed nor aborted.
         open: Arc<AtomicBool>,
         stored: Arc<AtomicBool>,
+        original: Arc<Mutex<Original>>,
         /// Hears of each request that is held.
         held: std::sync::mpsc::Receiver<()>,
     }
@@ -2224,6 +2264,10 @@ mod tests {
     impl MultipartServer {
         /// `treat` gets the request line, such as `PUT /bucket/key?partNumber=1&uploadId=u HTTP/1.1`.
         fn start(treat: impl Fn(&str) -> Treat + Send + Sync + 'static) -> Self {
+            Self::start_with(Marks::Etag, treat)
+        }
+
+        fn start_with(marks: Marks, treat: impl Fn(&str) -> Treat + Send + Sync + 'static) -> Self {
             use std::io::{BufRead, BufReader, Read, Write};
 
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -2235,22 +2279,24 @@ mod tests {
             let session = Arc::new(Session::new(&connection, credentials).unwrap());
             let (open, stored) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
             let (hold, held) = std::sync::mpsc::channel();
-            let server = Self { session, open: open.clone(), stored: stored.clone(), held };
+            let original = Arc::new(Mutex::new(Original { size: TOO_LARGE, version: 1, ..Original::default() }));
+            let server = Self { session, open: open.clone(), stored: stored.clone(), original: original.clone(), held };
 
             let handle = move |stream: std::net::TcpStream| -> std::io::Result<()> {
                 let mut reader = BufReader::new(&stream);
                 let mut request = String::new();
                 reader.read_line(&mut request)?;
-                let mut length = 0;
+                let mut headers = std::collections::HashMap::new();
                 loop {
                     let mut line = String::new();
                     if reader.read_line(&mut line)? <= 2 {
                         break;
                     }
-                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                        length = value.trim().parse().unwrap();
+                    if let Some((name, value)) = line.split_once(':') {
+                        headers.insert(name.to_ascii_lowercase(), value.trim().to_owned());
                     }
                 }
+                let length = headers.get("content-length").map_or(0, |length| length.parse().unwrap());
                 std::io::copy(&mut reader.take(length), &mut std::io::sink())?;
                 let treat = treat(&request);
                 if matches!(treat, Treat::Hold) {
@@ -2260,12 +2306,43 @@ mod tests {
                     }
                 }
                 let (mut status, mut body) = ("200 OK", "<CopyPartResult/>");
+                let mut original = original.lock().unwrap();
+                if let Treat::Replace(size) = treat {
+                    original.replace(size);
+                }
+                let (size, version) = (original.size, original.version);
+                let (etag, second) = match marks {
+                    Marks::Etag => (format!("etag: \"v{version}\"\r\n"), 0),
+                    Marks::Date => (String::new(), version),
+                    Marks::Nothing => (String::new(), 0),
+                };
                 if !matches!(treat, Treat::Refuse) {
-                    if request.starts_with("POST") && request.contains("?uploads") {
+                    if let Some(range) = headers.get("x-amz-copy-source-range") {
+                        let (start, end) = range.strip_prefix("bytes=").unwrap().split_once('-').unwrap();
+                        let (start, end) = (start.parse().unwrap(), end.parse::<u64>().unwrap() + 1);
+                        if end > size {
+                            (status, body) = ("416 Range Not Satisfiable", "<Error><Code>InvalidRange</Code></Error>");
+                        } else {
+                            match original.copying.last_mut() {
+                                Some(last) if (last.0, last.2) == (version, start) => last.2 = end,
+                                _ => original.copying.push((version, start, end)),
+                            }
+                        }
+                    } else if headers.contains_key("x-amz-copy-source") {
+                        original.copy = vec![(version, 0, size)];
+                        body = "<CopyObjectResult/>";
+                    } else if request.starts_with("PUT") && request.contains("partNumber=") {
+                        original.part_length = length;
+                    } else if request.starts_with("POST") && request.contains("?delete") {
+                        original.deleted = true;
+                        body = "<DeleteResult/>";
+                    } else if request.starts_with("POST") && request.contains("?uploads") {
                         open.store(true, Relaxed);
+                        original.headers = headers;
                         body = "<InitiateMultipartUploadResult><UploadId>u</UploadId></InitiateMultipartUploadResult>";
                     } else if request.starts_with("POST") {
                         stored.store(open.swap(false, Relaxed), Relaxed);
+                        original.copy = std::mem::take(&mut original.copying);
                         body = "<CompleteMultipartUploadResult/>";
                     } else if request.starts_with("DELETE") && !open.swap(false, Relaxed) {
                         (status, body) = ("404 Not Found", "<Error><Code>NoSuchUpload</Code></Error>");
@@ -2278,19 +2355,28 @@ mod tests {
                             "<ListBucketResult><Contents><Key>old/big.bin</Key><Size>6442450944</Size></Contents>\
                              </ListBucketResult>"
                         };
-                    } else if request.starts_with("GET") {
-                        // Grants and tags.
+                    } else if request.contains("?tagging") {
+                        body = "<Tagging><TagSet><Tag><Key>env</Key><Value>test</Value></Tag></TagSet></Tagging>";
+                    } else if request.contains("?acl") {
                         (status, body) = ("501 Not Implemented", "<Error><Code>NotImplemented</Code></Error>");
+                    } else if request.starts_with("GET") {
+                        write!(&stream, "HTTP/1.1 200 OK\r\ncontent-length: {size}\r\n\r\n")?;
+                        drop(original);
+                        std::io::copy(&mut std::io::repeat(0).take(size), &mut &stream)?;
+                        return Ok(());
                     }
                 }
+                drop(original);
                 if matches!(treat, Treat::Refuse | Treat::TakeButRefuse) {
                     (status, body) = ("403 Forbidden", "<Error><Code>AccessDenied</Code></Error>");
                 }
                 let head = request.starts_with("HEAD");
-                let (length, body) = if head { (0, "") } else { (body.len(), body) };
+                let (length, body) = if head { (size, "") } else { (body.len() as u64, body) };
                 write!(
                     &stream,
-                    "HTTP/1.1 {status}\r\netag: \"e\"\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}"
+                    "HTTP/1.1 {status}\r\n{etag}last-modified: Thu, 01 Jan 2026 00:00:0{second} GMT\r\n\
+                     content-type: text/plain\r\nx-amz-meta-owner: me\r\n\
+                     content-length: {length}\r\nconnection: close\r\n\r\n{body}"
                 )
             };
             let handle = Arc::new(handle);
@@ -2410,6 +2496,120 @@ mod tests {
             assert_eq!(end_of(&transfers, id), JobStatus::Cancelled);
             assert!(!server.is_open(), "{work}");
         }
+    }
+
+    #[test]
+    fn a_copy_in_parts_is_cut_from_the_object_and_not_from_the_listing() {
+        // Listed with 6 GB. By now it is larger, or empty and has no parts.
+        for size in [TOO_LARGE, 8 * GIB + 5, 0] {
+            let start = || {
+                let server = MultipartServer::start(|_| Treat::Take);
+                server.original.lock().unwrap().replace(size);
+                server
+            };
+            let whole = [(2, 0, size)];
+
+            let server = start();
+            let transfers = Transfers::new(1);
+            let id = server.rename(&transfers, "big.bin");
+            assert_eq!(end_of(&transfers, id), JobStatus::Done, "{size}");
+            let original = server.original.lock().unwrap();
+            assert_eq!(original.copy, whole);
+            assert!(original.deleted);
+            if size >= TOO_LARGE {
+                let headers =
+                    ["content-type", "x-amz-meta-owner", "x-amz-tagging"].map(|name| &*original.headers[name]);
+                assert_eq!(headers, ["text/plain", "me", "env=test"]);
+            }
+
+            // Saving the properties of an object copies it onto itself.
+            let server = start();
+            let metadata = ObjectMetadata { content_type: Some("text/html".into()), ..ObjectMetadata::default() };
+            let saved = server.session.set_metadata("bucket", "big.bin", TOO_LARGE, &metadata);
+            crate::runtime().block_on(saved).unwrap();
+            let original = server.original.lock().unwrap();
+            assert_eq!(original.copy, whole);
+            if size >= TOO_LARGE {
+                assert_eq!(original.headers["content-type"], "text/html");
+                assert!(!original.headers.contains_key("x-amz-meta-owner"), "removed in Properties");
+            }
+        }
+    }
+
+    #[test]
+    fn an_object_replaced_while_its_parts_are_copied_is_not_copied_and_stays() {
+        let sizes = [TOO_LARGE, 8 * GIB, 1024];
+        for (marks, sizes) in [(Marks::Etag, &sizes[..]), (Marks::Date, &sizes), (Marks::Nothing, &sizes[1..])] {
+            for &size in sizes {
+                for work in ["rename", "rename a folder", "properties"] {
+                    let server = MultipartServer::start_with(marks, move |request| {
+                        if request.contains("partNumber=3&") { Treat::Replace(size) } else { Treat::Take }
+                    });
+                    let transfers = Transfers::new(1);
+                    let failure = match work {
+                        "properties" => {
+                            let metadata = ObjectMetadata::default();
+                            let saved = server.session.set_metadata("bucket", "big.bin", TOO_LARGE, &metadata);
+                            crate::runtime().block_on(saved).unwrap_err().message().to_owned()
+                        }
+                        _ => {
+                            let key = if work == "rename" { "big.bin" } else { "old/" };
+                            let id = server.rename(&transfers, key);
+                            end_of(&transfers, id);
+                            let job = transfers.snapshot(id).unwrap();
+                            format!("{:?} {:?}", job.status, job.failures)
+                        }
+                    };
+                    let case = format!("{work}, {marks:?}, {size}");
+                    assert!(failure.contains("was changed while"), "{case}: {failure}");
+                    let original = server.original.lock().unwrap();
+                    assert_eq!(original.copy, [], "{case}");
+                    assert!(!original.deleted && !server.is_open(), "{case}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_original_that_cannot_be_checked_after_its_parts_were_copied_stays() {
+        let parts = AtomicU64::new(0);
+        let server = MultipartServer::start(move |request| {
+            if request.contains("partNumber=") {
+                parts.fetch_add(1, Relaxed);
+            }
+            if request.starts_with("HEAD") && parts.load(Relaxed) > 0 { Treat::Refuse } else { Treat::Take }
+        });
+        let transfers = Transfers::new(1);
+        let id = server.rename(&transfers, "big.bin");
+        assert_eq!(end_of(&transfers, id), JobStatus::Failed("Access denied".into()));
+        assert!(!server.original.lock().unwrap().deleted && !server.is_open());
+    }
+
+    #[test]
+    fn an_object_that_fits_in_one_request_is_copied_without_looking_at_it_first() {
+        let looks = |request: &str| request.starts_with("HEAD") && request.contains("big.bin");
+        let server = MultipartServer::start(move |request| if looks(request) { Treat::Refuse } else { Treat::Take });
+        let transfers = Transfers::new(1);
+        let from = RemoteItem { key: "big.bin".into(), size: 5 * GIB };
+        let id = transfers.rename(server.session.clone(), "bucket".into(), from, "new".into());
+        assert_eq!(end_of(&transfers, id), JobStatus::Done);
+    }
+
+    #[test]
+    fn a_copy_between_connections_fits_an_object_that_has_grown_into_the_parts_s3_allows() {
+        let source = MultipartServer::start(|_| Treat::Take);
+        // The length of the first part tells how many there would be.
+        let refuse = |request: &str| if request.contains("partNumber=2") { Treat::Refuse } else { Treat::Take };
+        let dest = MultipartServer::start(refuse);
+        let size = 200 * GIB;
+        source.original.lock().unwrap().replace(size);
+        let transfers = Transfers::new(1);
+        let items = vec![RemoteItem { key: "big.bin".into(), size: 1 }];
+        let from = CopySource { session: source.session.clone(), bucket: "bucket".into(), items };
+        let id = transfers.copy_items(from, dest.session.clone(), "other".into(), String::new(), true);
+        end_of(&transfers, id);
+        let part = dest.original.lock().unwrap().part_length;
+        assert!(part > 0 && size.div_ceil(part) <= 10_000, "{part}");
     }
 
     #[test]
