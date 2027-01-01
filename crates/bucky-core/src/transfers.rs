@@ -180,16 +180,21 @@ impl JobScope {
     }
 }
 
-/// A key to act on: an object, or a folder (prefix ending in `/`).
+/// What to act on, as it was listed: an object, or a folder with everything
+/// in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteItem {
     pub key: String,
+    /// 0 for a folder, however much is in it.
     pub size: u64,
 }
 
 impl RemoteItem {
+    /// Whether this is a folder, by the rule listings go by: an object can
+    /// have a key ending in `/` and contents too. That one is listed as a
+    /// file, and stands for nothing but itself.
     pub fn is_folder(&self) -> bool {
-        self.key.ends_with('/')
+        is_placeholder(&self.key, self.size)
     }
 
     /// Whether the item sits directly in `folder`.
@@ -1465,6 +1470,9 @@ fn safe_relative_path(relative: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::atomic::AtomicU16;
+
     use super::*;
     use crate::config::{Connection, Provider};
     use crate::credentials::Credentials;
@@ -1527,6 +1535,239 @@ mod tests {
         assert_eq!(file.renamed("sub/y.txt"), "a/sub/y.txt");
         assert_eq!(folder.moved_into("z/"), "z/b/");
         assert_eq!(file.moved_into(""), "x.txt");
+    }
+
+    /// A server on this machine whose only bucket, `bucket`, holds `objects`.
+    struct Server {
+        endpoint: String,
+        objects: Arc<Mutex<BTreeMap<String, String>>>,
+        /// What listing and reading is answered with; anything but 200 refuses it.
+        reading: Arc<AtomicU16>,
+    }
+
+    impl Server {
+        fn holding(objects: &[(&str, &str)]) -> Self {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let endpoint = format!("http://{}", listener.local_addr().unwrap());
+            let objects = objects.iter().map(|(key, contents)| (key.to_string(), contents.to_string())).collect();
+            let objects = Arc::new(Mutex::new(objects));
+            let reading = Arc::new(AtomicU16::new(200));
+            let (held, read) = (objects.clone(), reading.clone());
+            std::thread::spawn(move || {
+                for client in listener.incoming() {
+                    let (held, read) = (held.clone(), read.clone());
+                    std::thread::spawn(move || Self::serve(client.unwrap(), &held, read.load(Relaxed)));
+                }
+            });
+            Self { endpoint, objects, reading }
+        }
+
+        fn session(&self, connection_id: &str) -> Arc<Session> {
+            let mut connection = Connection::new("test", Provider::Custom);
+            connection.id = connection_id.into();
+            connection.endpoint = self.endpoint.clone();
+            connection.path_style = true;
+            let credentials =
+                Credentials { access_key_id: "key".into(), secret_access_key: "secret".into(), session_token: None };
+            Arc::new(Session::new(&connection, credentials).unwrap())
+        }
+
+        fn serve(mut client: std::net::TcpStream, objects: &Mutex<BTreeMap<String, String>>, reading: u16) {
+            use std::io::{BufRead, Read, Write};
+
+            let mut reader = std::io::BufReader::new(client.try_clone().unwrap());
+            let mut head = String::new();
+            while !head.ends_with("\r\n\r\n") {
+                if reader.read_line(&mut head).unwrap_or(0) == 0 {
+                    return;
+                }
+            }
+            let header = |name: &str| head.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(": "));
+            let mut body = vec![0; header("content-length").map_or(0, |length| length.parse().unwrap())];
+            reader.read_exact(&mut body).unwrap();
+            let request = head.lines().next().unwrap();
+            let (status, answer) = if reading != 200 && (request.starts_with("GET") || request.starts_with("HEAD")) {
+                (reading, String::new())
+            } else {
+                Self::answer(request, header("x-amz-copy-source"), std::str::from_utf8(&body).unwrap(), objects)
+            };
+            let length = answer.len();
+            let answer = if request.starts_with("HEAD") { "" } else { &answer };
+            let _ =
+                write!(client, "HTTP/1.1 {status} -\r\nconnection: close\r\ncontent-length: {length}\r\n\r\n{answer}");
+        }
+
+        fn answer(
+            request: &str,
+            copied: Option<&str>,
+            body: &str,
+            objects: &Mutex<BTreeMap<String, String>>,
+        ) -> (u16, String) {
+            let decoded = |text: &str| percent_encoding::percent_decode_str(text).decode_utf8().unwrap().into_owned();
+            let mut objects = objects.lock().unwrap();
+            let mut words = request.split(' ');
+            let (method, target) = (words.next().unwrap(), words.next().unwrap());
+            let (path, query) = target.split_once('?').unwrap_or((target, ""));
+            let key = decoded(path.trim_start_matches("/bucket").trim_start_matches('/'));
+            match method {
+                "GET" if query.contains("list-type=2") => {
+                    let prefix = query.split('&').find_map(|part| part.strip_prefix("prefix=")).unwrap_or_default();
+                    let prefix = decoded(prefix);
+                    let listed = objects.iter().filter(|(key, _)| key.starts_with(&prefix)).map(|(key, contents)| {
+                        format!("<Contents><Key>{key}</Key><Size>{}</Size></Contents>", contents.len())
+                    });
+                    (200, format!("<ListBucketResult>{}</ListBucketResult>", listed.collect::<String>()))
+                }
+                "GET" if query.starts_with("acl") => (501, "<Error><Code>NotImplemented</Code></Error>".into()),
+                "GET" | "HEAD" => objects.get(&key).map_or((404, String::new()), |contents| (200, contents.clone())),
+                "PUT" => {
+                    let contents = match copied {
+                        Some(source) => objects[&decoded(source.strip_prefix("bucket/").unwrap())].clone(),
+                        None => body.to_owned(),
+                    };
+                    objects.insert(key, contents);
+                    (200, "<CopyObjectResult/>".into())
+                }
+                "POST" if query.starts_with("delete") => {
+                    for part in body.split("<Key>").skip(1) {
+                        objects.remove(part.split_once("</Key>").unwrap().0);
+                    }
+                    (200, "<DeleteResult/>".into())
+                }
+                _ => panic!("{request}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_file_named_like_a_folder_is_only_itself() {
+        type Start<'a> = &'a dyn Fn(&Arc<Transfers>, &Server, RemoteItem) -> JobId;
+
+        const HELD: [(&str, &str); 4] =
+            [("a/photos/", "object"), ("a/photos/1.jpg", "1"), ("a/x", ""), ("a/x.txt", "x")];
+        // A search lists the object as a file, the folder it is in lists a folder of the same key.
+        let page =
+            crate::runtime().block_on(Server::holding(&HELD).session("here").list_page("bucket", "", true, None));
+        let entry = page.unwrap().entries.into_iter().find(|entry| &*entry.name == "a/photos/").unwrap();
+        assert!(!entry.is_folder());
+        let file = RemoteItem { key: entry.key(""), size: entry.size };
+        let folder = RemoteItem { key: "a/photos/".into(), size: 0 };
+
+        // What `start` adds to the bucket and takes from it, and the folders it reports as changed throughout.
+        let changes = |item: &RemoteItem, start: Start| {
+            let server = Server::holding(&HELD);
+            let transfers = Transfers::new(2);
+            let id = start(&transfers, &server, item.clone());
+            while transfers.has_running() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let job = transfers.snapshot(id).unwrap();
+            assert_eq!(job.status, JobStatus::Done, "{} {:?}", job.title, job.failures);
+            let (before, after) = (Server::holding(&HELD).objects, server.objects);
+            let (before, after) = (before.lock().unwrap(), after.lock().unwrap());
+            let missing = |from: &BTreeMap<String, String>, other: &BTreeMap<String, String>| {
+                let entries = from.iter().filter(|(key, _)| !other.contains_key(*key));
+                entries.map(|(key, contents)| format!("{key}={contents}")).collect::<Vec<_>>().join(" ")
+            };
+            (missing(&after, &before), missing(&before, &after), job.scope.trees.join(" "))
+        };
+        let expect = |item: &RemoteItem, start: Start, added: &str, removed: &str, trees: &str| {
+            assert_eq!(changes(item, start), (added.into(), removed.into(), trees.into()));
+        };
+        let bucket = || "bucket".to_owned();
+
+        let delete: Start = &|t, server, item| t.delete(server.session("here"), bucket(), vec![item]);
+        expect(&file, delete, "", "a/photos/=object", "");
+        expect(&folder, delete, "", "a/photos/=object a/photos/1.jpg=1", "a/photos/");
+        let empty = RemoteItem { key: "a/x".into(), size: 0 };
+        expect(&empty, delete, "", "a/x=", "");
+
+        let rename: Start = &|t, server, item| t.rename(server.session("here"), bucket(), item, "pics".into());
+        expect(&file, rename, "a/pics=object", "a/photos/=object", "");
+        expect(
+            &folder,
+            rename,
+            "a/pics/=object a/pics/1.jpg=1",
+            "a/photos/=object a/photos/1.jpg=1",
+            "a/photos/ a/pics/",
+        );
+
+        let move_up: Start = &|t, server, item| t.move_items(server.session("here"), bucket(), vec![item], "".into());
+        expect(&file, move_up, "photos=object", "a/photos/=object", "");
+        expect(
+            &folder,
+            move_up,
+            "photos/=object photos/1.jpg=1",
+            "a/photos/=object a/photos/1.jpg=1",
+            "a/photos/ photos/",
+        );
+        // The folder of the same key is another folder to it, not itself.
+        let move_in: Start =
+            &|t, server, item| t.move_items(server.session("here"), bucket(), vec![item], "a/photos/".into());
+        expect(&file, move_in, "a/photos/photos=object", "a/photos/=object", "");
+
+        let copy = |t: &Arc<Transfers>, server: &Server, item, to: &str, dest: &str| {
+            let source = CopySource { session: server.session("here"), bucket: bucket(), items: vec![item] };
+            t.copy_items(source, server.session(to), bucket(), dest.into(), false)
+        };
+        for to in ["here", "there"] {
+            let copy_up: Start = &|t, server, item| copy(t, server, item, to, "");
+            expect(&file, copy_up, "photos=object", "", "");
+            expect(&folder, copy_up, "photos/=object photos/1.jpg=1", "", "photos/");
+        }
+        let duplicate: Start = &|t, server, item| copy(t, server, item, "here", "a/");
+        expect(&file, duplicate, "a/photos (copy)=object", "", "");
+        expect(&folder, duplicate, "a/photos (copy)/=object a/photos (copy)/1.jpg=1", "", "");
+
+        let downloaded = |item: &RemoteItem| {
+            let dir = tempfile::tempdir().unwrap();
+            let download: Start =
+                &|t, server, item| t.download(server.session("here"), bucket(), vec![item], dir.path().into());
+            expect(item, download, "", "", "");
+            ["photos", "photos/1.jpg"].map(|name| std::fs::read_to_string(dir.path().join(name)).ok())
+        };
+        assert_eq!(downloaded(&file), [Some("object".into()), None]);
+        assert_eq!(downloaded(&folder), [None, Some("1".into())]);
+    }
+
+    #[test]
+    fn creating_a_folder_keeps_the_contents_of_an_object_with_its_key() {
+        let server = Server::holding(&[("a/photos/", "object"), ("b/1.jpg", "1"), ("empty/photos/", "")]);
+        let held = |key: &str| server.objects.lock().unwrap().get(key).cloned();
+        let session = server.session("here");
+        let create = |prefix: &str| crate::runtime().block_on(session.create_folder("bucket", prefix));
+        for prefix in ["a/photos/", "a/photos/new/", "b/"] {
+            create(prefix).unwrap();
+        }
+        assert_eq!(held("a/photos/").as_deref(), Some("object"));
+        assert_eq!(held("a/photos/new/").as_deref(), Some(""));
+        assert_eq!(held("b/").as_deref(), Some(""), "a folder that only its files make show gets a placeholder");
+
+        // Uploading an empty folder and copying one from another connection create it too.
+        let local = tempfile::tempdir().unwrap();
+        let empty = local.path().join("photos");
+        std::fs::create_dir(&empty).unwrap();
+        let transfers = Transfers::new(1);
+        let finish = |id| {
+            while transfers.has_running() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(transfers.snapshot(id).unwrap().status, JobStatus::Done);
+            assert_eq!(held("a/photos/").as_deref(), Some("object"));
+        };
+        finish(transfers.upload(session.clone(), "bucket".into(), "a/".into(), vec![empty]));
+        let items = vec![RemoteItem { key: "empty/photos/".into(), size: 0 }];
+        let source = CopySource { session: server.session("there"), bucket: "bucket".into(), items };
+        finish(transfers.copy_items(source, session.clone(), "bucket".into(), "a/".into(), true));
+
+        // A key that may only write can't ask, and still creates folders.
+        server.reading.store(403, Relaxed);
+        create("inbox/").unwrap();
+        assert_eq!(held("inbox/").as_deref(), Some(""));
+        // Without an answer for another reason, there may be contents to lose.
+        server.reading.store(400, Relaxed);
+        assert!(create("a/photos/").is_err());
+        assert_eq!(held("a/photos/").as_deref(), Some("object"));
     }
 
     /// A body that arrives in the given pieces.
