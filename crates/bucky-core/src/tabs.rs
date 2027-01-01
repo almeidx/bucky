@@ -78,6 +78,23 @@ impl<T> TabStrip<T> {
         self.front = ix;
     }
 
+    /// Move the tab at `from` to where it is then at `to`. The front tab stays in
+    /// front, moved or not. `false` when that changes nothing or there is no such tab.
+    pub fn reorder(&mut self, from: usize, to: usize) -> bool {
+        if from == to || from.max(to) >= self.tabs.len() {
+            return false;
+        }
+        let tab = self.tabs.remove(from);
+        self.tabs.insert(to, tab);
+        self.front = match self.front {
+            front if front == from => to,
+            front if from < front && front <= to => front - 1,
+            front if to <= front && front < from => front + 1,
+            front => front,
+        };
+        true
+    }
+
     /// Close the tab at `ix`; `false` when there is none.
     pub fn close(&mut self, ix: usize) -> bool {
         let mut ixs = 0..;
@@ -226,6 +243,26 @@ mod tests {
         assert_eq!(shown(&strip), (vec!["a", "a2", "b", "c", "d"], Some("a2")));
         strip.open_beside(&"closed", "e");
         assert_eq!(shown(&strip), (vec!["a", "a2", "b", "c", "d", "e"], Some("e")));
+    }
+
+    #[test]
+    fn the_front_tab_stays_in_front_wherever_tabs_move() {
+        for front in 0..4 {
+            for from in 0..4 {
+                for to in 0..4 {
+                    let tabs = vec!["a", "b", "c", "d"];
+                    let mut expected = tabs.clone();
+                    let moved = expected.remove(from);
+                    expected.insert(to, moved);
+                    let mut strip = TabStrip::new(tabs.clone(), front);
+                    assert_eq!(strip.reorder(from, to), from != to);
+                    assert_eq!(shown(&strip), (expected, Some(tabs[front])), "{front} in front, {from} to {to}");
+                }
+            }
+        }
+        let mut strip = TabStrip::new(vec!["a", "b"], 1);
+        assert!(!strip.reorder(2, 0) && !strip.reorder(0, 2));
+        assert_eq!(shown(&strip), (vec!["a", "b"], Some("b")));
     }
 
     #[test]

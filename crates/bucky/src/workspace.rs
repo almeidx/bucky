@@ -220,6 +220,8 @@ impl Workspace {
 
     /// [`Self::front_changed`] for everything but the sidebar.
     fn show_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A tab being dragged is known by its place, which may be another tab's now.
+        cx.stop_active_drag(window);
         self.focus_front(window, cx);
         self.update_title(window, cx);
         self.save_session(cx);
@@ -387,12 +389,23 @@ impl Workspace {
                 (t.read(cx).location().title().to_owned(), badge)
             })
             .collect();
+        let workspace = cx.weak_entity();
         TabBar::new("tabs")
             .selected_index(self.tabs.front_index())
             .on_click(cx.listener(|this, ix: &usize, window, cx| {
                 this.tabs.activate(*ix);
                 this.front_changed(window, cx);
             }))
+            .on_reorder(move |from, to, window, cx| {
+                let _ = workspace.update(cx, |this, cx| {
+                    if this.tabs.reorder(from, to) {
+                        this.save_session(cx);
+                        cx.notify();
+                    }
+                    // The press that began the drag gave the tab the focus.
+                    this.focus_front(window, cx);
+                });
+            })
             .children(titles.into_iter().enumerate().map(|(ix, (title, badge))| {
                 Tab::new().label(title).when_some(badge, |tab, badge| tab.prefix(badge)).suffix(
                     Button::new(("close-tab", ix)).ghost().xsmall().icon(IconName::X).tooltip("Close tab").on_click(
