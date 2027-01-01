@@ -14,6 +14,10 @@ to keep them in `credentials.toml` instead. That file is readable only by you (m
 but it is plaintext. Choosing the keyring again for a connection removes its keys from the file.
 Removing a connection deletes its keys from both places.
 
+Bucky doesn't use a table or key in `credentials.toml` whose name it doesn't know, but keeps it in
+the file. When it removes a connection's keys from the file, everything in that connection's entry
+goes with them.
+
 ## Files
 
 | What                                | Path                                        |
