@@ -37,12 +37,17 @@ across as many storage accounts as you like. Available for Linux (x86_64).
 On Arch Linux, CachyOS, RHEL 10, Debian 13 and Ubuntu 24.04 or newer, Bucky comes from a package
 repository and updates with the rest of the system.
 
+### 1. Add the repository
+
+You only need to do this once. [My other apps](https://almeidx.dev/projects) come from the same
+repository.
+
 ```sh
 # Arch Linux, CachyOS
 curl -fsSL https://pkgs.almeidx.dev/key.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key E24E5216F8F7623055A806469D332CA71800DFB8
-printf '\n[almeidx]\nServer = https://pkgs.almeidx.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
-sudo pacman -Sy bucky
+grep -q '^\[almeidx\]' /etc/pacman.conf ||
+  printf '\n[almeidx]\nServer = https://pkgs.almeidx.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf
 ```
 
 ```sh
@@ -55,7 +60,6 @@ gpgcheck=1
 repo_gpgcheck=1
 gpgkey=https://pkgs.almeidx.dev/key.asc
 EOF
-sudo dnf install bucky
 ```
 
 ```sh
@@ -64,6 +68,22 @@ sudo install -d /etc/apt/keyrings
 sudo curl -fsSL https://pkgs.almeidx.dev/key.asc -o /etc/apt/keyrings/almeidx.asc
 echo "deb [signed-by=/etc/apt/keyrings/almeidx.asc] https://pkgs.almeidx.dev/apt stable main" |
   sudo tee /etc/apt/sources.list.d/almeidx.list
+```
+
+### 2. Install Bucky
+
+```sh
+# Arch Linux, CachyOS
+sudo pacman -Syu bucky
+```
+
+```sh
+# RHEL 10, AlmaLinux 10, Rocky Linux 10
+sudo dnf install bucky
+```
+
+```sh
+# Debian 13, Ubuntu 24.04
 sudo apt update && sudo apt install bucky
 ```
 
