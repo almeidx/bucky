@@ -1,17 +1,21 @@
 //! One tab: a folder of a bucket, its listing, selection and commands.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::convert::Infallible;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::pin::pin;
 use std::sync::Arc;
 
 use bucky_core::error::{Error, ErrorKind};
 use bucky_core::format;
-use bucky_core::listing::{self, Entry, Needle, Progress, SearchProgress, Sort, SortKey};
+use bucky_core::listing::{self, Entry, FolderSize, FolderSizes, Needle, Progress, SearchProgress, Sort, SortKey};
 use bucky_core::selection::{Click, Selection};
 use bucky_core::session::{Page, Session};
-use bucky_core::transfers::{CopySource, JobId, JobScope, RemoteItem, Transfers};
-use futures::StreamExt;
+use bucky_core::transfers::{CopySource, JobId, JobScope, JobStatus, RemoteItem, Transfers};
+use futures::channel::oneshot;
+use futures::future::{self, Either};
+use futures::{FutureExt, StreamExt};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -30,7 +34,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::actions::*;
 use crate::app_state::{self, AppState, Copied};
-use crate::transfers_ui::start_job;
+use crate::transfers_ui::{TransfersEvent, TransfersModel, start_job};
 use crate::{dialogs, drag_out, properties};
 
 /// Rows being dragged to another folder, or out of the window: the row the
@@ -180,11 +184,24 @@ struct Clashes {
     unchecked: Option<Error>,
 }
 
-#[derive(Debug, Clone)]
-enum FolderSize {
-    Counting,
-    Done { objects: u64, bytes: u64 },
-    Failed,
+/// A name about to be added to the rows on show at `location`. It is selected once it is listed
+/// there, unless adding it fails or the user has selected something else by then.
+#[derive(PartialEq)]
+struct Expected {
+    location: Location,
+    name: Box<str>,
+    source: Source,
+}
+
+/// What adds an [`Expected`] name.
+#[derive(PartialEq)]
+enum Source {
+    NewFolder,
+    /// `job` gives the name to `row`.
+    Rename {
+        row: Box<str>,
+        job: JobId,
+    },
 }
 
 pub enum TabEvent {
@@ -204,11 +221,11 @@ pub struct BrowserTab {
     needle: Needle,
     /// Rows on show (indices into their `entries`).
     selection: Selection,
-    folder_sizes: HashMap<Box<str>, FolderSize>,
+    /// Of the folders listed. A search finds only files.
+    folder_sizes: FolderSizes<Task<()>>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
-    /// A name to select once the next reload lists it.
-    select_after_reload: Option<Box<str>>,
+    expected: Option<Expected>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -232,6 +249,12 @@ impl BrowserTab {
                 InputEvent::PressEnter { .. } => this.search_subfolders(&SearchSubfolders, window, cx),
                 _ => {}
             });
+        let transfers = cx.subscribe(&TransfersModel::global(cx), |this, _, TransfersEvent::Finished(ended), _| {
+            if matches!(ended.status, JobStatus::Failed(_) | JobStatus::Cancelled) {
+                let by = |source: &Source| matches!(source, Source::Rename { job, .. } if *job == ended.id);
+                this.expected.take_if(|expected| by(&expected.source));
+            }
+        });
         Self {
             folder: Self::list_folder(&location, 1, None, cx),
             location,
@@ -242,11 +265,11 @@ impl BrowserTab {
             filter,
             needle: Needle::new(""),
             selection: Selection::default(),
-            folder_sizes: HashMap::new(),
+            folder_sizes: FolderSizes::default(),
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle().tab_stop(true),
-            select_after_reload: None,
-            _subscriptions: vec![subscription],
+            expected: None,
+            _subscriptions: vec![subscription, transfers],
         }
     }
 
@@ -263,23 +286,19 @@ impl BrowserTab {
     // ----- Loading ---------------------------------------------------------------------------
 
     /// List the current folder again, as far as it was listed before, and
-    /// repeat the search when one is shown, keeping the selection by name (or
-    /// selecting the name set with [`Self::select_after_reload`]).
+    /// repeat the search when one is shown, keeping the selection by name.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         // A reload that isn't through is taken over: what it has listed and selected so far says
         // little about the rows before it.
-        let mut restore = self.take_restore().unwrap_or_else(|| {
+        let restore = self.take_restore().unwrap_or_else(|| {
             let entries = &self.rows().entries;
             self.selection.rows().filter_map(|ix| entries.get(ix as usize)).map(|e| e.name.clone()).collect()
         });
-        if let Some(name) = self.select_after_reload.take() {
-            restore = HashSet::from([name]);
-        }
         let want = self.folder.progress.wanted(self.folder.rows.entries.len().max(1));
         match self.search.as_ref().map(|s| s.query.clone()) {
             Some(query) => {
                 self.relist(want, None, cx);
-                self.start_search(query, restore, cx);
+                self.search = Some(Self::list_search(&self.location, query, restore, cx));
             }
             None => self.relist(want, Some(restore), cx),
         }
@@ -289,7 +308,7 @@ impl BrowserTab {
     /// `restore`.
     fn relist(&mut self, want: usize, restore: Option<HashSet<Box<str>>>, cx: &mut Context<Self>) {
         self.selection.clear();
-        self.folder_sizes.clear();
+        self.folder_sizes = FolderSizes::default();
         self.folder = Self::list_folder(&self.location, want, restore, cx);
         cx.notify();
     }
@@ -350,9 +369,15 @@ impl BrowserTab {
 
     /// Add a page to the folder; the page to fetch now, if one is wanted.
     fn folder_page(&mut self, page: Page, cx: &mut Context<Self>) -> Option<String> {
+        let arrived = if self.search.is_none() { self.take_expected(&page) } else { None };
         let Folder { rows, progress } = &mut self.folder;
+        if let Some(name) = &arrived {
+            progress.restore_only(name.clone());
+        }
         let Progress::Loading { restore, .. } = &*progress else { return None };
-        rows.add(page.entries, self.sort, Some(&self.needle), restore.as_ref(), &mut self.selection);
+        // Going on with a listing selects the name too, but doesn't scroll there.
+        let select = restore.as_ref().or(arrived.as_ref());
+        rows.add(page.entries, self.sort, Some(&self.needle), select, &mut self.selection);
         let restored = restore.is_some();
         let next = progress.page(rows.entries.len(), page.next);
         if next.is_none() && restored {
@@ -364,13 +389,28 @@ impl BrowserTab {
 
     /// Add matches among `listed` objects to the search; the page to fetch now, if one is wanted.
     fn search_page(&mut self, page: Page, listed: u64, cx: &mut Context<Self>) -> Option<String> {
+        let arrived = self.take_expected(&page);
         let Search { rows, progress, .. } = self.search.as_mut()?;
+        if let Some(name) = &arrived {
+            progress.restore_only(name.clone());
+        }
         let SearchProgress::Loading { restore, .. } = &*progress else { return None };
+        let select = restore.as_ref().or(arrived.as_ref());
         let room = SEARCH_LIMIT.saturating_sub(rows.entries.len());
         let full = page.entries.len() > room;
-        rows.add(page.entries.into_iter().take(room), self.sort, None, restore.as_ref(), &mut self.selection);
+        rows.add(page.entries.into_iter().take(room), self.sort, None, select, &mut self.selection);
         cx.notify();
         progress.page(listed, full, page.next)
+    }
+
+    /// The expected name, when it has arrived with this page of the rows on show. The selection
+    /// makes way for it.
+    fn take_expected(&mut self, page: &Page) -> Option<HashSet<Box<str>>> {
+        let expected = self.expected.take_if(|expected| {
+            expected.location == self.location && page.entries.iter().any(|e| e.name == expected.name)
+        })?;
+        self.selection.clear();
+        Some(HashSet::from([expected.name]))
     }
 
     fn listing_failed(&mut self, searching: bool, error: Error, cx: &mut Context<Self>) {
@@ -432,10 +472,11 @@ impl BrowserTab {
     fn location_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.filter.update(cx, |f, cx| f.set_value("", window, cx));
         self.needle = Needle::new("");
-        self.show_search(None);
+        if self.search.is_some() {
+            self.show_search(None);
+        }
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
-        let restore = self.select_after_reload.take().into_iter().collect();
-        self.relist(1, Some(restore), cx);
+        self.relist(1, Some(HashSet::new()), cx);
         cx.emit(TabEvent::Changed);
     }
 
@@ -492,24 +533,26 @@ impl BrowserTab {
         if query.is_empty() {
             return;
         }
-        self.start_search(query, HashSet::new(), cx);
+        let search = Self::list_search(&self.location, query, HashSet::new(), cx);
+        self.show_search(Some(search));
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         window.focus(&self.focus, cx);
         cx.notify();
     }
 
-    fn start_search(&mut self, query: String, restore: HashSet<Box<str>>, cx: &mut Context<Self>) {
-        let task = Self::fetch(&self.location, Some(Needle::new(&query)), None, cx);
+    fn list_search(location: &Location, query: String, restore: HashSet<Box<str>>, cx: &mut Context<Self>) -> Search {
+        let task = Self::fetch(location, Some(Needle::new(&query)), None, cx);
         let progress = SearchProgress::Loading { scanned: 0, restore: Some(restore), task };
-        self.show_search(Some(Search { query, rows: Rows::default(), progress }));
+        Search { query, rows: Rows::default(), progress }
     }
 
-    /// Show search results, or the folder for `None`. Selected rows are
-    /// positions in the listing on show, so the selection starts over.
+    /// Go to a search, or back to the folder for `None`. Selected rows are positions in the
+    /// listing on show, and so is what is expected there, so both start over.
     fn show_search(&mut self, search: Option<Search>) {
         self.take_restore();
         self.search = search;
         self.selection.clear();
+        self.expected = None;
     }
 
     fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -550,10 +593,19 @@ impl BrowserTab {
 
     /// Change the selection as the user asked, given the rows on show in display order. A reload
     /// that is still selecting rows again stops doing so, or it would add them to what the user
-    /// selected.
+    /// selected; and a name yet to be listed won't replace it.
     fn change_selection<R>(&mut self, change: impl FnOnce(&mut Selection, &[u32]) -> R) -> R {
         self.take_restore();
-        change(&mut self.selection, &shown(&self.folder, &self.search).view)
+        let rows = shown(&self.folder, &self.search);
+        let changed = change(&mut self.selection, &rows.view);
+        let mut names = self.selection.rows().filter_map(|ix| rows.entries.get(ix as usize)).map(|e| &e.name);
+        let selected = (names.next(), names.next());
+        // Pointing at the row that is being renamed is not selecting something else.
+        self.expected.take_if(|expected| match &expected.source {
+            Source::Rename { row, .. } => expected.location != self.location || selected != (Some(row), None),
+            Source::NewFolder => true,
+        });
+        changed
     }
 
     fn scroll_to_cursor(&self) {
@@ -986,7 +1038,9 @@ impl BrowserTab {
     fn create_folder(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
         let bucket = self.location.bucket.clone();
         let key = format!("{}{}/", self.location.prefix, name.trim_end_matches('/'));
-        let select = format!("{}/", name.split('/').next().unwrap_or(&name));
+        let parent = self.location.clone();
+        let top: Box<str> = top_name(&key[parent.prefix.len()..]).into();
+        self.expected = Some(Expected { location: parent.clone(), name: top.clone(), source: Source::NewFolder });
         let created = app_state::with_session(
             &self.location.connection_id,
             move |session| async move { session.create_folder(&bucket, &key).await },
@@ -995,11 +1049,14 @@ impl BrowserTab {
         cx.spawn_in(window, async move |this, cx| {
             let result = created.await;
             let _ = this.update_in(cx, |this, window, cx| match result {
-                Ok(()) => {
-                    this.select_after_reload = Some(select.into());
-                    this.reload(cx);
+                Ok(()) if this.location == parent => this.reload(cx),
+                // Listed when the tab returns to it.
+                Ok(()) => {}
+                Err(error) => {
+                    let added = Expected { location: parent, name: top, source: Source::NewFolder };
+                    this.expected.take_if(|expected| *expected == added);
+                    dialogs::notify_error(window, cx, &error);
                 }
-                Err(error) => dialogs::notify_error(window, cx, &error),
             });
         })
         .detach();
@@ -1019,6 +1076,7 @@ impl BrowserTab {
         };
         let this = cx.entity().downgrade();
         let is_folder = entry.is_folder();
+        let (location, searching, row) = (self.location.clone(), self.search.is_some(), entry.name.clone());
         dialogs::prompt_name(
             dialogs::NamePrompt {
                 title: if is_folder { "Rename folder".into() } else { "Rename".into() },
@@ -1029,15 +1087,30 @@ impl BrowserTab {
                 rules: dialogs::NameRules::Path,
                 taken,
             },
-            move |name, window, cx| {
-                let to_key = from.renamed(&name);
+            move |new_name, window, cx| {
+                let to_key = from.renamed(&new_name);
                 if to_key == from.key {
                     return;
                 }
                 let from = from.clone();
+                // Searches list what is in subfolders, folders only the subfolder.
+                let name = to_key.strip_prefix(&location.prefix).unwrap_or(&to_key);
+                let name = if searching { name } else { top_name(name) };
+                let (location, name, row) = (location.clone(), name.into(), row.clone());
+                let (started, job) = oneshot::channel();
                 let _ = this.update(cx, |this, cx| {
-                    this.select_after_reload = to_key.strip_prefix(&this.location.prefix).map(Into::into);
-                    this.location.run_job(move |t, session, bucket| t.rename(session, bucket, from, name), window, cx);
+                    let rename = move |t: &Arc<Transfers>, session, bucket| {
+                        let id = t.rename(session, bucket, from, new_name);
+                        let _ = started.send(id);
+                        id
+                    };
+                    this.location.run_job(rename, window, cx);
+                    cx.spawn(async move |this, cx| {
+                        let Ok(job) = job.await else { return };
+                        let source = Source::Rename { row, job };
+                        let _ = this.update(cx, |this, _| this.expected = Some(Expected { location, name, source }));
+                    })
+                    .detach();
                 });
             },
             window,
@@ -1083,60 +1156,62 @@ impl BrowserTab {
     }
 
     fn calculate_size(&mut self, _: &CalculateSize, window: &mut Window, cx: &mut Context<Self>) {
-        let mut folders: Vec<Entry> = self.selected_entries().into_iter().filter(|e| e.is_folder()).cloned().collect();
+        let folder_name = |e: &Entry| e.is_folder().then(|| e.name.clone());
+        let mut folders: Vec<Box<str>> = self.selected_entries().into_iter().filter_map(folder_name).collect();
         if folders.is_empty() {
             let rows = self.rows();
-            folders =
-                rows.view.iter().map(|&ix| &rows.entries[ix as usize]).filter(|e| e.is_folder()).cloned().collect();
+            folders = rows.view.iter().filter_map(|&ix| folder_name(&rows.entries[ix as usize])).collect();
         }
-        if folders.is_empty() {
-            return;
-        }
-        for folder in &folders {
-            self.folder_sizes.insert(folder.name.clone(), FolderSize::Counting);
-        }
+        let location = &self.location;
+        self.folder_sizes.count(folders, |folders| Self::count_sizes(location, folders, window, cx));
         cx.notify();
-        let session = app_state::session(&self.location.connection_id, cx);
-        let (bucket, location) = (self.location.bucket.clone(), self.location.clone());
+    }
+
+    /// Count what is in each of `folders`, names in `location`, until the task is dropped.
+    fn count_sizes(
+        location: &Location,
+        folders: Vec<Box<str>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let session = app_state::session(&location.connection_id, cx);
+        let (bucket, prefix) = (location.bucket.clone(), location.prefix.clone());
         cx.spawn_in(window, async move |this, cx| {
             let session = match session.await {
                 Ok(session) => session,
                 Err(error) => {
                     let _ = this.update_in(cx, |this, window, cx| {
-                        this.folder_sizes.clear();
+                        this.folder_sizes.give_up(&folders);
                         dialogs::notify_error(window, cx, &error);
                         cx.notify();
                     });
                     return;
                 }
             };
+            // Requests run on, page after page, when nobody waits for them any more. This ends
+            // them with the task.
+            let (_running, stopped) = oneshot::channel::<Infallible>();
+            let stopped = stopped.shared();
             let mut sizes = futures::stream::iter(folders)
-                .map(|folder| {
-                    let (session, bucket, prefix) = (session.clone(), bucket.clone(), folder.key(&location.prefix));
-                    async move {
-                        (folder.name, bucky_core::spawn(async move { session.usage(&bucket, &prefix).await }).await)
-                    }
+                .map(|name| {
+                    let (session, bucket, folder) = (session.clone(), bucket.clone(), format!("{prefix}{name}"));
+                    let stopped = stopped.clone();
+                    let size = bucky_core::spawn(async move {
+                        match future::select(pin!(session.usage(&bucket, &folder)), stopped).await {
+                            Either::Left((size, _)) => size,
+                            Either::Right(_) => Err(Error::cancelled()),
+                        }
+                    });
+                    async move { (name, size.await) }
                 })
                 .buffer_unordered(4);
-            while let Some((name, result)) = sizes.next().await {
-                let alive = this.update(cx, |this, cx| {
-                    if this.location != location {
-                        return false;
-                    }
-                    let size = match result {
-                        Ok((objects, bytes)) => FolderSize::Done { objects, bytes },
-                        Err(_) => FolderSize::Failed,
-                    };
-                    this.folder_sizes.insert(name, size);
+            while let Some((name, size)) = sizes.next().await {
+                let _ = this.update(cx, |this, cx| {
+                    this.folder_sizes.counted(name, size.ok());
                     cx.notify();
-                    true
                 });
-                if !matches!(alive, Ok(true)) {
-                    break;
-                }
             }
         })
-        .detach();
     }
 
     fn copy_uri(&mut self, _: &CopyUri, _: &mut Window, cx: &mut Context<Self>) {
@@ -1496,7 +1571,7 @@ impl BrowserTab {
                 let (icon, icon_color) = entry_icon(entry, &theme);
                 let size_text: SharedString = if entry.is_folder() {
                     match self.folder_sizes.get(&entry.name) {
-                        Some(FolderSize::Counting) => "Counting…".into(),
+                        Some(FolderSize::Counting(_)) => "Counting…".into(),
                         Some(FolderSize::Done { bytes, .. }) => format::size(*bytes).into(),
                         Some(FolderSize::Failed) => "Unknown".into(),
                         None => "—".into(),
@@ -1826,6 +1901,11 @@ fn entry_icon(entry: &Entry, theme: &gpui_kit::component::Theme) -> (IconName, g
         _ => IconName::File,
     };
     (icon, theme.muted_foreground)
+}
+
+/// What a folder lists for `name`, relative to it: `a/b.txt` → `a/`.
+fn top_name(name: &str) -> &str {
+    name.split_inclusive('/').next().unwrap_or(name)
 }
 
 /// The rows on show: search results while searching, else the folder.
