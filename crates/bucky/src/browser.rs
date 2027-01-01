@@ -1,5 +1,6 @@
 //! One tab: a folder of a bucket, its listing, selection and commands.
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::ops::Range;
@@ -37,12 +38,32 @@ use crate::app_state::{self, AppState, Copied};
 use crate::transfers_ui::{TransfersEvent, TransfersModel, start_job};
 use crate::{dialogs, drag_out, properties};
 
-/// Rows being dragged to another folder, or out of the window: the row the
-/// drag started on, and through it the selection, resolved when they are
-/// dropped.
+/// Rows being dragged to another folder, or out of the window.
 pub struct DraggedRows {
     tab: WeakEntity<BrowserTab>,
+    /// The row the drag starts on.
     entry: u32,
+    /// Set when the drag starts. Until the rows are dropped the tab can list its folder again,
+    /// which gives other rows these positions.
+    dragged: OnceCell<Dragged>,
+}
+
+struct Dragged {
+    from: Location,
+    items: Vec<RemoteItem>,
+}
+
+impl DraggedRows {
+    fn new(tab: WeakEntity<BrowserTab>, entry: u32) -> Self {
+        Self { tab, entry, dragged: OnceCell::new() }
+    }
+
+    fn start(&self, cx: &App) -> Option<&Dragged> {
+        let tab = self.tab.upgrade()?;
+        let tab = tab.read(cx);
+        let start = || Dragged { from: tab.location.clone(), items: tab.dragged_items(self.entry) };
+        Some(self.dragged.get_or_init(start))
+    }
 }
 
 /// What follows the pointer while rows are dragged.
@@ -119,6 +140,10 @@ impl Location {
     /// The same bucket, at `prefix`.
     fn at(&self, prefix: String) -> Self {
         Self { prefix, ..self.clone() }
+    }
+
+    fn same_bucket(&self, other: &Self) -> bool {
+        self.connection_id == other.connection_id && self.bucket == other.bucket
     }
 
     /// Start a transfer in this bucket. A command that takes several steps, with a dialog or a
@@ -644,17 +669,18 @@ impl BrowserTab {
         if rows.tab.entity_id() != cx.entity_id() || window.has_active_dialog(cx) {
             return;
         }
-        let items: Vec<RemoteItem> = self
-            .dragged_items(rows.entry)
-            .into_iter()
-            .filter(|item| !item.is_in(&dest) && !item.contains(&dest))
-            .collect();
+        // `dest` is in the bucket the tab shows now.
+        let Some(Dragged { from, items }) = rows.dragged.get().filter(|d| d.from.same_bucket(&self.location)) else {
+            return;
+        };
+        let items: Vec<RemoteItem> =
+            items.iter().filter(|item| !item.is_in(&dest) && !item.contains(&dest)).cloned().collect();
         if items.is_empty() {
             return;
         }
         self.change_selection(|selection, _| selection.clear());
         cx.notify();
-        self.location.run_job(move |t, session, bucket| t.move_items(session, bucket, items, dest), window, cx);
+        from.run_job(move |t, session, bucket| t.move_items(session, bucket, items, dest), window, cx);
     }
 
     fn click_row(&mut self, entry: u32, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -798,11 +824,12 @@ impl BrowserTab {
             multiple: false,
             prompt: Some("Download here".into()),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        let from = self.location.clone();
+        cx.spawn_in(window, async move |_, cx| {
             let result = picked.await;
-            let _ = this.update_in(cx, |this, window, cx| {
+            let _ = cx.update(|window, cx| {
                 let Some(dest) = chosen_paths(result, window, cx).and_then(|mut p| p.pop()) else { return };
-                this.location.run_job(move |t, session, bucket| t.download(session, bucket, items, dest), window, cx);
+                from.run_job(move |t, session, bucket| t.download(session, bucket, items, dest), window, cx);
             });
         })
         .detach();
@@ -1016,6 +1043,7 @@ impl BrowserTab {
 
     fn new_folder(&mut self, _: &NewFolder, window: &mut Window, cx: &mut Context<Self>) {
         let this = cx.entity().downgrade();
+        let parent = self.location.clone();
         let existing: HashSet<String> = self.folder.rows.entries.iter().map(|e| e.display_name().to_owned()).collect();
         dialogs::prompt_name(
             dialogs::NamePrompt {
@@ -1028,38 +1056,43 @@ impl BrowserTab {
                 taken: existing,
             },
             move |name, window, cx| {
-                let _ = this.update(cx, |this, cx| this.create_folder(name, window, cx));
+                Self::create_folder(this.clone(), name, parent.clone(), window, cx);
             },
             window,
             cx,
         );
     }
 
-    fn create_folder(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
-        let bucket = self.location.bucket.clone();
-        let key = format!("{}{}/", self.location.prefix, name.trim_end_matches('/'));
-        let parent = self.location.clone();
+    fn create_folder(tab: WeakEntity<Self>, name: String, parent: Location, window: &mut Window, cx: &mut App) {
+        let bucket = parent.bucket.clone();
+        let key = format!("{}{}/", parent.prefix, name.trim_end_matches('/'));
         let top: Box<str> = top_name(&key[parent.prefix.len()..]).into();
-        self.expected = Some(Expected { location: parent.clone(), name: top.clone(), source: Source::NewFolder });
+        let expected = Expected { location: parent.clone(), name: top.clone(), source: Source::NewFolder };
+        let _ = tab.update(cx, |tab, _| tab.expected = Some(expected));
         let created = app_state::with_session(
-            &self.location.connection_id,
+            &parent.connection_id,
             move |session| async move { session.create_folder(&bucket, &key).await },
             cx,
         );
-        cx.spawn_in(window, async move |this, cx| {
-            let result = created.await;
-            let _ = this.update_in(cx, |this, window, cx| match result {
-                Ok(()) if this.location == parent => this.reload(cx),
-                // Listed when the tab returns to it.
-                Ok(()) => {}
-                Err(error) => {
-                    let added = Expected { location: parent, name: top, source: Source::NewFolder };
-                    this.expected.take_if(|expected| *expected == added);
-                    dialogs::notify_error(window, cx, &error);
-                }
-            });
-        })
-        .detach();
+        window
+            .spawn(cx, async move |cx| {
+                let result = created.await;
+                let _ = cx.update(|window, cx| {
+                    if let Err(error) = &result {
+                        dialogs::notify_error(window, cx, error);
+                    }
+                    let _ = tab.update(cx, |tab, cx| match result {
+                        Ok(()) if tab.location == parent => tab.reload(cx),
+                        // Listed when the tab returns to it.
+                        Ok(()) => {}
+                        Err(_) => {
+                            let added = Expected { location: parent, name: top, source: Source::NewFolder };
+                            tab.expected.take_if(|expected| *expected == added);
+                        }
+                    });
+                });
+            })
+            .detach();
     }
 
     fn rename(&mut self, _: &Rename, window: &mut Window, cx: &mut Context<Self>) {
@@ -1098,20 +1131,19 @@ impl BrowserTab {
                 let name = if searching { name } else { top_name(name) };
                 let (location, name, row) = (location.clone(), name.into(), row.clone());
                 let (started, job) = oneshot::channel();
-                let _ = this.update(cx, |this, cx| {
-                    let rename = move |t: &Arc<Transfers>, session, bucket| {
-                        let id = t.rename(session, bucket, from, new_name);
-                        let _ = started.send(id);
-                        id
-                    };
-                    this.location.run_job(rename, window, cx);
-                    cx.spawn(async move |this, cx| {
-                        let Ok(job) = job.await else { return };
-                        let source = Source::Rename { row, job };
-                        let _ = this.update(cx, |this, _| this.expected = Some(Expected { location, name, source }));
-                    })
-                    .detach();
-                });
+                let rename = move |t: &Arc<Transfers>, session, bucket| {
+                    let id = t.rename(session, bucket, from, new_name);
+                    let _ = started.send(id);
+                    id
+                };
+                location.run_job(rename, window, cx);
+                let this = this.clone();
+                cx.spawn(async move |cx| {
+                    let Ok(job) = job.await else { return };
+                    let source = Source::Rename { row, job };
+                    let _ = this.update(cx, |this, _| this.expected = Some(Expected { location, name, source }));
+                })
+                .detach();
             },
             window,
             cx,
@@ -1126,15 +1158,18 @@ impl BrowserTab {
         let names: Vec<String> = self.selected_entries().iter().map(|e| e.display_name().to_owned()).collect();
         let folders = self.picked().folders > 0;
         let this = cx.entity().downgrade();
+        let location = self.location.clone();
         dialogs::confirm_delete(
             names,
             folders,
             move |window, cx| {
                 let items = items.clone();
-                let _ = this.update(cx, |this, cx| {
-                    this.change_selection(|selection, _| selection.clear());
-                    this.location.run_job(move |t, session, bucket| t.delete(session, bucket, items), window, cx);
+                let _ = this.update(cx, |this, _| {
+                    if this.location == location {
+                        this.change_selection(|selection, _| selection.clear());
+                    }
                 });
+                location.run_job(move |t, session, bucket| t.delete(session, bucket, items), window, cx);
             },
             window,
             cx,
@@ -1620,16 +1655,11 @@ impl BrowserTab {
                     .on_click(
                         cx.listener(move |this, event: &ClickEvent, window, cx| this.click_row(ix, event, window, cx)),
                     )
-                    .on_drag(DraggedRows { tab: tab.clone(), entry: ix }, |rows, _, _, cx| {
-                        let dragged = rows.tab.upgrade().map(|tab| {
-                            let tab = tab.read(cx);
-                            let (connection, bucket) = (&tab.location.connection_id, &tab.location.bucket);
-                            (connection.clone(), bucket.clone(), tab.dragged_items(rows.entry))
-                        });
-                        let (label, folder) =
-                            dragged.as_ref().map(|(_, _, items)| drag_label(items)).unwrap_or_default();
-                        if let Some((connection, bucket, items)) = dragged {
-                            drag_out::started(connection, bucket, items, cx);
+                    .on_drag(DraggedRows::new(tab.clone(), ix), |rows, _, _, cx| {
+                        let dragged = rows.start(cx);
+                        let (label, folder) = dragged.map(|d| drag_label(&d.items)).unwrap_or_default();
+                        if let Some(Dragged { from, items }) = dragged {
+                            drag_out::started(from.connection_id.clone(), from.bucket.clone(), items.clone(), cx);
                         }
                         cx.new(|cx| {
                             // Released however the drag ends: dropped, let go, or finished elsewhere.
