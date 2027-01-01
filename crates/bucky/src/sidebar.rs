@@ -1,5 +1,6 @@
 //! Connections and their buckets, on the left of the window.
 
+use bucky_core::bucket_list::BucketList;
 use bucky_core::config::{Connection, ThemeMode};
 use bucky_core::error::ErrorKind;
 use gpui_kit::assets::IconName;
@@ -15,7 +16,7 @@ use gpui_kit::{
 };
 
 use crate::actions::{About, AddConnection};
-use crate::app_state::{self, AppState, Loadable};
+use crate::app_state::{self, AppState};
 use crate::browser::Location;
 use crate::transfers_ui::start_job;
 use crate::workspace::{Workspace, bottom_bar};
@@ -32,8 +33,12 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
 
     let mut badges = v_flex().items_center().gap_2().pt_2();
     for connection in &connections {
-        let state = ConnectionState::read(connection, cx);
-        ensure_loaded(connection, &state, cx);
+        let list = AppState::global(cx).read(cx).bucket_list(&connection.id);
+        let failed = matches!(list, BucketList::Failed(_));
+        if matches!(list, BucketList::NotListed) {
+            let id = connection.id.clone();
+            cx.defer(move |cx| AppState::global(cx).update(cx, |app, cx| app.ensure_buckets(&id, cx)));
+        }
         let selected = current_id.as_deref() == Some(connection.id.as_str());
         let id = connection.id.clone();
         let entity = cx.entity().downgrade();
@@ -43,7 +48,7 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
                 .id(SharedString::from(format!("rail-{}", connection.id)))
                 .relative()
                 .child(badge(connection, selected, &theme))
-                .when(state.has_problem(), |this| {
+                .when(failed, |this| {
                     this.child(div().absolute().top(px(-2.)).right(px(-2.)).child(problem_dot(theme.danger)))
                 })
                 .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
@@ -67,7 +72,10 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
     );
 
     let panel = current.map(|connection| {
-        let state = ConnectionState::read(connection, cx);
+        let app = AppState::global(cx).read(cx);
+        let buckets = app.bucket_names(connection);
+        // With no names to show, a row says so instead; see `bucket_rows`.
+        let refreshing = !buckets.is_empty() && matches!(app.bucket_list(&connection.id), BucketList::Listing { .. });
         let connection_for_menu = connection.clone();
         let menu_workspace = cx.entity().downgrade();
         let (new_id, new_workspace) = (connection.id.clone(), cx.entity().downgrade());
@@ -90,6 +98,7 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
                                     .child(connection.endpoint_label()),
                             ),
                     )
+                    .when(refreshing, |this| this.child(Spinner::new().xsmall().color(theme.muted_foreground)))
                     .child(
                         Button::new("new-bucket").ghost().xsmall().icon(IconName::Plus).tooltip("New bucket").on_click(
                             move |_, window, cx| prompt_new_bucket(new_id.clone(), new_workspace.clone(), window, cx),
@@ -106,7 +115,7 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
                             }),
                     ),
             )
-            .children(bucket_rows(connection, &state, active.as_ref(), cx))
+            .children(bucket_rows(connection, &buckets, active.as_ref(), cx))
     });
 
     h_flex()
@@ -135,37 +144,6 @@ pub fn render(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> impl In
 }
 
 // ----- Pieces -------------------------------------------------------------------------------
-
-struct ConnectionState {
-    buckets: Vec<String>,
-    /// How listing went; the names themselves are in `buckets`.
-    status: Loadable<()>,
-}
-
-impl ConnectionState {
-    fn read(connection: &Connection, cx: &App) -> Self {
-        let app = AppState::global(cx).read(cx);
-        let status = match app.runtime(&connection.id).map(|r| &r.buckets) {
-            None | Some(Loadable::Idle) => Loadable::Idle,
-            Some(Loadable::Loading) => Loadable::Loading,
-            Some(Loadable::Ready(_)) => Loadable::Ready(()),
-            Some(Loadable::Failed(error)) => Loadable::Failed(error.clone()),
-        };
-        Self { buckets: app.bucket_names(connection), status }
-    }
-
-    fn has_problem(&self) -> bool {
-        matches!(self.status, Loadable::Failed(_))
-    }
-}
-
-/// Start listing a connection's buckets the first time the sidebar shows it.
-fn ensure_loaded(connection: &Connection, state: &ConnectionState, cx: &mut Context<Workspace>) {
-    if matches!(state.status, Loadable::Idle) {
-        let id = connection.id.clone();
-        cx.defer(move |cx| AppState::global(cx).update(cx, |app, cx| app.ensure_buckets(&id, cx)));
-    }
-}
 
 /// A rounded square with the connection's initials, tinted per connection.
 fn badge(connection: &Connection, selected: bool, theme: &gpui_kit::component::Theme) -> Div {
@@ -251,15 +229,15 @@ fn connection_menu(menu: PopupMenu, connection: &Connection, workspace: &WeakEnt
 /// A connection's buckets, or what stands in for them while loading or after a failure.
 fn bucket_rows(
     connection: &Connection,
-    state: &ConnectionState,
+    buckets: &[String],
     active: Option<&Location>,
-    cx: &mut Context<Workspace>,
+    cx: &Context<Workspace>,
 ) -> Vec<AnyElement> {
     let theme = cx.theme().clone();
     let id = connection.id.clone();
     let mut rows = Vec::new();
-    match &state.status {
-        Loadable::Loading if state.buckets.is_empty() => rows.push(
+    match AppState::global(cx).read(cx).bucket_list(&connection.id) {
+        BucketList::Listing { .. } if buckets.is_empty() => rows.push(
             h_flex()
                 .h_7()
                 .px_2()
@@ -270,7 +248,7 @@ fn bucket_rows(
                 .child("Loading buckets…")
                 .into_any_element(),
         ),
-        Loadable::Failed(error) => {
+        BucketList::Failed(error) => {
             let edit = connection.clone();
             let pin_id = id.clone();
             let denied = error.kind() == ErrorKind::AccessDenied;
@@ -321,7 +299,7 @@ fn bucket_rows(
                     .into_any_element(),
             );
         }
-        Loadable::Ready(_) if state.buckets.is_empty() => {
+        BucketList::Listed(_) if buckets.is_empty() => {
             let (new_id, workspace) = (id.clone(), cx.entity().downgrade());
             rows.push(
                 v_flex()
@@ -338,7 +316,7 @@ fn bucket_rows(
         }
         _ => {}
     }
-    for bucket in &state.buckets {
+    for bucket in buckets {
         let is_active = active.is_some_and(|l| l.connection_id == connection.id && &l.bucket == bucket);
         let location = Location::root(connection.id.clone(), bucket.clone());
         let pinned = connection.pinned_buckets.contains(bucket);

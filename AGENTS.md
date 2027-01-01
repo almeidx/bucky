@@ -24,7 +24,8 @@ Two crates, built with stable Rust (edition 2024):
   directories and private atomic writes (`paths.rs`), the open tabs, which is in front and which
   connection the sidebar shows (`tabs.rs`), the plaintext-credentials fallback
   (`credentials.rs`), S3 clients (`s3.rs`), object permissions (`acl.rs`) and every S3 request
-  the app makes (`session.rs`), listing sort/filter and key-path helpers (`listing.rs`), row
+  the app makes (`session.rs`), when to fetch a connection's bucket list and what to show meanwhile
+  (`bucket_list.rs`), listing sort/filter and key-path helpers (`listing.rs`), row
   selection (`selection.rs`), the transfer engine (`transfers.rs`, which also reports the folders
   each job changed), what a drag out of the window may hand to other applications
   (`drag_out.rs`), user-facing error classification (`error.rs`), and text formatting

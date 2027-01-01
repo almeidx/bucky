@@ -3,6 +3,7 @@
 //! on the UI toolkit, so it is tested on its own.
 
 pub mod acl;
+pub mod bucket_list;
 pub mod config;
 pub mod credentials;
 pub mod drag_out;
