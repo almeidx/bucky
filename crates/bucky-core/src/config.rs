@@ -126,6 +126,9 @@ pub struct Connection {
     /// Regions learned from redirects, so later requests go straight there.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bucket_regions: BTreeMap<String, String>,
+    /// See [`Config::unknown`].
+    #[serde(flatten)]
+    unknown: toml::Table,
 }
 
 impl Connection {
@@ -140,6 +143,7 @@ impl Connection {
             ca_bundle: None,
             pinned_buckets: Vec::new(),
             bucket_regions: BTreeMap::new(),
+            unknown: toml::Table::new(),
         }
     }
 
@@ -197,13 +201,33 @@ pub struct Settings {
     /// Files uploaded or downloaded at once, across all transfers.
     pub parallel_transfers: usize,
     /// How long the last copied link works; the Copy link dialog opens with it.
-    pub link_expiry: LinkExpiry,
+    pub link_expiry: SavedLinkExpiry,
+    /// See [`Config::unknown`].
+    #[serde(flatten)]
+    unknown: toml::Table,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeMode::System, download_dir: None, parallel_transfers: 4, link_expiry: LinkExpiry::default() }
+        Self {
+            theme: ThemeMode::System,
+            download_dir: None,
+            parallel_transfers: 4,
+            link_expiry: SavedLinkExpiry::default(),
+            unknown: toml::Table::new(),
+        }
     }
+}
+
+/// A [`LinkExpiry`] as the settings hold it. Bucky writes this table after the
+/// other settings, so a line added below them by hand ends up in it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SavedLinkExpiry {
+    #[serde(flatten)]
+    pub last: LinkExpiry,
+    /// See [`Config::unknown`].
+    #[serde(flatten)]
+    unknown: toml::Table,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -214,6 +238,10 @@ pub struct Config {
     pub settings: Settings,
     #[serde(default)]
     pub connections: Vec<Connection>,
+    /// What the file holds under names that Bucky doesn't know, misspelled or
+    /// from a newer version. Kept so that a save doesn't lose it.
+    #[serde(flatten)]
+    unknown: toml::Table,
 }
 
 fn schema_version() -> u32 {
@@ -222,7 +250,12 @@ fn schema_version() -> u32 {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { schema_version: SCHEMA_VERSION, settings: Settings::default(), connections: Vec::new() }
+        Self {
+            schema_version: SCHEMA_VERSION,
+            settings: Settings::default(),
+            connections: Vec::new(),
+            unknown: toml::Table::new(),
+        }
     }
 }
 
@@ -247,6 +280,18 @@ impl Config {
         let index = self.connections.iter().position(|c| c.id == id)?;
         Some(self.connections.remove(index))
     }
+
+    /// The names Bucky doesn't know, each with its place, as text for the user.
+    fn unknown_names(&self) -> Vec<String> {
+        let top_level = self.unknown.keys().map(|name| format!("“{name}” at the top level"));
+        let settings = self.settings.unknown.keys().map(|name| format!("“{name}” in [settings]"));
+        let link_expiry =
+            self.settings.link_expiry.unknown.keys().map(|name| format!("“{name}” in [settings.link_expiry]"));
+        let connections = self.connections.iter().flat_map(|connection| {
+            connection.unknown.keys().map(|name| format!("“{name}” in the connection “{}”", connection.name))
+        });
+        top_level.chain(settings).chain(link_expiry).chain(connections).collect()
+    }
 }
 
 /// What is known about `config.toml`, which decides what a save may do to it
@@ -255,6 +300,9 @@ impl Config {
 enum FileState {
     /// Missing, or its settings are in use: a save replaces it.
     Replaceable,
+    /// Its settings are in use, except for these names, which Bucky doesn't
+    /// know: a save replaces it and keeps them.
+    UnknownNames(Vec<String>),
     /// This many connections were copied from the Electron release; their keys
     /// must be entered again because that release encrypted them with
     /// Chromium's key. There was no file yet: a save writes it.
@@ -293,7 +341,12 @@ impl ConfigFile {
         let path = paths.config_file();
         let (config, state) = match read(&path) {
             Ok(Some(text)) => match parse(&text) {
-                Ok(config) => (config, FileState::Replaceable),
+                Ok(config) => {
+                    let unknown = config.unknown_names();
+                    let state =
+                        if unknown.is_empty() { FileState::Replaceable } else { FileState::UnknownNames(unknown) };
+                    (config, state)
+                }
                 Err(error) => (Config::default(), unusable(&path, error)),
             },
             Ok(None) => load_legacy(&paths.legacy_config_file()),
@@ -307,10 +360,12 @@ impl ConfigFile {
     }
 
     /// What to tell the user about their settings as things are now. A save
-    /// can change it.
+    /// can change it, except for the names Bucky doesn't know: that is the list
+    /// from the start, so that it is told once.
     pub fn notice(&self) -> Option<String> {
         match &self.state {
             FileState::Replaceable => None,
+            FileState::UnknownNames(names) => Some(unknown_names_notice(&self.path, names)),
             FileState::ImportedLegacy(count) => Some(format!(
                 "Imported {} from the previous version. Enter the access keys again to use them.",
                 crate::format::plural(*count as u64, "connection", "connections")
@@ -351,7 +406,10 @@ impl ConfigFile {
     /// Write `config`, unless that would lose settings Bucky could not read.
     pub fn save(&mut self, config: &Config) -> Result<(), NotSaved> {
         match &mut self.state {
-            FileState::Replaceable | FileState::ImportedLegacy(_) | FileState::Kept { .. } => {}
+            FileState::Replaceable
+            | FileState::UnknownNames(_)
+            | FileState::ImportedLegacy(_)
+            | FileState::Kept { .. } => {}
             FileState::Unusable { error, keep_as, copy_error } => match keep_copy(&self.path, keep_as) {
                 Ok(true) => {
                     self.state = FileState::Kept { error: mem::take(error), kept_as: mem::take(keep_as) };
@@ -367,6 +425,22 @@ impl ConfigFile {
         let text = toml::to_string_pretty(config).map_err(|error| NotSaved::Write(io::Error::other(error)))?;
         paths::write_private(&self.path, text.as_bytes()).map_err(NotSaved::Write)
     }
+}
+
+fn unknown_names_notice(path: &Path, names: &[String]) -> String {
+    /// Enough to see what is wrong. A small window may cut off even these, so
+    /// the list comes after the explanation.
+    const SHOWN: usize = 8;
+    let mut list = names.iter().take(SHOWN).map(|name| format!("• {name}")).collect::<Vec<_>>().join("\n");
+    if names.len() > SHOWN {
+        list += &format!("\n• and {} more", names.len() - SHOWN);
+    }
+    format!(
+        "Bucky does not use these names in {}, because it doesn't know them in that place. They stay in the file. \
+         Close Bucky before you correct one. If the right name is there as well, keep only one of the two. A newer \
+         version of Bucky may also have added them.\n\n{list}",
+        path.display()
+    )
 }
 
 /// Read a file, treating a missing one as `None`, but not a link to a missing
@@ -517,6 +591,7 @@ fn import_legacy(text: &str) -> Vec<Connection> {
                 ca_bundle: old.custom_ca_bundle_path,
                 pinned_buckets: old.pinned_buckets,
                 bucket_regions: old.bucket_regions,
+                unknown: toml::Table::new(),
             }
         })
         .collect()
@@ -547,7 +622,7 @@ mod tests {
         connection.endpoint = "https://acct.r2.cloudflarestorage.com".into();
         connection.pinned_buckets.push("photos".into());
         connection.bucket_regions.insert("logs".into(), "eu-west-1".into());
-        config.settings.link_expiry = LinkExpiry { amount: 90, unit: LinkUnit::Minutes };
+        config.settings.link_expiry.last = LinkExpiry { amount: 90, unit: LinkUnit::Minutes };
         config.upsert(connection.clone());
         let (_, mut file) = ConfigFile::load(&paths);
         // Nothing to say on the very first start.
@@ -802,7 +877,144 @@ displayName = "Broken, no id"
         let (config, file) = ConfigFile::load(&paths);
         assert_eq!(file.notice(), None);
         assert_eq!(config.settings.parallel_transfers, 2);
-        assert_eq!(config.settings.link_expiry, LinkExpiry { amount: 1, unit: LinkUnit::Hours });
+        assert_eq!(config.settings.link_expiry.last, LinkExpiry { amount: 1, unit: LinkUnit::Hours });
+    }
+
+    /// Every name Bucky knows and has a value for is in here, so that a save
+    /// changes nothing but what was changed in Bucky.
+    const WITH_UNKNOWN_NAMES: &str = r#"
+schema_version = 1
+colour = "blue"
+
+[settings]
+theme = "light"
+parallel_transfers = 2
+paralel_transfers = 8
+
+[settings.link_expiry]
+amount = 1
+unit = "hours"
+download_dir = "/data"
+
+[settings.shortcuts]
+copy = ["ctrl-c", { key = "ctrl-insert", since = 2026-12-31T10:00:00Z }]
+
+[setings]
+theme = "dark"
+
+[[connections]]
+id = "main"
+name = "Main"
+provider = "custom"
+endpoint = "https://s3.example.com"
+region = "garage"
+path_style = true
+
+[connections.bucket_regions]
+logs = "eu-west-1"
+
+[connections.limits]
+speed = 1.5
+
+[[connections]]
+id = "other"
+name = "Other"
+provider = "aws"
+endpoint = ""
+region = ""
+regoin = "eu-west-1"
+path_style = false
+
+[[conections]]
+id = "lost"
+name = "Lost"
+
+[[conections]]
+id = "lost too"
+
+[conections.bucket_regions]
+"#;
+
+    #[test]
+    fn a_save_keeps_what_is_under_unknown_names() {
+        let (_dir, paths) = temp_paths();
+        let path = paths.config_file();
+        paths::write_private(&path, WITH_UNKNOWN_NAMES.as_bytes()).unwrap();
+        let on_disk = || toml::from_str::<toml::Table>(&fs::read_to_string(&path).unwrap()).unwrap();
+        let mut expected = on_disk();
+
+        // Any change to a connection, as from the dialog: a changed copy takes its place.
+        let (mut config, mut file) = ConfigFile::load(&paths);
+        config.settings.theme = ThemeMode::Dark;
+        config.settings.link_expiry.last = LinkExpiry { amount: 3, unit: LinkUnit::Days };
+        let mut edited = config.connection("other").unwrap().clone();
+        edited.name = "Renamed".into();
+        config.upsert(edited);
+        file.save(&config).unwrap();
+        expected["settings"]["theme"] = "dark".into();
+        expected["settings"]["link_expiry"]["amount"] = 3.into();
+        expected["settings"]["link_expiry"]["unit"] = "days".into();
+        expected["connections"][1]["name"] = "Renamed".into();
+        assert_eq!(on_disk(), expected);
+
+        // The next run finds the same and writes the same.
+        let text = fs::read_to_string(&path).unwrap();
+        let (again, mut file) = ConfigFile::load(&paths);
+        assert_eq!(again, config);
+        file.save(&again).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn unknown_names_are_told_until_they_are_corrected() {
+        let (_dir, paths) = temp_paths();
+        paths::write_private(&paths.config_file(), WITH_UNKNOWN_NAMES.as_bytes()).unwrap();
+        let (mut config, mut file) = ConfigFile::load(&paths);
+        assert!(!file.started_without());
+        // Saving at the start would write the right names next to the
+        // misspelled ones, and correcting only the spelling would not do.
+        assert!(!file.is_import());
+        assert_eq!(fs::read_to_string(paths.config_file()).unwrap(), WITH_UNKNOWN_NAMES);
+        let notice = file.notice().unwrap();
+        let told: Vec<&str> = notice.lines().filter_map(|line| line.strip_prefix("• ")).collect();
+        assert_eq!(
+            told,
+            [
+                "“colour” at the top level",
+                "“conections” at the top level",
+                "“setings” at the top level",
+                "“paralel_transfers” in [settings]",
+                "“shortcuts” in [settings]",
+                "“download_dir” in [settings.link_expiry]",
+                "“limits” in the connection “Main”",
+                "“regoin” in the connection “Other”",
+            ]
+        );
+
+        // A changed notice would be shown again.
+        config.remove("other");
+        file.save(&config).unwrap();
+        assert_eq!(file.notice(), Some(notice));
+
+        let misspelled = "[setings]\ntheme = \"dark\"\n[[conections]]\nid = \"a\"\nname = \"A\"\nregoin = \"garage\"\n";
+        let corrected = misspelled.replace("setings", "settings").replace("conections", "connections");
+        paths::write_private(&paths.config_file(), corrected.replace("regoin", "region").as_bytes()).unwrap();
+        let (config, file) = ConfigFile::load(&paths);
+        assert_eq!(file.notice(), None);
+        assert_eq!(config.settings.theme, ThemeMode::Dark);
+        assert_eq!(config.connection("a").unwrap().region, "garage");
+    }
+
+    #[test]
+    fn a_long_list_of_unknown_names_is_cut_short() {
+        let (_dir, paths) = temp_paths();
+        let notice = |count: usize| {
+            let text: String = (0..count).map(|n| format!("name{n} = {n}\n")).collect();
+            paths::write_private(&paths.config_file(), text.as_bytes()).unwrap();
+            ConfigFile::load(&paths).1.notice().unwrap()
+        };
+        assert!(notice(8).contains("name7") && !notice(8).contains("more"));
+        assert!(!notice(10).contains("name8") && notice(10).contains("and 2 more"));
     }
 
     #[test]

@@ -465,8 +465,8 @@ impl LinkForm {
                 Ok(url) => {
                     cx.write_to_clipboard(ClipboardItem::new_string(url));
                     AppState::global(cx).update(cx, |app, _| {
-                        if app.config.settings.link_expiry != expiry {
-                            app.config.settings.link_expiry = expiry;
+                        if app.config.settings.link_expiry.last != expiry {
+                            app.config.settings.link_expiry.last = expiry;
                             app.save_config();
                         }
                     });
@@ -531,7 +531,7 @@ impl Render for LinkForm {
 /// Ask how long a link to the object at `key` should work, then copy one.
 /// The dialog opens with the duration used last time.
 pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mut Window, cx: &mut App) {
-    let last = AppState::global(cx).read(cx).config.settings.link_expiry;
+    let last = AppState::global(cx).read(cx).config.settings.link_expiry.last;
     let form = cx.new(|cx| {
         // Up and Down step the amount; it stops at 1 rather than going to 0.
         let amount = cx.new(|cx| InputState::new(window, cx).default_value(last.amount.to_string()).min(1.));
