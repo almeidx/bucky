@@ -21,3 +21,7 @@ tokio = { version = "1.55.1", features = ["sync", "rt"] }
 # The Secret Service client GPUI already uses, with the same features; see src/keyring.rs.
 [target.'cfg(target_os = "linux")'.dependencies]
 oo7 = { version = "0.7.3", default-features = false, features = ["async-std", "native_crypto"] }
+
+[dev-dependencies]
+# Dialogs are tested in headless windows; see docs/development.md.
+gpui-kit = { version = "1.2.0", features = ["test-support"] }

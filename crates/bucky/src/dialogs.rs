@@ -121,8 +121,8 @@ type Confirm = Box<dyn Fn(&mut Window, &mut App)>;
 struct TypedConfirm {
     input: Entity<InputState>,
     expected: String,
-    /// Taken when it runs: Enter can arrive both as the input's event and the
-    /// dialog's action.
+    /// Taken when it runs: a second Enter can come before the dialog is drawn
+    /// as closing.
     confirm: Option<Confirm>,
     _subscription: Subscription,
 }
@@ -164,13 +164,12 @@ pub fn confirm_typed(
     let placeholder = expected.clone();
     let form = cx.new(|cx| {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        let subscription =
-            cx.subscribe_in(&input, window, |this: &mut TypedConfirm, _, event: &InputEvent, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.try_confirm(window, cx),
-                // Redraw the dialog's button as the text changes.
-                InputEvent::Change => cx.notify(),
-                _ => {}
-            });
+        let subscription = cx.subscribe(&input, |_: &mut TypedConfirm, _, event: &InputEvent, cx| {
+            // Redraw the dialog's button as the text changes.
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
         TypedConfirm { input, expected, confirm: Some(Box::new(on_confirm)), _subscription: subscription }
     });
     form.read(cx).input.clone().update(cx, |state, cx| state.focus(window, cx));
@@ -262,8 +261,8 @@ type Submit = Rc<dyn Fn(String, &mut Window, &mut App)>;
 enum NamePhase {
     /// `problem` is what was wrong with the name when it was last submitted.
     Editing { problem: Option<SharedString> },
-    /// Enter reaches the form twice (the input's own event and the dialog's
-    /// confirm action); only the first submits.
+    /// The dialog is closing. A second Enter can come before it is drawn so,
+    /// and must not submit again.
     Submitted,
 }
 
@@ -325,18 +324,14 @@ pub fn prompt_name(
     let initial = prompt.initial.clone();
     let form = cx.new(|cx| {
         let input = cx.new(|cx| InputState::new(window, cx).default_value(initial.clone()));
-        let subscription =
-            cx.subscribe_in(&input, window, |this: &mut NameForm, _, event: &InputEvent, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.try_submit(window, cx),
-                InputEvent::Change => {
-                    if let NamePhase::Editing { problem } = &mut this.phase
-                        && problem.take().is_some()
-                    {
-                        cx.notify();
-                    }
-                }
-                _ => {}
-            });
+        let subscription = cx.subscribe(&input, |this: &mut NameForm, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change)
+                && let NamePhase::Editing { problem } = &mut this.phase
+                && problem.take().is_some()
+            {
+                cx.notify();
+            }
+        });
         NameForm {
             input,
             phase: NamePhase::Editing { problem: None },
@@ -390,9 +385,7 @@ pub fn prompt_name(
 enum LinkPhase {
     /// `failure` is why the last attempt made no link.
     Editing { failure: Option<SharedString> },
-    /// A link is being made; dropping the task gives it up. Enter reaches the
-    /// form twice (the input's own event and the dialog's confirm action);
-    /// only the first makes one.
+    /// A link is being made; dropping the task gives it up.
     Making { _task: Task<()> },
     /// Copied or cancelled. The form outlives this by the dialog's fade-out.
     Closed,
@@ -535,12 +528,11 @@ pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mu
     let form = cx.new(|cx| {
         // Up and Down step the amount; it stops at 1 rather than going to 0.
         let amount = cx.new(|cx| InputState::new(window, cx).default_value(last.amount.to_string()).min(1.));
-        let subscription =
-            cx.subscribe_in(&amount, window, |this: &mut LinkForm, _, event: &InputEvent, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.try_submit(window, cx),
-                InputEvent::Change => this.edited(cx),
-                _ => {}
-            });
+        let subscription = cx.subscribe(&amount, |this: &mut LinkForm, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.edited(cx);
+            }
+        });
         LinkForm {
             dialog: None,
             connection_id,
@@ -601,7 +593,12 @@ pub fn copy_link(connection_id: String, bucket: String, key: String, window: &mu
 
 #[cfg(test)]
 mod tests {
-    use super::name_list;
+    use std::cell::RefCell;
+
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{AnyWindowHandle, TestAppContext, WindowOptions};
+
+    use super::*;
 
     #[test]
     fn lists_names_briefly() {
@@ -610,5 +607,131 @@ mod tests {
         assert_eq!(name_list(&names(2)), "“f1” and “f2”");
         assert_eq!(name_list(&names(3)), "“f1”, “f2” and “f3”");
         assert_eq!(name_list(&names(5)), "“f1”, “f2”, “f3” and 2 more");
+    }
+
+    struct Empty;
+
+    impl Render for Empty {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full()
+        }
+    }
+
+    /// A headless window to open dialogs in.
+    struct Screen<'a> {
+        window: AnyWindowHandle,
+        cx: &'a mut TestAppContext,
+    }
+
+    impl<'a> Screen<'a> {
+        fn new(cx: &'a mut TestAppContext) -> Self {
+            cx.update(|cx| {
+                gpui_kit::init(cx);
+                gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Empty)).detach();
+            });
+            cx.run_until_parked();
+            Self { window: cx.windows()[0], cx }
+        }
+
+        /// Draw a frame, run `act` on it, and let what that started settle.
+        fn act<R>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+            let result = self
+                .cx
+                .update_window(self.window, |_, window, cx| {
+                    window.render_frame(cx);
+                    act(window, cx)
+                })
+                .unwrap();
+            self.cx.run_until_parked();
+            result
+        }
+
+        /// [`Self::act`], then the frame that moves the focus into the dialog just opened.
+        fn open(&mut self, open: impl FnOnce(&mut Window, &mut App)) {
+            self.act(open);
+            self.act(|_, _| {});
+        }
+
+        fn press(&mut self, key: &str) {
+            self.act(|window, cx| window.press(key, cx));
+        }
+
+        /// Press `key` again before anything is redrawn.
+        fn press_twice(&mut self, key: &str) {
+            self.act(|window, cx| {
+                window.press(key, cx);
+                window.press(key, cx);
+            });
+        }
+
+        fn has_dialog(&mut self) -> bool {
+            self.act(|window, cx| window.has_active_dialog(cx))
+        }
+    }
+
+    fn rename(screen: &mut Screen, renamed: &Rc<RefCell<Vec<String>>>) {
+        let renamed = renamed.clone();
+        let prompt = NamePrompt {
+            title: "Rename".into(),
+            label: "New name".into(),
+            initial: "photo.jpg".into(),
+            select_stem: true,
+            confirm: "Rename".into(),
+            rules: NameRules::Path,
+            taken: HashSet::from(["taken.jpg".to_owned()]),
+        };
+        screen.open(|window, cx| prompt_name(prompt, move |name, _, _| renamed.borrow_mut().push(name), window, cx));
+    }
+
+    #[gpui_kit::test]
+    fn enter_never_deletes(cx: &mut TestAppContext) {
+        let mut screen = Screen::new(cx);
+        let deleted = Rc::new(RefCell::new(0));
+        let ask = |deleted: Rc<RefCell<i32>>| {
+            move |window: &mut Window, cx: &mut App| {
+                confirm_delete(vec!["a".into()], false, move |_, _| *deleted.borrow_mut() += 1, window, cx);
+            }
+        };
+        screen.open(ask(deleted.clone()));
+        screen.press("enter");
+        assert_eq!((*deleted.borrow(), screen.has_dialog()), (0, false), "Cancel has the focus");
+        screen.open(ask(deleted.clone()));
+        screen.act(|window, cx| window.click("ok", cx));
+        assert_eq!((*deleted.borrow(), screen.has_dialog()), (1, false));
+    }
+
+    #[gpui_kit::test]
+    fn enter_submits_a_good_name_once(cx: &mut TestAppContext) {
+        let mut screen = Screen::new(cx);
+        let renamed = Rc::default();
+        rename(&mut screen, &renamed);
+        screen.act(|window, cx| window.input("taken", cx));
+        screen.press("enter");
+        assert!(screen.has_dialog() && renamed.borrow().is_empty(), "the name is taken");
+        // The stem is typed over, the extension stays.
+        screen.press("home");
+        screen.act(|window, cx| window.input("not-", cx));
+        screen.press_twice("enter");
+        assert_eq!(
+            (renamed.borrow().as_slice(), screen.has_dialog()),
+            (["not-taken.jpg".to_owned()].as_slice(), false)
+        );
+    }
+
+    #[gpui_kit::test]
+    fn a_typed_confirmation_needs_the_whole_name(cx: &mut TestAppContext) {
+        let mut screen = Screen::new(cx);
+        let confirmed = Rc::new(RefCell::new(0));
+        let count = confirmed.clone();
+        screen.open(|window, cx| {
+            let confirm = move |_: &mut Window, _: &mut App| *count.borrow_mut() += 1;
+            confirm_typed("Delete".into(), "Type it".into(), "photos".into(), "Delete".into(), confirm, window, cx);
+        });
+        screen.act(|window, cx| window.input("photo", cx));
+        screen.press("enter");
+        assert_eq!((*confirmed.borrow(), screen.has_dialog()), (0, true));
+        screen.act(|window, cx| window.input("s", cx));
+        screen.press_twice("enter");
+        assert_eq!((*confirmed.borrow(), screen.has_dialog()), (1, false));
     }
 }

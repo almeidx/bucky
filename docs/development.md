@@ -61,9 +61,16 @@ endpoint you point it at:
 
 It works under a unique prefix and deletes it at the end.
 
+## UI tests
+
+`cargo test` also runs GPUI Kit's headless windows (its `test-support` feature, a dev-dependency):
+a test opens a real view, clicks and types, and checks what came of it, without a display. The tests
+in `crates/bucky/src/dialogs.rs` show how. They fit dialogs and other small views; use them where a
+slip would lose data.
+
 ## Driving the UI
 
-None of the checks open a window. To check a UI change, build with the `driver` feature: a debug
+To see a UI change in the real application, build with the `driver` feature: a debug
 build then takes clicks and keys from a script and reports what is on screen (GPUI Kit's
 `gpui_kit::driver`). Each line is one command and gets one line of JSON back:
 
