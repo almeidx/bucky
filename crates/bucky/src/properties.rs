@@ -240,8 +240,11 @@ struct Found {
 
 impl Found {
     async fn read(session: &Session, bucket: &str, key: &str) -> Result<Self, Error> {
-        let (info, tags, acl) =
-            futures::join!(session.head(bucket, key), session.tags(bucket, key), session.acl(bucket, key));
+        let (info, tags, acl) = futures::join!(
+            session.in_time(session.head(bucket, key)),
+            session.in_time(session.tags(bucket, key)),
+            session.in_time(session.acl(bucket, key)),
+        );
         Ok(Self { info: info?, tags, acl })
     }
 }
