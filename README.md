@@ -99,7 +99,8 @@ only see certain buckets, enter one under **Bucket**, or add more later with
 and permissions.
 
 Then pick a bucket on the left. Double-click a folder to open it, or a file to open it in its
-usual application. Ctrl-click a bucket to open it in a new tab. Right-click objects for more.
+usual application. Ctrl-click a bucket to open it in a new tab. Drag tabs to reorder them.
+Right-click objects for more.
 
 Access keys are kept in your system keyring (KWallet, GNOME Keyring). If none is available, Bucky
 offers to keep them in a file only you can read. See [Local data and credentials](docs/local-data.md).
