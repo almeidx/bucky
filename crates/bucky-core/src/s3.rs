@@ -6,12 +6,17 @@ use aws_sdk_s3::config::retry::RetryConfig;
 use aws_sdk_s3::config::timeout::TimeoutConfig;
 use aws_sdk_s3::config::{
     AppName, BehaviorVersion, Region, RequestChecksumCalculation, ResponseChecksumValidation, SharedHttpClient,
+    StalledStreamProtectionConfig,
 };
 use aws_smithy_http_client::tls::{self, TlsContext, TrustStore};
 
 use crate::config::Connection;
 use crate::credentials::Credentials;
 use crate::error::{Error, Result};
+
+/// How long contents may stand still on their way up or down. The SDK's 5 seconds break off uploads that work: the
+/// system takes a few megabytes at once, and on a slow uplink nothing seems to move until they are through.
+const STALL_LIMIT: Duration = Duration::from_secs(5 * 60);
 
 /// Everything a client is built from, besides credentials.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,6 +99,7 @@ pub(crate) fn build_client(
     );
     let mut builder = aws_sdk_s3::Config::builder()
         .behavior_version(BehaviorVersion::latest())
+        .stalled_stream_protection(StalledStreamProtectionConfig::enabled().grace_period(STALL_LIMIT).build())
         .region(Region::new(region.to_owned()))
         .credentials_provider(credentials)
         .force_path_style(endpoint.path_style)
