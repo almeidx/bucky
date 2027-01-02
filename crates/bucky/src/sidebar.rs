@@ -481,7 +481,7 @@ fn confirm_delete_bucket(connection_id: String, bucket: String, window: &mut Win
         let bucket = bucket.clone();
         app_state::with_session(
             &connection_id,
-            move |session| async move { session.has_objects(&bucket, "").await },
+            move |session| async move { session.in_time(session.has_objects(&bucket, "")).await },
             cx,
         )
     };

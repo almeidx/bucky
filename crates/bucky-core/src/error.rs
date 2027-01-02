@@ -44,6 +44,10 @@ impl Error {
         Self { kind, message: message.into(), region_hint: None }
     }
 
+    pub(crate) fn no_answer() -> Self {
+        Self::new(ErrorKind::Network, "The endpoint did not respond in time")
+    }
+
     pub fn cancelled() -> Self {
         Self::new(ErrorKind::Cancelled, "Cancelled")
     }
@@ -106,9 +110,7 @@ where
                 let detail = source_chain(failure.as_connector_error().map(|e| e as &dyn StdError));
                 return Self::new(ErrorKind::Network, format!("Could not reach the endpoint{detail}"));
             }
-            SdkError::TimeoutError(_) => {
-                return Self::new(ErrorKind::Network, "The endpoint did not respond in time");
-            }
+            SdkError::TimeoutError(_) => return Self::no_answer(),
             SdkError::ResponseError(_) => {
                 let detail = source_chain(error.source());
                 return Self::new(ErrorKind::Network, format!("The response was cut off{detail}"));

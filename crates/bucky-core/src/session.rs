@@ -33,6 +33,10 @@ const COPY_PART_SIZE: u64 = 512 * 1024 * 1024;
 /// How long to wait for the server to abort an upload. What went wrong before
 /// is only reported after that.
 const ABORT_LIMIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 30 });
+
+/// How long to wait for an answer that only shows the user something, or starts a download.
+const ANSWER_LIMIT: Duration = Duration::from_secs(2 * 60);
+
 /// DeleteObjects accepts at most this many keys per request.
 pub(crate) const DELETE_BATCH: usize = 1000;
 
@@ -299,6 +303,8 @@ pub struct Session {
     on_region_learned: Option<RegionListener>,
     /// Set once the provider says it has no ACLs, to stop asking on every copy.
     acls_unsupported: AtomicBool,
+    /// [`ANSWER_LIMIT`], which tests shorten.
+    pub(crate) answer_limit: Duration,
 }
 
 impl Session {
@@ -322,6 +328,7 @@ impl Session {
             clients: Mutex::new(HashMap::new()),
             on_region_learned: None,
             acls_unsupported: AtomicBool::new(false),
+            answer_limit: ANSWER_LIMIT,
         })
     }
 
@@ -382,13 +389,20 @@ impl Session {
         }
     }
 
+    /// Give up on `request` when its answer takes too long. Only for requests that read: one that writes, or is a step
+    /// of an upload, copy, move or deletion, must not fail because its answer is late.
+    pub async fn in_time<T>(&self, request: impl Future<Output = Result<T>>) -> Result<T> {
+        tokio::time::timeout(self.answer_limit, request).await.unwrap_or_else(|_| Err(Error::no_answer()))
+    }
+
     /// The names of the buckets the credentials can list, sorted.
     pub async fn list_buckets(&self) -> Result<Vec<String>> {
         let client = self.client(&self.default_region);
         let mut names = Vec::new();
         let mut token: Option<String> = None;
         loop {
-            let output = client.list_buckets().set_continuation_token(token.take()).send().await?;
+            let request = client.list_buckets().set_continuation_token(token.take());
+            let output = self.in_time(async { Ok(request.send().await?) }).await?;
             names.extend(output.buckets().iter().filter_map(|bucket| bucket.name()).map(str::to_owned));
             match output.continuation_token() {
                 Some(next) if !next.is_empty() => token = Some(next.to_owned()),
@@ -403,17 +417,16 @@ impl Session {
     /// prefix is listed (names keep their inner `/`); otherwise folders are
     /// rolled up. The folder's own placeholder object is left out.
     pub async fn list_page(&self, bucket: &str, prefix: &str, recursive: bool, token: Option<String>) -> Result<Page> {
-        let output = self
-            .with_bucket(bucket, |client| {
-                let request = client
-                    .list_objects_v2()
-                    .bucket(bucket)
-                    .prefix(prefix)
-                    .set_delimiter((!recursive).then(|| "/".to_owned()))
-                    .set_continuation_token(token.clone());
-                async move { Ok(request.send().await?) }
-            })
-            .await?;
+        let listing = self.with_bucket(bucket, |client| {
+            let request = client
+                .list_objects_v2()
+                .bucket(bucket)
+                .prefix(prefix)
+                .set_delimiter((!recursive).then(|| "/".to_owned()))
+                .set_continuation_token(token.clone());
+            async move { Ok(request.send().await?) }
+        });
+        let output = self.in_time(listing).await?;
 
         let mut entries = Vec::with_capacity(output.contents().len() + output.common_prefixes().len());
         for common in output.common_prefixes() {
@@ -448,52 +461,51 @@ impl Session {
         Ok(Page { entries, next })
     }
 
-    /// Every object key at or below `prefix`, page by page, including folder
-    /// placeholders, for deleting, renaming or downloading a whole folder.
-    pub(crate) async fn list_keys(
+    /// One page of the object keys at or below `prefix` with their sizes,
+    /// including folder placeholders, for deleting, renaming or downloading a
+    /// whole folder, and the token of the next page.
+    pub(crate) async fn keys_page(
         &self,
         bucket: &str,
         prefix: &str,
-        mut on_page: impl FnMut(Vec<(String, u64)>) -> Result<()>,
-    ) -> Result<()> {
-        let mut token = None;
-        loop {
-            let output = self
-                .with_bucket(bucket, |client| {
-                    let request =
-                        client.list_objects_v2().bucket(bucket).prefix(prefix).set_continuation_token(token.clone());
-                    async move { Ok(request.send().await?) }
-                })
-                .await?;
-            let keys = output
-                .contents()
-                .iter()
-                .filter_map(|o| Some((o.key()?.to_owned(), o.size().unwrap_or(0).max(0) as u64)))
-                .collect();
-            on_page(keys)?;
-            match output.next_continuation_token() {
-                Some(next) if output.is_truncated().unwrap_or(false) && !next.is_empty() => {
-                    token = Some(next.to_owned())
-                }
-                _ => return Ok(()),
-            }
-        }
+        token: Option<String>,
+    ) -> Result<(Vec<(String, u64)>, Option<String>)> {
+        let output = self
+            .with_bucket(bucket, |client| {
+                let request =
+                    client.list_objects_v2().bucket(bucket).prefix(prefix).set_continuation_token(token.clone());
+                async move { Ok(request.send().await?) }
+            })
+            .await?;
+        let keys = output
+            .contents()
+            .iter()
+            .filter_map(|o| Some((o.key()?.to_owned(), o.size().unwrap_or(0).max(0) as u64)))
+            .collect();
+        let next = output
+            .next_continuation_token()
+            .filter(|t| !t.is_empty() && output.is_truncated().unwrap_or(false))
+            .map(str::to_owned);
+        Ok((keys, next))
     }
 
     /// Number of objects and their total size at or below `prefix`.
     pub async fn usage(&self, bucket: &str, prefix: &str) -> Result<(u64, u64)> {
         let (mut count, mut bytes) = (0u64, 0u64);
-        self.list_keys(bucket, prefix, |page| {
-            for (key, size) in page {
+        let mut token = None;
+        loop {
+            let (keys, next) = self.in_time(self.keys_page(bucket, prefix, token)).await?;
+            for (key, size) in keys {
                 if !listing::is_placeholder(&key, size) {
                     count += 1;
                     bytes += size;
                 }
             }
-            Ok(())
-        })
-        .await?;
-        Ok((count, bytes))
+            if next.is_none() {
+                return Ok((count, bytes));
+            }
+            token = next;
+        }
     }
 
     pub async fn head(&self, bucket: &str, key: &str) -> Result<ObjectInfo> {
@@ -826,7 +838,7 @@ impl Session {
     pub async fn verify(&self, probe: Option<&str>) -> Result<()> {
         match (self.list_buckets().await, probe) {
             (Err(e), Some(bucket)) if e.kind() == ErrorKind::AccessDenied => {
-                self.has_objects(bucket, "").await.map(drop)
+                self.in_time(self.has_objects(bucket, "")).await.map(drop)
             }
             (result, _) => result.map(drop),
         }
@@ -856,9 +868,9 @@ impl Session {
         .await
     }
 
-    /// The contents of `key`, as they arrive.
+    /// The contents of `key`, as they arrive. Only their start has to come [in time](Session::in_time).
     pub(crate) async fn get(&self, bucket: &str, key: &str) -> Result<ByteStream> {
-        Ok(self.get_object(bucket, key).await?.body)
+        Ok(self.in_time(self.get_object(bucket, key)).await?.body)
     }
 
     /// The contents of `key` as they arrive, with the headers and custom

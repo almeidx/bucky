@@ -867,14 +867,16 @@ where
 /// Every object at or below `prefix`, with its size.
 async fn keys_below(session: &Session, job: &Job, bucket: &str, prefix: &str) -> Result<Vec<(String, u64)>> {
     let mut keys = Vec::new();
-    session
-        .list_keys(bucket, prefix, |page| {
-            job.check_cancelled()?;
-            keys.extend(page);
-            Ok(())
-        })
-        .await?;
-    Ok(keys)
+    let mut token = None;
+    loop {
+        let (page, next) = session.keys_page(bucket, prefix, token).await?;
+        job.check_cancelled()?;
+        keys.extend(page);
+        if next.is_none() {
+            return Ok(keys);
+        }
+        token = next;
+    }
 }
 
 /// Delete `keys`, counting each into the job; keys the provider refuses are
@@ -1568,18 +1570,22 @@ async fn plan_downloads(
         let (root, claim) = unique_path(claims, dest_dir, key_label(&item.key), |path| path.exists());
         if item.is_folder() {
             tokio::fs::create_dir_all(&root).await.map_err(|e| Error::io("create", &root, &e))?;
-            session
-                .list_keys(bucket, &item.key, |page| {
-                    job.check_cancelled()?;
-                    for (key, size) in page {
-                        if let Some(relative) = safe_relative_path(&key[item.key.len()..]) {
-                            bytes += size;
-                            files.push(DownloadFile { path: root.join(relative), key, size });
-                        }
+            let mut token = None;
+            loop {
+                let page = session.in_time(session.keys_page(bucket, &item.key, token));
+                let (keys, next) = job.until_cancelled(page).await?;
+                for (key, size) in keys {
+                    if let Some(relative) = safe_relative_path(&key[item.key.len()..]) {
+                        bytes += size;
+                        files.push(DownloadFile { path: root.join(relative), key, size });
                     }
-                    admit(files.len() as u64, bytes)
-                })
-                .await?;
+                }
+                admit(files.len() as u64, bytes)?;
+                if next.is_none() {
+                    break;
+                }
+                token = next;
+            }
         } else {
             bytes += item.size;
             files.push(DownloadFile { key: item.key.clone(), size: item.size, path: root.clone() });
@@ -2804,6 +2810,74 @@ mod tests {
         assert_eq!(job.items_done, 1);
         assert!(!server.is_open() && !server.stored.load(Relaxed));
         assert!(parts.load(Relaxed) <= 3, "no part is sent again");
+    }
+
+    #[test]
+    fn a_late_answer_fails_what_the_user_waits_to_see_but_no_transfer() {
+        let starting = |treat: fn(&str) -> Treat| {
+            let mut server = MultipartServer::start(treat);
+            Arc::get_mut(&mut server.session).unwrap().answer_limit = Duration::from_millis(10);
+            server
+        };
+
+        let silent = starting(|_| Treat::Hold);
+        let session = &silent.session;
+        let asked = async {
+            let gives_up = |error: Error| assert_eq!(error.message(), Error::no_answer().message());
+            gives_up(session.verify(Some("bucket")).await.unwrap_err());
+            gives_up(session.list_page("bucket", "", false, None).await.map(drop).unwrap_err());
+            gives_up(session.usage("bucket", "").await.unwrap_err());
+            gives_up(session.get("bucket", "big.bin").await.map(drop).unwrap_err());
+        };
+        crate::runtime()
+            .block_on(async { tokio::time::timeout(Duration::from_secs(10), asked).await })
+            .expect("each to give up");
+        let dir = tempfile::tempdir().unwrap();
+        let transfers = Transfers::new(1);
+        for (key, size) in [("old/", 0), ("big.bin", 3)] {
+            let items = vec![RemoteItem { key: key.into(), size }];
+            let id = transfers.download(session.clone(), "bucket".into(), items, dir.path().join("down"));
+            assert!(matches!(end_of(&transfers, id), JobStatus::Failed(_)), "{key}");
+        }
+
+        // Here every single answer comes later than that.
+        let late = || {
+            starting(|_| {
+                std::thread::sleep(Duration::from_millis(30));
+                Treat::Take
+            })
+        };
+        let done = |id| {
+            assert_eq!(end_of(&transfers, id), JobStatus::Done, "{:?}", transfers.snapshot(id).unwrap().failures);
+        };
+        let server = late();
+        done(server.upload(&transfers, dir.path()));
+        assert!(server.stored.load(Relaxed));
+        let small = dir.path().join("small.txt");
+        std::fs::write(&small, "small").unwrap();
+        done(transfers.upload(server.session.clone(), "bucket".into(), String::new(), vec![small]));
+
+        for key in ["big.bin", "old/"] {
+            let server = late();
+            done(server.rename(&transfers, key));
+            assert!(server.original.lock().unwrap().deleted, "{key}");
+        }
+
+        done(late().copy(&transfers));
+        let server = late();
+        done(transfers.delete(
+            server.session.clone(),
+            "bucket".into(),
+            vec![RemoteItem { key: "old/".into(), size: 0 }],
+        ));
+        crate::runtime().block_on(server.session.create_folder("bucket", "new/")).unwrap();
+
+        // Between connections the contents pass through this machine.
+        let (from, to) = (late(), late());
+        from.original.lock().unwrap().size = 3;
+        let items = vec![RemoteItem { key: "big.bin".into(), size: 3 }];
+        let source = CopySource { session: from.session.clone(), bucket: "bucket".into(), items };
+        done(transfers.copy_items(source, to.session.clone(), "other".into(), String::new(), true));
     }
 
     #[test]
